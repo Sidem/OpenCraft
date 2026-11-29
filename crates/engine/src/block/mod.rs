@@ -384,3 +384,5 @@ pub fn def(id: BlockId) -> &'static BlockDef {
 /// Which blocks are ores and what their deposits are called (ores.rs).
 mod ores;
 pub use ores::{is_ore, ore_label};
+mod mine_kind;
+pub use mine_kind::{mine_kind, MineKind};

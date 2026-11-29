@@ -29,6 +29,9 @@ const SPLASH_MIN_SPEED: f64 = 1.5;
 
 mod aim;
 mod chop;
+mod hold;
+#[cfg(test)]
+mod tests;
 
 impl Game {
     /// Exact crosshair surface for the avatar's head; sky aim follows the distant camera ray.
@@ -172,6 +175,10 @@ impl Game {
             return self.update_marking();
         }
         // Looking through a telescope, the left button pins instead of mining (telescope.rs).
+        if !self.mining {
+            self.release_mine_hold();
+        }
+        // A held press keeps to the kind of block it started on (interaction/hold.rs).
         let Some(hit) = self.target.filter(|_| self.mining && !self.scope_active()) else {
             self.mine_block = None;
             self.mine_progress = 0.0;
@@ -179,6 +186,11 @@ impl Game {
             return;
         };
         if self.mine_cooldown > 0.0 {
+            return;
+        }
+        if !self.hold_allows(&hit) {
+            self.mine_block = None;
+            self.mine_progress = 0.0;
             return;
         }
         if self.mine_block != Some(hit.block) {

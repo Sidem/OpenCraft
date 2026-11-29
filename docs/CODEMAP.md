@@ -66,7 +66,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 ### Content tables (data; append ids, never renumber)
 - `block/`: `mod.rs` (ids), `defs.rs` (`DEFS` rows), `make.rs`, `tables.rs` (`TABLE_LEN`), `tex.rs` + `tex/later.rs`, `turn.rs`; id ranges in
   `chemistry.rs`, `forest.rs`, `ruins.rs`, `decor.rs`, `trees.rs`, `coal_miner.rs`, `house.rs`, `ejector.rs`, `sign.rs`,
-  `forester.rs`, `woods.rs`, `ores.rs`, `merger.rs`, `led.rs` (ids 220–222, the lamp's three steps), `street.rs` (ids 223–227: head + four post ids by arm direction).
+  `forester.rs`, `woods.rs`, `ores.rs`, `mine_kind.rs` (tree, natural, ore or built: what a held mining press keeps to), `merger.rs`, `led.rs` (ids 220–222, the lamp's three steps), `street.rs` (ids 223–227: head + four post ids by arm direction).
   Ground pigments: items 414–418 (`item/later.rs`), `recipes/pigment.rs` (hand grind rows), heap models in `item_models/stock.rs`.
   Pigments tech (tech 89): items 419–429, blocks 228–238 (`block/tints.rs`, the mixed-hue concretes), `recipes/dye.rs` (`HUES` palette, machine rows 155–176).
   Stained glass: blocks 239–254 (`block/glass.rs`, translucent cubes), `recipes/glass.rs` (rows 177–192, Architecture).
@@ -97,7 +97,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `noise.rs`, `light.rs` (sky and block light while meshing; render cache only).
 
 ### Local player: hands, tools and previews (presentation; act only by queuing actions)
-- `interaction.rs` + `interaction/aim.rs` (+ `interaction/chop.rs`), `player.rs`, `physics.rs`, `up.rs` (up and gravity at a position), `raycast.rs`, `hitbox.rs`, `camera.rs`,
+- `interaction.rs` + `interaction/aim.rs` (+ `interaction/chop.rs`, `interaction/hold.rs`: one press mines one kind), `player.rs`, `physics.rs`, `up.rs` (up and gravity at a position), `raycast.rs`, `hitbox.rs`, `camera.rs`,
   `strategy.rs` + `strategy/navigation.rs`, `item_select.rs`.
 - `belt_line.rs` + `belt_line/` (`path.rs`, `preview.rs`, `route.rs`), `upgrade_aim.rs`, `belt_bend.rs`, `shape_hands.rs` (slab/stair/roof shape mode & ghost preview), `colour_hands.rs` (Paint Sprayer hands & eyedropper), `pipette.rs` (Middle-click/V block & ghost picker), `place_refusal.rs`.
 - Previews and hands: `quarry_preview.rs`, `forester_preview.rs`, `footprint_preview.rs`, `port_view.rs` + `port_view/`,

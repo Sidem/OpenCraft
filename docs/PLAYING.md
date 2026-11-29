@@ -12,7 +12,7 @@ the in-game tips (`crates/engine/src/hints.rs`). Keep this file in sync for anyt
 | Space               | Jump; in water, hold to swim up (at a bank, it climbs you out) |
 | Shift               | Sprint                                    |
 | C or Ctrl           | Crouch (you won't walk off edges)         |
-| Hold left mouse     | Mine the targeted block                   |
+| Hold left mouse     | Mine the targeted block (one press keeps to trees, ground, ore or built blocks) |
 | Right mouse (hold)  | Place the selected block                  |
 | Right mouse drag with belts | Lay a line of belts: press on the ground, drag to where it should end (it turns once and climbs or drops one-block steps by itself), release to build. Left-click cancels |
 | Middle mouse / V    | **Pipette:** pick the block, machine or ghost you point at into your hand (from your hotbar, backpack, or a fresh stack in Creative; falls back across tiers of the same family), matching its facing and slab/stair/roof shape. With a Paint Sprayer in hand, copies the surface paint under your crosshair |

@@ -154,8 +154,11 @@ impl Game {
 
     /// The mining button, told each frame. Pressing it also selects the belt item under the crosshair (`item_select.rs`).
     pub fn set_mining(&mut self, on: bool) {
-        if on && !self.mining && !self.scope_active() {
-            self.click_item();
+        if on && !self.mining {
+            self.release_mine_hold();
+            if !self.scope_active() {
+                self.click_item();
+            }
         }
         self.mining = on;
     }

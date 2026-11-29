@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.14 · Held mining stays on one kind of block
+- **Holding the mine button no longer digs into the ground by accident.** One press keeps to the kind of block it started on: trees, natural ground, ores, or things you built. Felling a tree or breaking a belt or machine stops there instead of digging the dirt or sand under it; press again to dig that. A row of dirt or a row of belts still goes in one hold.
+
 ## 2026-11-29 · v0.18.13 · Science packs in the tier colours
 - **Science packs and research rings follow the tier colours.** The first pack is now the **White Science Pack**, then Green, Blue, **Purple** (was violet) and Gold, the same colours as the Mk1 to Mk5 stripes and kits, so the kit you can make next shows by its pack's colour. The research rings are named and coloured to match, and the violet kit is now the **Purple Kit**. Packs and kits you already have simply change colour.
 - **Colour-blind tier colours cover packs too.** With the colour-blind palette (Settings) the packs, kits and research rings all take its colours, so every pack stays easy to tell apart.
