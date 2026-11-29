@@ -47,7 +47,7 @@ const DYE_UNLOCKS: [Unlock; DYE_PLANT_ROWS as usize + 3 * (GLASS_ROWS - GLASS_PR
 pub(super) const VIOLET: [Tech; 27] = [
     Tech {
         name: "Mk4 Kits",
-        blurb: "Violet kits, made in an assembler, raise belts, underpasses, substations, boxes, miners, smelters, \
+        blurb: "Purple kits, made in an assembler, raise belts, underpasses, substations, boxes, miners, smelters, \
                 constructors, assemblers, blast furnaces, labs, seismic thumpers, hauler packs, work gloves and \
                 the Tool Belt to Mk4: five times as fast, 81 pack slots, +100% hand crafting and a rock drill.",
         ring: Ring::Violet,
@@ -442,7 +442,7 @@ pub(super) const VIOLET: [Tech; 27] = [
     Tech {
         name: "Seismic Prospecting",
         blurb: "The Seismic Thumper (2×2×2, 40 kW): scan scrubbable 64-block vertical cross-sections and a 3D \
-                subsurface cutaway down to bedrock. Upgrade to Mk2 (violet kits) and Mk3 (gold kits).",
+                subsurface cutaway down to bedrock. Upgrade to Mk2 (purple kits) and Mk3 (gold kits).",
         ring: Ring::Violet,
         wedge: Wedge::Survey,
         deed: None,

@@ -20,7 +20,7 @@ pub const UPGRADER_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(IRON_PLATE, 12), (GEAR, 10), (COPPER_WIRE, 16), (MOTOR, 2)],
     blurb: "Raises a machine's Mk without you: belts bring in the Mk1 item and the kits of each step (Mk3 takes green and \
-            blue kits, Mk4 adds violet) and the kits are used up. It is 2×2×2 (R turns it before you place it). Right-click \
+            blue kits, Mk4 adds purple) and the kits are used up. It is 2×2×2 (R turns it before you place it). Right-click \
             to choose the tier it makes: poles, boxes, belts, miners and the rest. 30 kW.",
 };
 

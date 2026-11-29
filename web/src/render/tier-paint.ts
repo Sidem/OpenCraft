@@ -1,11 +1,12 @@
-// Recolouring the baked tier layers into the chosen palette (engine `tier_palette.rs`). The stripes, the studs' paint
-// and the kit cases are texture layers (some hand-painted by tools/art), so a palette is applied to their pixels: every
-// texel that carries the tier colour takes the new palette's hue, with its saturation and brightness scaled by how the new
-// colour differs from the old, while grey metal and white pips stay as they are. Pure functions on RGBA arrays; `TierPaint`
-// keeps the layers as painted so any palette can be applied from them. Presentation only. Changing a texel's look: `recolour`.
+// Recolouring the baked tier layers into the chosen palette (engine `tier_palette.rs`). The stripes, the studs' paint,
+// the kit cases and the science packs' liquid are texture layers (some hand-painted by tools/art), so a palette is applied
+// to their pixels: every texel that carries the tier colour takes the new palette's hue, with its saturation and brightness
+// scaled by how the new colour differs from the old, while grey metal and white pips stay as they are (and a pack's teal
+// glass, by its hue). Pure functions on RGBA arrays; `TierPaint` keeps the layers as painted so any palette can be applied
+// from them. Presentation only. Changing a texel's look: `recolour`.
 
 /** What a tier layer is, as the engine numbers it (`game.tier_layers()`). */
-export const STRIPE = 0, STUD_PAINT = 1, KIT_CASE = 2;
+export const STRIPE = 0, STUD_PAINT = 1, KIT_CASE = 2, PACK = 3;
 
 export interface TierLayer {
   layer: number;
@@ -24,6 +25,9 @@ export function parseTierLayers(flat: ArrayLike<number>): TierLayer[] {
 const TINT_MIN = 0.2;
 /** A stud's paint is a pale tint of the tier colour (`textures/stripes.rs` `paint`): 30% colour, 70% white. */
 const PALE = 0.3;
+/** A pack texel this far round the hue circle from the tier colour (in sixths, HSV) is its glass, not its liquid: the
+ *  liquid lies within 19° of the colour and the nearest glass 27° off (measured on the art pack, 2026-11-29). */
+const PACK_HUE = 24 / 60;
 
 type Rgb = [number, number, number];
 const split = (c: number): Rgb => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -51,7 +55,7 @@ function fromHsv(h: number, s: number, v: number): Rgb {
 const pale = (c: number): Rgb => split(c).map((v) => v * PALE + 255 * (1 - PALE)) as Rgb;
 
 /**
- * A copy of the layer `src` (RGBA, a stripe, a stud's paint or a kit's case) with tier colour `from` (0xRRGGBB) turned
+ * A copy of the layer `src` (RGBA, a stripe, a stud's paint, a kit's case or a pack) with tier colour `from` (0xRRGGBB) turned
  * into `to`. Alpha is kept. Colours are only moved for texels that carry the tier colour, so white pips and steel stay.
  */
 export function recolour(src: Uint8Array, kind: number, from: number, to: number): Uint8Array {
@@ -66,12 +70,13 @@ export function recolour(src: Uint8Array, kind: number, from: number, to: number
     }
     return out;
   }
-  const [, s0, v0] = toHsv(split(from));
+  const [h0, s0, v0] = toHsv(split(from));
   const [h1, s1, v1] = toHsv(split(to));
   const sRatio = s1 / Math.max(s0, 0.01), vRatio = v1 / Math.max(v0, 0.01);
   for (let i = 0; i < out.length; i += 4) {
-    const [, s, v] = toHsv([src[i], src[i + 1], src[i + 2]]);
+    const [h, s, v] = toHsv([src[i], src[i + 1], src[i + 2]]);
     if (s < TINT_MIN) continue;
+    if (kind === PACK && Math.min(Math.abs(h - h0), 6 - Math.abs(h - h0)) > PACK_HUE) continue;
     const [r, g, b] = fromHsv(h1, Math.min(1, s * sRatio), Math.min(1, v * vRatio));
     out[i] = r;
     out[i + 1] = g;

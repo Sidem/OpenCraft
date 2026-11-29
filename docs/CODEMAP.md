@@ -116,7 +116,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `static_boxes/`: per-chunk static machine and wire box cache (pre-lit, cube/round split, GPU-resident).
 - `view_cone/`: the camera's view cone; per-frame instance writers skip what is off screen.
 - `box_pack/`: packs the 64-byte box records into the 32 bytes the host uploads (layout decoded in `render/box-glsl.ts`).
-- `tier_palette.rs`: the two palettes of the tier colours Mk1–Mk5 (standard, colour-blind) and the player's local choice.
+- `tier_palette.rs`: the two palettes of the tier colours Mk1–Mk5 (standard, colour-blind) and the player's local choice; the layers that wear them (stripes, kits, science packs).
 - `item_guide.rs`: every way to get an item and what uses it. `analytics/` (`series.rs`, `machines.rs`, `power.rs`; never saved).
   `surroundings/` (ambient sound floats, `roof.rs`, `grass.rs` nearby lit turf cells for instanced 3D grass).
 

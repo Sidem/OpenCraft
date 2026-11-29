@@ -9,7 +9,7 @@ import './machine.css';
 import './research.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
-import { itemIcon, type ChipState } from './research-chip';
+import { type ChipState } from './research-chip';
 import { TechDetail } from './research-detail';
 import { bucket, discover, type Seen } from './research-frontier';
 import { ResearchGrid } from './research-grid';
@@ -61,9 +61,8 @@ export class ResearchPanel {
     this.done = each((t) => g.tech_done(t));
     this.ringsOpen = Array.from({ length: g.ring_count() }, (_, r) => g.ring_open(r));
 
-    const colours = Array.from({ length: g.ring_count() }, (_, r) => (g.ring_pack(r) >= 0 ? average(itemIcon(icon, g.ring_pack(r), '')) : SKY));
     const cells = bucket(this.needs, this.rings, each((t) => g.tech_wedge(t)), g.ring_count(), WEDGE_COUNT);
-    this.grid = new ResearchGrid(g, icon, this.needs, cells, colours, {
+    this.grid = new ResearchGrid(g, icon, this.needs, cells, this.ringColours(), {
       onSelect: (t) => this.select(t, false),
       onActivate: (t) => this.activate(t),
       onQueue: (t) => this.queueTech(t),
@@ -107,7 +106,7 @@ export class ResearchPanel {
 
   open(): void {
     this.backdrop.classList.remove('hidden');
-    this.grid.reset();
+    this.grid.reset(this.ringColours());
     this.drawn = '';
     if (this.detail.selected < 0 && this.game.current_research() >= 0) this.detail.show(this.game.current_research());
     this.update(performance.now());
@@ -252,24 +251,16 @@ export class ResearchPanel {
     return ok(t);
   }
 
+  /** Each ring's colour as "r, g, b": its science pack's tier colour in the chosen palette (game.ring_colour). */
+  private ringColours(): string[] {
+    return Array.from({ length: this.game.ring_count() }, (_, r) => {
+      const c = this.game.ring_colour(r);
+      return c < 0 ? SKY : `${c >> 16}, ${(c >> 8) & 255}, ${c & 255}`;
+    });
+  }
+
   private unlockText(t: number): string {
     const names = Array.from(this.game.tech_unlocks(t), (item) => this.game.item_name(item));
     return names.length > 0 ? `You can now build: ${names.join(', ')}.` : '';
   }
-}
-
-/** Mean colour of the icon's saturated pixels as "r, g, b" (a ring's colour, from its science pack). */
-function average(c: HTMLCanvasElement): string {
-  const data = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-  let [r, g, b, w] = [0, 0, 0, 0];
-  for (let i = 0; i < data.length; i += 4) {
-    const [pr, pg, pb] = [data[i], data[i + 1], data[i + 2]];
-    const sat = Math.max(pr, pg, pb) - Math.min(pr, pg, pb);
-    if (data[i + 3] < 200 || sat < 40) continue;
-    r += pr * sat;
-    g += pg * sat;
-    b += pb * sat;
-    w += sat;
-  }
-  return w > 0 ? `${Math.round(r / w)}, ${Math.round(g / w)}, ${Math.round(b / w)}` : '160, 170, 190';
 }

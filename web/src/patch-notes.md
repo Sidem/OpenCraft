@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.13 · Science packs in the tier colours
+- **Science packs and research rings follow the tier colours.** The first pack is now the **White Science Pack**, then Green, Blue, **Purple** (was violet) and Gold, the same colours as the Mk1 to Mk5 stripes and kits, so the kit you can make next shows by its pack's colour. The research rings are named and coloured to match, and the violet kit is now the **Purple Kit**. Packs and kits you already have simply change colour.
+- **Colour-blind tier colours cover packs too.** With the colour-blind palette (Settings) the packs, kits and research rings all take its colours, so every pack stays easy to tell apart.
+
 ## 2026-11-29 · v0.18.12 · Playtest fixes: log pillars, belt lines over holes
 - **Logs can be placed again.** Placed logs stand upright as straight pillars: logs side by side stay separate posts instead of growing together like branches.
 - **Belt lines stay level over holes.** Dragging a line across a short hole in the ground keeps it straight over the hole instead of stepping down into it and back up. A line that ends in the hole still goes down.

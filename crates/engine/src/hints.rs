@@ -92,7 +92,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.count(Kind::Quarry) > 0,
     },
     Hint {
-        text: "Research: build a *research lab*, wire it to a pole, give it *red science packs*, and press [T] to \
+        text: "Research: build a *research lab*, wire it to a pole, give it *white science packs*, and press [T] to \
                pick a Red tech (such as *Ore Scanning*, *Masonry* or *Underpasses*). Laying belts in the world also \
                completes Red *deeds*.",
         done: |_, f| (0..TECHS.len()).any(|t| !crate::research::is_deed(t as u8) && f.research.progress(t as u8) > 0),
@@ -103,7 +103,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.count(Kind::Pipe) > 0,
     },
     Hint {
-        text: "Upgrade in place: finish half of the Red ring and craft a *green science pack* to open the Green ring, \
+        text: "Upgrade in place: finish half of the White ring and craft a *green science pack* to open the Green ring, \
                then research *Mechanics* for *green kits*. Hold kits and right-click a machine to make it Mk2, twice \
                as fast; drag along a belt line to upgrade the belts, or [Shift]-click a belt for its whole line.",
         done: |_, f| tech_done(f, "Mechanics"),
@@ -134,8 +134,8 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.processors_of(ARC_FURNACE) > 0,
     },
     Hint {
-        text: "Violet science: finish half of the blue ring and assemble *violet packs* from circuits, a steel beam \
-               and a motor to open the violet ring. Labs take them in a fourth slot; violet kits make Mk4.",
+        text: "Purple science: finish half of the blue ring and assemble *purple packs* from circuits, a steel beam \
+               and a motor to open the purple ring. Labs take them in a fourth slot; purple kits make Mk4.",
         done: |_, f| f.research.ring_open(crate::research::Ring::Violet),
     },
     Hint {
@@ -205,7 +205,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.processors_of(REACTOR) > 0,
     },
     Hint {
-        text: "Gold science: finish half of the violet ring and build a *research center*, which alone has slots for \
+        text: "Gold science: finish half of the purple ring and build a *research center*, which alone has slots for \
                gold packs. Assemble packs from a plastic, a battery and a processor to open the gold ring; Mk5 Kits \
                makes gold kits for Mk5.",
         done: |_, f| f.research.ring_open(crate::research::Ring::Gold),

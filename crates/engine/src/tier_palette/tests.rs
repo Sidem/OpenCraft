@@ -29,16 +29,33 @@ fn the_standard_palette_is_the_rarity_ladder_and_red_is_left_for_a_later_tier() 
 }
 
 #[test]
-fn the_recoloured_layers_are_the_fourteen_that_wear_a_tier_colour() {
+fn the_recoloured_layers_are_the_nineteen_that_wear_a_tier_colour() {
     let all = layers();
-    assert_eq!(all.len(), 14 * 3, "5 stripes, 5 paints and the 4 kit cases");
+    assert_eq!(all.len(), 19 * 3, "5 stripes, 5 paints, the 4 kit cases and the 5 science packs");
     let mut seen: Vec<u16> = all.chunks(3).map(|t| t[0]).collect();
     seen.sort_unstable();
     seen.dedup();
-    assert_eq!(seen.len(), 14, "no layer twice");
+    assert_eq!(seen.len(), 19, "no layer twice");
     for t in all.chunks(3) {
-        assert!(t[1] < 5 && t[2] < 3 && usize::from(t[0]) < tex::COUNT, "{t:?}");
+        assert!(t[1] < 5 && t[2] < 4 && usize::from(t[0]) < tex::COUNT, "{t:?}");
     }
+}
+
+#[test]
+fn each_science_pack_wears_the_tier_colour_of_the_ring_it_opens() {
+    use crate::research::{Ring, PACKS};
+    let packs: Vec<u16> = layers().chunks(3).filter(|t| t[2] == 3).map(|t| t[0]).collect();
+    assert_eq!(packs, PACK_LAYERS.to_vec());
+    for (tier, pack) in PACKS.iter().enumerate() {
+        assert_eq!(crate::item::def(*pack).unwrap().tex[1], PACK_LAYERS[tier], "pack {tier} is drawn with its layer");
+        let ring = Ring::from_u8(tier as u8).unwrap();
+        assert!(ring.milestone_pack().is_none_or(|p| p == *pack), "pack {tier} opens ring {tier}");
+    }
+    let mut g = Game::new(7, 2);
+    assert_eq!(g.ring_colour(0), TIER_COLOURS[0] as i32, "the first ring is white, like its pack");
+    assert_eq!(g.ring_colour(5), -1, "the sky ring has no pack");
+    g.set_tier_palette(COLOUR_BLIND);
+    assert_eq!(g.ring_colour(3), TIER_COLOURS_CB[3] as i32, "rings follow the chosen palette");
 }
 
 #[test]

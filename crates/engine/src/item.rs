@@ -76,6 +76,8 @@ pub const IRON_PLATE: ItemId = ItemId(258);
 pub const IRON_ROD: ItemId = ItemId(259);
 pub const SCREW: ItemId = ItemId(260);
 pub const COPPER_WIRE: ItemId = ItemId(261);
+/// The White Science Pack. Science packs wear their ring's tier colour (`tier_palette::PACK_LAYERS`); the identifiers keep
+/// the colours they were first painted in (red, violet).
 pub const RED_PACK: ItemId = ItemId(262);
 pub const GREEN_PACK: ItemId = ItemId(263);
 pub const STONE_PICKAXE: ItemId = ItemId(264);
@@ -135,8 +137,8 @@ pub const CRUSHED_COPPER: ItemId = ItemId(307);
 /// Electronics: silicon from an arc furnace, and the circuit an assembler makes from it.
 pub const SILICON: ItemId = ItemId(308);
 pub const CIRCUIT: ItemId = ItemId(309);
-/// Violet science (Violet Science): made by assemblers only; labs hold a fourth slot for it. The violet kit raises
-/// machines to Mk4 (`factory/upgrades.rs`).
+/// The Purple Science Pack: made by assemblers only; labs hold a fourth slot for it. The Purple Kit raises machines to
+/// Mk4 (`factory/upgrades.rs`).
 pub const VIOLET_PACK: ItemId = ItemId(310);
 pub const VIOLET_KIT: ItemId = ItemId(311);
 /// Mk4 of belts, miners, processors, poles and labs (`factory/tiers.rs`): each places its family's block at tier 3.
@@ -266,7 +268,7 @@ const EXTRA: [ItemDef; 214] = [
     part("Iron Rod", tex::IRON_ROD, [1.0, 0.2, 0.2]),
     part("Screws", tex::SCREW, [0.35, 0.35, 0.35]),
     part("Copper Wire", tex::COPPER_WIRE, [0.6, 0.4, 0.6]),
-    part("Red Science Pack", tex::RED_PACK, [0.4, 0.6, 0.4]),
+    part("White Science Pack", tex::RED_PACK, [0.4, 0.6, 0.4]),
     part("Green Science Pack", tex::GREEN_PACK, [0.4, 0.6, 0.4]),
     tool("Stone Pickaxe", tex::STONE_PICKAXE, &STONE_TIER),
     tool("Stone Axe", tex::STONE_AXE, &STONE_TIER),
@@ -314,8 +316,8 @@ const EXTRA: [ItemDef; 214] = [
     part("Crushed Copper", tex::CRUSHED_COPPER, [0.6, 0.4, 0.6]),
     ingot("Silicon", tex::SILICON),
     part("Circuit", tex::CIRCUIT, [0.7, 0.1, 0.7]),
-    part("Violet Science Pack", tex::VIOLET_PACK, [0.4, 0.6, 0.4]),
-    part("Violet Kit", tex::kit_paint(3), KIT),
+    part("Purple Science Pack", tex::VIOLET_PACK, [0.4, 0.6, 0.4]),
+    part("Purple Kit", tex::kit_paint(3), KIT),
     machine("Belt Mk4", [tex::BELT_MK4_TOP, tex::FRAME, tex::FRAME]),
     machine("Miner Mk4", [tex::MINER_TOP, tex::MINER_MK4_SIDE, tex::FRAME]),
     machine("Smelter Mk4", [tex::SMELTER_TOP, tex::SMELTER_SIDE, tex::SMELTER_TOP]),

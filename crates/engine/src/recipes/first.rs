@@ -190,7 +190,7 @@ pub const GREEN_PACK_RECIPE: Recipe = Recipe {
     group: Group::Science,
     count: 1,
     inputs: &[(b(BELT), 2), (SCREW, 4)],
-    blurb: "A lab uses these, with red packs, for later techs.",
+    blurb: "A lab uses these, with white packs, for later techs.",
 };
 
 pub const GREEN_KIT_RECIPE: Recipe = Recipe {

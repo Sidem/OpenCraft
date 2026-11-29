@@ -111,11 +111,13 @@ Mk4 purple, Mk5 orange-gold (legendary); red, the ladder's top, is kept for a la
 `factory::upgrades::TIER_COLOURS`. The standard palette assumes normal colour sight: icon chips are colour only.
 The colour-blind palette (Settings, `tier_palette.rs`) swaps in five colours that stay apart for every kind of
 colour blindness and puts the Mk number on the icon chip. Stripes show 1–5 pips and readouts say "Mk3" in both.
-Kit and pack names keep their first colours (red and violet packs, the violet kit) for now.
+Science packs and research rings wear the tier colour of the same rank (pack and ring `i` are tier colour `i`,
+`tier_palette::PACK_LAYERS`), so players see White, Green, Blue, Purple and Gold packs, kits and rings and both follow
+the palette. This doc and the code keep the first names (red and violet: `RED_PACK`, `Ring::Violet`, `VIOLET_KIT`).
 
 - Stripes: belts on their side rails, machines as a band around the housing; the same colour on the
   build-menu tile, a corner chip on slot icons and in the target readout ("Miner Mk2 · next: blue kit ×4").
-- **Kits**, one item per tier (green, blue, violet, gold). Hold kits and right-click a machine: it
+- **Kits**, one item per tier (green, blue, violet shown as purple, gold). Hold kits and right-click a machine: it
   upgrades in place, keeping direction, contents, recipe, riding items, links and power. **Hold
   right-click and drag along belts** to upgrade a line as far as the kits last (label "12 belts · 12 kits
   (you have 9)"). Lifts, ramps and underpasses are belts.
@@ -187,7 +189,7 @@ That pattern must not spread. These rules hold for every step from Milestone 6 o
 What the player's tree becomes; costs wait for the play test (13.6b). Built in steps TREE-CORE, TREE-MAP and
 TREE-FIND (`docs/ROADMAP_ORDER.md` wave 3b). Concept page with the full map: claude.ai/artifact/RLpMu22xTWSV5jRWCdtgt8.
 
-- **A map, not a ladder.** Camp in the centre; eras are rings (red, green, blue, violet, gold, sky); twelve
+- **A map, not a ladder.** Camp in the centre; eras are rings (red, green, blue, violet, gold, sky; players see red as White and violet as Purple, section 6); twelve
   disciplines are wedges through every ring, clockwise from the top: Logistics, Workshop, Ores & Metals, Chemistry,
   Power, Computing, Robots & Drones, Your Gear, Survey, Sea, Towns & Life, Building. A tech's place is (wedge, ring),
   so new content always has a home. The screen draws it as a grid (rings as columns left to right, wedges as rows),

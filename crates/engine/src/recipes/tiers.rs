@@ -72,7 +72,7 @@ pub const BOX_MK4_RECIPE: Recipe = Recipe {
     group: Group::Logistics,
     count: 1,
     inputs: &[(BOX_MK3, 1), (VIOLET_KIT, 4)],
-    blurb: "Holds 60 stacks. Or upgrade a placed box with 4 violet kits; what is in it stays.",
+    blurb: "Holds 60 stacks. Or upgrade a placed box with 4 purple kits; what is in it stays.",
 };
 
 pub const PUMP_MK2_RECIPE: Recipe = Recipe {
@@ -265,7 +265,7 @@ pub const BELT_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(BELT_MK3, 1), (VIOLET_KIT, 1)],
     blurb: "Carries items eight times as fast as a Mk1 belt (23 a second) and mixes freely with the others. Or drag \
-            along placed belts with violet kits to upgrade them.",
+            along placed belts with purple kits to upgrade them.",
 };
 
 pub const POLE_MK4_RECIPE: Recipe = Recipe {
@@ -274,7 +274,7 @@ pub const POLE_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(POLE_MK3, 1), (VIOLET_KIT, 1)],
     blurb: "A substation: links to poles within 32 blocks like a pylon and powers machines within 16. Or upgrade \
-            a placed pole with a violet kit.",
+            a placed pole with a purple kit.",
 };
 
 pub const LAB_MK4_RECIPE: Recipe = Recipe {
@@ -283,7 +283,7 @@ pub const LAB_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(LAB_MK3, 1), (VIOLET_KIT, 4)],
     blurb: "Researches four times as fast, needs 40 kW, and every third unit takes no packs: 2 packs do the work \
-            of 3. Or upgrade a placed lab with 4 violet kits.",
+            of 3. Or upgrade a placed lab with 4 purple kits.",
 };
 
 pub const MINER_MK4_RECIPE: Recipe = Recipe {
@@ -292,7 +292,7 @@ pub const MINER_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(MINER_MK3, 1), (VIOLET_KIT, 4)],
     blurb: "Drills six times as fast as a Mk1 and recovers 92% of what it draws. Needs 90 kW. Or upgrade a \
-            placed miner with 4 violet kits.",
+            placed miner with 4 purple kits.",
 };
 
 pub const SMELTER_MK4_RECIPE: Recipe = Recipe {
@@ -301,7 +301,7 @@ pub const SMELTER_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(SMELTER_MK3, 1), (VIOLET_KIT, 4)],
     blurb: "Smelts five times as fast as a Mk1, electric: 80 kW and no fuel. Or upgrade a placed smelter with 4 \
-            violet kits.",
+            purple kits.",
 };
 
 pub const CONSTRUCTOR_MK4_RECIPE: Recipe = Recipe {
@@ -309,7 +309,7 @@ pub const CONSTRUCTOR_MK4_RECIPE: Recipe = Recipe {
     group: Group::Production,
     count: 1,
     inputs: &[(CONSTRUCTOR_MK3, 1), (VIOLET_KIT, 4)],
-    blurb: "Works five times as fast as a Mk1 and draws 75 kW. Or upgrade a placed constructor with 4 violet kits.",
+    blurb: "Works five times as fast as a Mk1 and draws 75 kW. Or upgrade a placed constructor with 4 purple kits.",
 };
 
 pub const ASSEMBLER_MK4_RECIPE: Recipe = Recipe {
@@ -317,7 +317,7 @@ pub const ASSEMBLER_MK4_RECIPE: Recipe = Recipe {
     group: Group::Production,
     count: 1,
     inputs: &[(ASSEMBLER_MK3, 1), (VIOLET_KIT, 8)],
-    blurb: "Assembles five times as fast as a Mk1 and draws 100 kW. Or upgrade a placed assembler with 8 violet kits.",
+    blurb: "Assembles five times as fast as a Mk1 and draws 100 kW. Or upgrade a placed assembler with 8 purple kits.",
 };
 
 pub const BLAST_FURNACE_MK4_RECIPE: Recipe = Recipe {
@@ -325,7 +325,7 @@ pub const BLAST_FURNACE_MK4_RECIPE: Recipe = Recipe {
     group: Group::Production,
     count: 1,
     inputs: &[(BLAST_FURNACE_MK3, 1), (VIOLET_KIT, 8)],
-    blurb: "Makes steel five times as fast as a Mk1. Or upgrade a placed blast furnace with 8 violet kits.",
+    blurb: "Makes steel five times as fast as a Mk1. Or upgrade a placed blast furnace with 8 purple kits.",
 };
 
 pub const DRONE_PORT_MK2_RECIPE: Recipe = Recipe {
@@ -352,7 +352,7 @@ pub const DRONE_PORT_MK4_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(DRONE_PORT_MK3, 1), (VIOLET_KIT, 8)],
     blurb: "Keeps 16 drones and sends them up to 96 blocks out; draws 140 kW while they fly. Or upgrade a placed \
-            port with 8 violet kits.",
+            port with 8 purple kits.",
 };
 
 pub const RESEARCH_CENTER_RECIPE: Recipe = Recipe {
@@ -389,5 +389,5 @@ pub const RESEARCH_CENTER_MK4_RECIPE: Recipe = Recipe {
     inputs: &[(RESEARCH_CENTER_MK3, 1), (VIOLET_KIT, 8)],
     blurb:
         "Eight times a lab's speed, and every 3rd unit takes no packs; draws 80 kW. Or upgrade a placed center with \
-            8 violet kits.",
+            8 purple kits.",
 };

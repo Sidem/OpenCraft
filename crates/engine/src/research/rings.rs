@@ -24,7 +24,8 @@ pub const BELT_DEED_TARGET: u32 = 40;
 /// Vertical blocks climbed by one connected belt line to complete the `Belt Lifts` deed.
 pub const CLIMB_DEED_STEPS: i32 = 3;
 
-/// Era rings from centre outward (`docs/TECH_TREE.md` section 10).
+/// Era rings from centre outward (`docs/TECH_TREE.md` section 10). Players see Red as "White" and Violet as "Purple"
+/// (`name`): the rings wear the tier colours of their packs (`tier_palette::PACK_LAYERS`).
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 #[repr(u8)]
 pub enum Ring {
@@ -69,10 +70,10 @@ impl Ring {
     /// What the research screen calls the ring.
     pub const fn name(self) -> &'static str {
         match self {
-            Ring::Red => "Red",
+            Ring::Red => "White",
             Ring::Green => "Green",
             Ring::Blue => "Blue",
-            Ring::Violet => "Violet",
+            Ring::Violet => "Purple",
             Ring::Gold => "Gold",
             Ring::Sky => "Sky",
         }

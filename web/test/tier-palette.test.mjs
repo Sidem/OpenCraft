@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DEUTAN, PROTAN, TRITAN, deltaE2000, hex, lab, rgb, worstPair } from './colour.mjs';
-import { KIT_CASE, STRIPE, STUD_PAINT, TierPaint, parseTierLayers, recolour } from '../src/render/tier-paint.ts';
+import { KIT_CASE, PACK, STRIPE, STUD_PAINT, TierPaint, parseTierLayers, recolour } from '../src/render/tier-paint.ts';
 
 /** A palette table out of the engine's source, so the test reads the one copy of the numbers. */
 function palette(file, name) {
@@ -85,6 +85,18 @@ test('every tier and kind lands near its new colour, and recolouring to the same
     const d = deltaE2000(lab(rgb(hex((std[0] << 16) | (std[1] << 8) | std[2]))), lab(rgb(hex(STANDARD[tier]))));
     assert.ok(d < 12, `Mk${tier + 1} lands on the standard colour (ΔE ${d.toFixed(1)})`);
   }
+});
+
+test('a science pack\'s liquid takes the new colour and its teal glass stays', () => {
+  const glass = [122, 176, 184], layer = new Uint8Array([...glass, 255, ...texel(PAINTED[3]), 255, ...texel(PAINTED[2]), 255]);
+  const purple = recolour(layer, PACK, PAINTED[3], STANDARD[3]);
+  assert.deepEqual(Array.from(purple.slice(0, 3)), glass, 'the glass of the violet-painted pack');
+  const d = deltaE2000(lab(rgb(hex((purple[4] << 16) | (purple[5] << 8) | purple[6]))), lab(rgb(hex(STANDARD[3]))));
+  assert.ok(d < 12, `the liquid is the Mk4 purple (ΔE ${d.toFixed(1)})`);
+  const blue = recolour(layer, PACK, PAINTED[2], COLOUR_BLIND[2]);
+  assert.deepEqual(Array.from(blue.slice(0, 3)), glass, 'the glass of the blue pack, its nearest hue');
+  const white = recolour(layer, PACK, PAINTED[3], STANDARD[0]).slice(4, 7);
+  assert.ok(Math.max(...white) - Math.min(...white) < 12, `the first ring's pack turns white (${Array.from(white)})`);
 });
 
 test('a stud\'s paint stays a pale tint of the new colour', () => {

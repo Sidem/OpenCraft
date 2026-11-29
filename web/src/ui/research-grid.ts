@@ -41,7 +41,7 @@ export class ResearchGrid {
     private readonly needs: number[][],
     /** `cells[wedge][ring]`: the techs in each place, prerequisites first (`bucket`). */
     private readonly cells: number[][][],
-    private readonly ringColour: string[],
+    private ringColour: string[],
     hooks: GridHooks,
   ) {
     this.chips = needs.map((_, t) => makeChip(game, t, icon));
@@ -64,9 +64,11 @@ export class ResearchGrid {
     new ResizeObserver(() => this.drawLines()).observe(this.grid);
   }
 
-  /** Forgets the player's column choice (on opening the screen). */
-  reset(): void {
+  /** Forgets the player's column choice and takes the rings' colours, which follow the tier palette (on opening the screen). */
+  reset(ringColour: string[]): void {
     this.chosenWide = null;
+    if (ringColour.join() !== this.ringColour.join()) this.layout = '';
+    this.ringColour = ringColour;
   }
 
   /** Repaints every chip and rebuilds the layout when discovery or the open rings changed. */

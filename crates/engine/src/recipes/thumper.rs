@@ -15,7 +15,7 @@ pub const THUMPER_RECIPE: Recipe = Recipe {
     inputs: &[(STEEL_PLATE, 12), (STEEL_BEAM, 6), (MOTOR, 4), (CIRCUIT, 6), (COPPER_WIRE, 8)],
     blurb: "A powered 2×2×2 geophysical thumper (R turns its slice axis): sends acoustic waves down to bedrock and \
             displays a 64-block vertical cross-section of ore bands, caves, water and your own tunnels. Upgrade to \
-            Mk2 (violet kits) and Mk3 (gold kits) for sharper resolution and mineral identification. Needs 40 kW.",
+            Mk2 (purple kits) and Mk3 (gold kits) for sharper resolution and mineral identification. Needs 40 kW.",
 };
 
 pub const THUMPER_MK2_RECIPE: Recipe = Recipe {
@@ -24,7 +24,7 @@ pub const THUMPER_MK2_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(THUMPER_ITEM, 1), (VIOLET_KIT, 4)],
     blurb: "Upgraded geophone array (65 kW): cuts seismic noise by more than half, separates player tunnels from \
-            natural caves and resolves mineral families. Or upgrade a placed thumper with 4 violet kits.",
+            natural caves and resolves mineral families. Or upgrade a placed thumper with 4 purple kits.",
 };
 
 pub const THUMPER_MK3_RECIPE: Recipe = Recipe {

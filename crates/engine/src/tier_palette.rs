@@ -5,8 +5,8 @@
 //! checks both with CIEDE2000.
 //!
 //! Presentation only: `Game::tier_palette` is a local setting the host sends (`set_tier_palette`), never saved and never in
-//! the state hash. Engine-side colours (the item chip, the upgrade outline, the planned-line outlines) read
-//! [`Game::tier_colour`]; the texture layers are painted in [`PAINTED`] and recoloured by the host
+//! the state hash. Engine-side colours (the item chip, the upgrade outline, the planned-line outlines, the research
+//! rings) read [`Game::tier_colour`]; the texture layers (tier stripes, kits, science packs) are painted in [`PAINTED`] and recoloured by the host
 //! (`web/src/render/tier-paint.ts`) into the chosen palette. To add a palette: a table here and an arm in [`colours`].
 
 use crate::block::tex;
@@ -35,8 +35,13 @@ pub fn colours(palette: u8) -> [u32; 5] {
     }
 }
 
+/// The science packs' liquid layers, red to gold: pack `i` opens ring `i` and wears tier colour `i` (the white pack of
+/// the first ring is Mk1's colour). Their identifiers keep the colours they were first painted in.
+pub const PACK_LAYERS: [u16; 5] = [tex::RED_PACK, tex::GREEN_PACK, tex::BLUE_PACK, tex::VIOLET_PACK, tex::GOLD_PACK];
+
 /// The layers that wear a tier colour as (layer, tier, kind) triples: kind 0 a stripe (`tex::stripe`), 1 a stud's paint
-/// (`tex::paint`), 2 a kit's case (`tex::kit_paint`, Mk2 to Mk5 only).
+/// (`tex::paint`), 2 a kit's case (`tex::kit_paint`, Mk2 to Mk5 only), 3 a science pack's liquid ([`PACK_LAYERS`]; its
+/// glass keeps its colour).
 pub fn layers() -> Vec<u16> {
     let mut out = Vec::new();
     for tier in 0..5u8 {
@@ -44,6 +49,7 @@ pub fn layers() -> Vec<u16> {
         if tier > 0 {
             out.extend([tex::kit_paint(tier), u16::from(tier), 2]);
         }
+        out.extend([PACK_LAYERS[usize::from(tier)], u16::from(tier), 3]);
     }
     out
 }

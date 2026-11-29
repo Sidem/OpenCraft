@@ -101,7 +101,7 @@ impl Game {
         Ring::from_u8(r).map_or_else(String::new, |ring| ring.name().to_string())
     }
 
-    /// The science pack of ring `r`, which colours its band: the red pack for Red, the pack whose first craft opens
+    /// The science pack of ring `r`: the white pack for the first ring, the pack whose first craft opens
     /// Green to Gold; -1 for Sky (it opens with the first rocket launch) or none.
     pub fn ring_pack(&self, r: u8) -> i32 {
         match Ring::from_u8(r) {
@@ -109,6 +109,12 @@ impl Game {
             Some(ring) => ring.milestone_pack().map_or(-1, |p| i32::from(p.0)),
             None => -1,
         }
+    }
+
+    /// Ring `r`'s colour in the chosen tier palette (0xRRGGBB): ring `i` wears tier colour `i`, like its science pack
+    /// (`tier_palette::PACK_LAYERS`); -1 for Sky or none.
+    pub fn ring_colour(&self, r: u8) -> i32 {
+        Ring::from_u8(r).filter(|&ring| ring != Ring::Sky).map_or(-1, |ring| self.tier_colour(ring as u8) as i32)
     }
 
     /// Techs of the ring before `r` still to finish before `r`'s pack recipe unlocks (half that ring, rounded up).
