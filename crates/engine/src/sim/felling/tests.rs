@@ -294,3 +294,79 @@ fn chops_and_falls_survive_a_save() {
     assert_eq!(Felling::read_state(&mut r).as_ref(), Some(&sim.felling));
     assert!(sim.felling.work(t.foot) > 0 && !sim.felling.falls.is_empty());
 }
+
+/// Two hand-built trees on the floor: an oak `A` at (0, 0) whose limb reaches over towards a cherry `B` at (0, 7), its
+/// tip nearer `B`'s trunk than its own but joined to `B`'s wood nowhere, and a limb `A` grew apart from its own wood
+/// (joined to no log, held only through leaves). Leaves of both kinds round both limbs, as in the user's save.
+fn with_reaching_limbs() -> (Sim, IVec3, IVec3) {
+    use block::{CHERRY_BLOSSOM, CHERRY_LOG, LEAVES, OAK_TREE_LOG};
+    let mut sim = with_tree(&[]);
+    let at = |x, y, z| IVec3::new(x, Y + y, z);
+    let mut put = |p: IVec3, b| {
+        sim.world.set_block_anywhere_later(p, b);
+    };
+    for y in 1..=6 {
+        put(at(0, y, 0), OAK_TREE_LOG);
+    }
+    for y in 1..=3 {
+        put(at(0, y, 7), CHERRY_LOG);
+    }
+    for p in [at(0, 4, 7), at(-1, 4, 7), at(1, 4, 7), at(0, 4, 6), at(0, 4, 8), at(0, 5, 7)] {
+        put(p, CHERRY_BLOSSOM);
+    }
+    // The reaching limb: (1, 7, 4) stands nearer B's trunk (d² 10) than A's (17).
+    let tip = at(1, 7, 4);
+    for p in [at(1, 6, 1), at(1, 6, 2), at(1, 7, 3), tip] {
+        put(p, OAK_TREE_LOG);
+    }
+    for p in [at(1, 8, 4), at(2, 7, 4), at(0, 7, 4), at(1, 8, 3)] {
+        put(p, LEAVES);
+    }
+    put(at(1, 7, 5), CHERRY_BLOSSOM);
+    // The loose limb, two blocks off A's trunk, nearest A.
+    let loose = at(2, 6, -2);
+    put(loose, OAK_TREE_LOG);
+    for p in [at(1, 6, -1), at(2, 7, -2), at(3, 6, -2)] {
+        put(p, LEAVES);
+    }
+    (sim, tip, loose)
+}
+
+#[test]
+fn felling_takes_limbs_it_would_leave_floating_and_their_leaves() {
+    let (mut sim, tip, loose) = with_reaching_limbs();
+    let t = trunk_at(&mut sim, IVec3::new(0, Y, 0));
+    swings_to_fell(&mut sim, &t, true);
+    // Nothing of A is left in the air: no wood, no leaf (before, the tip and the loose limb stayed and held theirs).
+    for z in -4..=6 {
+        for y in Y + 5..=Y + 9 {
+            for x in -2..=4 {
+                let p = IVec3::new(x, y, z);
+                let b = sim.world.block_anywhere_or_generate(p);
+                assert!(!is_tree_wood(b) && !is_leaves(b), "{} left at {p:?}", block::def(b).name);
+            }
+        }
+    }
+    assert_eq!(sim.world.block_anywhere_or_generate(tip), AIR);
+    assert_eq!(sim.world.block_anywhere_or_generate(loose), AIR);
+    // B stands whole, crown and all.
+    for y in 1..=3 {
+        assert_eq!(sim.world.block_anywhere_or_generate(IVec3::new(0, Y + y, 7)), block::CHERRY_LOG);
+    }
+    assert_eq!(sim.world.block_anywhere_or_generate(IVec3::new(0, Y + 5, 7)), block::CHERRY_BLOSSOM);
+    // The limbs count: 6 trunk logs and 5 limb logs land as logs and sticks.
+    let fallen = sim.fallen.pop().unwrap();
+    assert_eq!(fallen.blocks.iter().filter(|b| is_tree_wood(b.1)).count(), 11);
+}
+
+#[test]
+fn felling_the_neighbour_first_leaves_the_limb_to_its_own_tree() {
+    let (mut sim, tip, _) = with_reaching_limbs();
+    let b = trunk_at(&mut sim, IVec3::new(0, Y, 7));
+    swings_to_fell(&mut sim, &b, true);
+    // The tip is nearer B's trunk but still joined to A: it stays with A, and goes when A falls.
+    assert_eq!(sim.world.block_anywhere_or_generate(tip), block::OAK_TREE_LOG);
+    let a = trunk_at(&mut sim, IVec3::new(0, Y, 0));
+    swings_to_fell(&mut sim, &a, true);
+    assert_eq!(sim.world.block_anywhere_or_generate(tip), AIR);
+}

@@ -10,6 +10,7 @@
 //! keyed by its trunk's foot (`tree::Trunk`), so swings at any of its low logs add up. Old worlds' oaks and logs a
 //! player placed are the oak's `LOG`, which still mines block by block. To tune: the constants below.
 
+mod stray;
 mod tree;
 
 pub use tree::{trunk, Trunk};

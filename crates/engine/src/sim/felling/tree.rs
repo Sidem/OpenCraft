@@ -3,8 +3,10 @@
 //!
 //! Invariants: a trunk is keyed by its foot, the lowest-first (z, then x) cell of its bottom layer, so every log of
 //! it finds the same tree. Where crowns touch, a log belongs to the trunk standing nearest it (as the forester's
-//! felling decides, `forester/fell.rs`), so a neighbour keeps its limbs; leaves another log still holds stay.
+//! felling decides, `forester/fell.rs`), so a neighbour keeps its limbs; leaves another log still holds stay. Wood
+//! the tree leaves floating goes with it (`stray.rs`), so no limb is left hanging in the air with its leaves.
 
+use super::stray;
 use crate::block::{is_leaves, is_log, is_tree_wood, BlockId, AIR};
 use crate::math::{sort_small_by_key, IVec3};
 use crate::sim::LEAF_SUPPORT_STEPS;
@@ -95,8 +97,6 @@ pub fn trunk(mut get: impl FnMut(IVec3) -> BlockId, pos: IVec3) -> Option<Trunk>
 /// holds once they are gone (the caller clears them). `get` reads.
 pub fn take(mut get: impl FnMut(IVec3) -> BlockId, trunk: &Trunk) -> Taken {
     let origin = trunk.foot - IVec3::new(SIDE / 2, 2, SIDE / 2);
-    let at = |p: IVec3| ((p.y * SIDE + p.z) * SIDE + p.x) as usize;
-    let inside = |p: IVec3| (0..SIDE).contains(&p.x) && (0..LAYERS).contains(&p.y) && (0..SIDE).contains(&p.z);
     let mut grid = vec![AIR; (SIDE * SIDE * LAYERS) as usize];
     // Read up to the first layer above the foot with no wood and no leaves: nothing over it joins this tree (most of
     // the box is sky, and reading it was most of a fall's tick).
@@ -123,7 +123,7 @@ pub fn take(mut get: impl FnMut(IVec3) -> BlockId, trunk: &Trunk) -> Taken {
                 let p = IVec3::new(x, y, z);
                 let w = origin + p;
                 if is_tree_wood(grid[at(p)]) && !is_tree_wood(grid[at(p - UP)]) && !trunk.base.contains(&w) {
-                    if !is_leaves(grid[at(p - UP)]) && grid[at(p - UP)] != AIR {
+                    if stray::on_ground(grid[at(p - UP)]) {
                         others.push([w.x as f32 + 0.5, w.z as f32 + 0.5]);
                     }
                     break;
@@ -164,16 +164,122 @@ pub fn take(mut get: impl FnMut(IVec3) -> BlockId, trunk: &Trunk) -> Taken {
         blocks.push((origin + p, grid[at(p)]));
         grid[at(p)] = AIR;
     }
-    // Leaves still held: out from every log left, through leaves, as far as a log holds them (`sim/timers.rs`). Leaves
-    // on the box's rim count as held, since a log beyond it may hold them.
+    // Wood left floating (`stray.rs`): joined to the logs just taken or nearer this trunk, it was this tree's; else
+    // it goes when its canopy, as the leaves left would be, reaches no standing tree.
+    let mut floating = Vec::new();
+    let mut seen = standing_wood(&grid);
+    for i in 0..grid.len() {
+        if seen[i] || !is_tree_wood(grid[i]) {
+            continue;
+        }
+        let (wood, standing) = stray::wood_of(|p| inside(p - origin).then(|| grid[at(p - origin)]), cell(i) + origin);
+        for &w in &wood {
+            seen[at(w - origin)] = true;
+        }
+        let joined = |w: IVec3| around(w - origin).any(|n| inside(n) && taken[at(n)]);
+        if standing {
+            continue;
+        } else if wood.iter().any(|&w| joined(w) || mine(w)) {
+            take_wood(&mut grid, &mut logs, &mut blocks, &wood, origin);
+        } else {
+            floating.push(wood);
+        }
+    }
+    let mut held = held_leaves(&grid);
+    let mut strays = false;
+    for wood in floating {
+        let get = |p: IVec3| {
+            let q = p - origin;
+            inside(q).then(|| if is_leaves(grid[at(q)]) && !held[at(q)] { AIR } else { grid[at(q)] })
+        };
+        if stray::stray(get, &wood) {
+            take_wood(&mut grid, &mut logs, &mut blocks, &wood, origin);
+            strays = true;
+        }
+    }
+    if strays {
+        held = held_leaves(&grid);
+    }
+    let mut leaves = 0;
+    for (i, &b) in grid.iter().enumerate() {
+        if is_leaves(b) && !held[i] {
+            blocks.push((origin + cell(i), b));
+            leaves += 1;
+        }
+    }
+    let trunk_logs = trunk_cells.len() as u32;
+    Taken { blocks, trunk_logs, limb_logs: logs.len() as u32 - trunk_logs, leaves, height, log }
+}
+
+/// The cell of `take`'s box at index `i`.
+fn cell(i: usize) -> IVec3 {
+    let i = i as i32;
+    IVec3::new(i % SIDE, i / (SIDE * SIDE), i / SIDE % SIDE)
+}
+
+fn at(p: IVec3) -> usize {
+    ((p.y * SIDE + p.z) * SIDE + p.x) as usize
+}
+
+fn inside(p: IVec3) -> bool {
+    (0..SIDE).contains(&p.x) && (0..LAYERS).contains(&p.y) && (0..SIDE).contains(&p.z)
+}
+
+/// The 26 cells round `p`.
+fn around(p: IVec3) -> impl Iterator<Item = IVec3> {
+    (0..27).filter(|&k| k != 13).map(move |k| p + IVec3::new(k % 3 - 1, k / 3 % 3 - 1, k / 9 - 1))
+}
+
+/// Which cells of `take`'s box are standing wood: tree wood joined to wood on the ground (`stray::on_ground`) or on
+/// the box's rim, where a trunk beyond it may hold it. What `stray::wood_of` finds, for the whole box at once.
+fn standing_wood(grid: &[BlockId]) -> Vec<bool> {
+    let mut standing = vec![false; grid.len()];
+    let mut queue = Vec::new();
+    for (i, &b) in grid.iter().enumerate() {
+        let p = cell(i);
+        let rim = p.x == 0 || p.z == 0 || p.x == SIDE - 1 || p.z == SIDE - 1 || p.y == 0 || p.y == LAYERS - 1;
+        if is_tree_wood(b) && (rim || stray::on_ground(grid[at(p - UP)])) {
+            standing[i] = true;
+            queue.push(p);
+        }
+    }
+    while let Some(p) = queue.pop() {
+        for n in around(p) {
+            if inside(n) && !standing[at(n)] && is_tree_wood(grid[at(n)]) {
+                standing[at(n)] = true;
+                queue.push(n);
+            }
+        }
+    }
+    standing
+}
+
+/// Takes `wood` (world cells) out of `take`'s box `grid` with the tree's limbs.
+fn take_wood(
+    grid: &mut [BlockId],
+    logs: &mut Vec<IVec3>,
+    blocks: &mut Vec<(IVec3, BlockId)>,
+    wood: &[IVec3],
+    origin: IVec3,
+) {
+    for &w in wood {
+        let p = w - origin;
+        blocks.push((w, grid[at(p)]));
+        logs.push(p);
+        grid[at(p)] = AIR;
+    }
+}
+
+/// Which leaves of `take`'s box are still held: out from every log left, through leaves, as far as a log holds them
+/// (`sim/timers.rs`). Leaves on the box's rim count as held, since a log beyond it may hold them.
+fn held_leaves(grid: &[BlockId]) -> Vec<bool> {
     let mut held = vec![false; grid.len()];
     let mut frontier = Vec::new();
     for (i, &b) in grid.iter().enumerate() {
-        let i = i as i32;
-        let p = IVec3::new(i % SIDE, i / (SIDE * SIDE), i / SIDE % SIDE);
+        let p = cell(i);
         let rim = p.x == 0 || p.z == 0 || p.x == SIDE - 1 || p.z == SIDE - 1 || p.y == LAYERS - 1;
         if is_log(b) || (rim && is_leaves(b)) {
-            held[i as usize] = true;
+            held[i] = true;
             frontier.push(p);
         }
     }
@@ -190,16 +296,7 @@ pub fn take(mut get: impl FnMut(IVec3) -> BlockId, trunk: &Trunk) -> Taken {
         }
         frontier = next;
     }
-    let mut leaves = 0;
-    for (i, &b) in grid.iter().enumerate() {
-        if is_leaves(b) && !held[i] {
-            let i = i as i32;
-            blocks.push((origin + IVec3::new(i % SIDE, i / (SIDE * SIDE), i / SIDE % SIDE), b));
-            leaves += 1;
-        }
-    }
-    let trunk_logs = trunk_cells.len() as u32;
-    Taken { blocks, trunk_logs, limb_logs: logs.len() as u32 - trunk_logs, leaves, height, log }
+    held
 }
 
 /// The trunk's cells from its bottom layer up: each layer the tree wood next to the layer below (a lean follows),

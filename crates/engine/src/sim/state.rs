@@ -157,6 +157,10 @@ impl Sim {
         }
         // Older worlds start their air at rest on the next tick (`weather/air.rs`).
         self.atmosphere = if r.version >= 92 { crate::weather::Atmosphere::read_state(r)? } else { Default::default() };
+        // Felled trees could leave limbs hanging in the air, holding their leaves for good (`sim/felling/stray.rs`).
+        if r.version < 95 {
+            self.clear_strays();
+        }
         Some(())
     }
 }

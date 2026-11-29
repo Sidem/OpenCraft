@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.15 · No more floating leaves after felling
+- **Felled trees no longer leave leaves floating in the air.** Where two crowns touched, or a tree grew a branch apart from its trunk, felling could leave a bit of branch hidden in the leaves, and those leaves never went away. Felling now takes the whole branch, and leaves already left floating in your world fall away a few seconds after you load it.
+
 ## 2026-11-29 · v0.18.14 · Held mining stays on one kind of block
 - **Holding the mine button no longer digs into the ground by accident.** One press keeps to the kind of block it started on: trees, natural ground, ores, or things you built. Felling a tree or breaking a belt or machine stops there instead of digging the dirt or sand under it; press again to dig that. A row of dirt or a row of belts still goes in one hold.
 

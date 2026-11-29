@@ -12,6 +12,7 @@
 mod boxlight;
 mod colours;
 mod cover_clear;
+mod edited;
 mod glows;
 mod settle;
 mod shapes;
