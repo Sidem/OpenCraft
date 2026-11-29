@@ -17,6 +17,9 @@ node_modules/
 # Replay recordings made while testing (5 MB, nothing references them): local only
 /web/public/replays/
 
+# Personal run-local script (free port from 5173 up): local only
+/run-local.mjs
+
 # Editors / OS
 .vscode/*
 !.vscode/extensions.json

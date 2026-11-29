@@ -104,7 +104,9 @@ size.
   (`Factory::write_port_pads`, within `port_marks::PAD_NEAR`); a port with a block in front of it has none.
 - **A storage box shows what it holds** on its lid, as far as the box draws: a light plate with the item it holds
   most of standing on it, turned to the camera, or the icon of a label picked in its screen (`factory/box_label.rs`
-  `LABELS`; the screen's dropdown searches them). Heaps (crushed and washed ore, sulfur, quicklime) ride belts
+  `LABELS`; the screen's dropdown searches them). **Locked slots** (box Mk2 and up, `factory/box_locks.rs`): the
+  padlock on a slot keeps what it holds now; that stack never leaves by belt, and belts refill it to that count first
+  (20 copper wire locked: the box keeps 20 and sends the rest on). Sort leaves locked slots in place. Heaps (crushed and washed ore, sulfur, quicklime) ride belts
   `belt::HEAP_BOOST` bigger.
 - **The assembler** (Assembly research) is 2×2×2: the ghost shows where it goes (red where something is in
   the way) and R turns it. Belts bring parts in at the cyan hatches on its back and sides, and a belt leading

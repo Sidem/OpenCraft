@@ -1,0 +1,73 @@
+/* Slot locks in the storage box screen (ui/box-locks.ts): the padlock in a slot's top-left corner (the count keeps
+   the bottom-right), the gold edge of
+   a locked slot, the faint picture in an emptied one and the Mk1 header chip. Box slots are `position: relative`. */
+.bl-lock {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(20, 22, 28, 0.85);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bl-lock svg {
+  width: 12px;
+  height: 12px;
+}
+
+.inv-slot:hover .bl-lock,
+.bl-lock:focus-visible {
+  opacity: 0.85;
+}
+
+.bl-lock:hover {
+  color: var(--text);
+}
+
+.bl-lock.bl-on {
+  opacity: 1;
+  color: #f2c14e;
+}
+
+.bl-keep:empty {
+  display: none;
+}
+
+.bl-locked {
+  box-shadow: inset 0 0 0 2px rgba(242, 193, 78, 0.7);
+}
+
+.bl-ghost {
+  position: absolute;
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.bl-chip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+  opacity: 0.6;
+  cursor: help;
+}
+
+.bl-chip svg {
+  width: 16px;
+  height: 16px;
+}

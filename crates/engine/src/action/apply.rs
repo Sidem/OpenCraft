@@ -102,6 +102,7 @@ impl Sim {
             Action::SetSensor { pos, rule } => self.factory.set_sensor(pos, rule),
             Action::SetChannel { pos, channel } => self.factory.set_channel(pos, channel),
             Action::LabelBox { pos, label } => self.factory.set_box_label(pos, label),
+            Action::LockBoxSlot { pos, slot, on } => self.factory.lock_box_slot(pos, slot as usize, on),
             Action::LessonTaught { bit } => self.taught |= crate::lessons::mask(bit),
             Action::ClearCover { pos } => {
                 // The bladerang may be anywhere on the player: a thrown one cuts on after a slot change.

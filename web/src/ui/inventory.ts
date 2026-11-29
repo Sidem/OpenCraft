@@ -11,7 +11,8 @@
 // panel, `machine.ts`), that panel takes the build menu's place and Shift-click puts a stack into it.
 // The clicks are taught by the controls bar along the bottom (`slot-controls.ts`): it shows what applies to the
 // hovered slot (`data-slot`, `data-item`) and the held stack, so the screen needs no wall of instructions.
-// The Drone button picks slots for the personal drone to empty into storage or fill (`drone-slots.ts`).
+// The Drone button picks slots for the personal drone to empty into storage or fill (`drone-slots.ts`). Mk2 boxes and up
+// lock slots against belts with a padlock on each slot (`box-locks.ts`).
 
 import './inventory.css';
 import type { Game } from '../wasm/engine.js';
@@ -19,6 +20,7 @@ import { BuildMenu } from './crafting';
 import { CreativeMenu, withCreativeTabs } from './creative';
 import { DragThrow } from './drag-throw';
 import { BoxLabel } from './box-label';
+import { BoxLocks } from './box-locks';
 import { MachineUpgrade } from './machine-upgrade';
 import { button, h } from './dom';
 import { GearFigure } from './gear-figure';
@@ -71,6 +73,7 @@ export class InventoryPanel {
   private readonly boxGrid = h('div', 'inv-grid inv-box-grid');
   private readonly boxSlots: SlotView[] = [];
   private readonly boxLabel: BoxLabel;
+  private readonly boxLocks: BoxLocks;
   private readonly boxUpgrade: MachineUpgrade;
   /** How many of `boxSlots` are showing. */
   private boxShown = 0;
@@ -152,7 +155,8 @@ export class InventoryPanel {
     const sortBox = button('secondary-btn', 'Sort', () => this.box && game.sort_box(...this.box));
     sortBox.title = `Merge stacks and order them by kind: ${game.sort_kinds()}`;
     this.boxLabel = new BoxLabel(game, icon);
-    boxHead.append(h('h3', '', 'Storage box'), this.boxLabel.el, sortBox, takeAll);
+    this.boxLocks = new BoxLocks(game, icon, () => this.boxSlots.slice(0, this.boxShown).map((s) => s.root));
+    boxHead.append(h('h3', '', 'Storage box'), this.boxLabel.el, this.boxLocks.chip, sortBox, takeAll);
     this.boxUpgrade = new MachineUpgrade(game, icon);
     this.boxSection.append(boxHead, this.boxUpgrade.el, this.boxGrid);
     const sortPack = button('secondary-btn', 'Sort', () => game.sort_inventory());
@@ -221,6 +225,7 @@ export class InventoryPanel {
     this.box = box;
     this.boxLabel.open(box);
     this.showBoxSlots(box ? this.game.box_slots(...box).length / 2 : 0);
+    this.boxLocks.open(box);
     this.boxSection.classList.toggle('hidden', !box);
     this.right.classList.toggle('hidden', !!box || !!beside);
     this.dialog.classList.toggle('inv-with-box', !!box || !!beside);
@@ -285,6 +290,7 @@ export class InventoryPanel {
       return;
     }
     if (boxData && boxData.length / 2 !== this.boxShown) this.showBoxSlots(boxData.length / 2); // upgraded: more slots
+    this.boxLocks.update();
     const boxKey = boxData ? boxData.join(',') : '';
     if (v === this.version && boxKey === this.boxKey) return this.showControls();
     this.version = v;

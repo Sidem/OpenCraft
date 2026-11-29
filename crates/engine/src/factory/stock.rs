@@ -119,7 +119,7 @@ impl Factory {
     /// Room left for `item` in the box at `at` once `planned` (stacks already on their way there) are in.
     pub fn room_after(&self, at: IVec3, planned: impl Iterator<Item = Stack>, item: ItemId) -> u32 {
         let Some(&Slot::Storage(i)) = self.at.get(&at) else { return 0 };
-        let mut buf = super::buffer::Buffer { slots: self.storages[i as usize].buf.slots.clone() };
+        let mut buf = self.storages[i as usize].buf.clone();
         planned.for_each(|s| _ = buf.add(s.item, s.count));
         buf.space_for(item)
     }

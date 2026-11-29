@@ -1,9 +1,9 @@
 //! Splitter, filter and merger: belt routers facing the way they were placed. Each holds one item at a time.
 //! - Splitter: belts deliver into it from any side; round robin over its three outputs (a belt leading away in front,
 //!   to the left or to the right: `outs`, rebuilt by `relink`), skipping any that are missing or blocked.
-//! - Filter: the splitter, but each output takes the items picked for it in the panel, and one (or, in filters from
-//!   before save version 72, both sides) takes everything else (`filter_rules.rs`). A new filter sends everything
-//!   straight on.
+//! - Filter: the splitter, but each output takes the items picked for it in the panel (an item picked for several
+//!   takes turns between them), and one (or, in filters from before save version 72, both sides) takes everything
+//!   else (`filter_rules.rs`). A new filter sends everything straight on.
 //! - Merger: the splitter's mirror. Belts never push into it; it pulls the item waiting at the end of its input belts
 //!   (behind, left, right: `ins`, rebuilt by `relink`) in turn, skipping any with nothing waiting, so one busy belt
 //!   cannot starve the others, and puts everything out in front.
@@ -150,15 +150,19 @@ impl Router {
         }
     }
 
+    /// An item with only one way out leaves `turn` alone, so the items that take turns alternate fairly however the
+    /// others are mixed in between (a filter sending iron left and right and the rest straight on).
     fn pass_on(&mut self, belts: &mut [Belt]) {
-        let allowed = |slot: usize| !self.is_filter() || self.rules.allows(self.held, slot);
+        let ways = if self.is_filter() { self.rules.outputs(self.held) } else { 0b111 };
         for k in 0..3 {
             let slot = if self.kind == RouterKind::Merger { 0 } else { (self.turn as usize + k) % 3 };
-            let Some(b) = self.outs[slot].filter(|_| allowed(slot)) else { continue };
+            let Some(b) = self.outs[slot].filter(|_| ways & 1 << slot != 0) else { continue };
             if belts[b as usize].accept(self.held, self.held_n, self.held_tag, false, 0.0) {
                 (self.held, self.held_n) = (ItemId::NONE, 0);
                 if self.kind != RouterKind::Merger {
-                    self.turn = ((slot + 1) % 3) as u8;
+                    if ways.count_ones() > 1 {
+                        self.turn = ((slot + 1) % 3) as u8;
+                    }
                     self.last = slot as u8;
                 }
                 return;

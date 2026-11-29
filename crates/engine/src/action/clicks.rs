@@ -2,7 +2,7 @@
 //! right-clicks that split a stack or place one item, and the sorts): what each does to the player's inventory and the box they touch. To add one: its arm below, and a
 //! line naming it in `Sim::apply_to_player`.
 
-use crate::inventory::{add_to_slots, click_stack, move_all_of, place_one, sort_stacks, split_stack, take_one, Stack};
+use crate::inventory::{click_stack, move_all_of, place_one, split_stack, take_one, Stack};
 use crate::item::ItemId;
 use crate::sim::{PlayerId, Sim, SimEvent};
 
@@ -60,9 +60,11 @@ impl Sim {
                 }
             }
             Action::StoreSlot { pos, slot } => {
-                let Some(b) = self.factory.box_slots_mut(pos) else { return };
+                if self.factory.box_slots(pos).is_none() {
+                    return;
+                }
                 let Some((item, n)) = inv.take_slot(slot as usize, u32::MAX) else { return };
-                let left = add_to_slots(b, item, n);
+                let left = self.factory.box_store(pos, item, n);
                 if left > 0 {
                     inv.slots[slot as usize] = Stack { item, count: left };
                 }
@@ -70,7 +72,20 @@ impl Sim {
             Action::QuickMoveAll { slot } => inv.quick_move_all(slot as usize),
             Action::StoreAll { pos, slot } => {
                 let item = inv.open().get(slot as usize).map_or(ItemId::NONE, |s| s.item);
-                if self.factory.box_slots_mut(pos).is_some_and(|b| move_all_of(inv.open_mut(), b, item)) {
+                if self.factory.box_slots(pos).is_none() || item == ItemId::NONE {
+                    return;
+                }
+                // Like `move_all_of`, through the box's own add so its locked slots take only their kind.
+                let mut moved = false;
+                for s in inv.open_mut().iter_mut().filter(|s| s.item == item && !s.is_empty()) {
+                    let left = self.factory.box_store(pos, item, s.count);
+                    moved |= left != s.count;
+                    *s = if left == 0 { Stack::default() } else { Stack { item, count: left } };
+                    if left > 0 {
+                        break; // the box is full of this item
+                    }
+                }
+                if moved {
                     inv.version += 1;
                 }
             }
@@ -82,11 +97,7 @@ impl Sim {
                 }
             }
             Action::SortInventory => inv.sort(),
-            Action::SortBox { pos } => {
-                if let Some(b) = self.factory.box_slots_mut(pos) {
-                    sort_stacks(b);
-                }
-            }
+            Action::SortBox { pos } => self.factory.sort_box(pos),
             _ => {}
         }
     }

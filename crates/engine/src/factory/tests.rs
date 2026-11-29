@@ -565,7 +565,7 @@ fn a_filter_sends_its_item_straight_on_and_the_rest_aside() {
 
 #[test]
 fn a_filter_sends_picks_left_and_right_and_everything_else_the_chosen_way() {
-    use super::filter_rules::{LEFT, RIGHT, STRAIGHT};
+    use super::filter_rules::{DROP, LEFT, RIGHT, STRAIGHT};
     use crate::block::{COAL_ORE, COPPER_ORE};
     const NORTH: u8 = 0;
     let at = IVec3::new(2, 0, 0);
@@ -577,8 +577,9 @@ fn a_filter_sends_picks_left_and_right_and_everything_else_the_chosen_way() {
     router(&mut f, at, EAST, true);
     f.filter_pick(at, COAL_ORE.into(), LEFT);
     f.filter_pick(at, IRON_ORE.into(), STRAIGHT);
-    // Moving iron to the right takes it off the straight list; making the right the rest would clear its picks.
+    // Iron to the right as well, then off the straight list; making the right the rest would clear its picks.
     f.filter_pick(at, IRON_ORE.into(), RIGHT);
+    f.filter_pick(at, IRON_ORE.into(), DROP + STRAIGHT);
     let front = belt_to_box(&mut f, IVec3::new(3, 0, 0), EAST);
     let left = belt_to_box(&mut f, IVec3::new(2, 0, -1), NORTH);
     let right = belt_to_box(&mut f, IVec3::new(2, 0, 1), SOUTH);

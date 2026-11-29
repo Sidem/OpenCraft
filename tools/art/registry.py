@@ -126,7 +126,7 @@ INDUSTRY = [
     Entry(122, "assembler_top", industry.assembler_top),
     Entry(123, "port_in", industry.port_in),
     Entry(124, "port_out", industry.port_out),
-    Entry(125, "concrete", industry.concrete, tiles=True),
+    Entry(125, "concrete", industry.formed_concrete, tiles=True),
     Entry(126, "motor", industry.motor_side),
     Entry(127, "blast_side", industry.blast_side),
     Entry(128, "blast_top", industry.blast_top),

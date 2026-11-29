@@ -5,7 +5,7 @@ TS) holds its invariants and how to extend it; read that next. Grep symbol names
 words: detail belongs in the module header, never here. `node scripts/check-map.mjs` (part of `npm run check`) fails when a
 path here no longer exists or a module is missing. How to add content, APIs, UI, saved state and sounds: [EXTENDING.md](EXTENDING.md).
 
-## Engine: `crates/engine/src` (Rust → wasm, owns all game state)
+## Engine: `crates/engine/src` (Rust â†’ wasm, owns all game state)
 
 Tests sit in `<module>/tests.rs`; `tests.rs` holds Game-level scenarios. Layers, outer to inner: the facade and `api/`, the
 local player's hands, presentation, then the **deterministic core**, which never reads the layers above it
@@ -14,10 +14,10 @@ local player's hands, presentation, then the **deterministic core**, which never
 ### Facade and API
 - `lib.rs`: `Game`, `run_tick` at 60 Hz, `act`. `frame.rs`: `update`, one frame.
 - `api/`: the JS API, one `#[wasm_bindgen] impl Game` per area; methods only forward. `engine.d.ts` (generated) lists them.
-  `input`, `view`, `render`, `inventory`, `machine`, `crafting`, `research`, `creative`, `content`, `hud`, `sites`, `save`,
+  `input`, `view`, `render`, `inventory`, `machine`, `boxes`, `crafting`, `research`, `creative`, `content`, `hud`, `sites`, `save`,
   `net`, `minimap`, `prospect`, `quarry`, `analytics`, `towns`, `orbit`, `ruins`, `signs`, `opening`, `blueprint`, `hand_waste`,
   `lessons`, `guide`, `surroundings`, `beat`, `xray`, `led`, `seismic`, `codex`, `static_boxes`, `calendar`, `weather` (+ `weather_map`: stations and the map's samples), `debug` (give, teleport, run_ticks, scene building).
-- `events.rs`: `SimEvent`s → item spawns, sounds, toasts, analytics. `authority.rs`: bodies, loose items, join/leave. `grass_sweep.rs`: seeds grass on bare dirt near bodies (`Action::GrowGrass`). `ice_sweep.rs`: freezes top-layer water, schedules warm ice melt and decays inventory ice above 0 °C.
+- `events.rs`: `SimEvent`s â†’ item spawns, sounds, toasts, analytics. `authority.rs`: bodies, loose items, join/leave. `grass_sweep.rs`: seeds grass on bare dirt near bodies (`Action::GrowGrass`). `ice_sweep.rs`: freezes top-layer water, schedules warm ice melt and decays inventory ice above 0 Â°C.
 
 ### Deterministic core (changes only through `Action`s at a tick)
 - `sim.rs`: `Sim`, `step`, `state_hash`, `PlayerId`. `sim/`: `state.rs` (the core's bytes, in order), `event.rs`, `timers.rs` (leaf decay and `leaf_held_by_tree`, grass, saplings),
@@ -32,10 +32,10 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `codex/`: world-wide obtained-items bitset (save 83), `data.rs` (periodic table forms/facts), `achievements.rs`.
 - `ghosts.rs` (planned blocks). `drones/` (construction drones, `earthworks.rs`, `cargo/`).
 - `helpers/`: jetpack, hover pack, `drone/` (personal drone, `trip.rs`). `blueprint/mod.rs` (data, bytes; `plan.rs` the view from above).
-- `signs/` (note signs; `view.rs` draws boards). `led/` (LED lamp colours, `SetLed`; `view.rs` the tint box). `street/` (street lamps: placing and breaking a 1×1×4 column of blocks, no state; `model.rs` the model, `view.rs` draws it from the head). `satellites.rs`, `pods.rs`, `opening.rs` (+ `opening/miners.rs`).
+- `signs/` (note signs; `view.rs` draws boards). `led/` (LED lamp colours, `SetLed`; `view.rs` the tint box). `street/` (street lamps: placing and breaking a 1Ã—1Ã—4 column of blocks, no state; `model.rs` the model, `view.rs` draws it from the head). `satellites.rs`, `pods.rs`, `opening.rs` (+ `opening/miners.rs`).
 - `settlements/`: towns. `orders.rs`, `run.rs`, `plans.rs`, `plots.rs`, `build.rs`, `state.rs`, `perks/` (+ `harbour/`).
 - `elevator/`: the space elevator, phase 1 (M14A): sections as orders, the climbers' draw (`mod.rs`); the tether and placement hint (`view.rs`).
-- `shape/`: block shape modifiers (slabs ¼/½/¾, vertical slabs, auto-corner stairs, 45° pitched slopes/roofs); `boxes.rs`.
+- `shape/`: block shape modifiers (slabs Â¼/Â½/Â¾, vertical slabs, auto-corner stairs, 45Â° pitched slopes/roofs); `boxes.rs`.
 - `colour/`: per-face surface paint modifier (`FacePaint`, 16-hue palette, `PaintCharges`, legacy concrete migration).
 - `hints.rs`: onboarding tips. `lessons.rs`: the bits of `Sim::taught`.
 
@@ -44,7 +44,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `tier_mark.rs` (Mk studs).
 - Logistics: `belt.rs` (`BELT_TIERS`), `provenance.rs`, `belt_items.rs`, `belt_shape.rs` (ramps, lifts), `belt_model.rs`,
   `belt_curve.rs`, `underpass.rs`, `belt_chain.rs`, `router.rs` (splitter, filter, merger) + `router_model.rs` + `filter_rules.rs`, `storage.rs` +
-  `box_label.rs`, `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `ports.rs` (drone pads), `stock.rs`.
+  `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `ports.rs` (drone pads), `stock.rs`.
 - Extraction: `miner.rs` (+ `miner_model.rs`, `miner_burner.rs`), `forecast.rs` (deposit depletion forecast), `quarry.rs` + `quarry/`, `pipes.rs` (+ `pipe_model.rs`), `pumping.rs`.
 - Power: `power.rs`, `pole.rs` + `pole_mount.rs` + `pole_tower.rs` + `pole_hang.rs` (where wires hang: insulators), `wiring.rs`, `cable.rs`, `generator.rs`, `power_mix.rs`,
   `grid_colour.rs`. Data and light: `fibre.rs`, `laser.rs`. Logic: `sensor.rs`.
@@ -66,20 +66,20 @@ local player's hands, presentation, then the **deterministic core**, which never
 ### Content tables (data; append ids, never renumber)
 - `block/`: `mod.rs` (ids), `defs.rs` (`DEFS` rows), `make.rs`, `tables.rs` (`TABLE_LEN`), `tex.rs` + `tex/later.rs`, `turn.rs`; id ranges in
   `chemistry.rs`, `forest.rs`, `ruins.rs`, `decor.rs`, `trees.rs`, `coal_miner.rs`, `house.rs`, `ejector.rs`, `sign.rs`,
-  `forester.rs`, `woods.rs`, `ores.rs`, `mine_kind.rs` (tree, natural, ore or built: what a held mining press keeps to), `merger.rs`, `led.rs` (ids 220–222, the lamp's three steps), `street.rs` (ids 223–227: head + four post ids by arm direction).
-  Ground pigments: items 414–418 (`item/later.rs`), `recipes/pigment.rs` (hand grind rows), heap models in `item_models/stock.rs`.
-  Pigments tech (tech 89): items 419–429, blocks 228–238 (`block/tints.rs`, the mixed-hue concretes), `recipes/dye.rs` (`HUES` palette, machine rows 155–176).
-  Stained glass: blocks 239–254 (`block/glass.rs`, translucent cubes), `recipes/glass.rs` (rows 177–192, Architecture).
-  Natural gas (CHEM-GAS): blocks 255–260 (`block/gas.rs`; 256–260 first wide blocks in `WIDE_BLOCK_ITEMS`), items 430–439, `recipes/gas.rs` (rows 193–197), `worldgen/gas.rs` (v13 independent fields), `item_models/gas.rs`, `textures/gas.rs`.
-  Seismic prospecting (F-SEIS): block 261 (`block/thumper.rs`), items 442–444 (Mk1–Mk3), `recipes/thumper.rs`, `item_models/thumper.rs`, `textures/thumper.rs`.
-  Glass Kiln & Paint Sprayer (L-COLOUR): block 262 (`block/kiln.rs`), items 445–446, `item_models/kiln.rs`, `textures/kiln.rs`.
+  `forester.rs`, `woods.rs`, `ores.rs`, `mine_kind.rs` (tree, natural, ore or built: what a held mining press keeps to), `merger.rs`, `led.rs` (ids 220â€“222, the lamp's three steps), `street.rs` (ids 223â€“227: head + four post ids by arm direction).
+  Ground pigments: items 414â€“418 (`item/later.rs`), `recipes/pigment.rs` (hand grind rows), heap models in `item_models/stock.rs`.
+  Pigments tech (tech 89): items 419â€“429, blocks 228â€“238 (`block/tints.rs`, the mixed-hue concretes), `recipes/dye.rs` (`HUES` palette, machine rows 155â€“176).
+  Stained glass: blocks 239â€“254 (`block/glass.rs`, translucent cubes), `recipes/glass.rs` (rows 177â€“192, Architecture).
+  Natural gas (CHEM-GAS): blocks 255â€“260 (`block/gas.rs`; 256â€“260 first wide blocks in `WIDE_BLOCK_ITEMS`), items 430â€“439, `recipes/gas.rs` (rows 193â€“197), `worldgen/gas.rs` (v13 independent fields), `item_models/gas.rs`, `textures/gas.rs`.
+  Seismic prospecting (F-SEIS): block 261 (`block/thumper.rs`), items 442â€“444 (Mk1â€“Mk3), `recipes/thumper.rs`, `item_models/thumper.rs`, `textures/thumper.rs`.
+  Glass Kiln & Paint Sprayer (L-COLOUR): block 262 (`block/kiln.rs`), items 445â€“446, `item_models/kiln.rs`, `textures/kiln.rs`.
   Space elevator (M14A): block 270 (`block/elevator.rs`), item 463, `recipes/towns.rs`, tech 78 (`research/later.rs`).
   Weather Station (ATMOS): block 271 (`block/weather_station.rs`), item 464, `recipes/solar.rs`, tech 79 Meteorology (`research/later.rs`).
   Site Grader: block 272 (`block/grader.rs`), item 465 (`item/later.rs`), tech 80 Site Grading (`research/later.rs`), `textures/grader.rs`, `item_models/grader.rs`, `factory/process/grader/` (`mod.rs`, `work.rs`, `view.rs`), bespoke control console and interactive bird's-eye survey map in `web/src/ui/grader.ts`, `grader-map.ts`, `grader-panel.css`.
   Ice: block 274 (`block/ice.rs`), item 469 (`item/later.rs`), `textures/geology.rs` `ice`, `weather/ice.rs`, `ice_sweep.rs`.
-  Placed logs of the nine other woods: blocks 276–284 (`block/placed_logs.rs`), paired with log items 401–409.
+  Placed logs of the nine other woods: blocks 276â€“284 (`block/placed_logs.rs`), paired with log items 401â€“409.
   River Spring: block 275 (`block/spring.rs`), `textures/geology.rs` `spring`, `worldgen/springs.rs` (v15 highland springs) & `worldgen/rivers.rs` (headwater springs).
-  Clay & kilns (MAT-CLAY): blocks 263–269 (`block/clay.rs`; wide, paired in `WIDE_BLOCK_ITEMS`), items 451–457, `recipes/clay.rs` (rows 232–236, `Category::Firing`), `worldgen/clay.rs` (v14 beds and pockets), `textures/clay.rs`; river towns' `WARES` in `settlements/orders.rs`.
+  Clay & kilns (MAT-CLAY): blocks 263â€“269 (`block/clay.rs`; wide, paired in `WIDE_BLOCK_ITEMS`), items 451â€“457, `recipes/clay.rs` (rows 232â€“236, `Category::Firing`), `worldgen/clay.rs` (v14 beds and pockets), `textures/clay.rs`; river towns' `WARES` in `settlements/orders.rs`.
 - `item.rs` + `item/` (`later.rs` ids, `rows.rs`): `ItemId`; ids below 256 are blocks, wider blocks pair with items in `WIDE_BLOCK_ITEMS`. `wood.rs`: the ten woods.
 - `recipes/`: `mod.rs` (`RECIPES`; `first.rs`), `machine.rs` (`MACHINE_RECIPES`, `FUELS`; `machine_later.rs`), `process_notes.rs` (one line of real chemistry a chemical machine row; shown on its card and in the item guide), `rows.rs`, `tiers.rs`,
   `refit.rs`, `timing.rs`, `group.rs` + `menu_order.rs`, `item_groups.rs`, `recycling.rs`, `content.rs`; one file per era or
@@ -90,7 +90,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `textures.rs` + `textures/`: procedural placeholder layers (the art pack overrides them in the browser).
 
 ### World and generation
-- `chunk.rs` (32³ + sparse shapes/paint/bare turf faces/waterlogged cells), `world/mod.rs` (`*_anywhere` accessors), `world/shapes.rs` (save 84), `world/colours.rs` (save 85), `world/sod.rs` (save 90), `world/waterlog.rs` (save 91), `world/streaming.rs`, `world/boxlight.rs`,
+- `chunk.rs` (32Â³ + sparse shapes/paint/bare turf faces/waterlogged cells), `world/mod.rs` (`*_anywhere` accessors), `world/shapes.rs` (save 84), `world/colours.rs` (save 85), `world/sod.rs` (save 90), `world/waterlog.rs` (save 91), `world/streaming.rs`, `world/boxlight.rs`,
   `world/glows.rs`, `world/settle.rs` (simulation liquid edits wait 0.15 s), `world/cover_clear.rs` (bladerang-cut columns; saved), `world/upgrade.rs` (in-place deposits-layer refresh), `world/edited.rs` (edited chunks, sorted, for one-off passes).
 - `worldgen/mod.rs`: heights, caves, `generate`, generator versions (pinned by `released_versions_never_change`). `layers.rs` (`Layers`: ground, water, cover, deposits), `column.rs`,
   `biome.rs`, `landform.rs`, `caves.rs`, `water.rs`, `rivers.rs` + `rivers/`, `shore.rs`, `springs.rs` (v15 highland springs), `trees.rs` (up to version 11),
@@ -105,7 +105,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `town_preview.rs`, `ghost_mode.rs` + `ghost_models.rs` (ghosts and blueprint stamps as see-through models), `ghost_build.rs` (X: build the aimed ghost from the pack), `power_tools.rs` + `power_tools/`, `rail_tools.rs`, `rail_snap.rs`, `train_tools.rs`,
   `dock_tools.rs`, `cargo_tools.rs`, `site_hands.rs`, `helper_hands.rs`, `drone_hands.rs`, `blueprint/hands.rs`, `blueprint/repeat.rs`.
 - Lessons: `stall_lesson.rs`, `need_lesson.rs`, `recipe_lesson.rs` (no recipe chosen), `upgrade_lesson.rs` (a bottleneck and kits in the pack), `blueprint_lesson.rs` (the walk-through after the blueprint prompt), `planner_lesson.rs` (a planner in the pack, no site yet), `map_lesson.rs` (far from spawn, the map never opened), `first_steps.rs` + `first_steps/`.
-- Tools: `prospect.rs`, `seismic/` (`mod.rs`, `scan.rs`, `volume.rs`: 2D MRI slice + 48³ 3D volume query), `survey.rs` + `survey/orbit.rs`, `telescope.rs` + `telescope/` (`ground.rs`, `beacons.rs`), `bladerang.rs` (the throw's flight, cuts and carried items), `rope_hands.rs` (right-click hangs rope: `action/rope.rs`, block `block/rope.rs`), `flame_hands.rs`, `flares.rs` + `api/flares.rs` (co-op flare columns, presentation only; relayed as `net/protocol.ts` `flare`, raised by `web/src/flare.ts`).
+- Tools: `prospect.rs`, `seismic/` (`mod.rs`, `scan.rs`, `volume.rs`: 2D MRI slice + 48Â³ 3D volume query), `survey.rs` + `survey/orbit.rs`, `telescope.rs` + `telescope/` (`ground.rs`, `beacons.rs`), `bladerang.rs` (the throw's flight, cuts and carried items), `rope_hands.rs` (right-click hangs rope: `action/rope.rs`, block `block/rope.rs`), `flame_hands.rs`, `flares.rs` + `api/flares.rs` (co-op flare columns, presentation only; relayed as `net/protocol.ts` `flare`, raised by `web/src/flare.ts`).
 
 ### Presentation: drawing, sound, maps, analytics (never feeds the core)
 - `mesher.rs` + `mesher/` (`faces.rs` (cube faces from visible-face bit rows), `quad.rs`, `face_layer.rs` (alternates, turf's lit grown faces), `plants.rs`, `water.rs`, `blocks/` + `blocks/slope.rs` shaped slabs/stairs/roofs, `cover.rs` + `cover/shape.rs`); trees: `shaped.rs`, `tree_grid.rs`, `logs.rs` + `logs/`
@@ -117,7 +117,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `static_boxes/`: per-chunk static machine and wire box cache (pre-lit, cube/round split, GPU-resident).
 - `view_cone/`: the camera's view cone; per-frame instance writers skip what is off screen.
 - `box_pack/`: packs the 64-byte box records into the 32 bytes the host uploads (layout decoded in `render/box-glsl.ts`).
-- `tier_palette.rs`: the two palettes of the tier colours Mk1–Mk5 (standard, colour-blind) and the player's local choice; the layers that wear them (stripes, kits, science packs).
+- `tier_palette.rs`: the two palettes of the tier colours Mk1â€“Mk5 (standard, colour-blind) and the player's local choice; the layers that wear them (stripes, kits, science packs).
 - `item_guide.rs`: every way to get an item and what uses it. `analytics/` (`series.rs`, `machines.rs`, `power.rs`; never saved).
   `surroundings/` (ambient sound floats, `roof.rs`, `grass.rs` nearby lit turf cells for instanced 3D grass).
 
@@ -146,11 +146,11 @@ local player's hands, presentation, then the **deterministic core**, which never
     `key-prompt.ts`, `ghost-panel.ts` (ghost mode's controls card), `xray-badge.ts` (the goggles' icon and rim; keeps the on/off choice), `led-panel.ts` (an LED lamp's brightness and colour), `prospect.ts`, `nametags.ts`, `scope.ts`, `vignette.ts`, `minimap.ts`, `compass.ts`, `season-chip.ts`, `weather-chip.ts` and `calendar.ts` (Shift+N; icons and rings in `seasons.ts`; weather row `forecast.ts`), `craftqueue.ts`.
   - Inventory and building: `inventory.ts` (+ `gear-figure.ts`: the equipment band, two rows of slots either side of the robot), `pager.ts`, `slot-controls.ts`, `crafting.ts` (+ `craft-nav.css`), `craft-family.ts`,
     `craft-tiers.ts`, `craft-card.ts`, `craft-info.ts`, `item-guide.ts`, `take-apart.ts`, `offhand.ts`, `held-name.ts`,
-    `drag-throw.ts`, `craft-terms.ts`, `creative.ts`, `gear-upgrade.ts`, `box-label.ts`, `drone.ts`, `drone-slots.ts`, `slot-view.ts`.
+    `drag-throw.ts`, `craft-terms.ts`, `creative.ts`, `gear-upgrade.ts`, `box-label.ts`, `box-locks.ts`, `drone.ts`, `drone-slots.ts`, `slot-view.ts`.
   - Machines: `machine.ts`, `machine-upgrade.ts`, `machine-recipes.ts` (+ `recipe-rates.ts`), `rate-table.ts`, `filter-panel.ts`,
     `quarry.ts` + `quarry-view.ts` (the quarry console and its bird's-eye view), `pod-channel.ts`, `town.ts`, `harbour.ts`, `elevator.ts`, `site.ts`, `logbook.ts`, `vault.ts`, `sign.ts` (`colour-wheel.ts`,
     `colour.ts`), `seismic.ts` + `seismic-controls.ts` + `seismic-render.ts` + `seismic-volume.ts` + `seismic-data.ts`, `grader.ts` + `grader-map.ts` (the Site Grader's console and survey map), `train.ts`.
-  - Research: `research.ts` (screen, HUD tracker), `research-frontier.ts` (pure: cells, discovery, wide rings, chains), `research-grid.ts` (rings × disciplines grid, hover lines), `research-chip.ts`, `research-now.ts` (now, ready, next-ring checklist), `research-detail.ts` (selected tech), `research-wedges.ts` (12 discipline rows), `research-kinds.ts`, `research-search.ts`, `research-queue.ts`, `codex.ts` (+ `codex-elements.ts`: periodic table & achievements; `codex-toast.ts`: unlock popups).
+  - Research: `research.ts` (screen, HUD tracker), `research-frontier.ts` (pure: cells, discovery, wide rings, chains), `research-grid.ts` (rings Ã— disciplines grid, hover lines), `research-chip.ts`, `research-now.ts` (now, ready, next-ring checklist), `research-detail.ts` (selected tech), `research-wedges.ts` (12 discipline rows), `research-kinds.ts`, `research-search.ts`, `research-queue.ts`, `codex.ts` (+ `codex-elements.ts`: periodic table & achievements; `codex-toast.ts`: unlock popups).
   - Maps: `worldmap.ts`, `pins.ts`, `map-pin-list.ts`, `map-filter.ts` + `map-filter-panel.ts`, `map-info.ts`, `map-key.ts` (+
     `map-key-rows.ts`), `map-focus.ts` + `map-focus-layer.ts`, `map-pin-editor.ts`, `map-weather.ts` (stations' readings; numbers and colours in `weather-scale.ts`), `ore-guide.ts`. Analytics (P): `analytics.ts`, a tab each in
     `analytics-overview.ts`, `analytics-power.ts` (+ `analytics-grids.ts`), `analytics-items.ts`, `analytics-machines.ts`

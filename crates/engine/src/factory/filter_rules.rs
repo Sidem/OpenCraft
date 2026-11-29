@@ -1,10 +1,12 @@
 //! What a filter sends where: each of its three outputs (straight on, left, right, as `Router::out_dirs` orders them)
-//! has a list of picked items, and at least one output takes everything else (`rest`, one bit an output). An item is
-//! picked for at most one output; a picked item goes only that way, anything else only to the `rest` outputs (round
-//! robin when more than one, as filters before save version 72 sent everything but their item to both sides).
+//! has a list of picked items, and at least one output takes everything else (`rest`, one bit an output). An item may
+//! be picked for several outputs: it goes only those ways, taking turns (`Router::pass_on`); anything not picked goes
+//! only to the `rest` outputs (round robin when more than one, as filters before save version 72 sent everything but
+//! their item to both sides).
 //!
 //! Changed only through `Action::FilterPick` and `Action::FilterRest` (`Factory::filter_pick`, `filter_rest`).
-//! Invariants: `rest` is never 0; no item is in two lists; no list holds `NONE`, a repeat or more than `MAX_PICKS`.
+//! Invariants: `rest` is never 0; no list holds `NONE`, a repeat or more than `MAX_PICKS`. Before save version 97 an
+//! item was on at most one list.
 
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::{self, ItemId};
@@ -15,6 +17,8 @@ pub const LEFT: u8 = 1;
 pub const RIGHT: u8 = 2;
 /// `FilterPick`'s "out" that sends an item nowhere in particular: off every list, so it goes with everything else.
 pub const UNPICKED: u8 = 3;
+/// `FilterPick`'s "out" `DROP + o` takes an item off output `o`'s list only.
+pub const DROP: u8 = 4;
 /// The most items one output can list.
 pub const MAX_PICKS: usize = 8;
 const OUTPUTS: usize = 3;
@@ -45,27 +49,38 @@ impl FilterRules {
         rules
     }
 
-    /// Whether `item` may leave by output `out`.
-    pub fn allows(&self, item: ItemId, out: usize) -> bool {
-        match self.picks.iter().position(|list| list.contains(&item)) {
-            Some(o) => o == out,
-            None => self.rest & 1 << out != 0,
+    /// The outputs `item` may leave by: bit `1 << out`, never 0.
+    pub fn outputs(&self, item: ItemId) -> u8 {
+        let picked = (0..OUTPUTS).filter(|&o| self.picks[o].contains(&item)).fold(0, |m, o| m | 1 << o);
+        if picked != 0 {
+            picked
+        } else {
+            self.rest
         }
     }
 
-    /// Sends `item` out `out` (off any other list), or off every list with `UNPICKED`. Refused (false) for an unknown
-    /// item, an output past the three, or a full list.
+    /// Whether `item` may leave by output `out`.
+    #[cfg(test)]
+    pub fn allows(&self, item: ItemId, out: usize) -> bool {
+        self.outputs(item) & 1 << out != 0
+    }
+
+    /// Also sends `item` out `out` (other lists keep it), takes it off every list with `UNPICKED`, or off output `o`
+    /// only with `DROP + o`. Refused (false) for an unknown item, an output past those, or a full list.
     pub fn pick(&mut self, item: ItemId, out: u8) -> bool {
-        if item == ItemId::NONE || !item.is_valid() || out > UNPICKED {
+        if item == ItemId::NONE || !item.is_valid() || out >= DROP + OUTPUTS as u8 {
             return false;
         }
-        if out != UNPICKED && !self.picks[out as usize].contains(&item) && self.picks[out as usize].len() >= MAX_PICKS {
-            return false;
-        }
-        for list in &mut self.picks {
-            list.retain(|&i| i != item);
-        }
-        if out != UNPICKED {
+        if out >= DROP {
+            self.picks[(out - DROP) as usize].retain(|&i| i != item);
+        } else if out == UNPICKED {
+            for list in &mut self.picks {
+                list.retain(|&i| i != item);
+            }
+        } else if !self.picks[out as usize].contains(&item) {
+            if self.picks[out as usize].len() >= MAX_PICKS {
+                return false;
+            }
             self.picks[out as usize].push(item);
         }
         true
@@ -86,7 +101,11 @@ impl FilterRules {
     pub fn describe(&self) -> String {
         let rest = (0..OUTPUTS).filter(|&o| self.rest & 1 << o != 0).count();
         let line = |o: usize| {
-            let picked: Vec<&str> = self.picks[o].iter().map(|&i| item::name(i)).collect();
+            let name = |i: ItemId| match self.outputs(i).count_ones() {
+                1 => item::name(i).to_string(),
+                _ => format!("{} (in turn)", item::name(i)),
+            };
+            let picked: Vec<String> = self.picks[o].iter().map(|&i| name(i)).collect();
             let what = match (self.rest & 1 << o != 0, picked.is_empty()) {
                 (true, _) if rest > 1 => "everything else (shared)".to_string(),
                 (true, _) => "everything else".to_string(),
@@ -124,17 +143,17 @@ impl FilterRules {
         if rules.rest == 0 || rules.rest >= 1 << OUTPUTS {
             return None;
         }
-        for o in 0..OUTPUTS {
+        for list in &mut rules.picks {
             let n = r.u8()? as usize;
             if n > MAX_PICKS {
                 return None;
             }
             for _ in 0..n {
                 let i = r.item()?;
-                if i == ItemId::NONE || rules.picks.iter().any(|l| l.contains(&i)) {
+                if i == ItemId::NONE || list.contains(&i) {
                     return None;
                 }
-                rules.picks[o].push(i);
+                list.push(i);
             }
         }
         Some(rules)

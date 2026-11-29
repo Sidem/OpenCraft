@@ -1,8 +1,9 @@
 // A filter's section of the machine panel (ui/machine.ts): where each item goes. Three cards laid out like the filter
 // seen from above (left, straight on, right, with items coming in from behind), each listing the items picked to go
-// that way; exactly one card is "everything else" (an old filter's two sides may share it, shown as "shared"). A card
-// adds items through one searchable picker (the item in the filter now and the inventory first, then every item the
-// guide knows), drops them with ×, and "Send everything else here" moves the catch-all to it. While the picker is
+// that way; an item on several cards takes turns between them (⇄ on its chips). Exactly one card is "everything
+// else" (an old filter's two sides may share it, shown as "shared"). A card adds items through one searchable picker
+// (the item in the filter now and the inventory first, then every item the guide knows), drops them from itself
+// with ×, and "Send everything else here" moves the catch-all to it. While the picker is
 // open, Shift-clicking an inventory stack adds that item to its card. Every change is an engine action (`filter_pick`,
 // `filter_rest`); what is shown is read back each frame from `machine_filter` (engine `factory/filter_rules.rs`).
 
@@ -12,7 +13,7 @@ import { button, h } from './dom';
 
 const ICON_PX = 24;
 /** Output numbers, as the engine counts them: straight on, left, right, and "no list" (with everything else). */
-const STRAIGHT = 0, LEFT = 1, RIGHT = 2, UNPICKED = 3;
+const STRAIGHT = 0, LEFT = 1, RIGHT = 2;
 const NAMES = ['Straight on', 'Left', 'Right'];
 const ARROWS = ['↑', '←', '→'];
 /** How many search results the picker lists. */
@@ -109,7 +110,7 @@ export class FilterSection {
     el.append(head);
 
     const chips = h('div', 'fp-chips');
-    for (const item of r.picks[out]) chips.append(this.chip(item));
+    for (const item of r.picks[out]) chips.append(this.chip(item, out));
     if (isRest) {
       const label = shared ? 'Everything else (shared with the other side)' : 'Everything else';
       chips.prepend(h('span', 'fp-rest-badge', label));
@@ -139,12 +140,27 @@ export class FilterSection {
     return el;
   }
 
-  private chip(item: number): HTMLElement {
+  private chip(item: number, out: number): HTMLElement {
     const chip = h('span', 'fp-chip');
-    const remove = button('fp-chip-x', '×', () => this.game.filter_pick(...this.pos, item, UNPICKED));
-    remove.title = `Stop picking ${this.game.item_name(item)}: it goes with everything else`;
-    chip.append(this.iconCanvas(item), h('span', 'fp-chip-name', this.game.item_name(item)), remove);
+    const name = this.game.item_name(item);
+    const others = this.waysOf(item).filter((o) => o !== out);
+    const remove = button('fp-chip-x', '×', () => this.game.filter_unpick(...this.pos, item, out));
+    remove.title = others.length
+      ? `Stop sending ${name} ${NAMES[out].toLowerCase()}`
+      : `Stop picking ${name}: it goes with everything else`;
+    chip.append(this.iconCanvas(item), h('span', 'fp-chip-name', name));
+    if (others.length) {
+      const turns = h('span', 'fp-chip-turns', '⇄');
+      turns.title = `Takes turns with ${others.map((o) => NAMES[o].toLowerCase()).join(' and ')}`;
+      chip.append(turns);
+    }
+    chip.append(remove);
     return chip;
+  }
+
+  /** The outputs whose lists hold `item`. */
+  private waysOf(item: number): number[] {
+    return [STRAIGHT, LEFT, RIGHT].filter((o) => this.rules.picks[o].includes(item));
   }
 
   private openPicker(out: number): void {
@@ -189,11 +205,13 @@ export class FilterSection {
   }
 
   private result(item: number, name: string, note: string): HTMLElement {
-    const now = this.rules.picks.findIndex((list) => list.includes(item));
+    const ways = this.waysOf(item);
+    const here = ways.includes(this.target);
     const row = button('fp-result', '', () => this.game.filter_pick(...this.pos, item, this.target));
     row.append(this.iconCanvas(item), h('span', 'fp-result-name', name));
-    if (now === this.target) row.disabled = true;
-    const where = now === this.target ? 'already here' : now >= 0 ? `now goes ${NAMES[now].toLowerCase()}` : note;
+    if (here) row.disabled = true;
+    const also = ways.map((o) => NAMES[o].toLowerCase()).join(' and ');
+    const where = here ? 'already here' : ways.length ? `⇄ takes turns with ${also}` : note;
     if (where) row.append(h('span', 'fp-result-note', where));
     return row;
   }

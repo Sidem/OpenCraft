@@ -928,6 +928,7 @@ fn a_left_click_cancels_a_belt_line() {
     assert_eq!(g.slot_count(slot as u32), 20);
 }
 
+mod building_gallery;
 #[cfg(test)]
 mod ejector;
 mod fire_spikes;

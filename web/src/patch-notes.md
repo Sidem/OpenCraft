@@ -4,6 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.19 · Lock box slots
+- **Mk2 storage boxes and up can lock slots.** Hover a slot in the box and click the padlock in its corner: that stack stays in the box and never goes out on a belt, and belts top it back up to that many after you take some. To keep 20 copper wire and send the rest on, put 20 in a slot and lock it. Sort leaves locked slots where they are.
+
+## 2026-11-29 · v0.18.18 · Concrete looks like concrete
+- **Concrete no longer looks like stone.** It is now pale cast concrete, flecked with sand and with small pebbles of mixed stone showing through, and a soft joint round each block, so it stands apart from dark, rough stone in your hotbar and inventory at a glance, and on walls you build.
+
+## 2026-11-29 · v0.18.17 · Filters can send one item two ways
+- **An item can now go more than one way out of a filter.** Picking an item for a second way no longer takes it off the first: it goes both ways in turn (⇄ on its chips), so you can send iron left and right and everything else straight on. × on a card takes it off that way only.
+
 ## 2026-11-29 · v0.18.16 · Quarry console, logs of every wood, G for scanners
 - **A new quarry console.** Right-click a quarry to see the ground from above with the square it will dig, drawn at the size you pick. Set the width (3 to 15, always square) and the depth (down to bedrock) exactly, with the slider, the −/+ buttons, or by typing the number. Progress, dig rate, time left, the ore it found and its output sit beside it, with an On/Off switch and its buffers one click away. Quarries you already placed keep their boxes.
 - **Logs of every wood place.** Birch, pine, palm, cherry, baobab, acacia, redwood, eucalyptus and bamboo logs now stand as pillars in their own bark, as thick as their trunks, and mine back as the same log.

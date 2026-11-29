@@ -1,5 +1,5 @@
-//! Machine panels (`web/src/ui/machine.ts`; the quarry's console is `api/quarry.rs`) and box screens
-//! (`ui/inventory.ts`): which panel to open, what it shows (`factory/panel.rs`), the machine recipe
+//! Machine panels (`web/src/ui/machine.ts`; the quarry's console is `api/quarry.rs`, box screens `api/boxes.rs`):
+//! which panel to open, what it shows (`factory/panel.rs`), the machine recipe
 //! table, and the buttons and slot clicks, which queue actions for the local player.
 
 use wasm_bindgen::prelude::*;
@@ -177,9 +177,15 @@ impl Game {
         p.and_then(|p| p.filter).map_or_else(Vec::new, |f| f.to_ints())
     }
 
-    /// Sends `item` out of the filter by output `out` (0 straight on, 1 left, 2 right; 3 with everything else), off
-    /// any other output's list (next tick).
+    /// Also sends `item` out of the filter by output `out` (0 straight on, 1 left, 2 right; an item on several takes
+    /// turns), or 3 off every list, with everything else (next tick).
     pub fn filter_pick(&mut self, x: i32, y: i32, z: i32, item: u16, out: u8) {
+        self.act(Action::FilterPick { pos: IVec3::new(x, y, z), item: ItemId(item), out });
+    }
+
+    /// Takes `item` off output `out`'s list only (0 straight on, 1 left, 2 right; next tick).
+    pub fn filter_unpick(&mut self, x: i32, y: i32, z: i32, item: u16, out: u8) {
+        let out = crate::factory::filter_rules::DROP + out.min(2);
         self.act(Action::FilterPick { pos: IVec3::new(x, y, z), item: ItemId(item), out });
     }
 
@@ -222,66 +228,6 @@ impl Game {
     /// Puts as many of `item` from the inventory into the machine as it takes (next tick).
     pub fn insert_into_machine(&mut self, x: i32, y: i32, z: i32, item: u16) {
         self.act(Action::Insert { pos: IVec3::new(x, y, z), item: ItemId(item) });
-    }
-
-    /// The box's slots as flat (item, count) pairs; empty if there is no box there.
-    pub fn box_slots(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
-        let slots = self.sim.factory.box_slots(IVec3::new(x, y, z)).unwrap_or_default();
-        slots.iter().flat_map(|s| [s.item.0 as u32, s.count]).collect()
-    }
-
-    /// Box-screen click on box slot `slot` (with the cursor stack; `shift` moves it to the inventory).
-    pub fn click_box(&mut self, x: i32, y: i32, z: i32, slot: u8, shift: bool) {
-        self.act(Action::ClickBox { pos: IVec3::new(x, y, z), slot, shift });
-    }
-
-    /// Box-screen right-click on box slot `slot`: like `right_click_slot` (`place` for the shift-right-click).
-    pub fn right_click_box(&mut self, x: i32, y: i32, z: i32, slot: u8, place: bool) {
-        self.act(Action::RightClickBox { pos: IVec3::new(x, y, z), slot, shift: place });
-    }
-
-    /// Box-screen ctrl-click on box slot `slot`: takes one item of it onto the cursor.
-    pub fn take_one_box(&mut self, x: i32, y: i32, z: i32, slot: u8) {
-        self.act(Action::TakeOneBox { pos: IVec3::new(x, y, z), slot });
-    }
-
-    /// Box-screen Sort button: merges and orders the box's stacks (next tick).
-    pub fn sort_box(&mut self, x: i32, y: i32, z: i32) {
-        self.act(Action::SortBox { pos: IVec3::new(x, y, z) });
-    }
-
-    /// The label of the storage box at the cell (a `box_label_names` index), or -1 where there is none (a wagon).
-    pub fn box_label(&self, x: i32, y: i32, z: i32) -> i32 {
-        self.sim.factory.box_label(IVec3::new(x, y, z)).map_or(-1, i32::from)
-    }
-
-    /// Box-screen label chip: what the box's sides show (next tick).
-    pub fn label_box(&mut self, x: i32, y: i32, z: i32, label: u8) {
-        self.act(Action::LabelBox { pos: IVec3::new(x, y, z), label });
-    }
-
-    /// The labels a box can have, one name a line; `box_label_icons` gives the item each shows (0: what it holds).
-    pub fn box_label_names(&self) -> String {
-        crate::factory::box_label::LABELS.map(|l| l.0).join("\n")
-    }
-
-    pub fn box_label_icons(&self) -> Vec<u16> {
-        crate::factory::box_label::LABELS.iter().map(|l| l.1 .0).collect()
-    }
-
-    /// Box-screen shift-click on inventory slot `slot`: moves its stack into the box.
-    pub fn store_slot(&mut self, x: i32, y: i32, z: i32, slot: u8) {
-        self.act(Action::StoreSlot { pos: IVec3::new(x, y, z), slot });
-    }
-
-    /// Box-screen shift-right-click on inventory slot `slot`: moves every stack of its item into the box.
-    pub fn store_all(&mut self, x: i32, y: i32, z: i32, slot: u8) {
-        self.act(Action::StoreAll { pos: IVec3::new(x, y, z), slot });
-    }
-
-    /// Box-screen shift-right-click on box slot `slot`: moves every stack of its item into the inventory.
-    pub fn take_all(&mut self, x: i32, y: i32, z: i32, slot: u8) {
-        self.act(Action::TakeAll { pos: IVec3::new(x, y, z), slot });
     }
 
     /// Site Grader settings and live counters:

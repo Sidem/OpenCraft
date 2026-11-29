@@ -8,7 +8,7 @@ use wasm_bindgen::prelude::*;
 use crate::action::Action;
 use crate::block::{BlockId, AIR, STONE};
 use crate::deposits::Tier;
-use crate::inventory::{add_to_slots, Stack};
+use crate::inventory::Stack;
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::sim::PlayerId;
@@ -66,8 +66,8 @@ impl Game {
     /// the inventory; returns how many went in (the rest is dropped).
     pub fn stock_at(&mut self, x: i32, y: i32, z: i32, item: u16, count: u32) -> u32 {
         let (pos, item) = (IVec3::new(x, y, z), ItemId(item));
-        match self.sim.factory.box_slots_mut(pos) {
-            Some(slots) => count - add_to_slots(slots, item, count),
+        match self.sim.factory.box_slots(pos) {
+            Some(_) => count - self.sim.factory.box_store(pos, item, count), // a box's locked slots take only their own
             None => self.sim.factory.insert(pos, item, count),
         }
     }

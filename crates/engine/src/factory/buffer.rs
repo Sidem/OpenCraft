@@ -12,22 +12,33 @@ use crate::wood;
 use super::belt::Belt;
 use super::provenance::Tag;
 
+#[derive(Clone)]
 pub struct Buffer {
     pub slots: Vec<Stack>,
+    /// A storage box's slot locks (`box_locks.rs`): empty when none was ever set (every machine), else one per slot,
+    /// what a locked slot keeps or an empty stack for an unlocked one.
+    pub locks: Vec<Stack>,
 }
 
 impl Buffer {
     pub fn new(slots: usize) -> Buffer {
-        Buffer { slots: vec![Stack::default(); slots] }
+        Buffer { slots: vec![Stack::default(); slots], locks: Vec::new() }
     }
 
     /// Adds up to `n` of `item`; returns what didn't fit.
     pub fn add(&mut self, item: ItemId, n: u32) -> u32 {
-        add_to_slots(&mut self.slots, item, n)
+        if self.locks.is_empty() {
+            add_to_slots(&mut self.slots, item, n)
+        } else {
+            self.add_locked(item, n)
+        }
     }
 
     /// Whether one more `item` fits.
     pub fn can_accept(&self, item: ItemId) -> bool {
+        if !self.locks.is_empty() {
+            return self.space_for(item) > 0;
+        }
         self.slots.iter().any(|s| s.is_empty() || (s.item == item && s.count < stack_size(item)))
     }
 
@@ -79,6 +90,9 @@ impl Buffer {
 
     /// Room left for `item` across all slots.
     pub fn space_for(&self, item: ItemId) -> u32 {
+        if !self.locks.is_empty() {
+            return (0..self.slots.len()).map(|i| self.room_locked(i, item)).sum();
+        }
         let max = stack_size(item);
         let room = |s: &Stack| {
             if s.is_empty() {
@@ -128,11 +142,12 @@ impl Buffer {
         self.slots.iter().filter(|s| !s.is_empty()).copied().collect()
     }
 
-    /// Pushes one item (a tool, with all its uses) from its last non-empty slot into the next belt in `outs` that
-    /// accepts it, round-robin from `next_out`. How boxes and processing machines feed belts leading away;
+    /// Pushes one item (a tool, with all its uses) from its last non-empty unlocked slot into the next belt in `outs`
+    /// that accepts it, round-robin from `next_out`. How boxes and processing machines feed belts leading away;
     /// `from` is the machine's cell, the origin the item's tag starts with.
     pub fn feed(&mut self, outs: &[u32], next_out: &mut usize, belts: &mut [Belt], from: IVec3) {
-        let Some(src) = self.slots.iter().rposition(|st| !st.is_empty()) else { return };
+        let free = |i: usize| !self.slots[i].is_empty() && !self.locked(i);
+        let Some(src) = (0..self.slots.len()).rev().find(|&i| free(i)) else { return };
         let item = self.slots[src].item;
         let lot = tools::lot(item, self.slots[src].count);
         let n = outs.len();

@@ -150,8 +150,8 @@ pub enum Action {
         pos: IVec3,
         recipe: u16,
     },
-    /// Sends `item` out output `out` of the filter at `pos` (`factory::filter_rules`: straight, left, right, or
-    /// `UNPICKED` to drop it from every list), off any other output's list.
+    /// Also sends `item` out output `out` of the filter at `pos` (`factory::filter_rules`: straight, left, right;
+    /// `UNPICKED` drops it from every list, `DROP + o` from output `o`'s only).
     FilterPick {
         pos: IVec3,
         item: ItemId,
@@ -408,6 +408,13 @@ pub enum Action {
     LabelBox {
         pos: IVec3,
         label: u8,
+    },
+    /// Locks (`on`) or unlocks slot `slot` of the storage box at `pos`: a locked stack never leaves by belt
+    /// (`factory/box_locks.rs`).
+    LockBoxSlot {
+        pos: IVec3,
+        slot: u8,
+        on: bool,
     },
     /// The inventory screen closed: the cursor stack goes back, or is thrown if there is no room.
     CloseInventory,

@@ -1,6 +1,6 @@
 //! Storage boxes: a buffer of item stacks, `BOX_SLOTS[tier]` of them. Belts and miners deliver into
 //! them; each step a box pushes one item from its last non-empty slot into the next belt leading away
-//! (round-robin). Drawn as a reinforced timber-and-iron supply chest cached in per-chunk static GPU buffers
+//! (round-robin), skipping slots locked in its screen (Mk2 and up: `box_locks.rs`). Drawn as a reinforced timber-and-iron supply chest cached in per-chunk static GPU buffers
 //! (`write_static`), with near-camera Mk studs (`tier_mark.rs`) and top lid label (`box_label.rs`) drawn dynamically.
 //! Tiers add slots (an upgrade keeps every stack where it is).
 
@@ -38,10 +38,14 @@ impl Storage {
     pub fn set_tier(&mut self, tier: u8) {
         self.tier = tier;
         self.buf.slots.resize(BOX_SLOTS[tier as usize], Stack::default());
+        if !self.buf.locks.is_empty() {
+            self.buf.locks.resize(BOX_SLOTS[tier as usize], Stack::default());
+        }
     }
 
-    /// Pushes one item into the next belt leading away that accepts it.
+    /// Pushes one item into the next belt leading away that accepts it (never from a locked slot: `box_locks.rs`).
     pub fn step(&mut self, belts: &mut [Belt]) {
+        self.buf.sync_locks();
         self.buf.feed(&self.outs, &mut self.next_out, belts, self.pos);
     }
 
@@ -104,13 +108,15 @@ impl Machine for Storage {
         self.pos
     }
 
-    /// Core state: position, slots, the round-robin position and the label (`outs` is rebuilt by `relink`).
+    /// Core state: position, slots, the round-robin position, the label and the slot locks (`outs` is rebuilt by
+    /// `relink`).
     fn write_state(&self, w: &mut ByteWriter) {
         w.ivec3(self.pos);
         w.u8(self.tier);
         self.buf.write_state(w);
         w.u32(self.next_out as u32);
         w.u8(self.label);
+        self.buf.write_locks(w);
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Storage> {
@@ -127,6 +133,7 @@ impl Machine for Storage {
         if s.label as usize >= box_label::LABELS.len() {
             return None;
         }
+        s.buf.read_locks(r)?;
         Some(s)
     }
 

@@ -8,6 +8,7 @@
 mod analytics;
 mod beat;
 mod blueprint;
+mod boxes;
 mod calendar;
 mod codex;
 mod content;

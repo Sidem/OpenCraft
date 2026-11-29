@@ -113,6 +113,29 @@ fn a_merger_takes_only_from_behind_and_the_sides() {
 }
 
 #[test]
+fn an_item_picked_for_both_sides_alternates_however_the_rest_is_mixed_in() {
+    use super::super::belt_shape::Shape;
+    use super::super::filter_rules::{LEFT, RIGHT};
+    let mut r = Router::new(MERGER_AT, EAST, RouterKind::Filter);
+    let mut belts: Vec<Belt> = (0..3).map(|k| Belt::new(IVec3::new(k, 0, 5), EAST, Shape::Flat, 0)).collect();
+    r.set_links([Some(0), Some(1), Some(2)], [None; 3]);
+    assert!(r.rules.pick(IRON_ORE.into(), LEFT) && r.rules.pick(IRON_ORE.into(), RIGHT));
+    let mut went = [[0u32; 3]; 2];
+    // Iron and coal in turn: coal (one way out) must not keep sending iron the same way.
+    for k in 0..40 {
+        let (item, row) = if k % 2 == 0 { (IRON_ORE, 0) } else { (COAL_ORE, 1) };
+        assert!(r.accept(item.into(), 1, Tag::UNKNOWN));
+        r.step(&mut belts);
+        went[row][r.last as usize] += 1;
+        belts.iter_mut().for_each(|b| b.items.clear());
+    }
+    assert_eq!(went, [[0, 10, 10], [20, 0, 0]], "iron takes turns left and right, coal goes straight on");
+    // Dropping it from the left only leaves it going right.
+    assert!(r.rules.pick(IRON_ORE.into(), super::super::filter_rules::DROP + LEFT));
+    assert_eq!(r.rules.outputs(IRON_ORE.into()), 1 << RIGHT);
+}
+
+#[test]
 fn router_kinds_keep_their_saved_byte() {
     // The kind byte was the filter flag: splitters and filters read back as they were written before the merger.
     for (kind, byte) in [(RouterKind::Splitter, 0u8), (RouterKind::Filter, 1), (RouterKind::Merger, 2)] {

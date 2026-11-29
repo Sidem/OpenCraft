@@ -19,16 +19,20 @@ fn a_new_filter_passes_everything_straight_on() {
 }
 
 #[test]
-fn an_item_is_picked_for_one_output_at_a_time() {
+fn an_item_can_be_picked_for_several_outputs() {
     let mut rules = FilterRules::default();
     assert!(rules.pick(IRON_PLATE, LEFT));
     assert!(rules.allows(IRON_PLATE, LEFT as usize) && !rules.allows(IRON_PLATE, STRAIGHT as usize));
     assert!(rules.allows(IRON_INGOT, STRAIGHT as usize), "unpicked items go with everything else");
     assert!(rules.pick(IRON_PLATE, RIGHT));
-    assert_eq!((rules.picks[LEFT as usize].len(), rules.picks[RIGHT as usize].clone()), (0, vec![IRON_PLATE]));
-    assert!(rules.pick(IRON_PLATE, UNPICKED));
+    assert_eq!(rules.outputs(IRON_PLATE), 1 << LEFT | 1 << RIGHT, "both sides keep it");
+    assert!(rules.describe().contains("Iron Plate (in turn)"), "{}", rules.describe());
+    assert_eq!(round_trip(&rules), Some(rules.clone()));
+    assert!(rules.pick(IRON_PLATE, DROP + LEFT));
+    assert_eq!(rules.outputs(IRON_PLATE), 1 << RIGHT, "dropped from the left only");
+    assert!(rules.pick(IRON_PLATE, LEFT) && rules.pick(IRON_PLATE, UNPICKED));
     assert!(rules.picks.iter().all(Vec::is_empty) && rules.allows(IRON_PLATE, STRAIGHT as usize));
-    assert!(!rules.pick(ItemId::NONE, LEFT) && !rules.pick(IRON_PLATE, 4));
+    assert!(!rules.pick(ItemId::NONE, LEFT) && !rules.pick(IRON_PLATE, DROP + 3));
 }
 
 #[test]
@@ -108,10 +112,10 @@ fn reading_refuses_rules_that_break_an_invariant() {
         b[0] = bad_rest;
         assert_eq!(read(&b), None, "rest {bad_rest}");
     }
-    // The same item on two lists: copy the left list's item over the right's.
+    // The same item twice on one list.
     let mut twice = FilterRules::default();
     twice.picks[LEFT as usize].push(IRON_PLATE);
-    twice.picks[RIGHT as usize].push(IRON_PLATE);
+    twice.picks[LEFT as usize].push(IRON_PLATE);
     let mut w = ByteWriter::default();
     twice.write_state(&mut w);
     assert_eq!(read(&w.bytes), None);

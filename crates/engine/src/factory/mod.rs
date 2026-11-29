@@ -15,6 +15,7 @@ mod belt_model;
 mod belt_order;
 mod belt_shape;
 pub mod box_label;
+pub mod box_locks;
 mod buffer;
 mod cable;
 mod capsule;

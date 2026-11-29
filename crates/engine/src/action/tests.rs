@@ -605,6 +605,7 @@ fn samples() -> Vec<Action> {
         Action::FreezeWater { pos },
         Action::CheckIceMelt { pos },
         Action::MeltInventoryIce { pos },
+        Action::LockBoxSlot { pos, slot: 47, on: true },
     ]
 }
 

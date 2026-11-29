@@ -106,6 +106,14 @@
   white-space: nowrap;
 }
 
+/* An item on more than one card: it takes turns between them. */
+.fp-chip-turns {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  cursor: help;
+}
+
 .fp-chip-x {
   flex: none;
   width: 20px;

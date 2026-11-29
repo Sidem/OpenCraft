@@ -171,7 +171,7 @@ impl Factory {
         true
     }
 
-    /// Sends `item` out output `out` of the filter at `pos` (`filter_rules::UNPICKED`: with everything else).
+    /// Sends `item` out output `out` of the filter at `pos` too, or takes it off (`FilterRules::pick`).
     pub fn filter_pick(&mut self, pos: IVec3, item: ItemId, out: u8) {
         if let Some(rules) = self.filter_rules_mut(pos) {
             rules.pick(item, out);

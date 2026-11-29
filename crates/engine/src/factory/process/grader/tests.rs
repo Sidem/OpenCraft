@@ -135,7 +135,14 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     let mut g = Game::new(202604, 3);
     run_until_ready(&mut g);
     g.setup_grader_demo();
-    let v3 = g.save();
+    let mut v3 = g.save();
+    // Boxes wrote no lock count before save 98 (`box_locks.rs`): drop it from each box's bytes.
+    for s in &g.sim.factory.storages {
+        let mut w = ByteWriter::default();
+        crate::factory::Machine::write_state(s, &mut w);
+        let at = v3.windows(w.bytes.len()).position(|b| b == w.bytes.as_slice()).expect("box bytes in the save");
+        v3.remove(at + w.bytes.len() - 1);
+    }
 
     // Locate the v3 grader state (`STATE_MAGIC = 0xFFFF, STATE_VER = 3`) in the save bytes and rewrite the
     // Site Grader processor to the unreleased v2 layout (12 output slots + v2 grader bytes without magic).

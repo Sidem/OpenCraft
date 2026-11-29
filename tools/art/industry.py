@@ -6,7 +6,7 @@ the tier ramp as a band with one pip per Mk. Recipes return `Face.rgba()` tiles;
 import numpy as np
 
 from kit import AETHER, BLUE, BRONZE, CONCRETE, COPPER, DARK, EMBER, FIREBRICK, GOLD, GREEN, RED, STEEL, TIERS, VERDIGRIS, VIOLET, XS, YS, Face
-from lib import N, coords, fbm, hash2, paint, rgba, vnoise
+from lib import N, blur, coords, fbm, hash2, paint, ramp, rgba, vnoise, worley
 from machines import rivet
 from natural import RAMPS
 
@@ -313,6 +313,61 @@ def concrete(seed=0, tones=CONCRETE):
     v = 0.5 + (fbm(X, Y, 8, 4, seed + 1) - 0.5) * 0.45 + (vnoise(X * 60, Y * 60, 60, seed + 2) - 0.5) * 0.16
     v = v - ((YS % 64) < 2) * 0.16 - ((XS % 64) < 2) * 0.09
     img = paint(tones, v, 0.3)
+    return rgba(img)
+
+
+# Plain concrete's cement: lighter and smoother than any rock, so its icon never reads as stone (user, 2026-11-29).
+CEMENT = ramp(["#2c3038", "#5c616a", "#8a8e95", "#a9acb0", "#c2c3c4", "#d6d6d4"])
+
+
+# Sand and the aggregate's river pebbles, muted toward the cement so they only hint at the mix: slate, tan, rust, dark
+# basalt, pale quartz. Each is a short dark-to-light ramp; a pebble is lit from the top left along its own ramp.
+SAND = ramp(["#6e6a62", "#9a9282", "#b8ae9a"], 3)
+PEBBLES = [ramp(stops, 5) for stops in (
+    ["#3c4450", "#56606c", "#707a86", "#8a929c"], ["#5e5446", "#7c705c", "#9a8c74", "#b4a88e"],
+    ["#5a3e38", "#76564c", "#927060", "#a88a78"], ["#2e3034", "#44474c", "#5c5f64", "#74777c"],
+    ["#86847e", "#a4a29c", "#c0beb8", "#d6d4ce"])]
+
+
+def formed_concrete(seed=0):
+    """Plain concrete: pale cement with cloudy pour marks, specked with fine sand, a few coarse sand grains and sparse
+    rounded aggregate pebbles of mixed stone, muted so they read as a hint of the mix; a soft joint round each block,
+    so a wall shows its courses and an icon a framed cube. Reads apart from stone at 24 px by value (pale, flat, the
+    pebbles too few to darken it); the tinted concretes keep `concrete`. Wraps."""
+    X, Y = coords()
+    v = 0.62 + (fbm(X, Y, 2, 4, seed + 1, 0.55) - 0.5) * 0.24 + (vnoise(X * 64, Y * 64, 64, seed + 2) - 0.5) * 0.05
+    # Aggregate in three sizes (cells across the tile, share of cells holding a stone, radius range in cells).
+    stone = np.zeros((N, N), bool)
+    rim = np.zeros((N, N), bool)
+    kind = np.zeros((N, N), int)
+    for i, (cells, share, lo, hi) in enumerate(((5, 0.3, 0.16, 0.3), (9, 0.35, 0.14, 0.3), (18, 0.3, 0.12, 0.28))):
+        f1, _, pid = worley(X, Y, cells, seed + 10 * i + 3, 0.95)
+        cell = (pid * 1e6).astype(int)
+        size = lo + hash2(cell, 0, seed + 4) * (hi - lo)
+        squash = 0.75 + hash2(cell, 2, seed + 4) * 0.5  # water-worn: oval and lumpy, never a disc
+        f = f1 * np.where(hash2(cell, 3, seed + 4) > 0.5, squash, 1 / squash) + (fbm(X, Y, 3 * cells, 2, seed + i) - 0.5) * 0.14
+        mine = (pid < share) & (f < size) & ~stone
+        rim |= (pid < share) & (f >= size) & (f < size + 0.06) & ~stone
+        stone |= mine
+        kind = np.where(mine, (hash2(cell, 1, seed + 8) * len(PEBBLES)).astype(int), kind)
+    rim &= ~stone
+    edge = np.minimum(np.minimum(XS, N - 1 - XS), np.minimum(YS, N - 1 - YS))
+    v = v - rim * 0.07 - (edge < 2) * 0.2 + (edge == 2) * 0.05  # half a joint each side of the seam, lit inside
+    img = paint(CEMENT, np.clip(v, 0, 1), 0.25)
+    cement = img.copy()
+    grain = hash2(XS, YS, seed + 6)
+    fine = (grain > 0.95) & ~stone  # fine sand: single texels a shade off the cement
+    img[fine] = SAND[1 + (grain[fine] * 40).astype(int) % 2]
+    coarse = (hash2(XS // 2, YS // 2, seed + 7) > 0.992) & ~stone  # coarse sand: 2-texel grains, darker
+    img[coarse] = SAND[0]
+    # Pebbles: lit from the top left on the ramp their id picks, then half veiled by the cement film over them.
+    h = blur(stone.astype(float), 1.5)
+    light = np.clip(0.55 + (np.roll(h, -2, 1) - np.roll(h, 2, 1) + np.roll(h, -2, 0) - np.roll(h, 2, 0)) * 0.8, 0, 1)
+    for k, tones in enumerate(PEBBLES):
+        m = stone & (kind == k)
+        img[m] = paint(tones, light, 0.35)[m]
+    veil = stone & (fbm(X, Y, 16, 2, seed + 9) > 0.5)  # patches where the film still covers the stone
+    img[veil] = ((img[veil].astype(int) + cement[veil]) // 2).astype(np.uint8)
     return rgba(img)
 
 
