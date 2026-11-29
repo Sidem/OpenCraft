@@ -75,7 +75,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   Glass Kiln & Paint Sprayer (L-COLOUR): block 262 (`block/kiln.rs`), items 445–446, `item_models/kiln.rs`, `textures/kiln.rs`.
   Space elevator (M14A): block 270 (`block/elevator.rs`), item 463, `recipes/towns.rs`, tech 78 (`research/later.rs`).
   Weather Station (ATMOS): block 271 (`block/weather_station.rs`), item 464, `recipes/solar.rs`, tech 79 Meteorology (`research/later.rs`).
-  Site Grader: block 272 (`block/grader.rs`), item 465 (`item/later.rs`), `textures/grader.rs`, `item_models/grader.rs`, `factory/process/grader/` (`mod.rs`, `work.rs`, `view.rs`), bespoke control console and interactive bird's-eye survey map in `web/src/ui/grader.ts`, `grader-map.ts`, `grader-panel.css`.
+  Site Grader: block 272 (`block/grader.rs`), item 465 (`item/later.rs`), tech 80 Site Grading (`research/later.rs`), `textures/grader.rs`, `item_models/grader.rs`, `factory/process/grader/` (`mod.rs`, `work.rs`, `view.rs`), bespoke control console and interactive bird's-eye survey map in `web/src/ui/grader.ts`, `grader-map.ts`, `grader-panel.css`.
   Ice: block 274 (`block/ice.rs`), item 469 (`item/later.rs`), `textures/geology.rs` `ice`, `weather/ice.rs`, `ice_sweep.rs`.
   River Spring: block 275 (`block/spring.rs`), `textures/geology.rs` `spring`, `worldgen/springs.rs` (v15 highland springs) & `worldgen/rivers.rs` (headwater springs).
   Clay & kilns (MAT-CLAY): blocks 263–269 (`block/clay.rs`; wide, paired in `WIDE_BLOCK_ITEMS`), items 451–457, `recipes/clay.rs` (rows 232–236, `Category::Firing`), `worldgen/clay.rs` (v14 beds and pockets), `textures/clay.rs`; river towns' `WARES` in `settlements/orders.rs`.
@@ -108,7 +108,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 
 ### Presentation: drawing, sound, maps, analytics (never feeds the core)
 - `mesher.rs` + `mesher/` (`faces.rs` (cube faces from visible-face bit rows), `quad.rs`, `face_layer.rs` (alternates, turf's lit grown faces), `plants.rs`, `water.rs`, `blocks/` + `blocks/slope.rs` shaped slabs/stairs/roofs, `cover.rs` + `cover/shape.rs`); trees: `shaped.rs`, `tree_grid.rs`, `logs.rs` + `logs/`
-  (`node.rs`, `ring.rs`), `foliage.rs` + `foliage/style.rs` + `foliage/season.rs` (seasonal phenology, grass and litter).
+  (`node.rs`, `ring.rs`, `pillar.rs`: placed logs), `foliage.rs` + `foliage/style.rs` + `foliage/season.rs` (seasonal phenology, grass and litter).
 - `entities.rs` + `entities/merge.rs`, `avatars.rs` + `avatars/` (`grip.rs`, `hand.rs`, `tool_hold.rs`, `view_hand.rs`, `worn.rs`: worn gear on the body; first-person hands & character rig), `halos.rs`, `fire_view.rs` + `fire_view/torch.rs` (burning tree/ember emitters, ballistic torch plumes, flame lights & glow), `wire_props.rs`,
   `held_light.rs`, `drone_view.rs` + `companion_view.rs`, `orbit_fx.rs`, `sound.rs`.
 - `minimap.rs` + `minimap/` (`atlas.rs`, `marks.rs`, `describe.rs`, `sites.rs`), `ore_guide.rs`, `hand_waste.rs`.

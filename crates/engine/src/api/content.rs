@@ -160,6 +160,17 @@ impl Game {
         tier_palette::colours(palette).to_vec()
     }
 
+    /// The five colours the tier layers are painted in (`tier_palette::PAINTED`): what the host recolours from.
+    pub fn tier_painted_colours(&self) -> Vec<u32> {
+        tier_palette::PAINTED.to_vec()
+    }
+
+    /// Whether item icons show the Mk number on their tier chip: with the colour-blind palette only (the standard one
+    /// assumes normal colour sight).
+    pub fn tier_numbers_shown(&self) -> bool {
+        self.tier_palette == tier_palette::COLOUR_BLIND
+    }
+
     /// The texture layers that wear a tier colour, three numbers each: the layer, the tier (0 is Mk1) and what it is
     /// (0 a stripe, 1 a stud's paint, 2 a kit's case): the layers the host recolours for a palette.
     pub fn tier_layers(&self) -> Vec<u16> {

@@ -4,7 +4,8 @@
 //! reads as one slanting limb. A node draws its half of each join, from its middle to the join's middle; a thin
 //! branch running into a much thicker node draws all of it, into that node's middle, out of sight.
 //! Ends: a trunk on the ground flares at its foot; a free living limb's end tapers to a point, whichever way it points
-//! (up, hanging down, out); a full-thickness free end is cut flat (end grain), as a stump is.
+//! (up, hanging down, out); a full-thickness free end is cut flat (end grain), as a stump is. A placed log is a
+//! pillar (`pillar.rs`): straight, full thickness, joined only to the placed logs above and below.
 //! Invariants: logs hide no neighbour's faces (`HIDES` in the mesher), so the ground shows round a trunk; light and
 //! shade are still those of an opaque block. Two chunks drawing the halves of one join compute its middle ring from
 //! the same blocks, so they meet. To give a log block its own thickness: a row in `node::radii`.
@@ -15,8 +16,10 @@ use super::{pidx, N, STRIDE};
 use crate::block::{is_leaves, is_log, FACE_TEX, OPAQUE};
 
 mod node;
+mod pillar;
 mod ring;
 use node::{joins, Node, Nodes};
+use pillar::pillar;
 use ring::Ring;
 
 /// How much wider than the trunk its foot is, and how high the flare reaches.
@@ -106,8 +109,10 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
     let at_y = |y: f32| [n.centre[0], y, n.centre[2]];
     let r = n.radius;
     // A lone log: a short upright trunk, capped where it shows.
+    // A pillar (a placed log) stands straight on the ground: no root flare.
+    let rooted = OPAQUE[below as usize] && !is_log(below) && !pillar(n.block);
     if near.is_empty() {
-        let foot = OPAQUE[below as usize] && !is_log(below);
+        let foot = rooted;
         let rings: &[(f32, f32)] =
             if foot { &[(bottom, r * FLARE), (bottom + FLARE_HEIGHT, r), (top, r)] } else { &[(bottom, r), (top, r)] };
         upright(&f, n, rings, own_sides, own_tiles, out);
@@ -121,8 +126,7 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
     }
     // Ground root flare, or true free upright ends (never draw a bottom cut cap on an interior branch elbow!).
     if up && !down {
-        let ground = OPAQUE[below as usize] && !is_log(below);
-        if ground {
+        if rooted {
             let rings = [(bottom, r * FLARE), (bottom + FLARE_HEIGHT, r), (n.centre[1], r)];
             upright(&f, n, &rings, own_sides, own_tiles, out);
         } else if near.len() == 1 {

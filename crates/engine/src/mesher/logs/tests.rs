@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use crate::block::{BlockId, AIR, LEAVES, LOG, SNAG_LOG, STONE};
+use crate::block::{BlockId, AIR, LEAVES, LOG, OAK_TREE_LOG, SNAG_LOG, STONE};
 use crate::chunk::Chunk;
 use crate::mesher::{neighbor_index, MeshOutput, Mesher, PAD_VOLUME};
 
@@ -37,7 +37,7 @@ const fn fixed(v: f32) -> u32 {
     ((v + 2.0) * 100.0) as u32
 }
 
-/// The sides of wood `r` thick (an oak log is 0.4, a snag 0.35), and the quads of one of its caps.
+/// The sides of wood `r` thick (an oak OAK_TREE_LOG is 0.4, a snag 0.35), and the quads of one of its caps.
 fn sides(r: f32) -> usize {
     super::ring::detail(r).0
 }
@@ -63,7 +63,7 @@ fn closed(quads: &[([[u32; 3]; 4], u32)]) -> bool {
 
 #[test]
 fn a_floating_log_is_a_closed_cylinder() {
-    let m = mesh_single(|c| c.set(5, 5, 5, LOG));
+    let m = mesh_single(|c| c.set(5, 5, 5, OAK_TREE_LOG));
     assert_eq!(m.vertex_count(), 0, "no cube faces");
     assert_eq!((count(&m, SIDE_Y), count(&m, END_Y)), (sides(0.4), sides(0.4)), "a side all round, a cap at each end");
     assert!(closed(&quads(&m)), "the cylinder is closed and wound outwards");
@@ -74,14 +74,55 @@ fn a_trunk_on_the_ground_flares_and_shows_only_its_top_end() {
     let m = mesh_single(|c| {
         c.set(5, 4, 5, STONE);
         for y in 5..8 {
-            c.set(5, y, 5, LOG);
+            c.set(5, y, 5, OAK_TREE_LOG);
         }
     });
     // The foot: flare, foot to middle, its half up; the middle: one stretch; the top: its half down, up to its top.
     assert_eq!(count(&m, SIDE_Y), sides(0.4) * 6);
     assert_eq!(count(&m, END_Y), sides(0.4) / 2, "one cap, on top");
-    // The stone's top face still shows round the trunk: a log hides nothing.
+    // The stone's top face still shows round the trunk: a OAK_TREE_LOG hides nothing.
     assert_eq!(m.opaque_quads, 6);
+}
+
+#[test]
+fn placed_logs_stand_as_separate_straight_pillars() {
+    // Two columns of placed logs side by side on stone, a tree trunk beside them, and a placed log on a staircase
+    // diagonal to the tree: each pillar joins only the placed logs above and below it.
+    let mut c = Chunk::uniform(AIR);
+    for x in 4..8 {
+        c.set(x, 4, 5, STONE);
+    }
+    for y in 5..8 {
+        c.set(5, y, 5, LOG);
+        c.set(6, y, 5, LOG);
+        c.set(7, y, 5, OAK_TREE_LOG);
+    }
+    c.set(4, 8, 5, LOG);
+    let air = Chunk::uniform(AIR);
+    let mut refs = [&air; 27];
+    refs[neighbor_index(0, 0, 0)] = &c;
+    let mut g = crate::mesher::tree_grid::TreeGrid::default();
+    g.fill(&refs);
+    let mut nodes = super::node::Nodes::default();
+    let mut near = Vec::new();
+    let mid = nodes.of(&g, [5, 6, 5]);
+    assert_eq!((mid.width, mid.radius), (1, 0.4), "never part of a thick square trunk, full thickness");
+    super::node::joins(&g, &mid, &mut nodes, &mut near);
+    let mut joined: Vec<[i32; 3]> = near.iter().map(|n| n.corner).collect();
+    joined.sort_unstable();
+    assert_eq!(joined, [[5, 5, 5], [5, 7, 5]], "only straight up and down");
+    let tree = nodes.of(&g, [7, 6, 5]);
+    super::node::joins(&g, &tree, &mut nodes, &mut near);
+    assert!(near.iter().all(|n| n.corner[0] == 7), "the tree joins no pillar beside it");
+    // A lone pillar column on the ground has no root flare: its foot is as wide as its middle.
+    let m = mesh_single(|c| {
+        c.set(5, 4, 5, STONE);
+        for y in 5..8 {
+            c.set(5, y, 5, LOG);
+        }
+    });
+    let widest = quads(&m).iter().flat_map(|q| q.0).map(|p| p[0].abs_diff(fixed(5.5))).max().unwrap();
+    assert!(widest < 46, "no flare (a flare reaches 54): {widest}");
 }
 
 #[test]
@@ -124,7 +165,7 @@ fn a_leaning_stem_bends_gently_not_at_an_elbow() {
 
 #[test]
 fn a_whorl_where_four_branches_leave_the_trunk_is_lit() {
-    // A pine's trunk with a branch out of each side at one height: the log there has wood on all six sides.
+    // A pine's trunk with a branch out of each side at one height: the OAK_TREE_LOG there has wood on all six sides.
     let m = mesh_single(|c| {
         for y in 3..9 {
             c.set(8, y, 8, crate::block::PINE_LOG);
@@ -147,7 +188,7 @@ fn a_log_walled_in_by_stone_draws_nothing_of_itself() {
                 }
             }
         }
-        c.set(5, 5, 5, LOG);
+        c.set(5, 5, 5, OAK_TREE_LOG);
     });
     assert_eq!(m.shaped_opaque + m.shaped_cutout, 0);
 }
@@ -157,13 +198,13 @@ fn a_staircase_of_logs_is_one_slanting_limb() {
     // Three logs touching on edges only: one limb, no caps but at its two ends, no corner between.
     let m = mesh_single(|c| {
         for i in 0..3 {
-            c.set(5 + i, 5 + i, 5, LOG);
+            c.set(5 + i, 5 + i, 5, OAK_TREE_LOG);
         }
     });
     let all = quads(&m);
     let ends = all.iter().filter(|q| q.1 >= 4).count();
     assert_eq!(ends, sides(0.4), "a cut at each end and nowhere else");
-    // The middle log is one straight stretch from join to join, so the limb runs from (5.5, 5.5) to (7.5, 7.5).
+    // The middle OAK_TREE_LOG is one straight stretch from join to join, so the limb runs from (5.5, 5.5) to (7.5, 7.5).
     let ys: Vec<u32> = all.iter().flat_map(|q| q.0.map(|p| p[1])).collect();
     assert!(*ys.iter().max().unwrap() >= fixed(7.5) && *ys.iter().min().unwrap() <= fixed(5.5));
     assert!(closed(&all), "the limb is one closed surface");
@@ -174,7 +215,7 @@ fn a_trunk_under_leaves_tapers_to_its_top() {
     let m = mesh_single(|c| {
         c.set(8, 4, 8, STONE);
         for y in 5..12 {
-            c.set(8, y, 8, LOG);
+            c.set(8, y, 8, OAK_TREE_LOG);
         }
         for y in 10..13 {
             for z in 6..11 {
@@ -207,13 +248,13 @@ fn a_living_limb_hanging_down_tapers_with_no_cut_end() {
     let m = mesh_single(|c| {
         c.set(8, 2, 8, STONE);
         for y in 3..10 {
-            c.set(8, y, 8, LOG);
+            c.set(8, y, 8, OAK_TREE_LOG);
         }
         for x in 9..12 {
-            c.set(x, 9, 8, LOG);
+            c.set(x, 9, 8, OAK_TREE_LOG);
         }
-        c.set(12, 8, 8, LOG);
-        c.set(12, 7, 8, LOG);
+        c.set(12, 8, 8, OAK_TREE_LOG);
+        c.set(12, 7, 8, OAK_TREE_LOG);
         for y in 6..12 {
             for z in 5..12 {
                 for x in 5..15 {
@@ -224,7 +265,7 @@ fn a_living_limb_hanging_down_tapers_with_no_cut_end() {
             }
         }
     });
-    // No end cut across y below the limb's lowest log's middle.
+    // No end cut across y below the limb's lowest OAK_TREE_LOG's middle.
     let cut_below = quads(&m).iter().filter(|q| q.1 == END_Y && q.0.iter().all(|p| p[1] < fixed(7.5))).count();
     assert_eq!(cut_below, 0, "the hanging end is cut flat");
 }
@@ -234,7 +275,7 @@ fn a_square_of_logs_is_one_thick_trunk() {
     let m = mesh_single(|c| {
         for y in 5..9 {
             for (x, z) in [(5, 5), (6, 5), (5, 6), (6, 6)] {
-                c.set(x, y, z, LOG);
+                c.set(x, y, z, OAK_TREE_LOG);
             }
         }
     });
@@ -269,7 +310,7 @@ fn two_chunks(block: impl Fn(i32, i32, i32) -> BlockId) -> [Chunk; 2] {
 fn a_branch_across_a_chunk_border_meets_itself() {
     // A level branch from x 28 to 35 through leaves (so it tapers), across the border x 32.
     let block = |x: i32, y: i32, z: i32| match (x, y, z) {
-        (28..=35, 10, 8) => LOG,
+        (28..=35, 10, 8) => OAK_TREE_LOG,
         (26..=37, 9..=12, 6..=10) => LEAVES,
         _ => AIR,
     };
@@ -309,10 +350,10 @@ fn a_stepping_living_branch_has_no_cut_end_caps_and_no_trunk_bloat() {
     let m = mesh_single(|c| {
         c.set(8, 2, 8, STONE);
         for y in 3..11 {
-            c.set(8, y, 8, LOG);
+            c.set(8, y, 8, OAK_TREE_LOG);
         }
         for (x, y) in [(9, 6), (9, 7), (10, 7), (10, 8), (11, 8)] {
-            c.set(x, y, 8, LOG);
+            c.set(x, y, 8, OAK_TREE_LOG);
         }
         for y in 6..12 {
             for z in 6..11 {
@@ -325,15 +366,15 @@ fn a_stepping_living_branch_has_no_cut_end_caps_and_no_trunk_bloat() {
         }
     });
     let ends = quads(&m).into_iter().filter(|q| q.1 >= 4).count();
-    assert_eq!(ends, 0, "living tree with stepping branch must have zero flat cut-log end caps");
+    assert_eq!(ends, 0, "living tree with stepping branch must have zero flat cut-OAK_TREE_LOG end caps");
     // Check that the branch elbow (10, 7, 8) stays thin rather than bloating to trunk thickness (0.40).
     let mut c = Chunk::uniform(AIR);
     c.set(8, 2, 8, STONE);
     for y in 3..11 {
-        c.set(8, y, 8, LOG);
+        c.set(8, y, 8, OAK_TREE_LOG);
     }
     for (x, y) in [(9, 6), (9, 7), (10, 7), (10, 8), (11, 8)] {
-        c.set(x, y, 8, LOG);
+        c.set(x, y, 8, OAK_TREE_LOG);
     }
     for y in 6..12 {
         for z in 6..11 {
@@ -360,10 +401,10 @@ fn branches_beside_a_trunk_never_form_a_2x2_saucer_or_vertical_ladder() {
     let mut c = Chunk::uniform(AIR);
     c.set(8, 2, 8, STONE);
     for y in 3..11 {
-        c.set(8, y, 8, LOG);
+        c.set(8, y, 8, OAK_TREE_LOG);
     }
     for (x, y, z) in [(9, 6, 8), (8, 6, 9), (9, 6, 9), (10, 6, 8), (9, 7, 8), (10, 7, 8)] {
-        c.set(x, y, z, LOG);
+        c.set(x, y, z, OAK_TREE_LOG);
     }
     for y in 5..12 {
         for z in 6..12 {

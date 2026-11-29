@@ -52,7 +52,7 @@ size.
   running past a machine's output (or a splitter's side) picks up from it and turns, and a belt can turn right
   beside a machine or ramp; with nothing pointed at, Shift+R bends the first belt of the next line you lay. A
   bent belt stays flat and keeps its bend when R turns it. Stand on a belt and it carries you
-  along at its speed (you can still walk on it; crouch to stop at its end).
+  along at its speed (you can still walk on it; crouch to stop at its end; Settings, Comfort & aim, **Belts carry you: Off** lets you stand still on it). A dragged line stays level over a short hole when it comes back up on the far side.
 - **Climbing and crossing.** Belts climb and drop one-block steps by themselves: a belt with a belt one
   block ahead and one up becomes a ramp up, and one below a belt one up behind it a ramp down. Stacked lifts carry items straight up, and the top one hands them on
   one ahead and one up. The same lifts carry items down when a belt one behind and one up feeds the top of the stack and

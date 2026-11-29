@@ -280,6 +280,8 @@ pub struct Game {
     fire_view: fire_view::FireView,
     /// Whether first person shows the local player's hand and what it holds (a comfort setting; `avatars.rs`).
     show_hand: bool,
+    /// Whether belts carry the local player's body (a local setting, `authority.rs` `step_bodies`).
+    ride_belts: bool,
     /// The props under power wires that would touch the ground, routed and cached (`wire_props.rs`).
     wire_props: wire_props::WireProps,
     /// Per-chunk cached static machine and wire box instances (`static_boxes/`).
@@ -411,6 +413,7 @@ impl Game {
             smoke: factory::smoke::SmokeTrack::default(),
             fire_view: fire_view::FireView::default(),
             show_hand: true,
+            ride_belts: true,
             wire_props: Default::default(),
             static_boxes: static_boxes::StaticBoxes::default(),
             render_time: 0.0,

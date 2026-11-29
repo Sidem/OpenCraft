@@ -14,6 +14,18 @@ fn the_standard_palette_is_the_default_and_the_colour_blind_one_replaces_every_c
     assert_eq!(g.tier_palette_colours(COLOUR_BLIND), TIER_COLOURS_CB.to_vec());
     assert_eq!(g.tier_palette_colours(STANDARD), TIER_COLOURS.to_vec());
     assert_eq!(colours(200), TIER_COLOURS, "an unknown palette is the standard one");
+    assert!(g.tier_numbers_shown(), "the colour-blind palette puts the Mk number on icons");
+    g.set_tier_palette(STANDARD);
+    assert!(!g.tier_numbers_shown(), "the standard one shows colour alone");
+}
+
+#[test]
+fn the_standard_palette_is_the_rarity_ladder_and_red_is_left_for_a_later_tier() {
+    // White (common), green, blue, purple, orange-gold (legendary): the layers are recoloured from what they are painted in.
+    assert_eq!(TIER_COLOURS, [0xf2f2f2, 0x4caf50, 0x3f7fd9, 0xa040e8, 0xf29a1f]);
+    assert_ne!(PAINTED, TIER_COLOURS, "the host recolours even the standard palette until the art is redrawn");
+    let reddish = |c: u32| (c >> 16) > 0xc0 && (c >> 8 & 0xff) < 0x60 && (c & 0xff) < 0x60;
+    assert!(!TIER_COLOURS.iter().any(|&c| reddish(c)), "no tier is red yet");
 }
 
 #[test]

@@ -72,7 +72,8 @@ const B: PlayerId = PlayerId(1);
 // (9_328_715_617_160_390_380); the research table has the Meteorology tech 79.
 // Save 94 (finite water + springs): new worlds record generator 15 (`[15; 4]` in `Layers`) with tributary-scaled
 // headwater brooks and natural springs (previous v14 hash: 13_864_879_926_007_902_903).
-const GOLDEN_HASH: u64 = 12_678_842_370_411_301_778;
+// The research table has the Site Grading tech 80 (previous: 12_678_842_370_411_301_778).
+const GOLDEN_HASH: u64 = 9_972_406_781_514_805_803;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

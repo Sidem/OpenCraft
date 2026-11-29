@@ -19,8 +19,10 @@ use super::pipes::Part;
 use super::tiers;
 use super::Factory;
 
-/// Tier colours as 0xRRGGBB, Mk1 first: red, green, blue, violet, gold (the science packs' colours).
-pub const TIER_COLOURS: [u32; 5] = [0xd94a3d, 0x4caf50, 0x3f7fd9, 0x9a5bd6, 0xe0b02f];
+/// Tier colours as 0xRRGGBB, Mk1 first, on the games' rarity ladder (user, 2026-11-29): white (common), green, blue,
+/// purple, orange-gold (legendary). Red, the ladder's top, is kept for a later Mk6. The tier layers are still painted in
+/// the colours before it (`tier_palette::PAINTED`); the host recolours them.
+pub const TIER_COLOURS: [u32; 5] = [0xf2f2f2, 0x4caf50, 0x3f7fd9, 0xa040e8, 0xf29a1f];
 
 /// The kit that raises a machine to each tier (Mk1 needs none).
 pub const KITS: [ItemId; 5] = [ItemId::NONE, GREEN_KIT, BLUE_KIT, VIOLET_KIT, GOLD_KIT];

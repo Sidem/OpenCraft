@@ -64,7 +64,7 @@ impl Belt {
             push_box(out, at(0.0, BELT_HEIGHT * 0.5, 0.0), yaw, [0.84, BELT_HEIGHT, 1.0], 0.0, top, true);
             mark_belt_scroll(out, self.tier);
             for side in [-0.46, 0.46] {
-                let rail = [tex::FRAME, tex::stripe(self.tier), tex::FRAME];
+                let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
                 push_box(out, at(side, 0.13, 0.0), yaw, [0.08, 0.26, 1.0], 0.0, rail, true);
             }
             // Cross bars only where the belt ends: none between two belts that hand items on, so a run reads as one, and

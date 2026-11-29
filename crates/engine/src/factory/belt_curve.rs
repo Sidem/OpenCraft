@@ -84,7 +84,7 @@ impl Belt {
     /// `base` is the cell's bottom centre.
     pub(super) fn curve_model(&self, out: &mut Vec<f32>, base: Vec3, side: u8) {
         let top = [BELT_TIERS[self.tier as usize].top, tex::FRAME, tex::FRAME];
-        let rail = [tex::FRAME, tex::stripe(self.tier), tex::FRAME];
+        let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
         let at = |(x, z): (f32, f32), y: f32| base + Vec3::new(x as f64, y as f64, z as f64);
         for (k, &(s, c)) in MIDS.iter().enumerate() {
             let yaw = self.tangent_yaw(side, (k as f32 + 0.5) * FRAC_PI_2 / PIECES as f32);

@@ -166,7 +166,8 @@ export class Hud {
     }
     this.icons.clear();
     iconEpoch.n++;
-    for (const slot of this.slots) slot.item = -1; // the hotbar redraws its icons on the next update
+    for (const slot of this.slots) slot.item = -1; // the hotbar redraws its icons on the next update,
+    this.invVersion = -1; // which only looks at the slots when the inventory version moved
   }
 
   toggleDebug(): void {
@@ -410,8 +411,8 @@ export class Hud {
     if (model.length) paintParts(ctx, this.layers, view, model, this.game.item_model_floats());
     else paintBox(ctx, this.layers, view, 0, 0, 0, info[3], info[4], info[5], 0, info[0], info[1]);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const tier = this.game.item_tier(item);
-    if (tier >= 0) paintTierChip(ctx, ICON_PX, tier, this.game.item_tier_colour(item));
+    const tier = this.game.item_tier(item), mk = this.game.tier_numbers_shown() ? tier + 1 : undefined;
+    if (tier >= 0) paintTierChip(ctx, ICON_PX, this.game.item_tier_colour(item), mk);
     if (this.game.item_left_hand(item)) paintLeftMark(ctx, ICON_PX);
     return c;
   }

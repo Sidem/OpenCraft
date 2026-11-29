@@ -72,10 +72,7 @@ const BASE_DEFS: [BlockDef; BASE_COUNT] = [
     cube("Dirt", 0.45, all(tex::DIRT), DIRT, sound::DIRT),
     cube("Grass", 0.5, pillar(tex::GRASS_SIDE, tex::GRASS_TOP, tex::DIRT), DIRT, sound::GRASS),
     cube("Sand", 0.45, all(tex::SAND), SAND, sound::SAND),
-    BlockDef {
-        placeable: false,
-        ..cube("Log", 0.9, pillar(tex::LOG_SIDE, tex::LOG_TOP, tex::LOG_TOP), LOG, sound::WOOD)
-    },
+    cube("Log", 0.9, pillar(tex::LOG_SIDE, tex::LOG_TOP, tex::LOG_TOP), LOG, sound::WOOD),
     BlockDef {
         name: "Leaves",
         render: Render::Cutout,

@@ -15,6 +15,11 @@ use crate::Game;
 
 #[wasm_bindgen]
 impl Game {
+    /// Whether belts carry you along (on by default; off lets you stand on a line to build). Local only.
+    pub fn set_ride_belts(&mut self, on: bool) {
+        self.ride_belts = on;
+    }
+
     pub fn set_move(&mut self, forward: f64, strafe: f64, jump: bool, sprint: bool, crouch: bool) {
         self.body_mut().input = PlayerInput { forward, strafe, jump, sprint, crouch };
     }

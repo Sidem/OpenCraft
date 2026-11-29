@@ -1,7 +1,8 @@
 // The icon check (GEAR-ICONS): renders every tiered item's icon at 32 px and fails a tier pair (Mk n and Mk n+1 of one
 // machine family or gear ladder, `tier_ladders`) whose outlines match while nothing on the icon tells them apart.
-// Run it in the game page: `await opencraft.iconCheck()` (main.ts imports this file only then); it prints a table and
-// returns the failures. `compareIcons` is pure (tested in web/test/icon-check.test.mjs).
+// Run it in the game page: `await opencraft.iconCheck()` (main.ts imports this file only then); it runs once per tier
+// palette through the real setting (icons are repainted for each), prints a table and returns every row.
+// `compareIcons` is pure (tested in web/test/icon-check.test.mjs).
 //
 // The measures, both on the icons composited over the slot's colour:
 // - overlap: the silhouettes' intersection over their union (1 is the same outline);
@@ -61,18 +62,29 @@ export interface PairRow extends Comparison {
   fails: boolean;
 }
 
-/** Renders and compares every tier pair; prints the table and returns every row (failures marked). */
-export function runIconCheck(game: Game, icon: (item: number) => HTMLCanvasElement): PairRow[] {
-  const ladders = game.tier_ladders(), rows: PairRow[] = [];
-  for (let i = 0; i < ladders.length; i += ladders[i] + 1) {
-    const items = Array.from(ladders.subarray(i + 1, i + 1 + ladders[i]));
-    for (let t = 0; t + 1 < items.length; t++) {
-      const c = compareIcons(pixels(icon(items[t])), pixels(icon(items[t + 1])), SIZE);
-      const fails = c.overlap >= SAME_OUTLINE && c.patch < PATCH_MIN;
-      const pair = `${game.item_name(items[t])} → ${game.item_name(items[t + 1])}`;
-      rows.push({ pair, fails, overlap: round(c.overlap, 2), mean: round(c.mean, 0), patch: round(c.patch, 0) });
+/** The tier-palette setting (`ui/tier-palette.ts` `TierPaletteStore`); setting it repaints the icons. */
+interface Palettes {
+  palette: number;
+  readonly names: readonly string[];
+  set(palette: number): void;
+}
+
+/** Renders and compares every tier pair in every palette; prints the table and returns every row (failures marked). */
+export function runIconCheck(game: Game, icon: (item: number) => HTMLCanvasElement, palettes: Palettes): PairRow[] {
+  const ladders = game.tier_ladders(), rows: PairRow[] = [], chosen = palettes.palette;
+  for (let p = 0; p < palettes.names.length; p++) {
+    palettes.set(p);
+    for (let i = 0; i < ladders.length; i += ladders[i] + 1) {
+      const items = Array.from(ladders.subarray(i + 1, i + 1 + ladders[i]));
+      for (let t = 0; t + 1 < items.length; t++) {
+        const c = compareIcons(pixels(icon(items[t])), pixels(icon(items[t + 1])), SIZE);
+        const fails = c.overlap >= SAME_OUTLINE && c.patch < PATCH_MIN;
+        const pair = `${palettes.names[p]}: ${game.item_name(items[t])} → ${game.item_name(items[t + 1])}`;
+        rows.push({ pair, fails, overlap: round(c.overlap, 2), mean: round(c.mean, 0), patch: round(c.patch, 0) });
+      }
     }
   }
+  palettes.set(chosen);
   console.table(rows);
   return rows;
 }

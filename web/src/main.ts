@@ -147,7 +147,7 @@ async function main(): Promise<void> {
   renderer.setSeasonLayers(new Uint32Array(game.season_layers()));
   renderer.setWater(waterConstants(game));
   const hud = new Hud(game, texPixels, texSize);
-  wireTierPalette(game, renderer, hud, texPixels, texSize, document.getElementById('tier-palette')!);
+  const tierPalette = wireTierPalette(game, renderer, hud, texPixels, texSize, document.getElementById('tier-palette')!);
   const comfort = new ComfortStore();
   const vignette = new Vignette(comfort);
   vignette.previewing = () => menu.previewing;
@@ -237,7 +237,7 @@ async function main(): Promise<void> {
 
   const handles = {
     frames, perf, quality, qualityPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
-    iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id)),
+    iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
 

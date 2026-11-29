@@ -70,14 +70,14 @@ depend on it. In the player's tree they become the twelve wedges of section 10.
 
 | Era | Milestone | Research input | Tier colour | The new problem | Headline |
 |---|---|---|---|---|---|
-| 0–2 Iron, mechanical | M1–M5 (done) | red, green packs | Mk1 red, Mk2 green | quantity, throughput | miners, belts, power, labs, quarry |
+| 0–2 Iron, mechanical | M1–M5 (done) | red, green packs | Mk1 white, Mk2 green | quantity, throughput | miners, belts, power, labs, quarry |
 | 3 Industry | M6 (done) | blue packs | Mk3 blue | heat and flux | upgrades, assembler, steel, steam |
-| 4 Electronics | M7 | violet packs | Mk4 violet | precision, depth | circuits, logic, blueprints, drones, jetpack |
+| 4 Electronics | M7 | violet packs | Mk4 purple | precision, depth | circuits, logic, blueprints, drones, jetpack |
 | 5 Earthworks | M8 | violet packs | — | terrain | planner, excavator, tunnels |
 | 6 Distance | M9 | violet packs | — | distance | aluminium, trains, cargo drones, hover pack |
-| 7 Chemistry | M10 | gold packs | Mk5 gold | fluids | oil, plastics, electrolysis, washer, nuclear |
+| 7 Chemistry | M10 | gold packs | Mk5 orange-gold | fluids | oil, plastics, electrolysis, washer, nuclear |
 | 8 Compute | M11 | gold packs + compute | — | heat and bandwidth | chip fab, AI datacenters, laser links |
-| 9 Orbit | M12 | compute + space data | white (not a tier) | orbit | rockets, satellites, constellations |
+| 9 Orbit | M12 | compute + space data | — | orbit | rockets, satellites, constellations |
 | 10 Megaproject | M14 (next big one; M13 Settlements is built, outside the era table) | everything | — | scale | the space elevator, which unlocks more |
 
 **Research inputs change form:** items (packs) through era 7, then **compute** (a flow from datacenters
@@ -106,9 +106,12 @@ All of it is plain numbers stepped at 60 Hz (deterministic, co-op safe) plus a f
 ## 6. Tiers and the upgrade system
 
 **The one rule players learn: a machine's stripe colour is its Mk; the kit of the next colour raises it
-one step.** Packs share the colours, so research, kits and machines read as one system: Mk1 red
-`#d94a3d`, Mk2 green `#4caf50`, Mk3 blue `#3f7fd9`, Mk4 violet `#9a5bd6`, Mk5 gold `#e0b02f`. Every stripe
-also shows 1–5 pips, and readouts say "Mk3" (colour is never the only cue).
+one step.** The colours follow the games' rarity ladder (2026-11-29): Mk1 white (common), Mk2 green, Mk3 blue,
+Mk4 purple, Mk5 orange-gold (legendary); red, the ladder's top, is kept for a later Mk6. The values are
+`factory::upgrades::TIER_COLOURS`. The standard palette assumes normal colour sight: icon chips are colour only.
+The colour-blind palette (Settings, `tier_palette.rs`) swaps in five colours that stay apart for every kind of
+colour blindness and puts the Mk number on the icon chip. Stripes show 1–5 pips and readouts say "Mk3" in both.
+Kit and pack names keep their first colours (red and violet packs, the violet kit) for now.
 
 - Stripes: belts on their side rails, machines as a band around the housing; the same colour on the
   build-menu tile, a corner chip on slot icons and in the target readout ("Miner Mk2 · next: blue kit ×4").

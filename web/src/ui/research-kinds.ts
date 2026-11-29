@@ -140,7 +140,7 @@ const LISTS: Record<Kind, string> = {
   drone: 'Robotics|Construction Drones|Swarm Logistics|Personal Drone|Cargo Drones|Drone Swarms',
   tools: 'Steel Tools|Work Gloves|Flamethrower',
   player: 'Hauler Gear|Field Gear|Exosuit|Jetpack|Hover Pack|X-ray Goggles',
-  build: 'Earthworks|Hoists|Settlements|Stone Styles|Glass|Metalwork|Paint|LED Lamps|Clay & Kilns|Porcelain & Glazes',
+  build: 'Earthworks|Site Grading|Hoists|Settlements|Stone Styles|Glass|Metalwork|Paint|LED Lamps|Clay & Kilns|Porcelain & Glazes',
   nature: 'Forestry',
   survey: 'Ore Scanning|Advanced Scanning|Seismic Prospecting|AI Survey|Meteorology',
   space: 'Rocketry|Orbital Comms|Orbital Science|Drop Pods|Space Elevator',

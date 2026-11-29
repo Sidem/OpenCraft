@@ -4,11 +4,12 @@
 //! chunks drawing the two halves of a join agree. Two nodes join when a cell of one touches a cell of the other on a
 //! face, or on an edge or corner with no log between them (so a staircase branch is one line, not a zigzag).
 //! A chunk works each log's node out once (`Nodes`): its neighbours all ask for it. A single log in a bending run sits
-//! a little off its cell (`bend`), read from its neighbours only, so a leaning stem curves.
+//! a little off its cell (`bend`), read from its neighbours only, so a leaning stem curves. Placed logs: `pillar.rs`.
 
 use rustc_hash::FxHashMap;
 
 use super::super::tree_grid::TreeGrid;
+use super::pillar::{pillar, pillar_joins, pillar_node};
 use crate::block::{
     is_leaves, is_log, BlockId, ACACIA_LOG, BAMBOO, BAOBAB_LOG, BIRCH_LOG, CHERRY_LOG, EUCALYPTUS_LOG, OPAQUE,
     PALM_LOG, PINE_LOG, REDWOOD_LOG, SNAG_LOG,
@@ -81,6 +82,9 @@ impl Nodes {
 /// The node the log at `c` belongs to.
 fn node_of(g: &TreeGrid, c: [i32; 3]) -> Node {
     let block = g.at(c[0], c[1], c[2]);
+    if pillar(block) {
+        return pillar_node(c, block);
+    }
     if let Some((corner, width)) = square(g, c) {
         let half = width as f32 / 2.0;
         return Node {
@@ -128,6 +132,9 @@ const SMOOTH: f32 = 0.5;
 /// The nodes `n` joins, each once, in a fixed order.
 pub fn joins(g: &TreeGrid, n: &Node, nodes: &mut Nodes, out: &mut Vec<Node>) {
     out.clear();
+    if pillar(n.block) {
+        return pillar_joins(g, n, nodes, out);
+    }
     for a in n.cells() {
         for dy in -1..=1 {
             for dz in -1..=1 {
@@ -148,7 +155,8 @@ pub fn joins(g: &TreeGrid, n: &Node, nodes: &mut Nodes, out: &mut Vec<Node>) {
 }
 
 fn log(g: &TreeGrid, c: [i32; 3]) -> bool {
-    is_log(g.at(c[0], c[1], c[2]))
+    let b = g.at(c[0], c[1], c[2]);
+    is_log(b) && !pillar(b)
 }
 
 /// Whether a non-trunk cell `c` has any direct non-trunk log neighbour besides `skip` (i.e. continues outward as its
@@ -272,7 +280,7 @@ fn square(g: &TreeGrid, c: [i32; 3]) -> Option<([i32; 3], i32)> {
 /// solid ground, or part of a vertical stack of at least 3 logs) rather than a lateral branch or stepping elbow.
 fn is_trunk_col(g: &TreeGrid, c: [i32; 3]) -> bool {
     let b = g.at(c[0], c[1], c[2]);
-    if !is_log(b) {
+    if !log(g, c) {
         return false;
     }
     if matches!(b, PALM_LOG | BAMBOO) || square(g, c).is_some() {
@@ -357,7 +365,7 @@ fn thickness(g: &TreeGrid, c: [i32; 3], b: BlockId) -> (f32, bool, bool) {
     for dy in 0..=4 {
         for dz in -2..=2i32 {
             for dx in -2..=2i32 {
-                if is_log(g.at(c[0] + dx, c[1] + dy, c[2] + dz)) {
+                if log(g, [c[0] + dx, c[1] + dy, c[2] + dz]) {
                     load += 1.0 / (1 + dx.abs() + dz.abs()) as f32;
                 }
             }

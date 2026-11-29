@@ -1,7 +1,8 @@
 //! Which texture layer a cube face draws (presentation only). A block's own layer per face (`block::FACE_TEX`), one of
 //! four looks for layers with alternates, and turf (`block::is_turf`): grass and the stained soils draw their green top
-//! on every face, the top included, that daylight reaches and grass has grown over, and their soil elsewhere: in shade,
-//! and on the walls of a fresh hole until the grass creeps back (bare faces: `sim/sod.rs`). Whether a block is grass and
+//! on every face but the underside, the top included, that daylight reaches and grass has grown over, and their soil
+//! elsewhere: underneath, in shade, and on the walls of a fresh hole until the grass creeps back (bare faces:
+//! `sim/sod.rs`). Whether a block is grass and
 //! which faces are bare is core state; only the look is decided here, from the light the mesher already has, so nothing
 //! remeshes at night (sky light is a level, the shader dims it by the time of day).
 //!
@@ -23,7 +24,8 @@ const BOTTOM: usize = 3;
 #[inline]
 pub(super) fn face_layer(b: BlockId, face: usize, c: [usize; 3], sky: u8, bares: &[(u16, u8)]) -> u16 {
     let face = if is_turf(b) {
-        if sky >= GREEN_SKY && !is_bare(bares, c, face) {
+        // An underside never sees the sun (sky light floods sideways under an overhang): always soil.
+        if face != BOTTOM && sky >= GREEN_SKY && !is_bare(bares, c, face) {
             TOP
         } else {
             BOTTOM

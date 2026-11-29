@@ -19,6 +19,7 @@ export class ViewControls {
       this.renderer.fovY = (s.fov * Math.PI) / 180;
       this.game.set_view_mode(0);
       this.game.set_show_hand(s.showHand);
+      this.game.set_ride_belts(s.rideBelts);
     });
   }
 

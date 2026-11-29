@@ -19,6 +19,8 @@ function palette(file, name) {
 }
 const STANDARD = palette('factory/upgrades.rs', 'TIER_COLOURS');
 const COLOUR_BLIND = palette('tier_palette.rs', 'TIER_COLOURS_CB');
+/** The colours the layers are painted in; the host recolours from these into either palette. */
+const PAINTED = palette('tier_palette.rs', 'PAINTED');
 
 const SIGHTS = [['normal', null], ['protan', PROTAN], ['deutan', DEUTAN], ['tritan', TRITAN]];
 
@@ -33,7 +35,7 @@ test('the colour-blind tier colours stay clearly apart for normal sight and for 
 });
 
 test('the standard palette is why the setting exists: two of its colours are one for a deutan eye', () => {
-  assert.ok(worstPair(STANDARD, DEUTAN).d < 5, 'blue and violet merge');
+  assert.ok(worstPair(STANDARD, DEUTAN).d < 5, 'blue and purple merge');
 });
 
 test('the colour-blind palette runs dark to light, so lightness says the Mk as well as hue', () => {
@@ -44,7 +46,7 @@ test('the colour-blind palette runs dark to light, so lightness says the Mk as w
 // ---- recolouring a layer
 
 const texel = (c, k = 1) => [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => Math.round(v * k));
-/** A 16 × 16 stripe like the engine's: steel above and below, a band of the tier colour, two white pips. */
+/** A 16 Ã— 16 stripe like the engine's: steel above and below, a band of the tier colour, two white pips. */
 function stripe(c) {
   const out = new Uint8Array(16 * 16 * 4);
   for (let y = 0; y < 16; y++) {
@@ -67,18 +69,21 @@ test('recolouring a stripe moves its band to the new colour and leaves the steel
   assert.equal(after[(5 * 16 + 3) * 4 + 3], 255, 'alpha');
   const band = at(after, 3, 5);
   const wanted = deltaE2000(lab(rgb(hex((band[0] << 16) | (band[1] << 8) | band[2]))), lab(rgb(hex(to))));
-  assert.ok(wanted < 25, `the band is near the new colour (ΔE ${wanted.toFixed(1)})`);
+  assert.ok(wanted < 25, `the band is near the new colour (Î”E ${wanted.toFixed(1)})`);
   const old = deltaE2000(lab(rgb(hex((band[0] << 16) | (band[1] << 8) | band[2]))), lab(rgb(hex(from))));
   assert.ok(old > wanted, 'and nearer to it than to the old one');
 });
 
 test('every tier and kind lands near its new colour, and recolouring to the same palette changes nothing', () => {
   for (let tier = 0; tier < 5; tier++) {
-    const layer = stripe(STANDARD[tier]);
-    assert.deepEqual(recolour(layer, STRIPE, STANDARD[tier], STANDARD[tier]), layer);
-    const moved = at(recolour(layer, KIT_CASE, STANDARD[tier], COLOUR_BLIND[tier]), 3, 6);
+    const layer = stripe(PAINTED[tier]);
+    assert.deepEqual(recolour(layer, STRIPE, PAINTED[tier], PAINTED[tier]), layer);
+    const moved = at(recolour(layer, KIT_CASE, PAINTED[tier], COLOUR_BLIND[tier]), 3, 6);
     const dh = Math.abs(hue(moved) - hue(texel(COLOUR_BLIND[tier])));
     assert.ok(Math.min(dh, 2 * Math.PI - dh) < 0.35, `Mk${tier + 1} hue`);
+    const std = at(recolour(layer, STRIPE, PAINTED[tier], STANDARD[tier]), 3, 6);
+    const d = deltaE2000(lab(rgb(hex((std[0] << 16) | (std[1] << 8) | std[2]))), lab(rgb(hex(STANDARD[tier]))));
+    assert.ok(d < 12, `Mk${tier + 1} lands on the standard colour (ΔE ${d.toFixed(1)})`);
   }
 });
 

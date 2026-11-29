@@ -314,4 +314,8 @@ WOODS = [Entry(432 + 4 * w + i, f"{name}_{kind}", lambda w=w, f=getattr(woods, f
                                              ("door", "door", dict(real=True)),
                                              ("door_open", "door_open", dict(cutout=True, cover=(0.1, 0.15), real=True))))]
 
-LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS
+# The Mk1 belts' rails (`tex::BELT_RAIL_1`): the Mk1 stripe exactly as painted, ember like the Mk1 chevrons. The game
+# recolours `stripe_1` into the chosen palette's Mk1 but never this one, so a Mk1 belt's sides keep matching its chevrons.
+BELT_RAILS = [Entry(558, "belt_rail_1", lambda: items.stripe(0, 114))]
+
+LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS

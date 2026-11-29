@@ -312,6 +312,13 @@ fn standing_on_a_belt_carries_the_player_without_footsteps() {
     assert!((g.player_z() - (feet.z as f64 + 0.5)).abs() < 1e-6, "and only along its heading");
     assert_eq!(g.sounds.kinds().len(), sounds, "being carried makes no footsteps");
 
+    // With belt riding off (a local setting), the player stands still on the belt.
+    g.set_ride_belts(false);
+    let still = g.player_x();
+    g.run_ticks(30);
+    assert!((g.player_x() - still).abs() < 1e-6, "belts carry no one who turned riding off");
+    g.set_ride_belts(true);
+
     // Flying is never carried.
     fly(&mut g);
     let up = g.player_x();

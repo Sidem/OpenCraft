@@ -118,11 +118,41 @@ pub fn plan(
         cells.push(LineCell::belt(IVec3::new(col.0, y, col.1), dir, Shape::Flat));
         i += 1;
     }
+    bridge_holes(&mut cells, &free);
     if blocked.is_none() {
         climb_end_wall(&block, &free, &mut cells, end, lifts);
     }
     slopes(&mut cells);
     (cells, blocked)
+}
+
+/// The widest dip in the ground, in columns, a line stays level over instead of following it down and back up.
+pub const MAX_HOLE: usize = 4;
+
+/// Levels out every short dip: where the line steps down and comes back up to its level within `MAX_HOLE` columns,
+/// the belts in between stay at that level over the hole (playtest 2026-11-29), as long as the cells there are free and
+/// nothing but plain belts is in the dip. A line that ends in a hole still goes down into it.
+fn bridge_holes(cells: &mut [LineCell], free: &impl Fn(IVec3) -> bool) {
+    let plain = |c: &LineCell| c.piece == Piece::Belt;
+    let mut i = 0;
+    while i + 1 < cells.len() {
+        let y = cells[i].pos.y;
+        if !(plain(&cells[i]) && plain(&cells[i + 1]) && cells[i + 1].pos.y < y) {
+            i += 1;
+            continue;
+        }
+        let back = (i + 2..cells.len().min(i + 2 + MAX_HOLE)).find(|&j| cells[j].pos.y >= y);
+        let dip = back.map_or(0..0, |j| i + 1..j);
+        let level = |c: &LineCell| IVec3::new(c.pos.x, y, c.pos.z);
+        if !dip.is_empty() && cells[dip.clone()].iter().all(|c| plain(c) && free(level(c))) {
+            for c in &mut cells[dip.clone()] {
+                c.pos.y = y;
+            }
+            i = dip.end;
+        } else {
+            i += 1;
+        }
+    }
 }
 
 /// A lift (`Shape::Lift`) or drop (`Shape::Drop`) of a planned line.

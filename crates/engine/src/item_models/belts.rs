@@ -28,9 +28,9 @@ const fn slab(tier: u8) -> Part {
     boxed([0.0, -0.41, 0.0], [0.84, 0.18, 1.0], [top(tier), tex::FRAME, tex::FRAME])
 }
 
-/// A side rail wearing the tier stripe.
+/// A side rail wearing the tier stripe (Mk1: the belt's own rail, `tex::belt_rail`).
 const fn rail(tier: u8, x: f32) -> Part {
-    boxed([x, -0.37, 0.0], [0.08, 0.26, 1.0], [tex::FRAME, tex::stripe(tier), tex::FRAME])
+    boxed([x, -0.37, 0.0], [0.08, 0.26, 1.0], [tex::FRAME, tex::belt_rail(tier), tex::FRAME])
 }
 
 /// A cross bar over the belt's end.
@@ -44,7 +44,7 @@ const fn belt(tier: u8) -> [Part; 5] {
 
 /// A wall of the underpass hood.
 const fn wall(tier: u8, x: f32) -> Part {
-    boxed([x, -0.18, -0.25], [0.14, 0.64, 0.5], [tex::FRAME, tex::stripe(tier), tex::FRAME])
+    boxed([x, -0.18, -0.25], [0.14, 0.64, 0.5], [tex::FRAME, tex::belt_rail(tier), tex::FRAME])
 }
 
 /// The belt running into a hood of two walls and a copper roof over its far half.

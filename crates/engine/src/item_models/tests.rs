@@ -252,7 +252,8 @@ fn a_belt_model_is_as_low_as_the_placed_belt_and_wears_its_tier() {
             "as high as the placed belt"
         );
         assert!(model.iter().all(|p| p.center[1] + p.size[1] * 0.5 <= -0.5 + 0.3), "a belt is flat");
-        assert!(model.iter().any(|p| p.tex[1] == tex::stripe(tier)), "the rails wear the tier stripe");
+        assert!(model.iter().any(|p| p.tex[1] == tex::belt_rail(tier)), "the rails wear the belt's rail");
+        assert_eq!(tex::belt_rail(tier) == tex::BELT_RAIL_1, tier == 0, "Mk1 its own rail, the rest the tier stripe");
     }
 }
 

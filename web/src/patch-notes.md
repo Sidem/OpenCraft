@@ -4,6 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.12 · Playtest fixes: log pillars, belt lines over holes
+- **Logs can be placed again.** Placed logs stand upright as straight pillars: logs side by side stay separate posts instead of growing together like branches.
+- **Belt lines stay level over holes.** Dragging a line across a short hole in the ground keeps it straight over the hole instead of stepping down into it and back up. A line that ends in the hole still goes down.
+- **Belts carry you: On/Off** (Settings, Comfort & aim). Off, you stand still on a running belt, so you can build from it before you have a hover pack.
+- **The Site Grader takes research now.** It is no longer craftable from the start: research **Site Grading** in the blue ring (after Steelmaking and Assembly). Graders you already placed keep working.
+- **New tier colours.** Tiers now follow the rarity colours you know from other games: Mk1 white, Mk2 green, Mk3 blue, Mk4 purple, Mk5 orange-gold, on stripes, studs, kits and icons. Red is saved for a tier still to come. Mk1 belts keep amber sides that match their chevrons.
+- **Quieter tier marks.** The Mk chip on icons is smaller and shows only the tier's colour; the item's name still says its Mk. With the colour-blind tier colours (Settings) the chip keeps its Mk number, and switching palettes now repaints the hotbar at once.
+- **Grass stays off the undersides of blocks.** The underside of a grass block never sees the sun, so it now always shows soil.
+
 ## 2026-11-28 · v0.18.11 · Volumetric wind-reactive smoke, redesigned Smelter & Storage Box
 - **Volumetric, wind-reactive streaming smoke.** Machine chimneys, locomotives, rocket pads, and burning trees now emit GPU-expanded billowing smoke clouds that curl lazily in calm air and churn chaotically with travelling gusts in high wind. Turning a machine on starts smoke cleanly at the chimney lip and rises upward; shutting it off detaches the plume to drift away naturally instead of flickering.
 - **Redesigned Smelter & Storage Box.** Both machines now feature bespoke 3D models, higher-craft 128 px textures, and updated hotbar icons—a refractory-brick iron-banded Smelter with glowing hearth and tapered chimney, and a chamfered oak-and-iron Storage Box with latched lid and recessed iron corners.

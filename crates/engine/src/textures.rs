@@ -165,7 +165,11 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::BAUXITE_ORE => ores::bauxite(x, y, alt),
         tex::OIL_SAND => ores::oil_sand(x, y, alt),
         tex::URANIUM_ORE => ores::uranium(x, y, alt),
-        tex::BELT_TOP => belt_top(x, y, [192.0, 119.0, 70.0]),
+        tex::BELT_TOP => {
+            let c = stripes::MK1_BELT;
+            belt_top(x, y, [(c >> 16) as f64, (c >> 8 & 0xff) as f64, (c & 0xff) as f64])
+        }
+        tex::BELT_RAIL_1 => stripes::belt_rail(x, y),
         tex::FAST_BELT_TOP => belt_top(x, y, [76.0, 175.0, 80.0]),
         tex::FRAME => frame(x, y),
         tex::MINER_SIDE => miner_side(x, y, [196.0, 117.0, 69.0]),

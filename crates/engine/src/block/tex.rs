@@ -338,7 +338,19 @@ pub const GRADER_BUCKET: u16 = GRADER_YELLOW + 4;
 pub const ICE: u16 = GRADER_BUCKET + 1;
 /// Wet mossy aquifer rock (`block/spring.rs`, `textures/geology.rs`).
 pub const SPRING: u16 = ICE + 1;
-pub const COUNT: usize = SPRING as usize + 1;
+/// The Mk1 belts' side rails (`textures/stripes.rs` `belt_rail`): the Mk1 stripe in the chevrons' own colour. Not a tier
+/// layer, so no palette recolours it and a Mk1 belt's sides always match its chevrons (user, 2026-11-29).
+pub const BELT_RAIL_1: u16 = SPRING + 1;
+pub const COUNT: usize = BELT_RAIL_1 as usize + 1;
+
+/// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
+pub const fn belt_rail(tier: u8) -> u16 {
+    if tier == 0 {
+        BELT_RAIL_1
+    } else {
+        stripe(tier)
+    }
+}
 
 /// The case layer of the kit of tier `tier` (1 is Mk2, the green kit).
 pub const fn kit_paint(tier: u8) -> u16 {

@@ -236,7 +236,7 @@ impl Belt {
         let top = BELT_TIERS[self.tier as usize].top;
         let belt = [top, tex::FRAME, tex::FRAME];
         // Rails and frames wear the tier stripe on their sides.
-        let rail = [tex::FRAME, tex::stripe(self.tier), tex::FRAME];
+        let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
         match self.shape {
             Shape::Flat => {}
             Shape::Up | Shape::Down => {

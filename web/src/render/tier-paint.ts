@@ -1,8 +1,8 @@
-// Recolouring the baked tier layers for the colour-blind palette (engine `tier_palette.rs`). The stripes, the studs' paint
+// Recolouring the baked tier layers into the chosen palette (engine `tier_palette.rs`). The stripes, the studs' paint
 // and the kit cases are texture layers (some hand-painted by tools/art), so a palette is applied to their pixels: every
 // texel that carries the tier colour takes the new palette's hue, with its saturation and brightness scaled by how the new
 // colour differs from the old, while grey metal and white pips stay as they are. Pure functions on RGBA arrays; `TierPaint`
-// keeps the standard layers so any palette can be applied from them. Presentation only. Changing a texel's look: `recolour`.
+// keeps the layers as painted so any palette can be applied from them. Presentation only. Changing a texel's look: `recolour`.
 
 /** What a tier layer is, as the engine numbers it (`game.tier_layers()`). */
 export const STRIPE = 0, STUD_PAINT = 1, KIT_CASE = 2;
@@ -80,7 +80,7 @@ export function recolour(src: Uint8Array, kind: number, from: number, to: number
   return out;
 }
 
-/** The standard look of every tier layer, kept so a palette is always applied from it, never on top of another. */
+/** Every tier layer as painted, kept so a palette is always applied from it, never on top of another. */
 export class TierPaint {
   private readonly base = new Map<number, Uint8Array>();
   private readonly layers: TierLayer[];
@@ -92,7 +92,7 @@ export class TierPaint {
     for (const { layer } of layers) this.base.set(layer, pixels.slice(layer * bytes, (layer + 1) * bytes));
   }
 
-  /** Every tier layer painted in palette `to` (five colours, Mk1 first), from the standard palette `from`: layer → pixels. */
+  /** Every tier layer painted in palette `to` (five colours, Mk1 first), from the colours `from` they are painted in: layer → pixels. */
   paint(from: number[], to: number[]): Map<number, Uint8Array> {
     const out = new Map<number, Uint8Array>();
     for (const { layer, tier, kind } of this.layers) out.set(layer, recolour(this.base.get(layer)!, kind, from[tier], to[tier]));

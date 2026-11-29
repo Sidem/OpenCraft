@@ -26,7 +26,8 @@ fn turf_faces_draw_green_where_lit_and_grown_over_and_soil_elsewhere() {
     let (top, soil) = (layer(GRASS, 2, 15), layer(GRASS, 3, 0));
     assert_ne!(top, soil);
     assert_eq!(layer(GRASS, 0, 15), top, "a side in daylight is as green as the top");
-    assert_eq!(layer(GRASS, 3, GREEN_SKY), top, "so is an underside a little into shade");
+    assert_eq!(layer(GRASS, 1, GREEN_SKY), top, "so is a side a little into shade");
+    assert_eq!(layer(GRASS, 3, 15), soil, "an underside never sees the sun: soil even in full sky light");
     assert_eq!(layer(GRASS, 4, GREEN_SKY - 1), soil, "deeper in shade: soil");
     assert_eq!(layer(GRASS, 2, GREEN_SKY - 1), soil, "the top too");
     assert_eq!(layer(RUSTY_SOIL, 1, 15), layer(RUSTY_SOIL, 2, 15), "stained soils too");

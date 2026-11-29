@@ -151,6 +151,18 @@ fn techs_lock_the_recipes_they_unlock() {
     assert!(r.has(Unlock::Recipe(GREEN_PACK)), "half of the red ring (3 of 6) unlocks the green pack recipe");
 }
 
+/// The Site Grader is a blue-ring machine: not craftable at the start, open once Site Grading is researched.
+#[test]
+fn the_site_grader_waits_for_site_grading() {
+    let grader = Unlock::Recipe(crate::item::SITE_GRADER_ITEM);
+    let mut r = Research::default();
+    assert_eq!(r.locked_by(grader), Some(ids::SITE_GRADING));
+    let tech = &TECHS[usize::from(ids::SITE_GRADING)];
+    assert_eq!((tech.ring, tech.needs), (Ring::Blue, &[ids::STEELMAKING, ids::ASSEMBLY][..]));
+    finish(&mut r, ids::SITE_GRADING);
+    assert!(r.has(grader));
+}
+
 /// Every tech that has been done by the time `tech` is: it and its prerequisites, all the way back.
 fn closure(tech: usize) -> Vec<bool> {
     let mut done = vec![false; TECHS.len()];

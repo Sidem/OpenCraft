@@ -12,6 +12,7 @@ const STORAGE_KEY = 'opencraft.tierPalette';
 export class TierPaletteStore {
   /** Index into `PALETTE_NAMES`, and the engine's palette number. */
   palette = 0;
+  readonly names = PALETTE_NAMES;
   private readonly listeners: (() => void)[] = [];
 
   constructor() {

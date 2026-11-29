@@ -113,7 +113,7 @@ birches), eucalyptus woodland, bamboo forest in warm lowlands and redwood forest
 gather in groves on the plains and palms lean over warm beaches. A grown tree comes down whole: hold the button at its
 trunk near the ground (a red mark on the bark counts double, then moves); it falls away from you and drops its own
 wood's logs (bamboo drops bamboo) where it lands, its branches as sticks and a sapling or two. It takes about as long
-as digging out its trunk would; an axe is quicker. Logs you place still break one by one. The rock under
+as digging out its trunk would; an axe is quicker. Logs you place stand upright as separate pillars and break one by one. The rock under
 each biome decides which ores lie in it: coal and limestone in the lowlands, copper and quartz in the
 highlands, quartz and limestone in the deserts, rich iron in the basalt, a bit of everything on the plains.
 Deep veins and lodes give themselves away at the surface: rusty soil above iron, dark soil above coal,
@@ -256,9 +256,8 @@ stopped line: mend it, and its box pays for two coal miners (iron, stone and coa
 coal and iron patches, marked where they lie, to set one on each. Hand-mining an outcrop or two and a furnace then cover
 your first electric miner, generator and poles. After that, let them do the work.
 
-- **Upgrades.** Machines come in tiers, shown by the coloured stripe on them (red Mk1, green Mk2, with one
-  dot per Mk). Their icons, and those of gear that comes in tiers, carry a chip with the Mk number in the same
-  colour (bottom left); a dashed corner (top right) marks an item that works from the left hand. Green kits (2 gears, 4 screws and 2 copper wire make 4) upgrade a placed machine in place,
+- **Upgrades.** Machines come in tiers, shown by the coloured stripe on them (white Mk1, green Mk2, blue Mk3,
+  purple Mk4, orange-gold Mk5, with one dot per Mk). Their icons, and those of gear that comes in tiers, carry a small chip in the same colour (bottom left; the name says the Mk, and the colour-blind tier colours in Settings print it on the chip); a dashed corner (top right) marks an item that works from the left hand. Green kits (2 gears, 4 screws and 2 copper wire make 4) upgrade a placed machine in place,
   keeping everything it holds: hold kits and right-click a miner, smelter or constructor (4 kits), or hold
   the button and drag along a belt line (1 kit a belt). A Miner Mk2 draws twice as fast (where the deposit
   allows) and keeps 75% of what it draws instead of 60% (20 kW); a Smelter Mk2 works twice as fast on a

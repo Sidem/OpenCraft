@@ -98,3 +98,5 @@ pub const PORCELAIN_AND_GLAZES: u8 = 77;
 pub const SPACE_ELEVATOR: u8 = 78;
 #[cfg_attr(not(test), allow(dead_code))]
 pub const METEOROLOGY: u8 = 79;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const SITE_GRADING: u8 = 80;

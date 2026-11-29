@@ -72,6 +72,27 @@ fn a_line_follows_steps_up_and_down() {
 }
 
 #[test]
+fn a_line_stays_level_over_a_short_hole_but_follows_a_wide_one() {
+    // A stepped hole two deep from x = 3 to x = 5 (one deep at its rims), a wide dip from x = 10 to x = 20.
+    let ground = |x: i32, _: i32| match x {
+        4 => 8,
+        3 | 5 => 9,
+        10..=20 => 9,
+        _ => 10,
+    };
+    let ys = |end: i32| -> Vec<i32> {
+        plan(terrain(ground, &[]), IVec3::new(0, 10, 0), IVec3::new(end, 10, 0), NORTH, 0)
+            .iter()
+            .map(|c| c.pos.y)
+            .collect()
+    };
+    assert_eq!(ys(8), [10; 9], "straight over the hole, no stairs down and back up");
+    assert_eq!(ys(4), [10, 10, 10, 9, 8], "a line that ends in the hole goes down into it");
+    let wide = ys(22);
+    assert_eq!(wide[15], 9, "a dip wider than MAX_HOLE is followed: {wide:?}");
+}
+
+#[test]
 fn a_line_stops_at_a_wall_or_a_machine() {
     let wall = |x: i32, _: i32| if x >= 4 { 12 } else { 10 };
     let (cells, blocked) = super::plan(terrain(wall, &[]), IVec3::new(0, 10, 0), IVec3::new(8, 10, 0), NORTH, 0);
