@@ -108,6 +108,7 @@ mod port_view;
 mod power_tools;
 mod prospect;
 mod quarry_preview;
+mod quarry_view;
 mod rail_snap;
 mod rail_tools;
 mod raycast;

@@ -1,13 +1,14 @@
 //! The left hand as an instrument hand (GEAR-LEFT, `docs/ROADMAP_REQUESTS.md`): the right hand acts, the left hand
 //! informs. `G` (`set_left_using`) works the item in the left hand (`Inventory::offhand`), which reads the right hand's:
-//! a scanner pings by itself and looks for the ore the right hand holds (`prospect.rs`); a core drill samples the ground
+//! a scanner pings on a press of `G` (and again every few seconds while it is held) and looks for the ore the right hand
+//! holds (`prospect.rs`); a core drill samples the ground
 //! while `G` is held and, with a miner in the right hand, shows the aimed deposit's reserve and how long that miner
 //! would take to work it out (`drill_forecast`); a telescope goes up and down on `G` (`telescope.rs`) and logs the ruins
 //! it is turned on to the map (`minimap/marks.rs`); the line hook fires on a press of `G` (`line_hook.rs`).
 //!
 //! Invariants: presentation only. Nothing here queues a core `Action` or changes the core; readings are the local
-//! player's (co-op peers see only the item in the hand). In the right hand these devices do nothing but show which hand
-//! they belong in (`left_hand_label`).
+//! player's (co-op peers see only the item in the hand). With no device in the left hand, `G` works one held in the
+//! right hand instead (`device_item`; playtest 2026-11-29), without the readings that need the right hand's item.
 //!
 //! To give another item a left-hand job: a `LEFT_*` number in `left_use_of`, its update in `update_left_hand`, and the
 //! host's key chip reads `left_use` (`web/src/ui/offhand.ts`).
@@ -34,8 +35,9 @@ pub const LEFT_HOOK: u8 = 4;
 #[derive(Default)]
 pub struct LeftHand {
     pub using: bool,
-    /// `using` a tick ago, for the line hook's press.
-    pub(crate) was_using: bool,
+    /// `using` a tick ago, and whether `G` went down this tick (a press: the scanner's ping, the line hook's shot).
+    was_using: bool,
+    pub(crate) pressed: bool,
     pub(crate) hook: crate::line_hook::Hook,
     forecast: Option<(IVec3, ItemId, Option<String>)>,
 }
@@ -59,6 +61,17 @@ impl Game {
         self.inventory().offhand.item
     }
 
+    /// The item `G` works: the left hand's, or, when that is no device, a left-hand device held in the right hand.
+    pub(crate) fn device_item(&self) -> ItemId {
+        let left = self.left_item();
+        let right = self.inventory().selected_stack().item;
+        if left_use_of(left) == LEFT_NONE && left_use_of(right) != LEFT_NONE {
+            right
+        } else {
+            left
+        }
+    }
+
     /// The ore the right hand holds, for a scanner in the left hand to look for.
     pub(crate) fn right_hand_ore(&self) -> Option<BlockId> {
         let item = self.inventory().selected_stack().item;
@@ -67,6 +80,8 @@ impl Game {
 
     /// Runs the left hand for one tick: the telescope, the prospecting devices and the drill's forecast.
     pub(crate) fn update_left_hand(&mut self, dt: f32) {
+        self.left.pressed = self.left.using && !self.left.was_using;
+        self.left.was_using = self.left.using;
         self.update_telescope();
         self.update_prospecting(dt);
         self.update_drill_forecast();
@@ -74,7 +89,7 @@ impl Game {
     }
 
     /// The HUD label the left hand asks for: the raised telescope's, the drill's forecast, or, with a left-hand device
-    /// in the right hand, the keys that put it where it works.
+    /// in the right hand, the keys that move it to the left hand and (when the left holds no device) use it.
     pub(crate) fn left_hand_label(&self) -> Option<String> {
         if self.scope_active() {
             return self.telescope_label();
@@ -83,8 +98,9 @@ impl Game {
             return Some(label.clone());
         }
         let right = self.inventory().selected_stack().item;
-        (left_use_of(right) != LEFT_NONE)
-            .then(|| format!("{}\n{}", item::name(right), hud_keys(&[("J", "To left hand"), ("G", "Use")])))
+        let keys: &[(&str, &str)] =
+            if self.device_item() == right { &[("J", "To left hand"), ("G", "Use")] } else { &[("J", "To left hand")] };
+        (left_use_of(right) != LEFT_NONE).then(|| format!("{}\n{}", item::name(right), hud_keys(keys)))
     }
 
     /// With a core drill in the left hand and a miner in the right, the forecast for the deposit under the aim.

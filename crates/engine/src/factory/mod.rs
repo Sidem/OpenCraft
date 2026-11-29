@@ -146,7 +146,7 @@ pub use process::{
 };
 #[cfg(test)]
 pub use process::{ProcessSpec, Status as ProcessStatus, SPECS};
-pub use quarry::{survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, DEPTHS, WIDTHS};
+pub use quarry::{max_depth, survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH};
 pub use rail::{
     dir_of, fit as fit_track, is_dock, rail_faults, rail_node_stands, write_node, write_track, yaw_of, Curve, DockFit,
     Fault, Fit, SplitWhy, Track, MAX_LINKS, MAX_SPAN,

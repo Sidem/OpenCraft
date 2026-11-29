@@ -16,7 +16,7 @@ use super::miner_burner::COAL_STATS;
 use super::pole::{CABLE_STATS, LONG_LOCAL_LINK, LONG_STATS, POLE_TIERS};
 use super::process::{facts as process_facts, spec};
 use super::pumping::{OUTLET_RATE, PUMP_TIERS};
-use super::quarry::{DEPTHS, QUARRY_TIERS, WIDTHS};
+use super::quarry::{MAX_WIDTH, QUARRY_TIERS};
 use super::storage::BOX_SLOTS;
 use super::tiers::placed_by;
 use super::underpass::UNDERPASS_SPAN;
@@ -157,8 +157,7 @@ pub fn facts(item: ItemId) -> Option<Facts> {
             f.size = [0; 3];
             f.uses = Some(t.power);
             f.stat("Speed", format!("{} blocks/s", 60 / t.dig_ticks));
-            let w = WIDTHS.iter().max().copied().unwrap_or(0);
-            f.stat("Digs", format!("a {w}×{w} pit at most, {}", DEPTHS[DEPTHS.len() - 1].label()));
+            f.stat("Digs", format!("a {MAX_WIDTH}×{MAX_WIDTH} pit at most, down to bedrock"));
         }
         SENSOR => f.stat("Reads", "The box, silo or belt behind it"),
         _ => return None,

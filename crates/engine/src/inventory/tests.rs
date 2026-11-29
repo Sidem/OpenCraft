@@ -178,6 +178,7 @@ fn every_item_sorts_into_the_kind_a_player_expects() {
         (ItemId::block(block::SLAG), RAW),
         (ItemId::block(block::DIRT), NATURAL),
         (ItemId::block(block::LOG), NATURAL),
+        (ItemId::block(block::PLACED_PINE_LOG), NATURAL),
         (item::ICE_ITEM, NATURAL),
     ];
     for (it, kind) in expect {
@@ -186,7 +187,8 @@ fn every_item_sorts_into_the_kind_a_player_expects() {
     for it in every_item() {
         let kind = kind_of(it);
         assert!((kind as usize) < KINDS.len(), "{} has no kind", item::name(it));
-        if it.0 >= 256 && !it.as_block().is_some_and(|b| block::is_ore(b) || b == block::ICE) {
+        let found = |b| block::is_ore(b) || b == block::ICE || block::is_placed_log(b);
+        if it.0 >= 256 && !it.as_block().is_some_and(found) {
             assert!(kind != RAW && kind != NATURAL, "{} is made, not found", item::name(it));
         }
     }

@@ -1,9 +1,9 @@
-// Machine panel: opens when the player right-clicks a smelter, constructor, filter or quarry (the engine asks with
+// Machine panel: opens when the player right-clicks a smelter, constructor or filter (the engine asks with
 // `take_panel_request`). It shows inside the inventory screen in place of the build menu (`InventoryPanel.open`'s
 // `beside`), so items move between the two like a chest: click a slot with a stack held to put it in, click a filled
 // slot to take it, Shift-click an inventory stack to put it in. Shows what the machine is doing, its buffers, the
 // recipe choice for machines where the player picks it, where a filter sends what (ui/filter-panel.ts), one-click put-in buttons, a
-// take-output button, a quarry's choices (ui/quarry.ts; `quarryBox` for its outline), a pod launcher's or pad's channel
+// take-output button (a quarry's console is ui/quarry.ts; its Buffers button opens this), a pod launcher's or pad's channel
 // (ui/pod-channel.ts), and a depot's town (ui/town.ts) or an elevator anchor's climb (ui/elevator.ts) on top. Sections a machine doesn't use are hidden.
 // Everything shown is read from the engine each frame (`machine_panel`); buttons queue engine actions. What it takes and
 // makes a minute and a second is the table of `rate-table.ts`.
@@ -19,7 +19,6 @@ import { MachineUpgrade } from './machine-upgrade';
 import { RecipePicker } from './machine-recipes';
 import { ChannelSection } from './pod-channel';
 import { RateTable } from './rate-table';
-import { QuarrySection } from './quarry';
 import { TownSection } from './town';
 
 const ICON_PX = 64;
@@ -43,7 +42,6 @@ export class MachinePanel implements Beside {
   private readonly progress = h('div', 'mp-bar');
   private readonly filter: FilterSection;
   private readonly take: HTMLButtonElement;
-  private readonly quarry: QuarrySection;
   private readonly channel: ChannelSection;
   private readonly town: TownSection;
   private readonly elevator: ElevatorSection;
@@ -83,7 +81,6 @@ export class MachinePanel implements Beside {
 
     this.put.append(h('h3', '', 'Put in from your inventory'), this.inserts);
     this.filter = new FilterSection(game, icon);
-    this.quarry = new QuarrySection(game);
     this.channel = new ChannelSection(game);
     this.town = new TownSection(game, icon);
     this.elevator = new ElevatorSection(game, icon);
@@ -91,7 +88,7 @@ export class MachinePanel implements Beside {
       const current = this.game.machine_panel(...this.pos)[1];
       this.game.set_machine_recipe(...this.pos, current === id ? -1 : id);
     });
-    this.el.append(this.town.el, this.elevator.el, state, this.quarry.el, this.channel.el, this.filter.el, this.recipeHead, this.recipes.el, this.put);
+    this.el.append(this.town.el, this.elevator.el, state, this.channel.el, this.filter.el, this.recipeHead, this.recipes.el, this.put);
   }
 
   get isOpen(): boolean {
@@ -114,10 +111,6 @@ export class MachinePanel implements Beside {
     this.inventory.open(null, this);
   }
 
-  /** The open quarry's box, as lowest and highest cells, or null when no quarry panel is open. */
-  quarryBox(): Int32Array | null {
-    return this.shown && this.quarry.visible ? this.game.quarry_box(...this.pos) : null;
-  }
 
   closed(): void {
     this.shown = false;
@@ -147,7 +140,6 @@ export class MachinePanel implements Beside {
     this.bar.style.transform = `scaleX(${progress / 1000})`;
     this.upgrade.update(this.pos);
     this.title = g.machine_name(...this.pos) || this.title; // an upgrade changes the Mk in the heading
-    const quarry = this.quarry.update(this.pos);
     this.town.update(this.pos);
     this.elevator.update(this.pos);
     const channel = this.channel.update(this.pos);
@@ -199,7 +191,7 @@ export class MachinePanel implements Beside {
 
     const filtering = filter.length > 0;
     this.filter.el.classList.toggle('hidden', !filtering);
-    this.put.classList.toggle('hidden', filtering || quarry || !intake);
+    this.put.classList.toggle('hidden', filtering || !intake);
     this.progress.classList.toggle('hidden', filtering);
     // The filter's cards say the same as its status line.
     this.status.classList.toggle('hidden', filtering);
@@ -208,7 +200,7 @@ export class MachinePanel implements Beside {
     this.recipes.el.classList.toggle('hidden', this.recipes.isEmpty);
     this.recipes.update(recipe === 0xffffffff ? -1 : recipe, choosable === 1, this.pos);
     this.recipeHead.textContent = choosable ? 'Choose what it makes' : 'It makes (from what it gets)';
-    if (!filtering && !quarry && intake) this.drawInserts();
+    if (!filtering && intake) this.drawInserts();
     return true;
   }
 

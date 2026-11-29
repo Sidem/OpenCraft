@@ -31,6 +31,7 @@ mod net;
 mod opening;
 mod orbit;
 mod prospect;
+mod quarry;
 mod render;
 mod research;
 mod ruins;

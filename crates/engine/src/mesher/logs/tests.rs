@@ -126,6 +126,33 @@ fn placed_logs_stand_as_separate_straight_pillars() {
 }
 
 #[test]
+fn every_woods_placed_log_is_a_pillar_as_thick_as_its_trunk() {
+    use crate::block::{PINE_LOG, PLACED_BAMBOO, PLACED_PINE_LOG};
+    // A column of placed pine logs beside a grown pine's trunk, and a placed bamboo pole.
+    let mut c = Chunk::uniform(AIR);
+    for y in 5..8 {
+        c.set(5, y, 5, PLACED_PINE_LOG);
+        c.set(6, y, 5, PINE_LOG);
+    }
+    c.set(9, 5, 9, PLACED_BAMBOO);
+    let air = Chunk::uniform(AIR);
+    let mut refs = [&air; 27];
+    refs[neighbor_index(0, 0, 0)] = &c;
+    let mut g = crate::mesher::tree_grid::TreeGrid::default();
+    g.fill(&refs);
+    let mut nodes = super::node::Nodes::default();
+    let mut near = Vec::new();
+    let mid = nodes.of(&g, [5, 6, 5]);
+    assert_eq!((mid.width, mid.radius), (1, super::node::radii(PINE_LOG).1), "a pine's full trunk thickness");
+    super::node::joins(&g, &mid, &mut nodes, &mut near);
+    let mut joined: Vec<[i32; 3]> = near.iter().map(|n| n.corner).collect();
+    joined.sort_unstable();
+    assert_eq!(joined, [[5, 5, 5], [5, 7, 5]], "only straight up and down, never into the tree beside it");
+    let pole = nodes.of(&g, [9, 5, 9]);
+    assert_eq!(pole.radius, super::node::radii(crate::block::BAMBOO).1, "bamboo stands as a thin pole");
+}
+
+#[test]
 fn a_stub_reaches_into_its_trunk_and_caps_its_free_end() {
     let m = mesh_single(|c| {
         for y in 5..9 {

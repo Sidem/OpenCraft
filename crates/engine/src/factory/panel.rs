@@ -16,7 +16,7 @@ use super::belt_shape::Shape;
 use super::filter_rules::FilterRules;
 use super::links::Slot;
 use super::process::Pick;
-use super::quarry::{Quarry, DEPTHS, WIDTHS};
+use super::quarry::{valid_width, Quarry};
 use super::{Factory, BENDS, BEND_STRAIGHT};
 
 /// Buffer roles in `Panel::slots`.
@@ -200,10 +200,11 @@ impl Factory {
         }
     }
 
-    /// Sets the quarry at `pos`'s box (`WIDTHS` and `DEPTHS` indices; a new box starts over) and pause.
+    /// Sets the quarry at `pos`'s box (its width, ignored unless `valid_width`, and depth in layers; a new box starts
+    /// over) and pause.
     pub fn set_quarry(&mut self, pos: IVec3, width: u8, depth: u8, paused: bool) {
         if let Some(&Slot::Quarry(i)) = self.at.get(&pos) {
-            if (width as usize) < WIDTHS.len() && (depth as usize) < DEPTHS.len() {
+            if valid_width(width) {
                 self.quarries[i as usize].set(width, depth, paused);
             }
         }

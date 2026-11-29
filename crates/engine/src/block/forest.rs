@@ -16,7 +16,7 @@ pub const SNAG_LOG: BlockId = 121;
 pub const BIRCH_SAPLING: BlockId = 122;
 pub const PINE_SAPLING: BlockId = 123;
 
-/// A trunk block of any species: leaves hang on it and decay without one.
+/// A trunk block of any species, a placed log included: leaves hang on it and decay without one.
 #[inline]
 pub const fn is_log(b: BlockId) -> bool {
     matches!(b, LOG | BIRCH_LOG | SNAG_LOG | super::OAK_TREE_LOG)
@@ -24,13 +24,21 @@ pub const fn is_log(b: BlockId) -> bool {
             b,
             PINE_LOG | PALM_LOG | CHERRY_LOG | BAOBAB_LOG | ACACIA_LOG | REDWOOD_LOG | EUCALYPTUS_LOG | BAMBOO
         )
+        || super::is_placed_species_log(b)
 }
 
-/// A grown tree's wood, felled whole and never mined a block at a time (`sim/felling.rs`): every log but the oak's,
-/// which old worlds' oaks and player builds are made of.
+/// A log a player can place: the oak's `LOG` (old worlds' oaks are made of it too) or another wood's
+/// (`placed_logs.rs`). Mined block by block and drawn as a pillar (`mesher/logs/pillar.rs`).
+#[inline]
+pub const fn is_placed_log(b: BlockId) -> bool {
+    b == LOG || super::is_placed_species_log(b)
+}
+
+/// A grown tree's wood, felled whole and never mined a block at a time (`sim/felling.rs`): every log but the placed
+/// ones (`is_placed_log`), which old worlds' oaks and player builds are made of.
 #[inline]
 pub const fn is_tree_wood(b: BlockId) -> bool {
-    is_log(b) && b != LOG
+    is_log(b) && !is_placed_log(b)
 }
 
 /// A leaf block of any species.

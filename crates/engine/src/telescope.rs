@@ -71,9 +71,9 @@ impl Default for Telescope {
 }
 
 impl Game {
-    /// Whether a telescope is in the left hand.
+    /// Whether `G` works a telescope (`device_item`: the left hand's, or one in the right hand).
     pub(crate) fn telescope_held(&self) -> bool {
-        self.left_item() == TELESCOPE
+        self.device_item() == TELESCOPE
     }
 
     /// Whether the player is looking through a held telescope now.

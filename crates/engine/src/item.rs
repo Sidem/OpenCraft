@@ -236,7 +236,7 @@ pub fn stack_size(id: ItemId) -> u32 {
 
 /// Blocks with ids of 256 and up and the item each is. Item ids stay dense (the tables are `0..ITEM_COUNT`), so
 /// such an item is an ordinary `EXTRA` row whose `places` is the block; list the pair here, in block order.
-pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 19] = [
+pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 28] = [
     (block::GAS_WELL, GAS_WELL_ITEM),
     (block::WELLHEAD_SEPARATOR, WELLHEAD_SEPARATOR_ITEM),
     (block::GAS_PLANT, GAS_PLANT_ITEM),
@@ -256,6 +256,15 @@ pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 19] = [
     (block::SITE_GRADER, SITE_GRADER_ITEM),
     (block::ROPE, ROPE_ITEM),
     (block::ICE, ICE_ITEM),
+    (block::PLACED_BIRCH_LOG, ItemId(FIRST_WOOD_LOG.0)),
+    (block::PLACED_PINE_LOG, ItemId(FIRST_WOOD_LOG.0 + 1)),
+    (block::PLACED_PALM_LOG, ItemId(FIRST_WOOD_LOG.0 + 2)),
+    (block::PLACED_CHERRY_LOG, ItemId(FIRST_WOOD_LOG.0 + 3)),
+    (block::PLACED_BAOBAB_LOG, ItemId(FIRST_WOOD_LOG.0 + 4)),
+    (block::PLACED_ACACIA_LOG, ItemId(FIRST_WOOD_LOG.0 + 5)),
+    (block::PLACED_REDWOOD_LOG, ItemId(FIRST_WOOD_LOG.0 + 6)),
+    (block::PLACED_EUCALYPTUS_LOG, ItemId(FIRST_WOOD_LOG.0 + 7)),
+    (block::PLACED_BAMBOO, ItemId(FIRST_WOOD_LOG.0 + 8)),
 ];
 
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
@@ -407,15 +416,15 @@ const EXTRA: [ItemDef; 214] = [
     device("Bladerang", tex::STEEL, [0.75, 0.08, 0.75]),
     machine("Forester Mk2", [tex::FRAME, tex::LOG_SIDE, tex::FRAME]),
     machine("Forester Mk3", [tex::FRAME, tex::LOG_SIDE, tex::FRAME]),
-    log("Birch Log", tex::BIRCH_SIDE),
-    log("Pine Log", tex::PINE_SIDE),
-    log("Palm Log", tex::PALM_SIDE),
-    log("Cherry Log", tex::CHERRY_SIDE),
-    log("Baobab Log", tex::BAOBAB_SIDE),
-    log("Acacia Log", tex::ACACIA_SIDE),
-    log("Redwood Log", tex::REDWOOD_SIDE),
-    log("Eucalyptus Log", tex::EUCALYPTUS_SIDE),
-    ItemDef { size: [0.3, 1.0, 0.3], ..log("Bamboo", tex::BAMBOO_SIDE) },
+    log("Birch Log", tex::BIRCH_SIDE, block::PLACED_BIRCH_LOG),
+    log("Pine Log", tex::PINE_SIDE, block::PLACED_PINE_LOG),
+    log("Palm Log", tex::PALM_SIDE, block::PLACED_PALM_LOG),
+    log("Cherry Log", tex::CHERRY_SIDE, block::PLACED_CHERRY_LOG),
+    log("Baobab Log", tex::BAOBAB_SIDE, block::PLACED_BAOBAB_LOG),
+    log("Acacia Log", tex::ACACIA_SIDE, block::PLACED_ACACIA_LOG),
+    log("Redwood Log", tex::REDWOOD_SIDE, block::PLACED_REDWOOD_LOG),
+    log("Eucalyptus Log", tex::EUCALYPTUS_SIDE, block::PLACED_EUCALYPTUS_LOG),
+    ItemDef { size: [0.3, 1.0, 0.3], ..log("Bamboo", tex::BAMBOO_SIDE, block::PLACED_BAMBOO) },
     machine("Storage Box Mk4", [tex::BOX_TOP, tex::BOX_SIDE, tex::BOX_TOP]),
     machine("Storage Box Mk5", [tex::BOX_TOP, tex::BOX_SIDE, tex::BOX_TOP]),
     machine("Pumpjack Mk2", [tex::PUMPJACK_TOP, tex::PUMPJACK_SIDE, tex::FRAME]),
@@ -483,8 +492,8 @@ const EXTRA: [ItemDef; 214] = [
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.
-const fn log(name: &'static str, side: u16) -> ItemDef {
-    ItemDef { name, stack: MAX_STACK, tex: [tex::LOG_TOP, side, tex::LOG_TOP], size: [1.0, 1.0, 1.0], places: AIR }
+const fn log(name: &'static str, side: u16, places: BlockId) -> ItemDef {
+    ItemDef { name, stack: MAX_STACK, tex: [tex::LOG_TOP, side, tex::LOG_TOP], size: [1.0, 1.0, 1.0], places }
 }
 
 /// One row per block: its name and faces, placeable blocks place themselves.

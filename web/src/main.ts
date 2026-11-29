@@ -1,6 +1,6 @@
 // Entry point: loads the wasm engine, opens the latest world or joins a co-op game (net/session.ts),
 // builds the renderer, HUD, input, sound and panels, wires the pause menu (pause.ts), and runs the frame loop
-// (input → `game.update` → co-op pump → sounds → streaming work → mesh events → render → name tags →
+// (input â†’ `game.update` â†’ co-op pump â†’ sounds â†’ streaming work â†’ mesh events â†’ render â†’ name tags â†’
 // HUD). Keeps no game state of its own; everything lives in the engine.
 
 import './base.css';
@@ -42,6 +42,7 @@ import { CalendarPanel } from './ui/calendar';
 import { LedPanel } from './ui/led-panel';
 import { SeismicPanel } from './ui/seismic';
 import { GraderPanel } from './ui/grader';
+import { QuarryPanel } from './ui/quarry';
 import { SignPanel } from './ui/sign';
 import { VaultPanel } from './ui/vault';
 import { ConsolePanel } from './ui/console';
@@ -131,7 +132,7 @@ async function main(): Promise<void> {
     const worldsPanel = new WorldsPanel(store, session, opened.notice, upgrade.card);
     upgrade.onStatus = (text) => worldsPanel.say(text);
     worlds.append(worldsPanel.el);
-  } else worlds.append(preview ? 'Controls preview · this world is not saved' : noStorage(opened.notice));
+  } else worlds.append(preview ? 'Controls preview Â· this world is not saved' : noStorage(opened.notice));
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const instanceFloats = game.instance_floats();
@@ -195,6 +196,7 @@ async function main(): Promise<void> {
   seismic.onPulse = () => sound.cue('thump');
   const graderPanel = new GraderPanel(game, (id) => hud.itemIcon(id));
   graderPanel.onOpenSlots = (x, y, z) => machine.open(x, y, z);
+  const quarryPanel = new QuarryPanel(game, (id) => hud.itemIcon(id), (x, y, z) => machine.open(x, y, z));
   const signFaces = new SignFaces(game, renderer, texSize);
   const adminConsole = new ConsolePanel(consoleHost(game, renderer, () => coop !== null));
   session?.keepPins(pins);
@@ -213,11 +215,11 @@ async function main(): Promise<void> {
   document.getElementById('coop')!.append(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
   const screens = { blueprints, research, codex, analytics, drone, calendar, 'world-map': worldMap };
-  const panels = [inventory, research, codex, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, seismic, graderPanel, adminConsole, drone]; // a machine's panel is in the inventory
+  const panels = [inventory, research, codex, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
 
   // ---- menu / pointer lock (pause.ts)
-  const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, seismic, graderPanel, adminConsole, drone];
+  const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
   const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen });
   wireHome(menu, game, sound, [
     { code: 'KeyE', name: 'Inventory and crafting', screen: inventory },
@@ -236,7 +238,7 @@ async function main(): Promise<void> {
   document.getElementById('quality-suggestion')!.append(qualityPanel.suggestion);
 
   const handles = {
-    frames, perf, quality, qualityPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, quality, qualityPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
@@ -309,7 +311,7 @@ async function main(): Promise<void> {
     if (request.length === 3) {
       const [x, y, z] = request;
       if (!trains.open(x, y, z) && game.box_slots(x, y, z).length > 0) inventory.open([x, y, z]);
-      else if (!trains.isOpen && !logbook.open(x, y, z) && !vault.open(x, y, z) && !signEditor.open(x, y, z) && !ledPanel.open(x, y, z) && !seismic.open(x, y, z) && !graderPanel.open(x, y, z)) machine.open(x, y, z);
+      else if (!trains.isOpen && !logbook.open(x, y, z) && !vault.open(x, y, z) && !signEditor.open(x, y, z) && !ledPanel.open(x, y, z) && !seismic.open(x, y, z) && !graderPanel.open(x, y, z) && !quarryPanel.open(x, y, z)) machine.open(x, y, z);
       input.unlock();
       sound.ui();
     }
@@ -414,7 +416,7 @@ async function main(): Promise<void> {
       wind,
       seasonFoliage, seasonGround,
       lineCells: game.line_cells(),
-      quarryBoxes: machine.quarryBox() ?? game.placement_box(),
+      quarryBoxes: quarryPanel.quarryBox() ?? game.placement_box(),
       cracks: game.quarry_cracks(),
       chopMark: game.chop_mark_at(),
       underwater: game.eye_in_water(),
@@ -444,6 +446,7 @@ async function main(): Promise<void> {
     hud.update(now, { frames, frameMs, workMs, ...renderer.stats });
     inventory.update(); // and the machine panel shown in it
     graderPanel.update();
+    quarryPanel.update();
     research.update(now);
     codex.update();
     analytics.update(now);

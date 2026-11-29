@@ -42,6 +42,7 @@ fn a_scanner_in_the_left_hand_looks_for_the_ore_in_the_right() {
         let mut g = Game::new(2024, 2);
         run_until_ready(&mut g);
         hold_left(&mut g, scanner);
+        g.left.using = true;
         g.run_ticks(1);
         let all = g.prospect_records();
         assert_eq!(g.scan_filter(), 0, "an empty right hand looks for every ore");

@@ -398,7 +398,7 @@ pub(crate) fn block_controls(id: BlockId) -> String {
     let lmb = (def.break_time >= 0.0).then(|| match id {
         _ if block::is_rusted(id) => "Salvage",
         b if block::is_glass(b) || b == block::FRAMED_GLASS || b == block::THATCH => "Break",
-        block::LOG => "Chop",
+        b if block::is_placed_log(b) => "Chop",
         _ => match def.sound {
             block::sound::STONE => "Mine",
             block::sound::DIRT | block::sound::GRASS | block::sound::SAND => "Dig",

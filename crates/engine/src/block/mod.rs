@@ -257,6 +257,9 @@ pub use ice::{ICE, ICE_COUNT};
 /// Natural river spring aquifer rock, id 275 (`spring.rs`).
 mod spring;
 pub use spring::{SPRING, SPRING_COUNT};
+/// Placed logs of the woods after the oak, ids 276–284 (`placed_logs.rs`).
+mod placed_logs;
+pub use placed_logs::*;
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT
     + DECOR_COUNT
@@ -281,7 +284,8 @@ pub const BLOCK_COUNT: usize = BASE_COUNT
     + GRADER_COUNT
     + ROPE_COUNT
     + ICE_COUNT
-    + SPRING_COUNT;
+    + SPRING_COUNT
+    + PLACED_LOG_COUNT;
 
 /// Every block's row (`defs.rs`), built with `make.rs`.
 mod defs;

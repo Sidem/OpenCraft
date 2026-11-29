@@ -5,7 +5,7 @@
 //! (`interaction.rs`). Reads loaded chunks only; never touches the core.
 
 use crate::block::{self, BlockId, FORESTER, OUTLET, PIPE, PUMP, QUARRY};
-use crate::factory::{self, survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, DEPTHS, DIRS, FACES};
+use crate::factory::{self, survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, DIRS, FACES};
 use crate::item;
 use crate::math::IVec3;
 use crate::Game;
@@ -94,8 +94,8 @@ impl Game {
         let about = if n >= 100 { (n + 5) / 10 * 10 } else { n };
         let names: Vec<String> = drops.iter().map(|&d| item::name(d).to_ascii_lowercase()).collect();
         let what = if names.is_empty() { String::new() } else { format!(": {}", names.join(", ")) };
-        let (w, depth) = (dig.width, DEPTHS[DEFAULT_DEPTH as usize].label());
+        let (w, depth) = (dig.width, dig.layers().saturating_sub(1));
         let keys = factory::hud_keys(&[("RMB", "Place"), ("R", "Turn")]);
-        format!("Quarry\n{w}×{w}, {depth} · about {about} blocks{what}\n{keys}")
+        format!("Quarry\n{w}×{w}, {depth} deep · about {about} blocks{what}\n{keys}")
     }
 }

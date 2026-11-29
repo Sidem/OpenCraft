@@ -155,25 +155,32 @@ fn every_wood_burns_as_fuel_recycles_and_lists_its_uses() {
 }
 
 #[test]
-fn only_the_placed_log_is_placeable() {
+fn every_woods_log_places_and_mines_back_but_tree_wood_never_places() {
     use crate::action::Action;
     use crate::sim::{PlayerId, Sim};
-    // The oak's log places as `LOG`, drawn as a pillar (`mesher/logs/node.rs`); a grown tree's wood never places.
-    assert_eq!(item(0, Form::Log).places(), Some(LOG));
+    // Every wood's log places as a placed log (`block::is_placed_log`, drawn as a pillar); a grown tree's wood never.
     for b in 0..block::BLOCK_COUNT as BlockId {
-        if block::is_log(b) && b != LOG {
+        if block::is_tree_wood(b) {
             assert!(!block::def(b).placeable, "tree wood {} must not be placeable", block::def(b).name);
         }
     }
     let mut sim = Sim::new(7, 2);
     let p = PlayerId(0);
-    let pos = crate::math::IVec3::new(0, 120, 0);
-    let below = pos - crate::math::IVec3::new(0, 1, 0);
-    sim.world.set_block_anywhere(pos, block::AIR);
-    sim.world.set_block_anywhere(below, block::STONE);
-    sim.apply(p, Action::Give { item: ItemId::block(LOG), count: 4 });
-    let slot = sim.player(p).unwrap().inventory.slots.iter().position(|s| s.item == ItemId::block(LOG)).unwrap() as u8;
-    sim.apply(p, Action::PlaceBlock { pos, slot, facing: 0, against: below });
-    assert_eq!(sim.world.block_anywhere_or_generate(pos), LOG, "the log stands where it was placed");
-    assert_eq!(sim.player(p).unwrap().inventory.count(ItemId::block(LOG)), 3);
+    for w in 0..WOODS {
+        let log = item(w, Form::Log);
+        let placed = log.places().unwrap_or_else(|| panic!("wood {w}'s log places"));
+        assert!(block::is_placed_log(placed) && !block::is_tree_wood(placed) && block::is_log(placed));
+        assert_eq!(ItemId::block(placed), log, "the placed log is its wood's log item");
+        assert_eq!(of_tree(placed), Some(w), "a cut placed log gives its own wood");
+        let pos = crate::math::IVec3::new(3 * w as i32, 120, 0);
+        let below = pos - crate::math::IVec3::new(0, 1, 0);
+        sim.world.set_block_anywhere(pos, block::AIR);
+        sim.world.set_block_anywhere(below, block::STONE);
+        sim.apply(p, Action::Give { item: log, count: 4 });
+        let slot = sim.player(p).unwrap().inventory.slots.iter().position(|s| s.item == log).unwrap() as u8;
+        sim.apply(p, Action::PlaceBlock { pos, slot, facing: 0, against: below });
+        assert_eq!(sim.world.block_anywhere_or_generate(pos), placed, "wood {w}'s log stands where it was placed");
+        assert_eq!(sim.player(p).unwrap().inventory.count(log), 3);
+        assert_eq!(ItemId::block(block::def(placed).drop), log, "breaking it gives the same log back");
+    }
 }

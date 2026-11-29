@@ -7,9 +7,10 @@
 //! (`api/prospect.rs`, then `web/src/ui/prospect.ts`), and `seq` changes whenever a new one arrives.
 //! Every deposit read goes to the minimap's marks (`minimap/marks.rs`, presentation too).
 //!
-//! Driven by the left hand (`left_hand.rs`): a scanner there pings by itself every `SCAN_COOLDOWN` and the reading
-//! (and the host's sweep sound) is new only when the deposits found change; a core drill samples the ground while `G` is
-//! held. An ore in the right hand limits the list to that ore for either scanner (`api/prospect.rs`). To add a figure:
+//! Driven by `G` (`left_hand.rs`, the device in the left hand or else the right): a scanner pings on each press, always
+//! a new reading (the host's sweep sound), and again every `SCAN_COOLDOWN` while `G` stays held, a new reading then
+//! only when the deposits found change; it never pings by itself (playtest 2026-11-29). A core drill samples the ground
+//! while `G` is held. An ore in the right hand limits the list to that ore for either scanner (`api/prospect.rs`). To add a figure:
 //! append it to its record, bump `*_FIELDS`, and read it in `ui/prospect.ts`.
 //!
 //! An advanced scanner (the Mk2: `SCANNERS`' flag) adds to the readout: the rotate key (R, `api/input.rs`)
@@ -48,7 +49,7 @@ pub const FILTER_ORES: [BlockId; 11] = [
     CLAY,
     KAOLIN,
 ];
-/// Seconds between a left-hand scanner's pings.
+/// Seconds between a scanner's pings while `G` stays held.
 const SCAN_COOLDOWN: f32 = 2.0;
 /// Seconds of holding use on a block for a core sample.
 const DRILL_SECONDS: f32 = 3.0;
@@ -130,30 +131,32 @@ pub struct Sample {
 }
 
 impl Game {
-    /// Runs the prospecting device in the left hand for one tick of `dt` seconds.
+    /// Runs the prospecting device `G` works for one tick of `dt` seconds.
     pub(crate) fn update_prospecting(&mut self, dt: f32) {
         self.prospect.cooldown = (self.prospect.cooldown - dt).max(0.0);
-        let held = self.left_item();
+        let held = self.device_item();
+        let (using, pressed) = (self.left.using, self.left.pressed);
         let device = tools::device(held);
         if device != Some(ToolKind::CoreDrill) {
             self.prospect.drill = None;
         }
         match device {
-            Some(ToolKind::Scanner) if self.prospect.cooldown == 0.0 => self.ping(held),
+            Some(ToolKind::Scanner) if pressed || (using && self.prospect.cooldown == 0.0) => self.ping(held, pressed),
             Some(ToolKind::CoreDrill) => self.update_drill(dt),
             _ => {}
         }
     }
 
-    /// One scan from the player's feet with the scanner `held`; a new reading only when it finds other deposits.
-    fn ping(&mut self, held: ItemId) {
+    /// One scan from the player's feet with the scanner `held`; a new reading when `fresh` (a press of `G`) or when it
+    /// finds other deposits.
+    fn ping(&mut self, held: ItemId, fresh: bool) {
         self.prospect.cooldown = SCAN_COOLDOWN;
         let at = self.body().pos.floor();
         let range = scan_range_of(held).unwrap_or(SCANNERS[0].1);
         let found = self.scan(at, range);
         let keys: Vec<DepositKey> = found.iter().map(|f| f.deposit.key).collect();
         let p = &self.prospect;
-        if p.kind == READING_SCAN && p.range == range && p.found == keys {
+        if !fresh && p.kind == READING_SCAN && p.range == range && p.found == keys {
             return;
         }
         self.prospect.range = range;
@@ -285,10 +288,9 @@ fn estimated_units(d: &Deposit) -> u32 {
 }
 
 impl Game {
-    /// Steps an advanced scanner's ore filter on to the next ore, or back to all. Returns whether one is in the left
-    /// hand.
+    /// Steps an advanced scanner's ore filter on to the next ore, or back to all. Returns whether `G` works one.
     pub(crate) fn cycle_scan_filter(&mut self) -> bool {
-        if !is_advanced(self.left_item()) {
+        if !is_advanced(self.device_item()) {
             return false;
         }
         let next = match self.prospect.filter {

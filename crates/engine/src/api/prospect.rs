@@ -33,10 +33,10 @@ impl Game {
         }
     }
 
-    /// Whether the scanner in the left hand has the advanced readout (the ore filter on the R key, reserves, the way to
+    /// Whether the scanner `G` works (`device_item`) has the advanced readout (the ore filter on the R key, reserves, the way to
     /// far ground).
     pub fn scanner_advanced(&self) -> bool {
-        is_advanced(self.left_item())
+        is_advanced(self.device_item())
     }
 
     /// The ore the scanner looks for (0 for every ore): the one in the right hand, else an advanced scanner's filter.
@@ -54,18 +54,18 @@ impl Game {
         vec![o.x, o.y, o.z]
     }
 
-    /// The prospecting device in the local player's left hand: 0 none, 1 scanner, 2 core drill.
+    /// The prospecting device `G` works (`device_item`, usually the left hand's): 0 none, 1 scanner, 2 core drill.
     pub fn held_device(&self) -> u8 {
-        match tools::device(self.left_item()) {
+        match tools::device(self.device_item()) {
             Some(ToolKind::Scanner) => READING_SCAN,
             Some(_) => READING_DRILL,
             None => 0,
         }
     }
 
-    /// The range shown for scanning: the latest scan's, or else the left hand's scanner's.
+    /// The range shown for scanning: the latest scan's, or else the held scanner's.
     pub fn scan_range(&self) -> u32 {
-        let held = scan_range_of(self.left_item());
+        let held = scan_range_of(self.device_item());
         (if self.prospect.kind == READING_SCAN { self.prospect.range } else { held.unwrap_or(SCANNERS[0].1) }) as u32
     }
 

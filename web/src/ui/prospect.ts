@@ -1,6 +1,6 @@
 // Prospecting panel: the scanner's list of nearby deposits and the core drill's exact figures, from the
 // engine's latest reading (`prospect_*`; the record layout is in crates/engine/src/prospect.rs). Shown
-// while a scanner or core drill is in the left hand (engine `left_hand.rs`). A scan's distances, arrows and depths
+// while G works a scanner or core drill (engine `left_hand.rs`: the left hand's, or else the right hand's). A scan's distances, arrows and depths
 // follow the player live from where it was taken. An ore in the right hand limits the list to that ore (`scan_filter`;
 // the engine filters the records) and leaves a pointer to the nearest match on screen, even after the scanner is put
 // away (U steps it to the next deposit, nearest first; the pointer says "Nearest" or "Chosen" and the list marks its
@@ -123,7 +123,7 @@ export class ProspectPanel {
     this.title.textContent = device === SCAN ? (advanced ? 'Scanner Mk2' : 'Scanner') : 'Core drill';
     const how =
       device === SCAN
-        ? `Lists the ore deposits within ${this.game.scan_range()} blocks by itself. Hold an ore in your right hand to ` +
+        ? `G: list the ore deposits within ${this.game.scan_range()} blocks. Hold an ore in your right hand to ` +
           'find more of it.' + (advanced ? ' R: one ore only.' : '')
         : 'Hold G on the ground for 3 seconds to see exactly what lies beneath it.';
     this.list.replaceChildren(h('p', 'prospect-note', how));

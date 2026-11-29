@@ -25,7 +25,10 @@ fn scanned(seed: u32) -> Game {
     g.act(Action::SelectSlot { slot: slot as u8 });
     g.run_ticks(1);
     g.act(Action::Offhand { swap: true });
-    g.run_ticks(2); // in the left hand it pings by itself
+    g.run_ticks(1);
+    g.left.using = true; // a press of G pings it
+    g.run_ticks(1);
+    g.left.using = false;
     assert_eq!(g.prospect.seq, 1, "one scan");
     g.minimap_redraw();
     g

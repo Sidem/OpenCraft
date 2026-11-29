@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-29 · v0.18.16 · Quarry console, logs of every wood, G for scanners
+- **A new quarry console.** Right-click a quarry to see the ground from above with the square it will dig, drawn at the size you pick. Set the width (3 to 15, always square) and the depth (down to bedrock) exactly, with the slider, the −/+ buttons, or by typing the number. Progress, dig rate, time left, the ore it found and its output sit beside it, with an On/Off switch and its buffers one click away. Quarries you already placed keep their boxes.
+- **Logs of every wood place.** Birch, pine, palm, cherry, baobab, acacia, redwood, eucalyptus and bamboo logs now stand as pillars in their own bark, as thick as their trunks, and mine back as the same log.
+- **G uses a scanner in your hand.** Holding a Scanner (or Line Hook or Telescope) in your right hand, with nothing usable in the left, G uses it. In either hand a scanner now scans once per press of G, or keeps scanning while G is held, instead of scanning by itself all the time.
+
 ## 2026-11-29 · v0.18.15 · No more floating leaves after felling
 - **Felled trees no longer leave leaves floating in the air.** Where two crowns touched, or a tree grew a branch apart from its trunk, felling could leave a bit of branch hidden in the leaves, and those leaves never went away. Felling now takes the whole branch, and leaves already left floating in your world fall away a few seconds after you load it.
 

@@ -401,7 +401,8 @@ size.
 - **Endless discovery.** **Deep Survey** (after AI Labs) uses no packs, only an AI lab's time and compute; each level takes a quarter longer than the last, giving datacenters steady work.
 - **Quarries.** A quarry digs the ground in front of it for real: stone, rock, soil and sand, about 2 blocks
   a second at full power (10 kW), layer by layer from its own level down. While you hold one, its box shows
-  in amber with how many blocks it would yield; R turns it. Its panel picks the size (5 to 11 wide) and the
-  depth (8 or 16 layers, to sea level, to bedrock), pauses it, and lists the ore veins the pit uncovered,
-  which it leaves standing for miners. Its output feeds belts like a miner's. If the pit breaks into
+  in amber with how many blocks it would yield; R turns it. Its console (right-click) shows the ground from
+  above with the square it digs, and sets any odd width (`MIN_WIDTH`..`MAX_WIDTH` in
+  `factory/quarry/dig_box.rs`; always square) and any depth down to bedrock, by slider, steppers or a typed
+  number. It also pauses it and lists the ore veins the pit uncovered, which it leaves standing for miners. Its output feeds belts like a miner's. If the pit breaks into
   water, it waits until you pump the water out.

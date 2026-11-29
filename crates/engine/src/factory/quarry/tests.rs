@@ -4,7 +4,7 @@
 use super::*;
 use crate::action::Action;
 use crate::block::{
-    BEDROCK, BELT, COAL_ORE, DIRT, GENERATOR, GRASS, LAMP, LOG, OUTLET, PIPE, POLE, PUMP, STONE, STORAGE, WATER,
+    BEDROCK, BELT, COAL_ORE, DIRT, GENERATOR, GRASS, LAMP, LOG, OUTLET, PIPE, POLE, PUMP, QUARRY, STONE, STORAGE, WATER,
 };
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::sim::{PlayerId, Sim};
@@ -50,7 +50,7 @@ fn quarry_on_flat_ground(fuelled: bool) -> Sim {
     fill(&mut sim, at(-12, 100, -8), at(30, 100, 8), GRASS);
     fill(&mut sim, at(-12, 101, -8), at(30, 110, 8), AIR);
     put(&mut sim, QUARRY, Q, EAST);
-    sim.apply(P, Action::SetQuarry { pos: Q, width: 0, depth: 0, paused: false });
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 5, depth: 8, paused: false });
     put(&mut sim, POLE, at(0, 101, -3), 0);
     put(&mut sim, GENERATOR, at(-1, 101, -3), 0);
     if fuelled {
@@ -84,7 +84,7 @@ fn quarry(sim: &Sim) -> &Quarry {
 
 #[test]
 fn the_box_lies_in_front_and_runs_back_and_forth() {
-    let dig = DigBox::new(IVec3::new(0, 70, 0), EAST, 0, 0);
+    let dig = DigBox::new(IVec3::new(0, 70, 0), EAST, 5, 8);
     assert_eq!((dig.width, dig.layers(), dig.cells()), (5, 9, 225));
     assert_eq!(dig.bounds(), (IVec3::new(1, 62, -2), IVec3::new(5, 70, 2)));
     let first: Vec<IVec3> = (0..7).map(|i| dig.cell(i)).collect();
@@ -93,8 +93,52 @@ fn the_box_lies_in_front_and_runs_back_and_forth() {
     assert_eq!(first[5], IVec3::new(2, 70, 2), "the next row comes back");
     assert_eq!(first[6], IVec3::new(2, 70, 1));
     assert_eq!(dig.cell(25), IVec3::new(1, 69, -2), "then the next layer down");
-    assert_eq!(DigBox::new(IVec3::new(0, 60, 0), 0, 1, 2).layers(), 0, "below sea level: nothing");
-    assert_eq!(DigBox::new(IVec3::new(0, 70, 0), 0, 1, 3).bottom, 1, "to bedrock");
+    assert_eq!(DigBox::new(IVec3::new(0, 70, 0), 0, 7, 200).bottom, 1, "never below bedrock's floor");
+    assert_eq!(DigBox::new(IVec3::new(0, 70, 0), 0, 7, 0).layers(), 1, "0 deep: its own level");
+}
+
+#[test]
+fn any_odd_width_and_any_depth_down_to_bedrock() {
+    assert!((MIN_WIDTH..=MAX_WIDTH).step_by(2).all(valid_width));
+    assert!(!valid_width(4) && !valid_width(MIN_WIDTH - 2) && !valid_width(MAX_WIDTH + 2));
+    assert_eq!(max_depth(101), 100, "down to the layer above bedrock");
+    let mut sim = quarry_on_flat_ground(true);
+    for (width, depth, layers) in [(9, 3, 4), (13, 1, 2), (15, 37, 38)] {
+        sim.apply(P, Action::SetQuarry { pos: Q, width, depth, paused: false });
+        let dig = quarry(&sim).dig_box();
+        assert_eq!((dig.width, dig.layers(), dig.bottom), (i32::from(width), layers, 101 - i32::from(depth)));
+    }
+    // An even width is refused; a depth past bedrock stops at it.
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 8, depth: 2, paused: false });
+    assert_eq!(quarry(&sim).width, 15);
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 7, depth: 250, paused: false });
+    assert_eq!((quarry(&sim).depth, quarry(&sim).dig_box().bottom), (100, 1));
+}
+
+#[test]
+fn saves_before_96_keep_their_quarry_boxes() {
+    // The old layout: width and depth indices into [5, 7, 9, 11] and [8 deep, 16 deep, to sea level, to bedrock].
+    let old = |pos: IVec3, width: u8, depth: u8, next: u32| {
+        let mut q = Quarry::new(pos, EAST);
+        (q.width, q.depth, q.next) = (width, depth, next);
+        let mut w = ByteWriter::default();
+        q.write_state(&mut w);
+        let mut r = ByteReader::new(&w.bytes);
+        r.version = 95;
+        Quarry::read_state(&mut r).expect("an old quarry reads")
+    };
+    let pos = IVec3::new(0, 101, 0);
+    for (wi, di, width, bottom) in [(0, 0, 5, 93), (1, 1, 7, 85), (2, 2, 9, 63), (3, 3, 11, 1)] {
+        let q = old(pos, wi, di, 40);
+        let dig = q.dig_box();
+        assert_eq!((dig.width, dig.top, dig.bottom, q.next), (width, 101, bottom, 40), "indices {wi}, {di}");
+    }
+    // "To sea level" from below the sea dug nothing: it stays finished.
+    let low = old(IVec3::new(0, 50, 0), 1, 2, 0);
+    assert_eq!(low.next, low.dig_box().cells());
+    let mut r = ByteReader::new(&[]);
+    r.version = 95;
+    assert!(Quarry::read_state(&mut r).is_none());
 }
 
 #[test]
@@ -158,11 +202,11 @@ fn it_waits_while_paused_full_or_unpowered_then_carries_on() {
     run(&mut sim, 3);
     assert!(quarry(&sim).dug >= 5, "powered, it digs");
 
-    sim.apply(P, Action::SetQuarry { pos: Q, width: 0, depth: 0, paused: true });
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 5, depth: 8, paused: true });
     let dug = quarry(&sim).dug;
     run(&mut sim, 3);
     assert_eq!((quarry(&sim).status, quarry(&sim).dug), (QuarryStatus::Paused, dug));
-    sim.apply(P, Action::SetQuarry { pos: Q, width: 0, depth: 0, paused: false });
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 5, depth: 8, paused: false });
 
     // Four full stacks of something else leave no room for what it digs.
     for (i, item) in [LOG, LAMP, BEDROCK, COAL_ORE].into_iter().enumerate() {

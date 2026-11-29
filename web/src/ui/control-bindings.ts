@@ -57,7 +57,7 @@ export const BINDINGS: readonly Binding[] = [
   key('build', ['KeyI'], '{KeyI}', 'Pick up the item on a belt you point at (or the one you clicked to select)'),
   mouse('build', ['wheel'], '{Digit1}–{Digit9} / wheel', 'Pick a hotbar slot', DIGITS),
   key('build', ['KeyJ'], '{KeyJ}', 'Swap the selected slot with your left hand (a torch there still lights the way)'),
-  key('build', ['KeyG'], '{KeyG}', 'Use your left hand: hold on the ground to core-drill, raise or lower a telescope (a scanner there pings by itself and looks for the ore in your right hand)'),
+  key('build', ['KeyG'], '{KeyG}', 'Use your left hand (or a scanner, drill, telescope or hook in your right): ping a scanner (it looks for the ore in your right hand), hold on the ground to core-drill, raise or lower a telescope'),
   key('build', ['KeyQ'], '{KeyQ}', 'Drop one item'),
 
   key('screens', ['KeyE'], '{KeyE}', 'Inventory and build menu'),

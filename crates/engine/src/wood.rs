@@ -114,8 +114,12 @@ pub fn made_from(out: ItemId, used: impl IntoIterator<Item = ItemId>) -> ItemId 
     used.into_iter().find(|&i| of(i).is_some()).map_or(out, |i| in_wood_of(out, i))
 }
 
-/// Which wood a grown tree's log block is: the log a felled tree drops (`sim/felling.rs`). `None`: no tree wood.
+/// Which wood a log block is (a grown tree's or a placed one): the log a felled tree or a cut log drops
+/// (`sim/felling.rs`, the Forester and the grader). `None`: no wood.
 pub fn of_tree(b: BlockId) -> Option<usize> {
+    if block::is_placed_species_log(b) {
+        return Some(1 + usize::from(b - block::PLACED_LOG_FIRST));
+    }
     TREE_WOODS.iter().position(|ids| ids.contains(&b))
 }
 

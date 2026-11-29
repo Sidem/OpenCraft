@@ -191,7 +191,8 @@ fn prospecting_in_co_op_sends_nothing_and_stays_in_step() {
             client.act(Action::Offhand { swap: true });
         }
         if t == 30 {
-            assert_eq!(client.left_item(), SCANNER, "in the left hand it pings by itself");
+            assert_eq!(client.left_item(), SCANNER, "in the left hand, G pings it");
+            client.left.using = true;
         }
         assert!(host.host_stamp(1, &client.take_outbox()));
         let frames = frames_of(&mut host, 1);

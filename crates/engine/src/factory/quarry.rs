@@ -1,6 +1,6 @@
 //! Quarry: a powered machine (its tier's kW, `QUARRY_TIERS`) that digs the ground in a box in front of it for real,
-//! leaving a pit. The box (`DigBox`) is `width` × `width` cells from one cell in front of its face,
-//! from the quarry's own level down to its depth choice (`DEPTHS`). It works through the box top
+//! leaving a pit. The box (`DigBox`) is `width` Ã— `width` cells from one cell in front of its face,
+//! from the quarry's own level down `depth` layers (`dig_box.rs`). It works through the box top
 //! layer first, row by row back and forth (`DigBox::cell`), one block every `dig_ticks` at full
 //! power. Each ground block (`QUARRIABLE`) becomes its normal drop in the output buffer, which feeds
 //! belts leading away and machines beside it like a miner's. Everything else stays: ore (listed in
@@ -15,10 +15,13 @@
 
 mod dig_box;
 mod model;
+mod readout;
 
-pub use dig_box::{survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, DEPTHS, QUARRIABLE, WIDTHS};
+pub use dig_box::{
+    max_depth, survey, valid_width, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, QUARRIABLE,
+};
 
-use crate::block::{self, BlockId, AIR, LIQUID, QUARRY};
+use crate::block::{self, BlockId, AIR, LIQUID};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::deposits::{owner_of, DepositKey};
 use crate::inventory::Stack;
@@ -29,16 +32,14 @@ use crate::world::World;
 
 use super::belt::Belt;
 use super::buffer::Buffer;
-use super::describe::fmt_int;
 use super::links::{deliver, Link, Sinks};
-use super::panel::{Panel, ROLE_OUTPUT};
-use super::power::{FULL_SPEED, NOT_WIRED};
+use super::power::FULL_SPEED;
 use super::provenance::Tag;
 use super::{Factory, Kind, Machine};
 
 /// What a quarry tier does, Mk1 first.
 pub struct QuarryTier {
-    /// Ticks per block at full power: 30, 15 and 10 make 2, 4 and 6 blocks a second (a 7 × 7 × 16 pit takes
+    /// Ticks per block at full power: 30, 15 and 10 make 2, 4 and 6 blocks a second (a 7 Ã— 7 Ã— 16 pit takes
     /// about 7 minutes at Mk1).
     pub dig_ticks: u32,
     /// kW while it digs.
@@ -81,7 +82,7 @@ pub struct Quarry {
     pub tier: u8,
     /// Where the box lies, as a `DIRS` index (the placing player's facing, turned with R).
     pub facing: u8,
-    /// Indices into `WIDTHS` and `DEPTHS`.
+    /// The box's width (odd, `valid_width`) and how many layers below the quarry's level it digs (`max_depth` at most).
     pub width: u8,
     pub depth: u8,
     pub paused: bool,
@@ -110,7 +111,7 @@ impl Quarry {
             tier: 0,
             facing: facing % 4,
             width: DEFAULT_WIDTH,
-            depth: DEFAULT_DEPTH,
+            depth: DEFAULT_DEPTH.min(max_depth(pos.y)),
             paused: false,
             next: 0,
             progress: 0,
@@ -146,8 +147,10 @@ impl Quarry {
         matches!(self.status, QuarryStatus::Digging | QuarryStatus::NoPower)
     }
 
-    /// Takes the panel's choices; a different box starts over from its first cell.
+    /// Takes the panel's choices (`width` already valid; `depth` kept above bedrock); a different box starts over from
+    /// its first cell.
     pub fn set(&mut self, width: u8, depth: u8, paused: bool) {
+        let depth = depth.min(max_depth(self.pos.y));
         if (width, depth) != (self.width, self.depth) {
             (self.width, self.depth) = (width, depth);
             (self.next, self.progress) = (0, 0);
@@ -250,45 +253,6 @@ impl Quarry {
         let per = (dig.width * dig.width) as u32;
         ((self.next / per + 1).min(dig.layers()), dig.layers())
     }
-
-    /// What it is doing, in a line.
-    pub fn status_text(&self, f: &Factory) -> String {
-        match self.status {
-            QuarryStatus::Digging => "Digging".to_string(),
-            QuarryStatus::OutputFull => "Output full: put a belt leading away, or a box, next to it".to_string(),
-            QuarryStatus::NoPower => {
-                let me = f.quarries.iter().position(|q| q.pos == self.pos);
-                let pole = me.and_then(|i| f.power.quarry_pole.get(i).copied()).flatten();
-                match pole {
-                    Some(_) => f.power.grid_line(pole),
-                    None => NOT_WIRED.to_string(),
-                }
-            }
-            QuarryStatus::Flooded => "Flooded: pump the water out of the pit".to_string(),
-            QuarryStatus::Paused => "Paused".to_string(),
-            QuarryStatus::Done => "Finished: every block it can dig is dug".to_string(),
-        }
-    }
-
-    /// One line per deposit it uncovered ("Iron vein exposed at y 41").
-    pub fn found_lines(&self) -> Vec<String> {
-        let label = |k: &DepositKey| format!("{} {}", block::ore_label(k.ore), k.tier.name());
-        self.found.iter().map(|(k, y)| format!("{} exposed at y {y}", label(k))).collect()
-    }
-
-    /// The panel: status, the dig progress of the current block, and the output buffer.
-    pub fn panel(&self, f: &Factory) -> Panel {
-        Panel {
-            block: QUARRY,
-            recipe: None,
-            choosable: false,
-            progress: self.progress / self.stats().dig_ticks,
-            fire: 0,
-            slots: self.out.slots.iter().map(|&s| (ROLE_OUTPUT, s)).collect(),
-            status: self.status_text(f),
-            filter: None,
-        }
-    }
 }
 
 impl Factory {
@@ -328,12 +292,18 @@ impl Machine for Quarry {
 
     fn read_state(r: &mut ByteReader) -> Option<Quarry> {
         let (pos, facing, width, depth) = (r.ivec3()?, r.u8()?, r.u8()?, r.u8()?);
-        if facing > 3 || width as usize >= WIDTHS.len() || depth as usize >= DEPTHS.len() {
+        // Before save 96 the width and depth bytes were indices into fixed lists.
+        let (width, depth, empty) =
+            if r.version < 96 { dig_box::legacy(pos.y, width, depth)? } else { (width, depth, false) };
+        if facing > 3 || !valid_width(width) || depth > max_depth(pos.y) {
             return None;
         }
         let mut q = Quarry::new(pos, facing);
         (q.width, q.depth, q.paused) = (width, depth, r.bool()?);
         (q.next, q.progress, q.dug) = (r.u32()?, r.u32()?, r.u32()?);
+        if empty {
+            q.next = q.dig_box().cells(); // its old box had no layer: it stays finished
+        }
         q.out = Buffer::read_state(r, q.out.slots.len())?;
         q.next_out = r.u32()? as usize;
         q.status = *STATUSES.get(r.u8()? as usize)?;
@@ -354,34 +324,9 @@ impl Machine for Quarry {
         self.out.contents()
     }
 
-    /// Status pill, layer progress bar, stat chips, uncovered ore, and held drops.
+    /// Status pill, layer progress bar, stat chips, uncovered ore, and held drops (`readout.rs`).
     fn describe(&self, _f: &Factory) -> String {
-        use super::describe::{hud_bar, hud_items, hud_stats, hud_status};
-        let (layer, layers) = self.layer();
-        let dig = self.dig_box();
-        let (tone, text) = match self.status {
-            QuarryStatus::Paused => ("off", super::switch::SWITCHED_OFF.to_string()),
-            QuarryStatus::Done => ("ok", "Finished".to_string()),
-            QuarryStatus::OutputFull => ("warn", "Output full".to_string()),
-            QuarryStatus::Flooded => ("warn", "Flooded · pump water out".to_string()),
-            QuarryStatus::NoPower => ("err", "No power".to_string()),
-            QuarryStatus::Digging => (if self.speed < FULL_SPEED { "warn" } else { "ok" }, "Digging".to_string()),
-        };
-        let mut lines = vec![
-            hud_status(tone, &text),
-            hud_bar("Layer", u64::from(layer), u64::from(layers.max(1)), &format!("{layer} / {layers}"), "accent"),
-        ];
-        let chips = vec![
-            format!("{}×{} · {}", dig.width, dig.width, DEPTHS[self.depth as usize].label()),
-            format!("{} kW", self.stats().power),
-            format!("{} dug", fmt_int(self.dug as u64)),
-        ];
-        lines.extend(hud_stats(&chips));
-        lines.extend(self.found_lines());
-        let held: Vec<(ItemId, u32)> = self.out.contents().iter().map(|s| (s.item, s.count)).collect();
-        lines.extend(hud_items("Out", &held));
-        lines.push("\tRMB=Open".to_string());
-        lines.join("\n")
+        self.card()
     }
 
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {

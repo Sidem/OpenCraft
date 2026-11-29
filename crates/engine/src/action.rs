@@ -209,7 +209,8 @@ pub enum Action {
     RemoveGhost {
         pos: IVec3,
     },
-    /// Sets the quarry at `pos`'s box (`factory::WIDTHS` and `DEPTHS` indices) and whether it is paused.
+    /// Sets the quarry at `pos`'s box (its width and its depth in layers, `factory/quarry/dig_box.rs`) and whether it
+    /// is paused.
     SetQuarry {
         pos: IVec3,
         width: u8,

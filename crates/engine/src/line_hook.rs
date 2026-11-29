@@ -60,9 +60,8 @@ impl Hook {
 impl Game {
     /// Runs the hook for one tick: a press of `G` fires it; then it drags the body (`Player::pull`).
     pub(crate) fn update_line_hook(&mut self) {
-        let held = self.left_item() == LINE_HOOK;
-        let pressed = self.left.using && !self.left.was_using;
-        self.left.was_using = self.left.using;
+        let held = self.device_item() == LINE_HOOK;
+        let pressed = self.left.pressed;
         if !held {
             self.left.hook = Hook::Off;
         } else if pressed {

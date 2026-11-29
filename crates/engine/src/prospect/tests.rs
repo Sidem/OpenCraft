@@ -77,7 +77,9 @@ fn the_mk2_filters_by_ore_and_reports_reserves() {
     hold(&mut g, SCANNER);
     assert!(!g.rotate_target() && g.prospect.filter.is_none());
     hold(&mut g, SCANNER_MK2);
-    g.run_ticks(2 * 60 + 1); // the Mk1's ping has cooled down: the Mk2 pings by itself
+    g.left.using = true; // a press of G pings the Mk2 in the left hand
+    g.run_ticks(1);
+    g.left.using = false;
     assert_eq!(g.prospect.range, 96);
     let all = g.prospect_records();
     assert_eq!(all.len() % SCAN_FIELDS, 0);
@@ -219,12 +221,12 @@ fn prospecting_from_the_left_hand_leaves_the_core_alone() {
         }
         assert_eq!(a.sim.factory.deposits.tracked(), b.sim.factory.deposits.tracked());
         if device != CORE_DRILL {
-            // It pings by itself, G or not; standing still, later pings find the same deposits and keep the reading.
-            for g in [&a, &b] {
-                assert_eq!((g.prospect.kind, g.prospect.seq), (READING_SCAN, 1));
-                assert_eq!(Some(g.prospect.range), scan_range_of(device));
-                assert!(!g.prospect.records.is_empty());
-            }
+            // A press of G pings; held, it pings again, but standing still finds the same deposits and keeps the
+            // reading. Without G it never pings.
+            assert_eq!((a.prospect.kind, a.prospect.seq), (READING_SCAN, 1));
+            assert_eq!(Some(a.prospect.range), scan_range_of(device));
+            assert!(!a.prospect.records.is_empty());
+            assert_eq!(b.prospect.seq, 0, "a scanner never pings by itself");
         } else {
             // One sample after three seconds of G, which releases the key; nothing without G.
             assert_eq!((a.prospect.kind, a.prospect.seq, a.left.using), (READING_DRILL, 1, false));
@@ -235,21 +237,37 @@ fn prospecting_from_the_left_hand_leaves_the_core_alone() {
 }
 
 #[test]
-fn a_device_in_the_right_hand_does_nothing() {
+fn g_works_a_device_in_the_right_hand_when_the_left_holds_none() {
     let mut g = Game::new(2024, 2);
     run_until_ready(&mut g);
-    for device in [SCANNER, CORE_DRILL] {
+    for (device, kind) in [(SCANNER, READING_SCAN), (CORE_DRILL, READING_DRILL)] {
         hold(&mut g, device);
         g.act(Action::Offhand { swap: true });
         g.run_ticks(1);
         assert_eq!(g.inventory().selected_stack().item, device);
+        assert_eq!(g.held_device(), kind, "{}", crate::item::name(device));
+        let label = g.left_hand_label().expect("the keys");
+        assert!(label.contains("J=To left hand") && label.contains("G=Use"), "{label}");
         let seq = g.prospect.seq;
-        g.using = true;
         g.left.using = true;
         g.run_ticks(4 * 60);
-        g.using = false;
         g.left.using = false;
-        assert_eq!((g.prospect.seq, g.held_device()), (seq, 0), "{}", crate::item::name(device));
-        assert!(g.left_hand_label().is_some_and(|l| l.contains("J=To left hand")));
+        assert_eq!((g.prospect.kind, g.prospect.seq), (kind, seq + 1), "{}", crate::item::name(device));
+    }
+}
+
+#[test]
+fn each_press_of_g_is_a_fresh_scan() {
+    let mut g = Game::new(2024, 2);
+    run_until_ready(&mut g);
+    hold(&mut g, SCANNER);
+    g.run_ticks(5 * 60);
+    assert_eq!(g.prospect.seq, 0, "no ping without G");
+    for press in 1..=3 {
+        g.left.using = true;
+        g.run_ticks(1);
+        g.left.using = false;
+        g.run_ticks(1);
+        assert_eq!((g.prospect.kind, g.prospect.seq), (READING_SCAN, press), "the same deposits, still a reading");
     }
 }
