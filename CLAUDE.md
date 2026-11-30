@@ -7,7 +7,8 @@ host (`web/src`).
 Area conventions live in `crates/engine/CLAUDE.md` and `web/src/CLAUDE.md`. The plan is the plan of record: status,
 the decisions that bind new work, the rules, and the next steps with acceptance criteria. Keep it current: tick
 finished steps, update its status line, add to its change log. Read the other docs only when a task needs them:
-`docs/DECISIONS.md` (every settled choice), `docs/ROADMAP.md` (future work), `docs/TECH_TREE.md` and `TECH_ERAS.md`
+`docs/DECISIONS.md` (every settled choice), `docs/ROADMAP.md` (future work), `docs/ROADMAP_FARM.md` (crops, soil,
+livestock, food: required for FARM-*, FOOD-*, TOWN-FOOD), `docs/TECH_TREE.md` and `TECH_ERAS.md`
 (tech tree), `docs/EXTENDING.md` (how to add content), `docs/WORKFLOW.md` (commands, browser, deploying),
 `docs/ART_HANDOVER.md` (who owns which art files). Finished work is in `git log`.
 
