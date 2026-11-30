@@ -10,9 +10,9 @@ use crate::block::tex;
 use crate::factory::trains::model::{CarBox, LOCOMOTIVE_BOXES, WAGON_BOXES};
 use crate::item::{
     ItemId, ACID_BARREL, CARGO_DRONE, CRUDE_BARREL, DIESEL_BARREL, DRONE, EMPTY_BARREL, ETHANE_BARREL, ETHYLENE_BARREL,
-    HEAVY_OIL_BARREL, HYDROGEN_BARREL, LIGHT_FRAME, LOCOMOTIVE, LPG_BARREL, LUBRICANT_BARREL, METHANE_BARREL,
-    NAPHTHA_BARREL, OXYGEN_BARREL, PERSONAL_DRONE, PURE_WATER_BARREL, RAIL_SIGNAL, RAW_GAS_BARREL, ROCKET_FUEL_BARREL,
-    WAGON,
+    FORKLIFT, HEAVY_OIL_BARREL, HYDROGEN_BARREL, LIGHT_FRAME, LOCOMOTIVE, LPG_BARREL, LUBRICANT_BARREL, METHANE_BARREL,
+    NAPHTHA_BARREL, OXYGEN_BARREL, PALLET_JACK, PERSONAL_DRONE, PURE_WATER_BARREL, RAIL_SIGNAL, RAW_GAS_BARREL,
+    ROCKET_FUEL_BARREL, WAGON,
 };
 
 const METAL: u16 = tex::MAT_METAL;
@@ -27,6 +27,8 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         LOCOMOTIVE => &LOCO,
         WAGON => &WAGON_MODEL,
         RAIL_SIGNAL => &SIGNAL,
+        PALLET_JACK => &PALLET_JACK_MODEL,
+        FORKLIFT => &FORKLIFT_MODEL,
         EMPTY_BARREL => &EMPTY_DRUM,
         CRUDE_BARREL => &CRUDE_DRUM,
         NAPHTHA_BARREL => &NAPHTHA_DRUM,
@@ -221,3 +223,57 @@ const FRAME: [Part; 14] = Build::new()
     .all(ring(0.12))
     .with(turned([0.0, 0.12, 0.0], [1.0, 0.04, 0.04], -FRAC_PI_4, METAL))
     .done();
+
+/// A wheel lying along the Z axle (`d` diameter, `w` tread width).
+const fn wheel_z(c: [f32; 3], d: f32, w: f32, layer: u16) -> Part {
+    Part { center: c, size: [d, d, w], yaw: 0.0, tex: [layer; 3], form: Form::Round(Axis::Z, 1.0) }
+}
+
+/// Manual Pallet Jack (bottom at -0.28): twin orange-red forks with front steel load rollers, hydraulic pump head
+/// on rear steer wheels, and upright tiller handle with a T-grip.
+const PALLET_JACK_MODEL: [Part; 12] = [
+    // Front load rollers under fork tips.
+    wheel_z([0.34, -0.24, -0.18], 0.08, 0.09, RUBBER),
+    wheel_z([0.34, -0.24, 0.18], 0.08, 0.09, RUBBER),
+    // Twin forged steel forks (orange safety paint).
+    part([0.06, -0.20, -0.18], [0.68, 0.06, 0.11], tex::MAT_EMBER),
+    part([0.06, -0.20, 0.18], [0.68, 0.06, 0.11], tex::MAT_EMBER),
+    // Crossbar apron and rear steer wheels.
+    wheel_z([-0.32, -0.20, -0.10], 0.16, 0.07, RUBBER),
+    wheel_z([-0.32, -0.20, 0.10], 0.16, 0.07, RUBBER),
+    part([-0.26, -0.14, 0.0], [0.14, 0.16, 0.48], tex::MAT_EMBER),
+    // Hydraulic pump cylinder.
+    cylinder([-0.30, -0.02, 0.0], 0.14, 0.24, GUNMETAL),
+    // Tiller handle stem, yoke and black rubber grip bar.
+    part([-0.34, 0.14, 0.0], [0.05, 0.30, 0.05], METAL),
+    part([-0.34, 0.26, -0.08], [0.04, 0.09, 0.04], GUNMETAL),
+    part([-0.34, 0.26, 0.08], [0.04, 0.09, 0.04], GUNMETAL),
+    part([-0.34, 0.28, 0.0], [0.05, 0.04, 0.22], RUBBER),
+];
+
+/// Electric Forklift (bottom at -0.44): rubber tires, safety-yellow counterweight body, dual steel mast rails with
+/// fork carriage and twin forged forks, overhead ROPS roll-cage, and amber roof beacon.
+const FORKLIFT_MODEL: [Part; 17] = [
+    // Four solid rubber tires.
+    wheel_z([0.06, -0.34, -0.26], 0.20, 0.09, RUBBER),
+    wheel_z([0.06, -0.34, 0.26], 0.20, 0.09, RUBBER),
+    wheel_z([-0.28, -0.35, -0.24], 0.18, 0.08, RUBBER),
+    wheel_z([-0.28, -0.35, 0.24], 0.18, 0.08, RUBBER),
+    // Twin forged forks & carriage plate.
+    part([0.30, -0.36, -0.15], [0.38, 0.045, 0.08], GUNMETAL),
+    part([0.30, -0.36, 0.15], [0.38, 0.045, 0.08], GUNMETAL),
+    part([0.13, -0.24, 0.0], [0.06, 0.26, 0.44], GUNMETAL),
+    // Dual vertical mast rails + hydraulic lift cylinder.
+    part([0.10, -0.02, -0.17], [0.06, 0.80, 0.06], tex::STEEL),
+    part([0.10, -0.02, 0.17], [0.06, 0.80, 0.06], tex::STEEL),
+    cylinder([0.09, -0.08, 0.0], 0.07, 0.64, METAL),
+    // Counterweight chassis body (safety yellow) & rear bumper.
+    part([-0.14, -0.20, 0.0], [0.46, 0.28, 0.48], tex::GRADER_YELLOW),
+    part([-0.36, -0.24, 0.0], [0.08, 0.18, 0.44], GUNMETAL),
+    // Operator cab posts + overhead ROPS roof + amber beacon.
+    part([-0.32, 0.14, -0.20], [0.05, 0.44, 0.05], GUNMETAL),
+    part([-0.32, 0.14, 0.20], [0.05, 0.44, 0.05], GUNMETAL),
+    part([-0.12, 0.36, 0.0], [0.46, 0.05, 0.46], tex::GRADER_YELLOW),
+    part([-0.16, -0.02, 0.0], [0.16, 0.14, 0.22], RUBBER),
+    cylinder([-0.16, 0.41, 0.0], 0.09, 0.06, tex::MAT_EMBER),
+];

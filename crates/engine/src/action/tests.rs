@@ -606,6 +606,12 @@ fn samples() -> Vec<Action> {
         Action::CheckIceMelt { pos },
         Action::MeltInventoryIce { pos },
         Action::LockBoxSlot { pos, slot: 47, on: true },
+        Action::PlaceLifter { pos, slot: 2, facing: 1 },
+        Action::TakeLifter { id: 3 },
+        Action::BoardLifter { id: 4 },
+        Action::ParkLifter { pos, facing: 2 },
+        Action::LiftBox { box_pos: pos, from: IVec3::new(0, 70, 0) },
+        Action::DropBox { target: pos, from: IVec3::new(0, 70, 0) },
     ]
 }
 

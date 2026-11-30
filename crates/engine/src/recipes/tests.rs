@@ -132,6 +132,8 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || it == item::LOCOMOTIVE
             || it == item::WAGON
             || it == item::RAIL_SIGNAL
+            || it == item::PALLET_JACK
+            || it == item::FORKLIFT
             || it == item::DIESEL_BARREL // burned by the diesel generator
             || it == item::FUEL_CELL // burned by the reactor
             || it == item::COIN // spent on cosmetics, a later step

@@ -115,7 +115,7 @@ use quarry::Quarry;
 use rail::Rail;
 use router::{Router, RouterKind};
 use sensor::Sensor;
-use storage::Storage;
+pub use storage::Storage;
 use trains::Train;
 use wiring::Hook;
 
@@ -376,6 +376,44 @@ impl Factory {
         add_to(&mut self.storages, Storage::new(pos), &mut self.at, Slot::Storage);
         self.dirty = true;
         self.layout_gen = self.layout_gen.wrapping_add(1);
+    }
+
+    /// Read-only access to the storage box at `pos`, if any.
+    #[cfg(test)]
+    pub fn storage_at(&self, pos: IVec3) -> Option<&Storage> {
+        match self.at.get(&pos) {
+            Some(&Slot::Storage(i)) => self.storages.get(i as usize),
+            _ => None,
+        }
+    }
+
+    /// Removes the storage box at `pos` and returns it completely intact (tier, slots, Mk2+ locks, label) without
+    /// dropping its contents.
+    pub fn lift_storage(&mut self, pos: IVec3) -> Option<Storage> {
+        let Some(&Slot::Storage(i)) = self.at.get(&pos) else { return None };
+        self.at.remove(&pos);
+        let idx = i as usize;
+        let mut removed = self.storages.swap_remove(idx);
+        if let Some(moved) = self.storages.get(idx) {
+            self.at.insert(moved.pos, Slot::Storage(i));
+        }
+        removed.outs.clear();
+        self.dirty = true;
+        self.layout_gen = self.layout_gen.wrapping_add(1);
+        Some(removed)
+    }
+
+    /// Places a previously lifted `Storage` box intact at `pos` (false if a machine already occupies `pos`).
+    pub fn drop_storage(&mut self, pos: IVec3, mut storage: Storage) -> bool {
+        if self.at.contains_key(&pos) {
+            return false;
+        }
+        storage.pos = pos;
+        storage.outs.clear();
+        add_to(&mut self.storages, storage, &mut self.at, Slot::Storage);
+        self.dirty = true;
+        self.layout_gen = self.layout_gen.wrapping_add(1);
+        true
     }
 
     /// Removes the machine at `pos`, returning whatever it was holding or carrying.

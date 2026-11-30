@@ -108,6 +108,7 @@ size.
   padlock on a slot keeps what it holds now; that stack never leaves by belt, and belts refill it to that count first
   (20 copper wire locked: the box keeps 20 and sends the rest on). Sort leaves locked slots in place. Heaps (crushed and washed ore, sulfur, quicklime) ride belts
   `belt::HEAP_BOOST` bigger.
+- **Moving full storage boxes** (`lifters/`): place a **Pallet Jack** (Assembly tech; 8 iron plates, 4 gears, 4 iron rods) or an **Electric Forklift** (Electronics tech; pallet jack, 6 steel beams, 4 motors, 4 circuits, maintenance-free) on flat ground and right-click to operate it. Right-click forks any Mk1–Mk5 storage box intact — keeping every stack, its tier, lid label and Mk2+ slot locks — and right-click sets it down cleanly where adjacent belts relink at once; **Space** steps off to park even while loaded (a loaded lifter cannot be picked up). The Pallet Jack rolls slowly on strictly level floors (floor-level boxes only); the Electric Forklift is faster, climbs half-slab and 45° loading ramps, and lifts or stacks boxes up to 3 blocks high. Both roll faster on paved factory floors (concrete, bricks, planks, tiles, metal panels).
 - **The assembler** (Assembly research) is 2×2×2: the ghost shows where it goes (red where something is in
   the way) and R turns it. Belts bring parts in at the cyan hatches on its back and sides, and a belt leading
   away from the amber hatch at its front takes what it makes: motors (a rod, 2 gears, 4 wire), concrete (4

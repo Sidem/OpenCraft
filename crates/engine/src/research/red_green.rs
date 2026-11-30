@@ -5,7 +5,8 @@ use crate::block::{
     MERGER, MINER, OUTLET, PIPE, POLE, PUMP, QUARRY, SMELTER, SPLITTER, STORAGE, UNDERPASS_IN, UPGRADER, WATER_WHEEL,
 };
 use crate::item::{
-    GREEN_KIT, GREEN_PACK, HAULER_PACK, HAULER_PACK_MK2, PAINT_SPRAYER, RED_PACK, SCANNER, WORK_GLOVES, WORK_GLOVES_MK2,
+    GREEN_KIT, GREEN_PACK, HAULER_PACK, HAULER_PACK_MK2, PAINT_SPRAYER, PALLET_JACK, RED_PACK, SCANNER, WORK_GLOVES,
+    WORK_GLOVES_MK2,
 };
 use crate::recipes::{
     ASSEMBLY_RECIPES, BRICK_RECIPE, DECOR_FIRST, GEAR_RECIPE, GLASS_FIRST, GLASS_PRIMARY_COUNT, GLASS_RAW_FIRST,
@@ -132,7 +133,8 @@ pub(super) const RED_GREEN: [Tech; 17] = [
     Tech {
         name: "Assembly",
         blurb: "The assembler (2×2×2) puts parts together: motors, concrete, and packs and kits by the beltful. \
-                Also unlocks the upgrader, ghost mode (B) and blueprints (Z, Enter, L) to plan and copy layouts.",
+                Also unlocks the upgrader, the manual pallet jack for moving full storage boxes on flat floors, \
+                ghost mode (B) and blueprints (Z, Enter, L).",
         ring: Ring::Green,
         wedge: Wedge::Workshop,
         deed: None,
@@ -143,6 +145,7 @@ pub(super) const RED_GREEN: [Tech; 17] = [
         unlocks: &[
             r(ASSEMBLER),
             r(UPGRADER),
+            Unlock::Recipe(PALLET_JACK),
             Unlock::Feature(Feature::GhostMode),
             Unlock::MachineRecipe(ASSEMBLY_RECIPES[0]),
             Unlock::MachineRecipe(ASSEMBLY_RECIPES[1]),

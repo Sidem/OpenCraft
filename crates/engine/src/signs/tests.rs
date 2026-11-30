@@ -196,6 +196,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.world.write_wet(&mut wet);
         let mut air = ByteWriter::default();
         sim.atmosphere.write_state(&mut air);
+        let mut lifters = ByteWriter::default();
+        sim.lifters.write_state(&mut lifters);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -210,11 +212,12 @@ fn signs_are_saved_and_older_saves_have_none() {
             &bare.bytes,
             &wet.bytes,
             &air.bytes,
+            &lifters.bytes,
         ]
         .concat();
         assert!(
             core.bytes.ends_with(&tail),
-            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells and the air"
+            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells, the air and the lifters"
         );
     }
     const { assert!(SAVE_VERSION >= 63, "signs came with save 63") };
@@ -223,8 +226,8 @@ fn signs_are_saved_and_older_saves_have_none() {
     let fresh = crate::sim::Sim::new(2024, 2);
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
-    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells and the air (12 bytes before its first step), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 70];
+    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step) and empty lifters (8 bytes), which a save 62 does not have either.)
+    let old = &cut[..cut.len() - 78];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

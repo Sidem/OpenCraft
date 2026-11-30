@@ -128,6 +128,12 @@ impl Action {
             91 => Action::CheckIceMelt { pos: r.ivec3()? },
             92 => Action::MeltInventoryIce { pos: r.ivec3()? },
             93 => Action::LockBoxSlot { pos: r.ivec3()?, slot: r.u8()?, on: r.bool()? },
+            94 => Action::PlaceLifter { pos: r.ivec3()?, slot: r.u8()?, facing: r.u8()? },
+            95 => Action::TakeLifter { id: r.u32()? },
+            96 => Action::BoardLifter { id: r.u32()? },
+            97 => Action::ParkLifter { pos: r.ivec3()?, facing: r.u8()? },
+            98 => Action::LiftBox { box_pos: r.ivec3()?, from: r.ivec3()? },
+            99 => Action::DropBox { target: r.ivec3()?, from: r.ivec3()? },
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

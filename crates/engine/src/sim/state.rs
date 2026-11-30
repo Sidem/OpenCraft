@@ -71,6 +71,7 @@ impl Sim {
         self.world.write_bare(w);
         self.world.write_wet(w);
         self.atmosphere.write_state(w);
+        self.lifters.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -161,6 +162,7 @@ impl Sim {
         if r.version < 95 {
             self.clear_strays();
         }
+        self.lifters = if r.version >= 100 { crate::lifters::Lifters::read_state(r)? } else { Default::default() };
         Some(())
     }
 }

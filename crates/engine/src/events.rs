@@ -105,6 +105,12 @@ impl Game {
                         self.play(sound::FLAME, 0, origin + dir * 1.5, 0.85);
                     }
                 }
+                SimEvent::LifterMoved { pos, tier, lifted, .. } => {
+                    let at = pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5);
+                    let kind = if lifted { sound::POWER_UP } else { sound::PLACE };
+                    let vol = if tier == 0 { 0.65 } else { 0.8 };
+                    self.play(kind, block::sound::METAL, at, vol);
+                }
             }
         }
         if picked_up {

@@ -102,6 +102,8 @@ pub struct Sim {
     pub drones: Drones,
     /// Cargo drones in flight and the routes between ports (drones/cargo.rs).
     pub cargo: Cargo,
+    /// Placed Pallet Jacks and Electric Forklifts (`lifters/`, save 100).
+    pub lifters: crate::lifters::Lifters,
     /// Normal or creative, fixed when the world was made (mode.rs).
     pub mode: Mode,
     /// Where a new normal world's opening scene is (opening.rs); None in older and creative worlds.
@@ -163,6 +165,7 @@ impl Sim {
             ghosts: Ghosts::default(),
             drones: Drones::default(),
             cargo: Cargo::default(),
+            lifters: crate::lifters::Lifters::default(),
             mode: Mode::Normal,
             opening: None,
             settlements: Settlements::default(),
@@ -242,6 +245,7 @@ impl Sim {
         self.settlements.made.note(&self.events[made_from..]);
         self.step_drones();
         self.step_cargo();
+        self.step_lifters();
         self.step_tips();
         self.run_felling();
         self.run_fire();

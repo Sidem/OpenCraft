@@ -83,6 +83,8 @@ mod join;
 pub mod led;
 mod left_hand;
 mod lessons;
+mod lifter_hands;
+mod lifters;
 mod light;
 mod line_hook;
 mod map_lesson;
@@ -220,6 +222,10 @@ pub struct Game {
     target_item: Option<factory::ItemAim>,
     /// The train car the crosshair is on (`target` is then None: a car is no block; `interaction.rs`).
     target_car: Option<factory::CarAim>,
+    /// The parked Pallet Jack or Electric Forklift the crosshair is on (`lifter_hands.rs`).
+    target_lifter: Option<u32>,
+    /// Edge-triggered controls for Pallet Jacks and Electric Forklifts (`lifter_hands.rs`).
+    lifter_hands: lifter_hands::LifterHands,
     /// The belt item a click selected (`item_select.rs`).
     selected_item: Option<item_select::Selection>,
     mining: bool,
@@ -379,6 +385,8 @@ impl Game {
             target_fit: None,
             target_item: None,
             target_car: None,
+            target_lifter: None,
+            lifter_hands: lifter_hands::LifterHands::default(),
             selected_item: None,
             mining: false,
             mine_block: None,

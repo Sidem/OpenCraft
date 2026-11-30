@@ -84,6 +84,15 @@ impl Default for Boost {
     }
 }
 
+/// Wheeled lifter driving profile (`lifters/`, set each tick by `authority.rs`; never saved): overrides speed,
+/// disables jumping/flight/climbing, enforces flat-ground edge guard, and caps ramp step-up (`0.0` for Pallet Jack,
+/// `STEP_HEIGHT` for Electric Forklift).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Drive {
+    pub speed: f64,
+    pub step_height: f64,
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct PlayerInput {
     /// -1..1, positive = forward.
@@ -129,6 +138,8 @@ pub struct Player {
     /// The velocity a line hook drags the body at, in place of walking and falling (line_hook.rs); set each tick like
     /// `conveyor`, never saved.
     pub pull: Option<Vec3>,
+    /// Wheeled lifter profile while operating a Pallet Jack or Electric Forklift (`lifters/`); never saved.
+    pub drive: Option<Drive>,
     /// How far belts carried the body since the game last took it (for footsteps).
     pub carried: Vec3,
     /// Vertical step-up/step-down shift accumulated since the game last took it (for camera `StepGlide`).
@@ -156,6 +167,7 @@ impl Player {
             conveyor: Vec3::ZERO,
             hoist: 0.0,
             pull: None,
+            drive: None,
             carried: Vec3::ZERO,
             step_delta: 0.0,
         }
@@ -199,7 +211,7 @@ impl Player {
 
     /// Whether the eye is at crouching height (`eye`), which the camera eases (camera.rs).
     pub fn crouched(&self) -> bool {
-        self.input.crouch && !self.flying
+        self.input.crouch && !self.flying && self.drive.is_none()
     }
 
     /// Unit view direction. yaw = 0 looks towards -Z, positive yaw turns right.
@@ -248,18 +260,27 @@ impl Player {
         if self.in_water && !was_in_water {
             self.splash_speed = self.splash_speed.max(-self.vel.y);
         }
-        let swimming = self.in_water;
+        let driving = self.drive;
+        if driving.is_some() {
+            self.flying = false;
+        }
+        let swimming = self.in_water && driving.is_none();
         let chest_out = swimming && !water_at(CHEST_HEIGHT);
-        let climbing = !self.flying && !swimming && GRIP_HEIGHTS.iter().any(|&h| climbable(block_at(h)));
+        let climbing =
+            driving.is_none() && !self.flying && !swimming && GRIP_HEIGHTS.iter().any(|&h| climbable(block_at(h)));
 
-        let mut speed = match (self.flying, inp.sprint, inp.crouch) {
-            (true, true, _) => FLY_SPRINT_SPEED,
-            (true, false, _) => FLY_SPEED,
-            (false, _, true) => CROUCH_SPEED,
-            (false, true, false) => SPRINT_SPEED * self.boost.sprint,
-            (false, false, false) => WALK_SPEED * self.boost.walk,
+        let mut speed = if let Some(d) = driving {
+            d.speed
+        } else {
+            match (self.flying, inp.sprint, inp.crouch) {
+                (true, true, _) => FLY_SPRINT_SPEED,
+                (true, false, _) => FLY_SPEED,
+                (false, _, true) => CROUCH_SPEED,
+                (false, true, false) => SPRINT_SPEED * self.boost.sprint,
+                (false, false, false) => WALK_SPEED * self.boost.walk,
+            }
         };
-        let hovering = self.hover && !self.flying && !swimming && !climbing;
+        let hovering = driving.is_none() && self.hover && !self.flying && !swimming && !climbing;
         if hovering {
             speed = if inp.sprint { HOVER_SPRINT_SPEED } else { HOVER_SPEED };
         }
@@ -280,7 +301,8 @@ impl Player {
         self.vel.x += (wish.x * speed - self.vel.x) * k;
         self.vel.z += (wish.z * speed - self.vel.z) * k;
 
-        let jumped = !self.flying && !hovering && !swimming && !climbing && inp.jump && self.on_ground;
+        let jumped =
+            driving.is_none() && !self.flying && !hovering && !swimming && !climbing && inp.jump && self.on_ground;
         if self.flying {
             let vy = (f64::from(u8::from(inp.jump)) - f64::from(u8::from(inp.crouch))) * speed * 0.8;
             self.vel.y += (vy - self.vel.y) * k;
@@ -327,14 +349,17 @@ impl Player {
             self.on_ground = false;
         }
 
-        // Crouching on the ground never walks off an edge; walking on slabs, stairs and slopes auto-steps smoothly.
-        let edge_guard = inp.crouch && self.on_ground && !self.flying;
+        // Crouching or driving a strict-flat lifter never rolls off an edge; slabs, stairs and slopes auto-step smoothly.
+        let strict_flat = driving.is_some_and(|d| d.step_height <= 0.0);
+        let edge_guard = (inp.crouch || strict_flat) && self.on_ground && !self.flying;
         let can_step = self.on_ground && !self.flying && !hovering && !swimming && !climbing && !jumped;
+        let step_h = driving.map_or(self.boost.step, |d| d.step_height);
+        let before_walk = bb;
         let walk = move_walk_boxes(
             &mut bb,
             self.vel.x * dt,
             self.vel.z * dt,
-            if can_step { self.boost.step } else { 0.0 },
+            if can_step { step_h } else { 0.0 },
             edge_guard,
             boxes,
         );
@@ -351,7 +376,7 @@ impl Player {
         }
 
         // A belt under the feet carries the body on top of its own walking (collision still applies).
-        if self.on_ground && !self.flying && !swimming && !climbing {
+        if self.on_ground && driving.is_none() && !self.flying && !swimming && !climbing {
             for axis in [0, 2] {
                 let before = bb;
                 let moved = move_axis_boxes(&mut bb, axis, self.conveyor.get(axis) * dt, boxes);
@@ -363,7 +388,9 @@ impl Player {
             }
         }
 
-        // Smooth step-down ground snapping: walking down stairs, slabs or slopes stays grounded without bouncing.
+        // Smooth step-down ground snapping: walking or rolling down ramps stays grounded; a ramp-capable lifter still
+        // refuses drop-offs deeper than `STEP_DOWN` or rolling into water.
+        let ramp_drive = driving.is_some_and(|d| d.step_height > 0.0);
         if can_step && !edge_guard && !bb.has_support_boxes(boxes) {
             let mut down = bb;
             let drop = move_axis_boxes(&mut down, 1, -STEP_DOWN, boxes);
@@ -372,6 +399,18 @@ impl Player {
                 self.step_delta += drop;
                 self.on_ground = true;
                 self.vel.y = 0.0;
+            } else if ramp_drive {
+                bb = before_walk;
+                self.vel.x = 0.0;
+                self.vel.z = 0.0;
+            }
+        }
+        if driving.is_some() {
+            let next_cell = Vec3::new((bb.min.x + bb.max.x) * 0.5, bb.min.y + 0.1, (bb.min.z + bb.max.z) * 0.5).floor();
+            if LIQUID[block(next_cell.x, next_cell.y, next_cell.z) as usize] {
+                bb = before_walk;
+                self.vel.x = 0.0;
+                self.vel.z = 0.0;
             }
         }
 

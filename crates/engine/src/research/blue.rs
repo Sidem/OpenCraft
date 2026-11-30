@@ -6,7 +6,7 @@ use crate::block::{
     UNDERPASS_IN, WASHER, WINCH,
 };
 use crate::item::{
-    BLUE_PACK, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, RED_PACK, SCANNER_MK2, SPRING_BOOTS, TOOL_BELT_MK3,
+    BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, RED_PACK, SCANNER_MK2, SPRING_BOOTS, TOOL_BELT_MK3,
     WORK_GLOVES_MK3, XRAY_GOGGLES,
 };
 use crate::recipes::{
@@ -112,7 +112,8 @@ pub(super) const BLUE: [Tech; 16] = [
     Tech {
         name: "Electronics",
         blurb: "Arc furnaces turn a quartz ore and a coal into silicon (120 kW), and assemblers make circuits from \
-                silicon, copper wire and an iron plate. Quartz lies deep: scan for pale soil.",
+                silicon, copper wire and an iron plate. Quartz lies deep: scan for pale soil. Also unlocks the \
+                electric forklift for fast box handling, ramps and stacking.",
         ring: Ring::Blue,
         wedge: Wedge::Computing,
         deed: None,
@@ -122,6 +123,7 @@ pub(super) const BLUE: [Tech; 16] = [
         seconds: 20.0,
         unlocks: &[
             r(ARC_FURNACE),
+            Unlock::Recipe(FORKLIFT),
             Unlock::MachineRecipe(ELECTRONICS_RECIPES[0]),
             Unlock::MachineRecipe(ELECTRONICS_RECIPES[1]),
         ],

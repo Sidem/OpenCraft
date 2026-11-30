@@ -49,6 +49,9 @@ impl Game {
         } else {
             None
         };
+        let has_other_ghost = ghost.is_some() || outlet_ghost.is_some() || shape_ghost.is_some();
+        let mut lifter_boxes = Vec::new();
+        let lifter_blocked = if !has_other_ghost { self.write_lifter_ghost(eye, &mut lifter_boxes) } else { None };
         let belt = self.holds_belt();
         let world = &self.sim.world;
         let free = |c: IVec3| world.get_block(c).is_some_and(block::replaceable);
@@ -77,6 +80,9 @@ impl Game {
                 let sz = [(b.max.x - b.min.x) as f32, (b.max.y - b.min.y) as f32, (b.max.z - b.min.z) as f32];
                 factory::push_box(boxes, c, 0.0, sz, 0.0, tex, false);
             }
+        } else if let Some(is_blocked) = lifter_blocked {
+            *blocked = is_blocked;
+            boxes.extend_from_slice(&lifter_boxes);
         }
         models.write(&self.sim.ghosts, stamp, eye, time, boxes);
         factory::split_round(boxes, round);

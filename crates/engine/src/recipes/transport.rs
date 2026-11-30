@@ -63,3 +63,22 @@ pub const UNLOADING_DOCK_RECIPE: Recipe = Recipe {
         "A piece of track: build it onto a rail node on straight track. A train with wagons stops on it and empties \
             its cargo through the grate; belts leading away from its sides carry the items off.",
 };
+
+pub const PALLET_JACK_RECIPE: Recipe = Recipe {
+    output: PALLET_JACK,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(IRON_PLATE, 8), (GEAR, 4), (IRON_ROD, 4)],
+    blurb: "A manual pallet jack placed on flat ground. Right-click to operate, fork and move full storage boxes \
+            intact (keeping locks and labels), and step off to park even while loaded. Strictly flat level floors; \
+            rolls faster on paved floors.",
+};
+
+pub const FORKLIFT_RECIPE: Recipe = Recipe {
+    output: FORKLIFT,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(PALLET_JACK, 1), (STEEL_BEAM, 6), (MOTOR, 4), (CIRCUIT, 4)],
+    blurb: "A powered narrow-aisle forklift. Faster than walking, climbs half-slab and 45° loading ramps, and lifts \
+            full storage boxes up to 3 blocks high onto racks. Maintenance-free once built; rolls faster on paved floors.",
+};

@@ -270,7 +270,7 @@ pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 28] = [
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 214] = [
+const EXTRA: [ItemDef; 216] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -489,6 +489,14 @@ const EXTRA: [ItemDef; 214] = [
     wide_block("Rope", tex::ROPE, block::ROPE),
     device("Line Hook", tex::MAT_GUNMETAL, [0.5, 0.8, 0.3]),
     wide_block("Ice", tex::ICE, block::ICE),
+    ItemDef { name: "Pallet Jack", stack: 4, tex: [tex::MAT_EMBER; 3], size: [0.86, 0.56, 0.62], places: AIR },
+    ItemDef {
+        name: "Electric Forklift",
+        stack: 4,
+        tex: [tex::GRADER_YELLOW; 3],
+        size: [0.86, 0.88, 0.72],
+        places: AIR,
+    },
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

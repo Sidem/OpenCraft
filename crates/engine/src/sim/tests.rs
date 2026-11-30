@@ -74,7 +74,8 @@ const B: PlayerId = PlayerId(1);
 // headwater brooks and natural springs (previous v14 hash: 13_864_879_926_007_902_903).
 // The research table has the Site Grading tech 80 (previous: 12_678_842_370_411_301_778).
 // Save 98: each storage box writes its lock count (`factory/box_locks.rs`; previous: 9_972_406_781_514_805_803).
-const GOLDEN_HASH: u64 = 5_178_293_873_967_749_287;
+// Save 100: the core ends with placed lifters (`lifters/`, 8 zero bytes when empty; previous: 5_178_293_873_967_749_287).
+const GOLDEN_HASH: u64 = 10_986_123_921_580_445_575;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

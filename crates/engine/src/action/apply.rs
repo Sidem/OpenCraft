@@ -27,6 +27,7 @@ impl Sim {
             }
             Action::Leave { pos } => {
                 self.recall_drone(player);
+                self.lifter_leave(player, pos);
                 let Some(mut core) = self.players.get_mut(slot).and_then(Option::take) else { return };
                 core.crafts.cancel_all(&mut core.inventory, player, &mut self.events);
                 if core.key != 0 {
@@ -144,6 +145,12 @@ impl Sim {
             Action::Disconnect { pole, to } => self.factory.disconnect(pole, to),
             Action::PlaceTrain { pos, slot } => self.place_train(player, pos, slot),
             Action::TakeTrain { pos } => self.take_train(player, pos),
+            Action::PlaceLifter { pos, slot, facing } => self.place_lifter(player, pos, slot, facing),
+            Action::TakeLifter { id } => self.take_lifter(player, id),
+            Action::BoardLifter { id } => self.board_lifter(player, id),
+            Action::ParkLifter { pos, facing } => self.park_lifter(player, pos, facing),
+            Action::LiftBox { box_pos, from } => self.lift_box(player, box_pos, from),
+            Action::DropBox { target, from } => self.drop_box(player, target, from),
             Action::TrainStop { node, dock, clear } => {
                 self.factory.set_stop(node, dock, clear);
             }

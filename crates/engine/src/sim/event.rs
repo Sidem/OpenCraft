@@ -133,4 +133,11 @@ pub enum SimEvent {
         origin: Vec3,
         dir: Vec3,
     },
+    /// A Pallet Jack or Electric Forklift was placed, boarded, parked, lifted or set down a box (`lifters/`).
+    LifterMoved {
+        player: PlayerId,
+        pos: IVec3,
+        tier: u8,
+        lifted: bool,
+    },
 }

@@ -136,6 +136,16 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     run_until_ready(&mut g);
     g.setup_grader_demo();
     let mut v3 = g.save();
+    // Lifters were added at save 100 (`lifters/`): drop their 8 empty bytes from the end of the core.
+    {
+        let mut lifters_w = ByteWriter::default();
+        g.sim.lifters.write_state(&mut lifters_w);
+        let mut core_w = ByteWriter::default();
+        g.sim.write_state(&mut core_w);
+        let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");
+        let lifters_at = core_at + core_w.bytes.len() - lifters_w.bytes.len();
+        v3.drain(lifters_at..lifters_at + lifters_w.bytes.len());
+    }
     // Boxes wrote no lock count before save 98 (`box_locks.rs`): drop it from each box's bytes.
     for s in &g.sim.factory.storages {
         let mut w = ByteWriter::default();

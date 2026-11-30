@@ -43,6 +43,11 @@ impl Avatars {
     pub(crate) fn muzzle_of(&self, player: u8) -> Option<(Vec3, Vec3, f32)> {
         self.muzzles.iter().find(|m| m.0 == player).map(|m| (m.1, m.2, m.3))
     }
+
+    /// Interpolated world feet position and yaw of remote co-op player `slot`, if shown this frame.
+    pub(crate) fn shown_pose(&self, slot: usize) -> Option<(Vec3, f64)> {
+        self.shown.get(slot).and_then(Option::as_ref).map(|s| (s.pos, s.yaw))
+    }
 }
 
 /// Adds a light at `at` (relative to the camera) to `lights` if `reach` is more than none.
@@ -69,9 +74,12 @@ impl Game {
         let (hands, reach) = ([right, inv.offhand.item], held_light::reach_of(inv));
         let outfit = worn::Outfit { hands, worn: inv.worn };
         let focus = self.avatar_focus() - eye;
-        // The first-person hand: not from behind or above, nor while looking through the telescope.
-        let view_hand =
-            self.show_hand && self.third_person.feet.is_none() && !self.strategy.active() && !self.scope_active();
+        // The first-person hand: not from behind or above, nor while looking through the telescope or operating a lifter.
+        let view_hand = self.show_hand
+            && self.third_person.feet.is_none()
+            && !self.strategy.active()
+            && !self.scope_active()
+            && !self.operating_lifter();
         let a = &mut self.avatars;
         a.labels.clear();
         a.lights.clear();

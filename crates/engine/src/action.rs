@@ -482,6 +482,35 @@ pub enum Action {
         depth: u8,
         offset: i8,
     },
+    /// Places a Pallet Jack or Electric Forklift from `slot` onto flat floor cell `pos` (`lifters/`).
+    PlaceLifter {
+        pos: IVec3,
+        slot: u8,
+        facing: u8,
+    },
+    /// Picks up an empty, unoperated lifter `id` into the player's inventory (`lifters/`).
+    TakeLifter {
+        id: u32,
+    },
+    /// Boards an unoperated lifter `id` (`lifters/`).
+    BoardLifter {
+        id: u32,
+    },
+    /// Steps off the player's operated lifter, parking it at `pos` with `facing` (`lifters/`).
+    ParkLifter {
+        pos: IVec3,
+        facing: u8,
+    },
+    /// Lifts the full storage box at `box_pos` intact onto the player's operated lifter standing at `from`.
+    LiftBox {
+        box_pos: IVec3,
+        from: IVec3,
+    },
+    /// Sets down the carried storage box intact at `target` from the player's operated lifter standing at `from`.
+    DropBox {
+        target: IVec3,
+        from: IVec3,
+    },
 }
 
 mod apply;

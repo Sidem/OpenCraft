@@ -107,11 +107,26 @@ impl Game {
             body.flying &= may_fly;
             // Wait while the ground isn't loaded rather than fall through it.
             if world.is_loaded(body.pos) && world.is_loaded(body.pos - up_at(body.pos)) {
-                let rides = ride_belts || slot != local;
-                body.conveyor = if rides { factory.conveyor_at(body.pos) } else { Vec3::ZERO };
-                body.hoist = factory.hoist_rate(body.pos, &mut block);
-                body.thrust = core(slot).is_some_and(|p| p.helpers.thrusting);
-                body.hover = core(slot).is_some_and(|p| p.helpers.hover);
+                let lifter = self.sim.lifters.operated_by(PlayerId(slot as u8));
+                if let Some(l) = lifter {
+                    let under = (body.pos - Vec3::new(0.0, 0.1, 0.0)).floor();
+                    let paved = crate::lifters::is_paved(block(under.x, under.y, under.z));
+                    let s = l.spec();
+                    // Pause wheels briefly while the hydraulic pump raises a freshly forked box.
+                    let speed = if l.lift_timer > 0 { 0.0 } else { s.roll_speed(paved) };
+                    body.drive = Some(player::Drive { speed, step_height: s.step_height });
+                    body.conveyor = Vec3::ZERO;
+                    body.hoist = 0.0;
+                    body.thrust = false;
+                    body.hover = false;
+                } else {
+                    body.drive = None;
+                    let rides = ride_belts || slot != local;
+                    body.conveyor = if rides { factory.conveyor_at(body.pos) } else { Vec3::ZERO };
+                    body.hoist = factory.hoist_rate(body.pos, &mut block);
+                    body.thrust = core(slot).is_some_and(|p| p.helpers.thrusting);
+                    body.hover = core(slot).is_some_and(|p| p.helpers.hover);
+                }
                 body.boost = core(slot).map(|p| p.inventory.boost()).unwrap_or_default();
                 let mut boxes = |x, y, z| world.cell_boxes(x, y, z);
                 for _ in 0..PHYSICS_SUBSTEPS {

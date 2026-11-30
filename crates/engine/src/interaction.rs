@@ -88,6 +88,7 @@ impl Game {
     pub(crate) fn update_target(&mut self) {
         self.target_item = None;
         self.target_car = None;
+        self.target_lifter = None;
         if self.strategy.active() {
             self.strategy_target();
             return;
@@ -151,6 +152,14 @@ impl Game {
         if self.target_car.is_some() {
             self.target = None;
         }
+        // A parked Pallet Jack or Electric Forklift nearer than the block stands in for it (not while operating one).
+        if self.target_car.is_none() && !self.operating_lifter() {
+            self.target_lifter =
+                self.sim.lifters.ray_hit(origin, dir, reach).filter(|&(d, _)| d < block_at).map(|(_, id)| id);
+            if self.target_lifter.is_some() {
+                self.target = None;
+            }
+        }
         self.target_fit = self
             .target
             .and_then(|h| factory.hit_boxes(h.block).or_else(|| self.shape_hit_boxes(h.block)))
@@ -171,6 +180,12 @@ impl Game {
 
     pub(crate) fn update_mining(&mut self, dt: f32) {
         self.mine_cooldown = (self.mine_cooldown - dt).max(0.0);
+        if self.operating_lifter() || self.target_lifter.is_some() {
+            self.mine_block = None;
+            self.mine_progress = 0.0;
+            self.dig_timer = 0.0;
+            return;
+        }
         if self.ghost_mode {
             return self.update_marking();
         }
@@ -244,6 +259,7 @@ impl Game {
         // thrown (bladerang.rs); with belts it lays lines (belt_line.rs); poles and cables have their
         // own tools (power_tools.rs).
         if self.scope_active()
+            || self.update_lifter_hands()
             || self.update_blade()
             || self.update_rope()
             || self.update_flamethrower(dt)

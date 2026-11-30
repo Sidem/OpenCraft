@@ -173,3 +173,20 @@ impl Machine for Storage {
         self.write_dynamic(out, rel);
     }
 }
+
+impl Storage {
+    /// Serialises this box's full core state (for lifters carrying a box intact).
+    pub(crate) fn write_bytes(&self, w: &mut ByteWriter) {
+        <Self as Machine>::write_state(self, w);
+    }
+
+    /// Reads a box serialised by `write_bytes`.
+    pub(crate) fn read_bytes(r: &mut ByteReader) -> Option<Storage> {
+        <Self as Machine>::read_state(r)
+    }
+
+    /// Draws this box's full 3D model at camera-relative `rel` (for lifters carrying a box or drop previews).
+    pub(crate) fn write_model(&self, out: &mut Vec<f32>, rel: Vec3) {
+        <Self as Machine>::model(self, out, rel, 0.0);
+    }
+}

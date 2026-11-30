@@ -34,7 +34,8 @@ use crate::Game;
 
 /// The format of everything after the header. Bump on any change to what is written.
 /// 99 = nothing new is written, but the ore washer is 1×1×1 with ports: older saves clear its other seven cells (`Factory::shrink_old_washers`).
-pub const SAVE_VERSION: u32 = 99;
+/// 100 = placed Pallet Jacks and Electric Forklifts (`lifters/`) end the core (older saves have none).
+pub const SAVE_VERSION: u32 = 100;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

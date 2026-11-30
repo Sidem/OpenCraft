@@ -173,3 +173,7 @@ pub const ROPE_ITEM: ItemId = ItemId(467);
 pub const LINE_HOOK: ItemId = ItemId(468);
 /// A block of ice (FREEZE): mined from the frozen top layer of water (`block::ICE`), melts above 0 °C.
 pub const ICE_ITEM: ItemId = ItemId(469);
+/// Manual Pallet Jack (lifters/): a slow, flat-ground machine that lifts and moves full storage boxes intact.
+pub const PALLET_JACK: ItemId = ItemId(470);
+/// Electric Forklift (lifters/): faster, climbs half-slab and 45° loading ramps, and lifts boxes up to 3 blocks high.
+pub const FORKLIFT: ItemId = ItemId(471);

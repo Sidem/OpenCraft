@@ -49,6 +49,10 @@ impl Game {
     }
 
     fn held_boxes(&self) -> Vec<i32> {
+        let lifters = self.lifter_boxes();
+        if !lifters.is_empty() {
+            return lifters;
+        }
         let upgrade = self.aim_box();
         if !upgrade.is_empty() {
             return upgrade;
@@ -108,6 +112,7 @@ impl Game {
                 return self.ghost_label();
             }
             let tools = [
+                self.lifter_label(),
                 self.left_hand_label(),
                 self.planner_label(),
                 self.blade_label(),
@@ -153,9 +158,9 @@ impl Game {
         self.belt_line_label()
     }
 
-    /// Whether a block or a train car is aimed at.
+    /// Whether a block, train car, or parked lifter is aimed at.
     pub fn has_target(&self) -> bool {
-        self.target.is_some() || self.target_car.is_some()
+        self.target.is_some() || self.target_car.is_some() || self.target_lifter.is_some()
     }
 
     pub fn target_x(&self) -> i32 {
@@ -176,6 +181,9 @@ impl Game {
 
     /// The target's name: a tiered machine's with its Mk ("Miner Mk3"), else its block's; empty without a target.
     pub fn target_name(&self) -> String {
+        if let Some(name) = self.lifter_target_name() {
+            return name;
+        }
         if let Some(car) = self.target_car {
             return self.sim.factory.car_name(car);
         }
@@ -201,6 +209,9 @@ impl Game {
     /// Where the target's model sits in its cell as 6 numbers (lowest corner, then size), for the outline of
     /// a pole or a belt; empty when the whole cell is the target.
     pub fn target_fit(&self) -> Vec<f32> {
+        if let Some((_, fit)) = self.lifter_target_fit() {
+            return fit.to_vec();
+        }
         if let Some(car) = self.target_car {
             return self.car_fit(car).map_or_else(Vec::new, |(_, fit)| fit.to_vec());
         }
@@ -249,6 +260,9 @@ impl Game {
     pub fn target_detail(&mut self) -> String {
         if let Some(aim) = self.shown_item() {
             return self.sim.factory.belt_item_report(&aim).1;
+        }
+        if let Some(detail) = self.lifter_target_detail() {
+            return detail;
         }
         if let Some(car) = self.target_car {
             return self.sim.factory.car_report(car);
@@ -372,8 +386,11 @@ impl Game {
 }
 
 impl Game {
-    /// The aimed-at block's cell, or the cell at the lowest corner of the aimed-at car.
+    /// The aimed-at block's cell, or the cell at the lowest corner of the aimed-at car or parked lifter.
     fn target_cell(&self) -> IVec3 {
+        if let Some((cell, _)) = self.lifter_target_fit() {
+            return cell;
+        }
         match (self.target, self.target_car.and_then(|car| self.car_fit(car))) {
             (Some(t), _) => t.block,
             (None, Some((cell, _))) => cell,
