@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-30 · v0.18.23 · Updated build tools
+- **Nothing changes in how the game plays.** It is now built with newer versions of the tools behind it. For co-op, everyone needs to be on this version.
+
 ## 2026-11-30 · v0.18.22 · Wall torches, moving torch flames & hotbar names
 - **Place torches on walls.** Right-click any solid wall face with a torch to mount it on an angled forged-iron wall sconce, or right-click a floor to stand it upright. Breaking the wall or floor block pops the torch back off as an item.
 - **New 3D torch model, textures & moving flames.** Both held and placed torches now have a weathered wooden shaft, stitched leather grip with brass rings, iron brazier cage, glowing charred embers, and a living flame with rising sparks that leans into wind and movement while held in either hand.
