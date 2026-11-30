@@ -62,7 +62,7 @@ pub struct Shown {
 /// Every face of the machine `block` anchored at `anchor`, placed facing `dir`, that takes or gives items: its cell, the
 /// `DIRS` index it looks out of, and what it does. Empty for a machine of one cell (it takes and gives on every side).
 pub fn port_faces(block: BlockId, anchor: IVec3, dir: u8) -> Vec<(IVec3, u8, Flow)> {
-    let Some(fp) = process::spec(block).map(|s| &s.footprint).filter(|f| !f.is_single()) else { return Vec::new() };
+    let Some(fp) = process::spec(block).map(|s| &s.footprint).filter(|f| f.has_ports()) else { return Vec::new() };
     let roles = [(Role::In, Flow::In), (Role::Out, Flow::Out), (Role::Side, Flow::Byproduct)];
     roles
         .iter()
@@ -102,7 +102,7 @@ impl Factory {
         solid: &mut Vec<f32>,
         ghost: &mut Vec<f32>,
     ) {
-        for p in self.processors.iter().filter(|p| !p.footprint().is_single()) {
+        for p in self.processors.iter().filter(|p| p.footprint().has_ports()) {
             if (centre(p.pos) - eye).length() > NEAR + 4.0 {
                 continue;
             }
@@ -116,7 +116,7 @@ impl Factory {
     /// port's item, small, in an outer corner. A port with something built in front of it shows none: the belt there
     /// says the rest.
     pub fn write_port_pads(&self, eye: Vec3, free: impl Fn(IVec3) -> bool, out: &mut Vec<f32>) {
-        for p in self.processors.iter().filter(|p| !p.footprint().is_single()) {
+        for p in self.processors.iter().filter(|p| p.footprint().has_ports()) {
             if (centre(p.pos) - eye).length() > PAD_NEAR + 4.0 {
                 continue;
             }

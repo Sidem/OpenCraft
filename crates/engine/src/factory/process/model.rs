@@ -56,6 +56,12 @@ pub enum Look {
     WaterWheel,
     /// A site grader's slewing turret, 3-stage telescoping boom, spinning bucket wheel and site guides (`grader/view.rs`).
     Grader,
+    /// An electric arc furnace's 3-phase regulating electrodes, plasma arcs and pulsing molten glow (`furnace_view.rs`).
+    ArcFurnace,
+    /// A blast furnace's reciprocating skip car, cycling charging bell, glowing tuyeres and flowing tap (`furnace_view.rs`).
+    BlastFurnace,
+    /// A research center's counter-rotating gyroscopic analysis rings and glowing holographic prism (`furnace_view.rs`).
+    ResearchCenter,
 }
 
 #[derive(Clone, Copy)]
@@ -213,7 +219,7 @@ fn draw_static_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3) -> bool {
         }
         _ => {}
     }
-    if p.footprint().is_single() {
+    if !p.footprint().has_ports() {
         return false;
     }
     steam_view::fittings(p, out, rel, Role::Water, tex::PIPE_WATER, steam_view::WATER_WIDE);
@@ -279,6 +285,18 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 super::grader::draw_grader(p, out, rel, at, time);
                 continue;
             }
+            Look::ArcFurnace => {
+                super::furnace_view::draw_arc(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::BlastFurnace => {
+                super::furnace_view::draw_blast(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::ResearchCenter => {
+                super::furnace_view::draw_center(p, out, centre, yaw, time);
+                continue;
+            }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],
             Look::Lamp => [lamp(p.status); 3],
             Look::Press(share, t) => {
@@ -303,8 +321,11 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             steam_view::draw_boiler_dynamic(p, out, centre, yaw);
             false
         }
-        Energy::Turbine => false,
-        _ => !p.footprint().is_single(),
+        Energy::Turbine => {
+            steam_view::draw_turbine_dynamic(p, out, centre, yaw, time);
+            false
+        }
+        _ => p.footprint().has_ports(),
     }
 }
 

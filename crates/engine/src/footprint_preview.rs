@@ -16,11 +16,12 @@ use crate::Game;
 pub(crate) type Ghost = (BlockId, IVec3, u8, Vec<(IVec3, bool)>);
 
 impl Game {
-    /// The block and footprint of the multi-block machine in the selected slot.
+    /// The block and footprint of the multi-block or ported machine in the selected slot.
     pub(crate) fn held_footprint(&self) -> Option<(BlockId, &'static Footprint)> {
         let stack = self.inventory().selected_stack();
         let block = stack.item.places().filter(|_| !stack.is_empty())?;
-        Some((block, footprint::of(block)?))
+        let fp = footprint::of(block).or_else(|| footprint::ported(block))?;
+        Some((block, fp))
     }
 
     /// Where the held multi-block machine would stand if placed now (its anchor against the aimed face).

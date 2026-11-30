@@ -22,7 +22,7 @@ use super::fibre::Data;
 use super::panel::{Panel, ROLE_INPUT};
 use super::power::{Power, FULL_SPEED, NOT_WIRED};
 use super::process::{needs_center, step_centers, Processor};
-use super::render::push_box;
+use super::render::{mark_beacon_tinted, push_box, push_round, Axis};
 use super::{ticks, tier_mark, Factory, Kind, Machine};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -352,27 +352,58 @@ impl Machine for Lab {
         lines.join("\n")
     }
 
-    /// A white cabinet with a glass dome that glows while it works, and a status lamp.
+    /// Precision scientific laboratory: ivory-titanium instrument base, cylindrical glass bell-jar chamber framed by
+    /// four vertical ribs, hovering rotating cyan optical prism core inside, tapered observatory dome cap, sleek brass
+    /// telemetry antenna mast, and a status lamp.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, time: f64) {
         let body = [tex::LAB_TOP, tex::LAB_SIDE, tex::FRAME];
-        push_box(out, rel + Vec3::new(0.0, -0.4, 0.0), 0.0, [0.94, 0.18, 0.94], 0.0, body, false);
-        tier_mark::ring(out, rel + Vec3::new(0.0, -0.4, 0.0), 0.0, [0.47, 0.47], self.tier);
-        push_box(out, rel + Vec3::new(0.0, -0.1, 0.0), 0.0, [0.67, 0.43, 0.67], 0.0, [tex::FLASK_GLASS; 3], false);
-        for x in [-0.37, 0.37] {
-            push_box(out, rel + Vec3::new(x, -0.02, 0.0), 0.0, [0.08, 0.61, 0.75], 0.0, [tex::FRAME; 3], false);
+        let brass = [tex::MAT_BRASS; 3];
+        push_box(out, rel + Vec3::new(0.0, -0.38, 0.0), 0.0, [0.94, 0.24, 0.94], 0.0, body, false);
+        tier_mark::ring(out, rel + Vec3::new(0.0, -0.40, 0.0), 0.0, [0.47, 0.47], self.tier);
+        // Cylindrical glass containment bell-jar & four slender perimeter framing ribs.
+        push_round(
+            out,
+            rel + Vec3::new(0.0, -0.02, 0.0),
+            0.0,
+            Axis::Up,
+            [0.68, 0.48, 0.68],
+            1.0,
+            [tex::LAB_TOP, tex::FLASK_GLASS, tex::LAB_TOP],
+            false,
+        );
+        for (sx, sz) in [(-0.32, -0.32), (0.32, -0.32), (-0.32, 0.32), (0.32, 0.32)] {
+            push_box(out, rel + Vec3::new(sx, -0.02, sz), 0.0, [0.06, 0.50, 0.06], 0.0, [tex::FRAME; 3], false);
         }
-        push_box(out, rel + Vec3::new(0.0, 0.26, 0.0), 0.0, [0.78, 0.11, 0.78], 0.0, body, false);
+        // Tapered circular observatory dome cap + brass optical collar.
+        push_round(out, rel + Vec3::new(0.0, 0.28, 0.0), 0.0, Axis::Up, [0.76, 0.14, 0.76], 0.58, body, false);
+        push_round(out, rel + Vec3::new(0.0, 0.37, 0.0), 0.0, Axis::Up, [0.34, 0.05, 0.34], 0.85, brass, false);
+        // Hovering & rotating cyan holographic research core inside the glass bell-jar.
         let working = self.status == LabStatus::Working;
-        let pulse = if working { 0.03 * (time * 3.0).sin().abs() } else { 0.0 };
-        push_box(out, rel + Vec3::new(0.0, -0.22 + pulse, 0.0), 0.0, [0.35, 0.13, 0.35], 0.0, [tex::LAB_TOP; 3], false);
-        push_box(out, rel + Vec3::new(-0.28, 0.46, -0.28), 0.0, [0.06, 0.37, 0.06], 0.0, [tex::FRAME; 3], false);
-        push_box(out, rel + Vec3::new(-0.28, 0.68, -0.28), 0.0, [0.14, 0.12, 0.14], 0.0, [tex::COPPER_INGOT; 3], false);
+        let bob = if working { 0.04 * (time * 3.0).sin() } else { 0.0 };
+        let spin = if working { (time * 1.8) as f32 } else { 0.0 };
+        let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::LAB_TOP; 3] };
+        push_box(out, rel + Vec3::new(0.0, -0.04 + bob, 0.0), spin, [0.24, 0.24, 0.24], 0.0, core_tex, false);
+        if working {
+            mark_beacon_tinted(out, 0x4ae8f0);
+        }
+        // Sleek cylindrical brass telemetry antenna mast & dipole ring.
+        push_round(
+            out,
+            rel + Vec3::new(-0.28, 0.46, -0.28),
+            0.0,
+            Axis::Up,
+            [0.055, 0.38, 0.055],
+            1.0,
+            [tex::STEEL; 3],
+            false,
+        );
+        push_round(out, rel + Vec3::new(-0.28, 0.65, -0.28), 0.0, Axis::Up, [0.16, 0.05, 0.16], 1.0, brass, false);
         let lamp = match self.status {
             LabStatus::Working => tex::LAMP_GREEN,
             LabStatus::NoPacks | LabStatus::AllTaken | LabStatus::NeedsCenter | LabStatus::NeedsAi => tex::LAMP_YELLOW,
             LabStatus::NoResearch | LabStatus::NoPower => tex::LAMP_RED,
             LabStatus::Off => tex::FRAME,
         };
-        push_box(out, rel + Vec3::new(0.31, 0.35, 0.31), 0.0, [0.13, 0.08, 0.13], 0.0, [lamp; 3], false);
+        push_box(out, rel + Vec3::new(0.32, 0.29, 0.32), 0.0, [0.12, 0.08, 0.12], 0.0, [lamp; 3], false);
     }
 }

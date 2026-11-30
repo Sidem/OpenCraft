@@ -243,7 +243,7 @@ fn routers_draw_no_faces_that_fight() {
 fn port_openings_draw_no_faces_that_fight() {
     use crate::factory::process::{draw_model, draw_port_openings, Processor, SPECS};
     let mut checked = 0;
-    for spec in SPECS.iter().filter(|s| !s.footprint.is_single()) {
+    for spec in SPECS.iter().filter(|s| s.footprint.has_ports()) {
         for facing in 0..4 {
             let mut p = Processor::new(IVec3::new(0, 64, 0), spec, 0);
             p.dir = facing;

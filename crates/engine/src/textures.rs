@@ -234,6 +234,11 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::STRIPE_1..=tex::STRIPE_5 => stripes::stripe(x, y, (layer - tex::STRIPE_1) as u8),
         tex::TIER_PAINT_1..=tex::TIER_PAINT_5 => stripes::paint(x, y, (layer - tex::TIER_PAINT_1) as u8),
         tex::SIGN => machines::sign(x, y),
+        tex::EJECTOR_SIDE => machines::ejector_side(x, y),
+        tex::EJECTOR_TOP => machines::ejector_top(x, y),
+        tex::QUARRY_SIDE => machines::quarry_side(x, y),
+        tex::QUARRY_TOP => machines::quarry_top(x, y),
+        tex::QUARRY_TRUSS => machines::quarry_truss(x, y),
         tex::SIGN_FACE..=tex::SIGN_FACE_LAST => [230, 211, 163, 255],
         tex::ROCKET_STEEL..=tex::PLUME_DIAMOND => flight::pixel(layer, x, y),
         tex::STONE_BRICKS => masonry::stone_bricks(x, y),
@@ -246,7 +251,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::ARC_SIDE..=tex::VIOLET_PACK => electronics::pixel(layer, x, y),
         tex::SOLAR_TOP..=tex::ACCUMULATOR_SIDE => solar::pixel(layer, x, y),
         tex::PROCESSOR..=tex::PLANNER | tex::DRONE_SHELL | tex::DRONE_CARBON => robotics::pixel(layer, x, y),
-        tex::PIPE_WATER..=tex::PIPE_STEAM => piping::pixel(layer, x, y),
+        tex::PIPE_WATER..=tex::PIPE_STEAM | tex::PUMP_SIDE..=tex::OUTLET_SIDE => piping::pixel(layer, x, y),
         tex::HAULER_PACK..=tex::MINING_RIG
         | tex::HAULER_PACK_MK3..=tex::HAULER_PACK_MK5
         | tex::CRAFT_GLOVES
@@ -262,7 +267,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::COIN..=tex::RECYCLER_TOP => recycling::pixel(layer, x, y),
         tex::PURE_WATER_BARREL..=tex::FAB_TOP => compute::pixel(layer, x, y),
         tex::GRID_FIRST..=tex::GRID_LAST => grid::pixel(layer, x, y),
-        tex::NODE_SIDE..=tex::OPT_TOP => compute::pixel(layer, x, y),
+        tex::NODE_SIDE..=tex::OPT_TOP | tex::CENTER_SIDE..=tex::CENTER_TOP => compute::pixel(layer, x, y),
         tex::EMIT_SIDE..=tex::BEAM | tex::MIRROR..=tex::DATA_TOP => laser::pixel(layer, x, y),
         tex::HUB_SIDE..=tex::HUB_TOP => hub::pixel(layer, x, y),
         tex::LAUNCH_SIDE..=tex::POD_PAD_TOP => orbit::pixel(layer, x, y),

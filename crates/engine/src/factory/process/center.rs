@@ -23,7 +23,7 @@ use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::lab::{LabStatus, LAB_PACK_SLOTS};
 use super::super::power::{Power, FULL_SPEED, NOT_WIRED};
 use super::super::ticks;
-use super::model::{part, Look, Part};
+use super::model::{part, round, tapered, Look, Part};
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// Pack kinds a center holds (a small lab holds the first `LAB_PACK_SLOTS` of `PACKS`).
@@ -74,18 +74,29 @@ pub const CENTER_SPEC: ProcessSpec = ProcessSpec {
     parts: &CENTER_PARTS,
 };
 
-const BODY: [u16; 3] = [tex::LAB_TOP, tex::LAB_SIDE, tex::FRAME];
+const BODY: [u16; 3] = [tex::CENTER_TOP, tex::CENTER_SIDE, tex::FRAME];
+const DOME: [u16; 3] = [tex::CENTER_TOP, tex::CENTER_TOP, tex::FRAME];
 
-/// Across and deep 2, 2 high (±1): a banded plinth, a white cabinet, a glass dome with two frame ribs, a roof plate, a
-/// copper mast and a status lamp.
-const CENTER_PARTS: [Part; 7] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.45, 0.0], [1.9, 0.7, 1.9], Look::Tex(BODY)),
-    part([0.0, 0.2, 0.0], [1.4, 0.6, 1.4], Look::Tex([tex::FLASK_GLASS; 3])),
-    part([0.0, 0.2, 0.0], [0.16, 0.64, 1.5], Look::Tex([tex::FRAME; 3])),
-    part([0.0, 0.62, 0.0], [1.6, 0.12, 1.6], Look::Tex(BODY)),
-    part([-0.7, 0.95, -0.7], [0.14, 0.7, 0.14], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.78, -0.3, 0.92], [0.14, 0.1, 0.14], Look::Lamp),
+/// Across and deep 2, 2 high (±1): architectural 2×2×2 scientific research observatory — banded foundation plinth,
+/// cleanroom laboratory podium recessed cleanly behind all 4-sided belt ports, cantilevered cornice deck, circular
+/// crystal-glass observatory rotunda framed by four diagonal structural arches, smooth two-stage tapered dome,
+/// cylindrical telemetry dish spire, animated gyroscopic holographic research core (`Look::ResearchCenter`), and lamp.
+const CENTER_PARTS: [Part; 15] = [
+    part([0.0, -0.90, 0.0], [1.96, 0.20, 1.96], Look::Band(tex::FRAME)),
+    part([0.0, -0.46, 0.0], [1.74, 0.68, 1.74], Look::Tex(BODY)),
+    part([0.0, -0.05, 0.0], [1.92, 0.14, 1.92], Look::Tex([tex::CENTER_TOP, tex::STEEL, tex::FRAME])),
+    round([0.0, 0.34, 0.0], [1.44, 0.64, 1.44], Look::Tex([tex::CENTER_TOP, tex::FLASK_GLASS, tex::CENTER_TOP])),
+    part([-0.54, 0.34, -0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
+    part([0.54, 0.34, -0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
+    part([-0.54, 0.34, 0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
+    part([0.54, 0.34, 0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
+    tapered([0.0, 0.77, 0.0], [1.56, 0.24, 1.56], Look::Tex(DOME), 0.78),
+    tapered([0.0, 0.94, 0.0], [1.22, 0.14, 1.22], Look::Tex([tex::CENTER_TOP, tex::STEEL, tex::FRAME]), 0.46),
+    round([-0.74, 0.38, -0.74], [0.09, 0.70, 0.09], Look::Tex([tex::STEEL; 3])),
+    round([-0.74, 0.79, -0.74], [0.30, 0.09, 0.30], Look::Tex([tex::MAT_BRASS, tex::CENTER_TOP, tex::MAT_BRASS])),
+    round([-0.74, 0.91, -0.74], [0.05, 0.16, 0.05], Look::Tex([tex::MAT_BRASS; 3])),
+    part([0.0, 0.0, 0.0], [0.0; 3], Look::ResearchCenter),
+    part([0.84, 0.07, 0.84], [0.14, 0.10, 0.14], Look::Lamp),
 ];
 
 /// Whether `tech` can be researched only in a center: it uses a pack a small lab has no slot for.

@@ -355,7 +355,8 @@ fn a_boiler_draws_three_chutes_three_water_inlets_two_steam_outlets_and_a_gauge(
     assert_eq!(boxes(&f.processors[0]), body + 6 + 6 + 4 + 1);
     f.processors[0].steam.water = UNIT_ENERGY;
     assert_eq!(boxes(&f.processors[0]), body + 6 + 6 + 4 + 2, "water shows in the gauge");
-    assert_eq!(boxes(&f.processors[1]), TURBINE_PARTS.len() + 4);
+    // Turbine: its static parts (excluding Look::Smoke), 2 steam inlets (4 boxes), and 5 idle dynamic rotor parts.
+    assert_eq!(boxes(&f.processors[1]), TURBINE_PARTS.len() - 1 + 4 + 5);
 }
 
 #[test]

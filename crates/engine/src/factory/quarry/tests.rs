@@ -266,3 +266,24 @@ fn quarries_dig_two_four_and_six_blocks_a_second_for_more_power() {
         assert_eq!(sim.factory.power.demand[0], kw, "Mk{}", tier + 1);
     }
 }
+
+#[test]
+fn quarry_structure_reaches_the_full_set_depth() {
+    use crate::factory::render::INSTANCE_FLOATS;
+    use crate::factory::Machine;
+    for depth in [4u8, 12, 24] {
+        let mut q = Quarry::new(IVec3::new(0, 40, 0), 0);
+        q.set(7, depth, false);
+        let mut out = Vec::new();
+        q.model(&mut out, Vec3::ZERO, 0.0);
+        let lowest = out
+            .chunks_exact(INSTANCE_FLOATS)
+            .map(|r| f64::from(r[1]) - f64::from(r[5]) * 0.5)
+            .fold(f64::INFINITY, f64::min);
+        let want_bottom = f64::from(q.dig_box().bottom) - (f64::from(q.pos.y) + 0.5);
+        assert!(
+            (lowest - want_bottom).abs() <= 0.15,
+            "depth {depth}: structure bottom {lowest:.2} should reach pit bottom {want_bottom:.2}"
+        );
+    }
+}

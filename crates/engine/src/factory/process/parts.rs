@@ -109,7 +109,7 @@ const FIREBRICK: [u16; 3] = [tex::BLAST_TOP, tex::BLAST_SIDE, tex::FRAME];
 /// dropping from it, a tapering stack up to a deck with the charging bell (the product display on it, at the top
 /// centre) and two uptakes whose bleeders smoke while it works. A skip bridge climbs to the deck from the front, a
 /// hot-blast stove with a dome stands at the back, the tap hole and its runner glow while it works, a status lamp.
-pub(super) const BLAST_PARTS: [Part; 23] = [
+pub(super) const BLAST_PARTS: [Part; 22] = [
     part([0.0, -1.4, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -1.05, 0.0], [1.8, 0.5, 1.8], Look::Tex([tex::SOOT, tex::BLAST_SIDE, tex::FRAME])),
     round([0.0, -0.55, 0.0], [1.5, 0.5, 1.5], Look::Tex(FIREBRICK)),
@@ -127,8 +127,7 @@ pub(super) const BLAST_PARTS: [Part; 23] = [
     part([0.42, 1.53, -0.42], [0.2, 0.06, 0.2], SOOT),
     part([0.42, 1.6, -0.42], [0.5, 0.0, 0.0], Look::Smoke),
     leaned([-0.55, 0.15, 0.565], [0.22, 2.0, 0.08], FRAME, 0.0, -0.32),
-    part([0.0, -0.62, 0.75], [0.3, 0.16, 0.08], Look::Fire(tex::SOOT)),
-    part([0.0, -0.77, 0.88], [0.14, 0.06, 0.24], Look::Fire(tex::SOOT)),
+    part([0.0, 0.0, 0.0], [0.0; 3], Look::BlastFurnace),
     round([-0.75, 0.005, -0.75], [0.4, 1.59, 0.4], Look::Tex(FIREBRICK)),
     tapered([-0.75, 0.94, -0.75], [0.4, 0.28, 0.4], JOINT, 0.3),
     part([0.84, -0.74, 0.84], [0.14, 0.12, 0.14], Look::Lamp),
@@ -153,13 +152,31 @@ pub(super) const BOILER_PARTS: [Part; 8] = [
 
 const CASING: [u16; 3] = [tex::TURBINE_TOP, tex::TURBINE_SIDE, tex::FRAME];
 
-/// A steel casing on a banded plinth, a rotor drum on top, a generator block at one end and a status lamp.
-pub(super) const TURBINE_PARTS: [Part; 5] = [
-    part([0.0, -0.9, 0.0], [2.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.1, 0.0], [2.8, 1.4, 1.8], Look::Tex(CASING)),
-    part([0.4, 0.75, 0.0], [1.5, 0.5, 1.5], Look::Tex(CASING)),
-    part([-1.15, 0.75, 0.0], [0.7, 0.6, 0.9], Look::Tex([tex::FRAME, tex::MOTOR, tex::FRAME])),
-    part([1.3, 0.86, 0.78], [0.14, 0.12, 0.14], Look::Lamp),
+/// A multistage 3×2×2 steam turbine-generator set: banded bedplate with cast-iron bearing pedestals, right-end HP
+/// steam admission chest with twin governor throttle valves and crossover pipe, stepped cylindrical HP and LP turbine
+/// casings with an overhead exhaust steam hood (`Look::Smoke`), left-end cylindrical electrical alternator with top
+/// switchgear terminal box and ceramic insulators, and a status lamp; `steam_view::draw_turbine_dynamic` adds the
+/// exposed spinning rotor shaft, bladed coupling flywheel, and load-scaled alternator excitation glow.
+pub(super) const TURBINE_PARTS: [Part; 15] = [
+    part([0.0, -0.90, 0.0], [2.96, 0.20, 1.96], Look::Band(tex::FRAME)),
+    part([1.12, -0.45, 0.0], [0.46, 0.70, 1.44], Look::Tex([tex::STEEL, tex::FRAME, tex::FRAME])),
+    part([0.28, -0.58, 0.0], [1.10, 0.44, 1.32], Look::Tex([tex::STEEL, tex::FRAME, tex::FRAME])),
+    part([-0.98, -0.56, 0.0], [0.90, 0.48, 1.36], Look::Tex([tex::STEEL, tex::FRAME, tex::FRAME])),
+    round([1.14, 0.14, -0.34], [0.34, 0.56, 0.34], Look::Tex([tex::MAT_BRASS, tex::PIPE_STEAM, tex::STEEL])),
+    round([1.14, 0.14, 0.34], [0.34, 0.56, 0.34], Look::Tex([tex::MAT_BRASS, tex::PIPE_STEAM, tex::STEEL])),
+    round_x([0.92, 0.50, 0.0], [0.46, 0.22, 0.22], Look::Tex([tex::STEEL, tex::PIPE_STEAM, tex::STEEL])),
+    round_x([0.62, 0.06, 0.0], [0.52, 0.92, 0.92], Look::Tex(CASING)),
+    round_x([0.02, 0.10, 0.0], [0.64, 1.28, 1.28], Look::Tex(CASING)),
+    part([0.02, 0.80, 0.0], [0.48, 0.24, 0.74], Look::Tex([tex::SOOT, tex::STEEL, tex::FRAME])),
+    part([0.02, 0.94, 0.0], [0.42, 0.0, 0.0], Look::Smoke),
+    round_x(
+        [-0.98, 0.06, 0.0],
+        [0.84, 1.12, 1.12],
+        Look::Tex([tex::TURBINE_TOP, tex::GENERATOR_SIDE, tex::TURBINE_TOP]),
+    ),
+    part([-0.98, 0.72, 0.0], [0.48, 0.26, 0.56], Look::Tex([tex::FRAME, tex::MOTOR, tex::FRAME])),
+    round([-1.08, 0.92, -0.14], [0.12, 0.18, 0.12], Look::Tex([tex::MAT_BRASS, tex::FLASK_GLASS, tex::STEEL])),
+    part([1.22, 0.50, 0.66], [0.14, 0.12, 0.14], Look::Lamp),
 ];
 
 const HAZARD: [u16; 3] = [tex::CRUSHER_TOP, tex::CRUSHER_SIDE, tex::FRAME];
@@ -194,35 +211,20 @@ const FLYWHEEL: Look = Look::Tex([tex::WHEEL, tex::MAT_GUNMETAL, tex::WHEEL]);
 
 const COOLED: [u16; 3] = [tex::ARC_TOP, tex::ARC_SIDE, tex::FRAME];
 const ROOF: [u16; 3] = [tex::ARC_TOP; 3];
-const BUS: Look = Look::Press(0.6, [tex::COPPER_INGOT; 3]);
-const CLAMP: Look = Look::Press(0.6, [tex::MAT_METAL; 3]);
-const ELECTRODE: Look = Look::Press(0.6, [tex::MAT_GUNMETAL; 3]);
 
 /// An electric arc furnace: a round water-cooled vessel on a tilting platform over a banded plinth, a rim and a domed
-/// roof whose centre glows while it arcs, three graphite electrodes through the roof held by copper arms off a mast at
-/// the back (arms, clamps and electrodes dip together while it works), a slag door and a tap spout glowing at the
-/// front, a status lamp and the product display on the mast's head.
-pub(super) const ARC_PARTS: [Part; 21] = [
+/// roof, a rear electrode mast, `Look::ArcFurnace` (three independently regulating graphite electrodes on copper bus
+/// arms, crackling plasma arcs, sparks, and pulsing molten glow at the slag door and tap spout), a status lamp and the
+/// product display on the mast's head.
+pub(super) const ARC_PARTS: [Part; 10] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.58, 0.0], [1.8, 0.44, 1.8], Look::Tex([tex::FRAME, tex::STEEL, tex::FRAME])),
     round([0.0, -0.08, 0.0], [1.5, 0.56, 1.5], Look::Tex(COOLED)),
     round([0.0, 0.24, 0.0], [1.58, 0.08, 1.58], JOINT),
     tapered([0.0, 0.43, 0.0], [1.5, 0.3, 1.5], Look::Tex(ROOF), 0.55),
-    round([0.0, 0.6, 0.0], [0.62, 0.04, 0.62], Look::Fire(tex::SOOT)),
-    part([0.0, -0.1, 0.72], [0.34, 0.22, 0.1], Look::Fire(tex::SOOT)),
-    part([0.0, -0.3, 0.86], [0.16, 0.06, 0.2], Look::Fire(tex::SOOT)),
-    // The mast and its head; the arms off it, a clamp on each electrode.
     part([0.0, 0.48, -0.82], [0.4, 1.66, 0.2], STEEL),
     part([0.0, 1.35, -0.74], [0.62, 0.08, 0.5], FRAME),
-    part([-0.19, 1.17, -0.305], [0.1, 0.08, 0.83], BUS),
-    part([0.19, 1.17, -0.305], [0.1, 0.08, 0.83], BUS),
-    part([0.0, 1.17, -0.47], [0.1, 0.08, 0.5], BUS),
-    part([-0.19, 1.17, 0.11], [0.18, 0.14, 0.18], CLAMP),
-    part([0.19, 1.17, 0.11], [0.18, 0.14, 0.18], CLAMP),
-    part([0.0, 1.17, -0.22], [0.18, 0.14, 0.18], CLAMP),
-    round([-0.19, 0.87, 0.11], [0.14, 0.9, 0.14], ELECTRODE),
-    round([0.19, 0.87, 0.11], [0.14, 0.9, 0.14], ELECTRODE),
-    round([0.0, 0.87, -0.22], [0.14, 0.9, 0.14], ELECTRODE),
+    part([0.0, 0.0, 0.0], [0.0; 3], Look::ArcFurnace),
     part([0.84, -0.3, 0.84], [0.14, 0.12, 0.14], Look::Lamp),
     part([0.0, 1.69, -0.7], DISPLAY, Look::Product),
 ];

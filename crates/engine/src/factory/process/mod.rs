@@ -34,6 +34,7 @@ mod extra;
 mod fab;
 mod facts;
 mod forester;
+mod furnace_view;
 mod gas;
 mod grader;
 mod ground;

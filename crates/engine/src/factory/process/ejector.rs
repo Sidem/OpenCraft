@@ -23,7 +23,7 @@ use super::super::power::FULL_SPEED;
 use super::super::render::{Axis, Form};
 use super::super::ticks;
 use super::super::DIRS;
-use super::model::{part, Look, Part};
+use super::model::{part, round, round_x, tapered, Look, Part};
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 #[cfg(test)]
@@ -58,28 +58,41 @@ pub const EJECTOR_SPEC: ProcessSpec = ProcessSpec {
     parts: &PARTS,
 };
 
-const FRAME: Look = Look::Tex([tex::FRAME; 3]);
-
-/// Front towards +z, so the muzzle is at the back (-z), where the items go: a plinth and a housing carrying a funnel
-/// (a cup over a neck) and a steel tube that climbs in four steps towards the front and ends in a flared mouth with a
-/// dark bore, then a status lamp on the side. The mouth is at [`MOUTH`].
+/// Front towards +z, so the muzzle is at the back (-z), where the items go: a banded plinth and riveted ejector
+/// housing with throw-direction chevrons, a transverse kicker roller drum, a flared round intake hopper, a vertical
+/// cylindrical riser into a cast bronze elbow and horizontal cylindrical discharge barrel ending in a brass-flanged
+/// muzzle at [`MOUTH`] with a dark circular bore, plus a status lamp on the shoulder.
 const PARTS: [Part; 12] = {
-    const TUBE: Look = Look::Tex([tex::MAT_BRASS; 3]);
+    const BODY: Look = Look::Tex([tex::EJECTOR_TOP, tex::EJECTOR_SIDE, tex::FRAME]);
+    const CHUTE: Look = Look::Tex([tex::STEEL, tex::EJECTOR_SIDE, tex::STEEL]);
+    const MUZZLE: Look = Look::Tex([tex::MAT_BRASS, tex::EJECTOR_TOP, tex::MAT_BRASS]);
     const DARK: Look = Look::Tex([tex::DRILL; 3]);
     let mouth = [0.0, MOUTH[1] as f32, -(MOUTH[0] as f32)];
     [
-        part([0.0, -0.4, 0.0], [0.96, 0.2, 0.96], Look::Band(tex::FRAME)),
-        part([0.0, -0.175, 0.1], [0.76, 0.25, 0.7], FRAME),
-        part([0.0, 0.03, 0.3], [0.28, 0.16, 0.28], TUBE),
-        part([0.0, 0.14, 0.3], [0.4, 0.06, 0.4], FRAME),
-        part([0.0, 0.175, 0.3], [0.24, 0.01, 0.24], DARK),
-        part([0.39, -0.17, 0.15], [0.08, 0.1, 0.12], Look::Lamp),
-        part([0.0, -0.02, 0.12], [0.2, 0.2, 0.2], TUBE),
-        part([0.0, 0.08, -0.02], [0.19, 0.19, 0.19], TUBE),
-        part([0.0, 0.19, -0.16], [0.18, 0.18, 0.18], TUBE),
-        part([0.0, 0.3, -0.3], [0.17, 0.17, 0.17], TUBE),
-        part(mouth, [0.3, 0.26, 0.1], FRAME),
-        part([0.0, mouth[1], mouth[2] - 0.055], [0.18, 0.18, 0.02], DARK),
+        part([0.0, -0.42, 0.0], [0.88, 0.16, 0.88], Look::Band(tex::FRAME)),
+        part([0.0, -0.24, 0.18], [0.46, 0.20, 0.46], BODY),
+        round_x([0.0, -0.22, 0.12], [0.62, 0.15, 0.15], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::MAT_BRASS])),
+        round([0.0, 0.04, 0.28], [0.24, 0.36, 0.24], Look::Tex([tex::STEEL; 3])),
+        tapered([0.0, 0.28, 0.28], [0.24, 0.12, 0.24], Look::Tex([tex::EJECTOR_TOP, tex::MAT_BRASS, tex::FRAME]), 1.48),
+        round([0.0, 0.345, 0.28], [0.28, 0.015, 0.28], DARK),
+        round([0.0, 0.04, -0.02], [0.18, 0.44, 0.18], CHUTE),
+        round_x([0.0, 0.31, -0.04], [0.22, 0.22, 0.22], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::MAT_BRASS])),
+        Part {
+            at: [0.0, 0.31, -0.21],
+            size: [0.18, 0.18, 0.30],
+            look: CHUTE,
+            turn: 2.0,
+            form: Form::Round(Axis::Z, 1.0),
+        },
+        Part { at: mouth, size: [0.30, 0.30, 0.10], look: MUZZLE, turn: 2.0, form: Form::Round(Axis::Z, 1.0) },
+        Part {
+            at: [0.0, mouth[1], mouth[2] - 0.055],
+            size: [0.19, 0.19, 0.02],
+            look: DARK,
+            turn: 0.0,
+            form: Form::Round(Axis::Z, 1.0),
+        },
+        part([0.24, -0.10, 0.18], [0.08, 0.09, 0.09], Look::Lamp),
     ]
 };
 

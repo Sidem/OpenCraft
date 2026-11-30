@@ -12,8 +12,14 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
             rgb(if groove { [100.0, 111.0, 120.0] } else { [185.0, 196.0, 204.0] }, 0.94 + 0.08 * n(231, x, y))
         }
         tex::SCREW => {
-            let thread = (x + y * 2).rem_euclid(5) < 2;
-            rgb(if thread { [90.0, 101.0, 109.0] } else { [191.0, 201.0, 207.0] }, 0.94 + 0.08 * n(232, x, y))
+            // Threads wrap around the cylindrical shank (texture y runs along the shaft, x around it).
+            let c = match y.rem_euclid(4) {
+                0 => [76.0, 86.0, 96.0],
+                1 => [212.0, 222.0, 230.0],
+                2 => [164.0, 174.0, 184.0],
+                _ => [118.0, 128.0, 138.0],
+            };
+            rgb(c, 0.94 + 0.08 * n(232, x, y))
         }
         tex::FLASK_GLASS => {
             let glint = x == 2 || x == 3 || (y == 2 && x < 9);

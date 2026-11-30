@@ -15,7 +15,7 @@ use crate::math::{IVec3, Vec3};
 use super::super::footprint::SINGLE;
 use super::super::links::Slot;
 use super::super::Factory;
-use super::model::{part, round_x, Look, Part};
+use super::model::{part, round, round_x, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// Blocks a second at full power (a ladder is 3).
@@ -41,16 +41,19 @@ pub const WINCH_SPEC: ProcessSpec = ProcessSpec {
     parts: &WINCH_PARTS,
 };
 
-/// A banded plinth, two side cheeks carrying a cable drum lying across (two crossed parts), the cable running up
-/// off it, a copper motor behind and a status lamp.
-const WINCH_PARTS: [Part; 7] = [
-    part([0.0, -0.4, 0.0], [0.96, 0.2, 0.96], Look::Band(tex::FRAME)),
-    part([-0.38, 0.0, 0.0], [0.08, 0.6, 0.7], Look::Tex([tex::FRAME, tex::WINCH_SIDE, tex::FRAME])),
-    part([0.38, 0.0, 0.0], [0.08, 0.6, 0.7], Look::Tex([tex::FRAME, tex::WINCH_SIDE, tex::FRAME])),
-    round_x([0.0, 0.05, 0.0], [0.64, 0.5, 0.5], Look::Tex([tex::FRAME, tex::GEAR, tex::FRAME])),
-    part([0.1, 0.4, 0.24], [0.05, 0.6, 0.05], Look::Tex([tex::FRAME; 3])),
-    part([0.0, -0.15, -0.36], [0.4, 0.3, 0.2], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.38, 0.34, 0.3], [0.1, 0.08, 0.1], Look::Lamp),
+/// A banded plinth, two riveted winch bearing cheeks holding a flanged steel wire-rope cable drum (`tex::SCREW` coils),
+/// a protruding steel axle, a taut vertical hoist cable, a rear cylindrical electric drive motor, and a status lamp.
+const WINCH_PARTS: [Part; 10] = [
+    part([0.0, -0.40, 0.0], [0.96, 0.20, 0.96], Look::Band(tex::FRAME)),
+    part([-0.38, 0.04, 0.02], [0.09, 0.68, 0.72], Look::Tex([tex::FRAME, tex::WINCH_SIDE, tex::FRAME])),
+    part([0.38, 0.04, 0.02], [0.09, 0.68, 0.72], Look::Tex([tex::FRAME, tex::WINCH_SIDE, tex::FRAME])),
+    round_x([-0.29, 0.06, 0.02], [0.05, 0.56, 0.56], Look::Tex([tex::MAT_BRASS, tex::FRAME, tex::MAT_BRASS])),
+    round_x([0.29, 0.06, 0.02], [0.05, 0.56, 0.56], Look::Tex([tex::MAT_BRASS, tex::FRAME, tex::MAT_BRASS])),
+    round_x([0.0, 0.06, 0.02], [0.52, 0.46, 0.46], Look::Tex([tex::FRAME, tex::SCREW, tex::FRAME])),
+    round_x([0.0, 0.06, 0.02], [0.88, 0.14, 0.14], Look::Tex([tex::MAT_METAL; 3])),
+    round([0.08, 0.36, 0.25], [0.055, 0.56, 0.055], Look::Tex([tex::MAT_METAL; 3])),
+    round_x([0.0, -0.14, -0.34], [0.56, 0.28, 0.28], Look::Tex([tex::MAT_GUNMETAL, tex::MOTOR, tex::MAT_GUNMETAL])),
+    part([0.38, 0.42, 0.26], [0.10, 0.08, 0.10], Look::Lamp),
 ];
 
 impl Processor {

@@ -316,6 +316,18 @@ WOODS = [Entry(432 + 4 * w + i, f"{name}_{kind}", lambda w=w, f=getattr(woods, f
 
 # The Mk1 belts' rails (`tex::BELT_RAIL_1`): the Mk1 stripe exactly as painted, ember like the Mk1 chevrons. The game
 # recolours `stripe_1` into the chosen palette's Mk1 but never this one, so a Mk1 belt's sides keep matching its chevrons.
-BELT_RAILS = [Entry(558, "belt_rail_1", lambda: items.stripe(0, 114))]
+BELT_RAILS = [
+    Entry(558, "belt_rail_1", lambda: items.stripe(0, 114)),
+    Entry(559, "ejector_side", industry.ejector_side),
+    Entry(560, "ejector_top", industry.ejector_top),
+    Entry(561, "quarry_side", industry.quarry_side),
+    Entry(562, "quarry_top", industry.quarry_top),
+    Entry(563, "quarry_truss", industry.quarry_truss, tiles=True),
+    Entry(564, "pump_side", heavy.pump_side),
+    Entry(565, "pump_top", heavy.pump_top),
+    Entry(566, "outlet_side", heavy.outlet_side),
+    Entry(567, "center_side", industry.center_side),
+    Entry(568, "center_top", industry.center_top),
+]
 
 LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS

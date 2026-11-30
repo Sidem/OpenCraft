@@ -26,6 +26,8 @@ pub fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::AI_TOP => ai_top(x, y),
         tex::OPT_SIDE => opt_side(x, y),
         tex::OPT_TOP => opt_top(x, y),
+        tex::CENTER_SIDE => center_side(x, y),
+        tex::CENTER_TOP => center_top(x, y),
         _ => fab_top(x, y),
     }
 }
@@ -80,6 +82,36 @@ fn fab_side(x: i32, y: i32) -> [u8; 4] {
 }
 
 /// A steel deck with a round fan grille in the middle.
+/// Cleanroom laboratory facade: ivory-titanium panels with a wide panoramic cyan observation window and bronze trim.
+fn center_side(x: i32, y: i32) -> [u8; 4] {
+    if x == 0 || y == 0 || x == 15 || y == 15 {
+        return rgb([52.0, 62.0, 78.0], 0.96);
+    }
+    if (3..=8).contains(&y) && (2..=13).contains(&x) {
+        let grid = x % 3 == 0 || y == 5;
+        return rgb(if grid { [124.0, 232.0, 236.0] } else { [34.0, 128.0, 146.0] }, 0.96);
+    }
+    if y == 9 || y == 2 {
+        return rgb([182.0, 136.0, 62.0], 0.96);
+    }
+    rgb([214.0, 220.0, 228.0], 0.92 + 0.08 * n(590, x, y))
+}
+
+/// Observatory rotunda dome cladding: segmented ivory-titanium shell with concentric bronze seams and cyan aperture.
+fn center_top(x: i32, y: i32) -> [u8; 4] {
+    let r2 = (x - 8) * (x - 8) + (y - 8) * (y - 8);
+    if r2 <= 10 {
+        return rgb([84.0, 224.0, 228.0], 0.96);
+    }
+    if r2 <= 18 {
+        return rgb([184.0, 138.0, 64.0], 0.96);
+    }
+    if x == 8 || y == 8 {
+        return rgb([76.0, 88.0, 106.0], 0.95);
+    }
+    rgb([204.0, 212.0, 222.0], 0.92 + 0.08 * n(591, x, y))
+}
+
 fn fab_top(x: i32, y: i32) -> [u8; 4] {
     let (dx, dy) = (x as f64 - 7.5, y as f64 - 7.5);
     let d = (dx * dx + dy * dy).sqrt();

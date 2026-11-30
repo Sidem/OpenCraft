@@ -22,7 +22,8 @@ use crate::TICK_RATE;
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::{Power, NOT_WIRED};
 use super::super::power_mix::Source;
-use super::model::{part, round, Look, Part};
+use super::super::render::{Axis, Form};
+use super::model::{part, round, tapered, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 use crate::inventory::Stack;
 
@@ -96,15 +97,47 @@ const CENTRIFUGE_PARTS: [Part; 8] = [
     part([0.0, 1.68, 0.0], super::parts::DISPLAY, Look::Product),
 ];
 
-/// Across, deep and high 3 (±1.5): a banded plinth, the round concrete containment (two crossed parts) under a
-/// stepped dome, a glowing window on the front and a status lamp. Round and domed so it can't be taken for a crate.
-const REACTOR_PARTS: [Part; 6] = [
-    part([0.0, -1.4, 0.0], [2.96, 0.2, 2.96], Look::Band(tex::FRAME)),
-    round([0.0, -0.3, 0.0], [2.6, 2.0, 2.6], Look::Tex(REACTOR_BODY)),
-    round([0.0, 0.85, 0.0], [2.0, 0.3, 2.0], Look::Tex(DOME)),
-    round([0.0, 1.12, 0.0], [1.2, 0.24, 1.2], Look::Tex(DOME)),
-    part([0.0, -0.2, 1.31], [0.8, 0.5, 0.06], Look::Tex([tex::FUEL_CELL; 3])),
-    part([1.25, -1.2, 1.35], [0.14, 0.1, 0.14], Look::Lamp),
+/// Across, deep and high 3 (±1.5): a pressurized-water nuclear reactor containment building — banded foundation mat,
+/// reinforced biological-shield concrete pedestal, ribbed cylindrical containment vessel with four diagonal structural
+/// buttresses, steel polar-crane ring beam, smooth two-stage tapered concrete containment dome crowned by an exposed
+/// forged-steel reactor pressure-vessel head with control-rod drive housings, a bolted circular front steel airlock
+/// bulkhead with bronze wheel, an external primary coolant heat-exchanger loop with steam vent, and a status lamp.
+const REACTOR_PARTS: [Part; 18] = [
+    part([0.0, -1.40, 0.0], [2.96, 0.20, 2.96], Look::Band(tex::FRAME)),
+    round([0.0, -1.06, 0.0], [2.72, 0.50, 2.72], Look::Tex([tex::CONCRETE, tex::REACTOR_SIDE, tex::FRAME])),
+    round([0.0, -0.14, 0.0], [2.42, 1.38, 2.42], Look::Tex(REACTOR_BODY)),
+    // Four diagonal concrete-and-steel containment buttress piers (clear of Back fuel ports & Left water inlet).
+    part([-0.86, -0.16, -0.86], [0.28, 1.40, 0.28], Look::Tex([tex::STEEL, tex::CONCRETE, tex::FRAME])),
+    part([0.86, -0.16, -0.86], [0.28, 1.40, 0.28], Look::Tex([tex::STEEL, tex::CONCRETE, tex::FRAME])),
+    part([-0.86, -0.16, 0.86], [0.28, 1.40, 0.28], Look::Tex([tex::STEEL, tex::CONCRETE, tex::FRAME])),
+    part([0.86, -0.16, 0.86], [0.28, 1.40, 0.28], Look::Tex([tex::STEEL, tex::CONCRETE, tex::FRAME])),
+    // Heavy steel polar-crane ring beam & smooth two-stage tapered containment dome.
+    round([0.0, 0.59, 0.0], [2.54, 0.14, 2.54], Look::Tex([tex::STEEL, tex::FRAME, tex::STEEL])),
+    tapered([0.0, 0.81, 0.0], [2.40, 0.34, 2.40], Look::Tex(DOME), 0.78),
+    tapered([0.0, 1.07, 0.0], [1.88, 0.24, 1.88], Look::Tex(DOME), 0.50),
+    // Exposed top forged-steel reactor pressure-vessel head & three control-rod drive housings.
+    round([0.0, 1.24, 0.0], [0.96, 0.14, 0.96], Look::Tex([tex::REACTOR_TOP, tex::STEEL, tex::FRAME])),
+    round([-0.22, 1.38, 0.12], [0.13, 0.20, 0.13], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::STEEL])),
+    round([0.22, 1.38, 0.12], [0.13, 0.20, 0.13], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::STEEL])),
+    round([0.0, 1.38, -0.22], [0.13, 0.20, 0.13], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::STEEL])),
+    // Front bolted circular steel personnel airlock bulkhead & bronze pressure latch wheel.
+    Part {
+        at: [0.0, -0.58, 1.22],
+        size: [0.82, 0.82, 0.16],
+        look: Look::Tex([tex::STEEL, tex::FRAME, tex::STEEL]),
+        turn: 0.0,
+        form: Form::Round(Axis::Z, 1.0),
+    },
+    Part {
+        at: [0.0, -0.58, 1.32],
+        size: [0.52, 0.52, 0.06],
+        look: Look::Tex([tex::MAT_BRASS; 3]),
+        turn: 0.0,
+        form: Form::Round(Axis::Z, 1.0),
+    },
+    // External primary coolant heat-exchanger vessel on the right flank.
+    round([1.14, -0.24, 0.38], [0.46, 1.20, 0.46], Look::Tex([tex::STEEL, tex::PIPE_STEAM, tex::STEEL])),
+    part([1.25, -1.20, 1.35], [0.14, 0.10, 0.14], Look::Lamp),
 ];
 
 impl Processor {

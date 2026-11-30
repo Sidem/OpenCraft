@@ -33,7 +33,8 @@ use crate::worldgen::{Layers, WorldGen, LAYERS_SAVED, WORLDGEN_VERSION};
 use crate::Game;
 
 /// The format of everything after the header. Bump on any change to what is written.
-pub const SAVE_VERSION: u32 = 98;
+/// 99 = nothing new is written, but the ore washer is 1×1×1 with ports: older saves clear its other seven cells (`Factory::shrink_old_washers`).
+pub const SAVE_VERSION: u32 = 99;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

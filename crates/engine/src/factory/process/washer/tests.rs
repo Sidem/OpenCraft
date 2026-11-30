@@ -86,3 +86,15 @@ fn ingots_per_ore_by_route() {
     assert_eq!((crushed_per_ore, crushed_per_ore * washed_per_crushed), (1.5, 2.0));
     assert_eq!(water_use(WASH_RECIPES[0]), 1);
 }
+
+#[test]
+fn washer_is_one_by_one_with_belt_and_water_ports() {
+    assert_eq!(WASHER_SPEC.footprint.size, [1, 1, 1]);
+    assert!(WASHER_SPEC.footprint.is_single());
+    assert!(WASHER_SPEC.footprint.has_ports());
+    let f = rig(true);
+    let w = washer(&f);
+    assert_eq!(w.cells(), vec![IVec3::ZERO], "occupies a single 1×1×1 cell");
+    assert_eq!(w.pipe_ports().len(), 1, "one water inlet port");
+    assert_eq!(w.port_faces().len(), 3, "back in, front out, right tailings");
+}

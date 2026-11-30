@@ -12,4 +12,4 @@ pub const EJECTOR_COUNT: usize = 1;
 
 /// The rows of `DEFS` from block 157 on, in id order.
 pub(super) const EJECTOR_DEFS: [BlockDef; EJECTOR_COUNT] =
-    [machine("Belt Ejector", true, 0.8, pillar(tex::FRAME, tex::BELT_TOP, tex::FRAME), BELT_EJECTOR)];
+    [machine("Belt Ejector", true, 0.8, pillar(tex::EJECTOR_SIDE, tex::EJECTOR_TOP, tex::FRAME), BELT_EJECTOR)];

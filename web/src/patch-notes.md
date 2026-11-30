@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-30 · v0.18.20 · Machine, pipe and item art rework
+- **1×1 Ore Washer.** The Ore Washer now fits in a single 1×1×1 block while keeping its belt input, clean ore output, tailings side output, and water pipe connection, with a redesigned cylindrical scrubber tank and rotary trommel drum. Existing washers from older saves shrink automatically on load.
+- **Reworked industrial 3D models & animations.** Upgraded the Quarry (full-depth truss shoring reaching down to your chosen dig depth, twin-girder overhead bridge, and rotary drill rig), Belt Ejector, Steam Turbine (spinning bladed rotor and load-scaled alternator glow), Arc Furnace (regulating 3-phase electrodes and crackling plasma arcs), Blast Furnace (reciprocating skip car, cycling bell, glowing tuyeres, and molten tap), Solar Panel, Nuclear Reactor, hyperbolic Cooling Tower, Research Lab, Research Center, and round cylindrical Screws.
+- **Improved 128 px machine and pipe textures.** Refreshed textures across Pipes, Pumps, Outlets, Hoist Winches, Boilers, Accumulators, Diesel Generators, and all reworked machines.
+
 ## 2026-11-29 · v0.18.19 · Lock box slots
 - **Mk2 storage boxes and up can lock slots.** Hover a slot in the box and click the padlock in its corner: that stack stays in the box and never goes out on a belt, and belts top it back up to that many after you take some. To keep 20 copper wire and send the rest on, put 20 in a slot and lock it. Sort leaves locked slots where they are.
 

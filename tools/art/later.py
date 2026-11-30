@@ -72,16 +72,39 @@ def dc_top():
 
 
 def tower_side():
-    f = Face(262, STEEL, 7)
-    f.rect((10, 10, 118, 118), STEEL, 0.4, 1.0, 4)
-    f.slots((18, 18, 110, 110), 9, False, DARK, None, 0.28)
+    """Slip-formed reinforced-concrete hyperbolic cooling-tower shell (wraps seamlessly around round frustums):
+    pale weathered concrete pour courses, vertical rain/condensation staining streaks, faint formwork joints,
+    and an industrial red-and-white aviation warning band near the top lip."""
+    from lib import coords, fbm
+    X, Y = coords()
+    f = Face(262, CONCRETE, 1)
+    mottle = (fbm(X, Y, 7, 3, 262) - 0.5) * 0.14
+    damp = (fbm(X * 5.0, Y * 0.4, 12, 2, 263) - 0.5) * 0.14
+    # Slightly darker humid condensation patina toward bottom of each lift.
+    v = np.clip(0.64 + mottle + damp - 0.06 * (YS / N), 0.18, 0.92)
+    f.img = paint(CONCRETE, v, 0.24)
+    # Subtle horizontal slip-form concrete pour lift seams every 32 px.
+    for y in (32, 64, 96):
+        f.rect((-8, y, 136, y + 2), DARK, 0.34, -1.0, 1, outline=False)
+        f.rect((-8, y + 2, 136, y + 4), CONCRETE, 0.78, 1.0, 1, outline=False)
+    # Crisp industrial red-and-white warning stripe near the upper crown lip (y = 8..20).
+    band = (YS >= 8) & (YS < 20)
+    red_seg = band & (((XS // 32) % 2) == 0)
+    wht_seg = band & ~red_seg
+    f.img[red_seg] = paint(RED, np.clip(0.52 + mottle, 0.15, 0.86), 0.22)[red_seg]
+    f.img[wht_seg] = paint(CONCRETE, np.clip(0.84 + mottle * 0.5, 0.40, 0.96), 0.20)[wht_seg]
     return f.rgba()
 
 
 def tower_top():
-    f = Face(263, STEEL, 7)
-    _recess(f)
-    f.fan((64, 64), 46, 5, STEEL, DARK)
+    """Cooling tower open throat & mist-eliminator fan deck: weathered concrete rim framing a deep humid throat
+    with mist-eliminator slats, heavy 6-blade steel draft fan, and cool condensed water sheen."""
+    f = Face(263, CONCRETE, 7)
+    f.rect((8, 8, 120, 120), CONCRETE, 0.54, 1.0, 5)
+    f.disc((64, 64), 52, CONCRETE, 0.48, -1.0, 6)
+    f.disc((64, 64), 46, DARK, 0.18, -1.0, 5)
+    f.fan((64, 64), 44, 6, STEEL, BLUE, 0.18)
+    f.disc((64, 64), 10, BRONZE, 0.54, 1.0, 3)
     return f.rgba()
 
 

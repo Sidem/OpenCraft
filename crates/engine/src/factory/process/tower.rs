@@ -16,7 +16,7 @@ use crate::block::{tex, COOLING_TOWER};
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::NOT_WIRED;
-use super::model::{part, Look, Part};
+use super::model::{part, round, tapered, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// What a tower's fans draw on its grid, in kW.
@@ -100,16 +100,40 @@ pub(super) fn seat(processors: &mut [Processor]) {
     }
 }
 
-/// Across and deep 3, 5 high (±1.5, ±1.5, ±2.5): a banded plinth, a louvred body, a narrower upper stage, a basin
-/// ring, a fan deck, a blue water stub on the left and a status lamp.
-const PARTS: [Part; 7] = [
-    part([0.0, -2.4, 0.0], [2.96, 0.2, 2.96], Look::Band(tex::FRAME)),
-    part([0.0, -1.2, 0.0], [2.8, 2.2, 2.8], Look::Tex([tex::TOWER_TOP, tex::TOWER_SIDE, tex::FRAME])),
-    part([0.0, 0.85, 0.0], [2.5, 1.9, 2.5], Look::Tex([tex::TOWER_TOP, tex::TOWER_SIDE, tex::FRAME])),
-    part([0.0, 2.05, 0.0], [2.9, 0.6, 2.9], Look::Tex([tex::FRAME; 3])),
-    part([0.0, 2.4, 0.0], [2.0, 0.2, 2.0], Look::Tex([tex::TOWER_TOP; 3])),
-    part([-1.46, -2.0, 0.0], [0.2, 0.5, 0.5], Look::Tex([tex::PIPE_WATER; 3])),
-    part([1.2, -1.8, 1.44], [0.16, 0.12, 0.14], Look::Lamp),
+const SHELL: [u16; 3] = [tex::TOWER_TOP, tex::TOWER_SIDE, tex::CONCRETE];
+const PIER: Look = Look::Tex([tex::CONCRETE, tex::CONCRETE, tex::FRAME]);
+
+/// Across and deep 3, 5 high (±1.5, ±1.5, ±2.5): an iconic hyperbolic natural-draft concrete cooling tower — banded
+/// plinth, circular cold-water collection basin with open shimmering water pool, an open colonnade of eight concrete
+/// support piers around the recessed cooling fill core, a smooth three-stage hyperbolic concrete shell narrowing to
+/// its waist and flaring back out to the crown stiffening ring, a top vapor plume (`Look::Smoke`), a left water riser
+/// pipe, and a status lamp.
+const PARTS: [Part; 20] = [
+    part([0.0, -2.40, 0.0], [2.96, 0.20, 2.96], Look::Band(tex::FRAME)),
+    round([0.0, -2.10, 0.0], [2.84, 0.42, 2.84], Look::Tex([tex::TOWER_TOP, tex::CONCRETE, tex::FRAME])),
+    round([0.0, -1.88, 0.0], [2.60, 0.04, 2.60], Look::Tex([tex::WATER; 3])),
+    // Recessed central wet-fill packing core visible through the open air-intake colonnade.
+    round([0.0, -1.56, 0.0], [2.04, 0.62, 2.04], Look::Tex([tex::TOWER_TOP, tex::TOWER_SIDE, tex::FRAME])),
+    // Eight perimeter concrete support piers framing the open air-intake ring (rooted into the basin wall).
+    round([1.22, -1.60, 0.0], [0.18, 0.68, 0.18], PIER),
+    round([-1.22, -1.60, 0.0], [0.18, 0.68, 0.18], PIER),
+    round([0.0, -1.60, 1.22], [0.18, 0.68, 0.18], PIER),
+    round([0.0, -1.60, -1.22], [0.18, 0.68, 0.18], PIER),
+    round([0.86, -1.60, 0.86], [0.18, 0.68, 0.18], PIER),
+    round([-0.86, -1.60, 0.86], [0.18, 0.68, 0.18], PIER),
+    round([0.86, -1.60, -0.86], [0.18, 0.68, 0.18], PIER),
+    round([-0.86, -1.60, -0.86], [0.18, 0.68, 0.18], PIER),
+    // Smooth three-stage hyperbolic concrete shell: converges to a narrow throat, then flares out to the crown.
+    tapered([0.0, -0.72, 0.0], [2.82, 1.12, 2.82], Look::Tex(SHELL), 0.80),
+    tapered([0.0, 0.36, 0.0], [2.26, 1.12, 2.26], Look::Tex(SHELL), 0.82),
+    tapered([0.0, 1.56, 0.0], [1.85, 1.36, 1.85], Look::Tex(SHELL), 1.18),
+    // Reinforced concrete crown stiffening ring, recessed fan throat, and rising condensation vapor plume.
+    round([0.0, 2.29, 0.0], [2.26, 0.14, 2.26], Look::Tex([tex::TOWER_TOP, tex::CONCRETE, tex::CONCRETE])),
+    round([0.0, 2.34, 0.0], [1.94, 0.06, 1.94], Look::Tex([tex::TOWER_TOP; 3])),
+    part([0.0, 2.42, 0.0], [1.55, 0.0, 0.0], Look::Smoke),
+    // External makeup-water circulation riser pipe on the left inlet side.
+    round([-1.34, -1.62, 0.0], [0.24, 1.06, 0.24], Look::Tex([tex::STEEL, tex::PIPE_WATER, tex::STEEL])),
+    part([1.26, -2.14, 1.32], [0.16, 0.12, 0.14], Look::Lamp),
 ];
 
 #[cfg(test)]

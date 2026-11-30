@@ -85,6 +85,11 @@ impl Footprint {
         self.size == [1, 1, 1]
     }
 
+    /// Whether the machine declares explicit sided ports (including compact 1×1 ported machines like the Ore Washer).
+    pub fn has_ports(&self) -> bool {
+        !self.ports.is_empty()
+    }
+
     /// Every cell of a machine anchored at `anchor` and placed facing `dir`, the anchor first.
     pub fn cells(&self, anchor: IVec3, dir: u8) -> Vec<IVec3> {
         let (right, back) = (DIRS[(dir as usize + 1) % 4], DIRS[dir as usize]);
@@ -108,10 +113,10 @@ impl Footprint {
     }
 
     /// The faces (cell and the `DIRS` index it faces out of) where a machine anchored at `anchor`, facing
-    /// `dir`, takes (`Role::In`) or gives (`Role::Out`, `Role::Side`) items: a single cell's four sides, else
-    /// its ports.
+    /// `dir`, takes (`Role::In`) or gives (`Role::Out`, `Role::Side`) items: all four sides when portless, else its
+    /// declared ports.
     pub fn faces(&self, anchor: IVec3, dir: u8, role: Role) -> Vec<(IVec3, u8)> {
-        if self.is_single() {
+        if !self.has_ports() {
             return (0..4).map(|s| (anchor, s)).collect();
         }
         let [w, d, _] = self.size;
@@ -135,9 +140,9 @@ impl Footprint {
     }
 
     /// Whether a machine anchored at `anchor`, facing `dir`, takes items into `cell` from the cell `from`
-    /// beside it (a single cell takes from anywhere).
+    /// beside it (a portless single cell takes from anywhere).
     pub fn takes(&self, anchor: IVec3, dir: u8, cell: IVec3, from: IVec3) -> bool {
-        self.is_single()
+        !self.has_ports()
             || self.faces(anchor, dir, Role::In).iter().any(|&(c, s)| c == cell && c + DIRS[s as usize] == from)
     }
 }
@@ -148,6 +153,11 @@ pub fn of(block: BlockId) -> Option<&'static Footprint> {
         return Some(&super::pole::LONG_FOOTPRINT);
     }
     super::process::spec(block).map(|s| &s.footprint).filter(|f| !f.is_single())
+}
+
+/// The footprint of a processor that declares explicit sided ports (multi-block or 1×1 ported, such as the Ore Washer).
+pub fn ported(block: BlockId) -> Option<&'static Footprint> {
+    super::process::spec(block).map(|s| &s.footprint).filter(|f| f.has_ports())
 }
 
 /// The facing `block`'s cells are laid out with when placed facing `dir`: a long-distance pole stores no facing,

@@ -5,7 +5,7 @@
 
 use crate::block::tex;
 
-use super::{frame, n, rgb, smooth};
+use super::{n, rgb, smooth};
 
 pub fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
     match layer {
@@ -35,29 +35,33 @@ fn tailings(x: i32, y: i32) -> [u8; 4] {
     rgb(base, 0.8 + 0.3 * n(524, x, y) + 0.1 * smooth(525, x, y, 4))
 }
 
-/// Teal plating with riveted seams and a wavy waterline in the lower third.
+/// Marine-teal riveted settling tank wall with a circular porthole sight-glass showing wash water and bronze rivets.
 fn washer_side(x: i32, y: i32) -> [u8; 4] {
-    if y == 0 || y == 15 {
-        return rgb([54.0, 62.0, 70.0], 0.9 + 0.1 * n(526, x, y));
+    if x == 0 || y == 0 || x == 15 || y == 15 {
+        return rgb([42.0, 50.0, 62.0], 0.95);
     }
-    let wave = 10 + ((x as f64 * 0.8).sin() * 1.2).round() as i32;
-    if y >= wave {
-        return rgb([60.0, 120.0, 190.0], 0.9 + 0.2 * n(527, x, y));
+    let r2 = (x - 8) * (x - 8) + (y - 7) * (y - 7);
+    if r2 <= 22 && r2 > 14 {
+        return rgb([174.0, 126.0, 56.0], 0.96);
     }
-    let rivet = (y == 3 || y == 7) && x % 5 == 2;
-    if rivet {
-        return rgb([196.0, 200.0, 206.0], 1.0);
+    if r2 <= 14 {
+        let wave = if y >= 7 { [54.0, 148.0, 214.0] } else { [28.0, 56.0, 74.0] };
+        return rgb(wave, 0.90 + 0.16 * n(527, x, y));
     }
-    rgb([84.0, 138.0, 136.0], 0.88 + 0.14 * n(528, x, y) + 0.08 * smooth(529, x, y, 4))
+    if y >= 13 {
+        return rgb([68.0, 78.0, 92.0], 0.92 + 0.1 * n(526, x, y));
+    }
+    rgb([52.0, 118.0, 124.0], 0.88 + 0.14 * n(528, x, y) + 0.08 * smooth(529, x, y, 4))
 }
 
-/// A steel deck with a grated wash tank in the middle and water showing through.
+/// Perforated stainless-steel rotary trommel screen drum with dewatering slots over dark wet interior and bronze bands.
 fn washer_top(x: i32, y: i32) -> [u8; 4] {
-    if (3..13).contains(&x) && (3..13).contains(&y) {
-        if (x + y) % 3 == 0 {
-            return rgb([34.0, 40.0, 46.0], 1.0);
-        }
-        return rgb([60.0, 120.0, 190.0], 0.85 + 0.25 * n(530, x, y));
+    if y <= 1 || y >= 14 {
+        return rgb([166.0, 122.0, 56.0], 0.95);
     }
-    frame(x, y)
+    let hole = (x + (y / 3) * 2).rem_euclid(4) == 1 && y.rem_euclid(3) == 1;
+    if hole {
+        return rgb([32.0, 76.0, 112.0], 0.92 + 0.15 * n(530, x, y));
+    }
+    rgb([156.0, 168.0, 184.0], 0.90 + 0.12 * n(531, x, y))
 }

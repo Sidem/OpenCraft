@@ -53,11 +53,20 @@ def rod(seed=70):
 
 
 def screw(seed=71):
-    f = Face(seed, IRON_HEAD, 1)
-    f.pipe((0, 0, N, N), True, IRON_HEAD, 0.62)
-    thread = ((XS + YS * 2) % 20) < 7
-    f.fill(thread, IRON_HEAD, 0.14, grain=0.05)
-    return f.rgba()
+    """Machined cylindrical screw threads: texture Y runs along the shaft and X wraps around it, so crisp V-profile
+    thread ridges run horizontally across X with a bright specular crest and deep shadowed root."""
+    X, Y = coords()
+    pitch = 16.0
+    phase = (YS % pitch) / pitch  # 0..1 along each thread turn
+    # Asymmetric V-thread profile: dark root, brightly lit upper flank, sharp crest, shaded lower flank.
+    v = np.where(phase < 0.18, 0.08 + phase * 0.4,
+        np.where(phase < 0.45, 0.22 + (phase - 0.18) / 0.27 * 0.74,
+        np.where(phase < 0.62, 0.96 - (phase - 0.45) / 0.17 * 0.24,
+                 0.72 - (phase - 0.62) / 0.38 * 0.56)))
+    grain = (fbm(X * 0.4, Y * 3.0, 10, 2, seed) - 0.5) * 0.12
+    img = paint(IRON_HEAD, np.clip(v + grain, 0.0, 0.98), 0.22)
+    img[phase < 0.10] = IRON_HEAD[0]
+    return rgba(img)
 
 
 def beam(seed=133):

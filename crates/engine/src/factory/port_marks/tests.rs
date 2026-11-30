@@ -12,7 +12,7 @@ fn marks_show_exactly_the_faces_that_work() {
     let anchor = IVec3::new(0, 64, 0);
     let (mut machines, mut faces_checked, mut marked) = (0, 0, 0);
     for b in 1..=255u16 {
-        if process::spec(b).is_none_or(|s| s.footprint.is_single()) {
+        if process::spec(b).is_none_or(|s| !s.footprint.has_ports()) {
             continue;
         }
         machines += 1;

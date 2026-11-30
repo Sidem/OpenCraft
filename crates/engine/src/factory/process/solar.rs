@@ -21,7 +21,7 @@ use crate::TICK_RATE;
 use super::super::footprint::{Footprint, Port};
 use super::super::power::Power;
 use super::super::power_mix::Source;
-use super::model::{part, Look, Part};
+use super::model::{leaned, part, round_x, Look, Part};
 use super::{Energy, Kinds, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// What a panel gives in full sun, in kW.
@@ -90,12 +90,31 @@ pub const ACCUMULATOR_SPEC: ProcessSpec = ProcessSpec {
 const CELLS: [u16; 3] = [tex::SOLAR_TOP, tex::SOLAR_SIDE, tex::FRAME];
 const CASING: [u16; 3] = [tex::ACCUMULATOR_TOP, tex::ACCUMULATOR_SIDE, tex::FRAME];
 const FRAME: Look = Look::Tex([tex::FRAME; 3]);
+const STEEL: Look = Look::Tex([tex::STEEL; 3]);
 
-/// A flat panel of cells on a banded plinth, a status lamp on a corner.
-const SOLAR_PARTS: [Part; 3] = [
-    part([0.0, -0.42, 0.0], [1.96, 0.16, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.2, 0.0], [1.84, 0.28, 1.84], Look::Tex(CELLS)),
-    part([0.85, -0.03, 0.85], [0.12, 0.08, 0.12], Look::Lamp),
+/// A tilted dual-module ground-mount photovoltaic solar array: bolted steel foundation skids on a low banded plinth,
+/// rear DC inverter junction box, A-frame support stanchions and transverse torque tube holding a sleek anodized
+/// backing frame with two tilted monocrystalline glass solar modules, plus a corner status lamp.
+const SOLAR_PARTS: [Part; 13] = [
+    part([0.0, -0.46, 0.0], [1.92, 0.08, 1.92], Look::Band(tex::FRAME)),
+    part([-0.68, -0.39, 0.0], [0.20, 0.06, 1.80], FRAME),
+    part([0.68, -0.39, 0.0], [0.20, 0.06, 1.80], FRAME),
+    part([0.0, -0.30, -0.56], [0.62, 0.24, 0.34], Look::Tex([tex::SOLAR_SIDE, tex::SOLAR_SIDE, tex::FRAME])),
+    part([-0.68, -0.10, -0.56], [0.09, 0.52, 0.09], STEEL),
+    part([0.68, -0.10, -0.56], [0.09, 0.52, 0.09], STEEL),
+    part([-0.68, -0.26, 0.56], [0.09, 0.20, 0.09], STEEL),
+    part([0.68, -0.26, 0.56], [0.09, 0.20, 0.09], STEEL),
+    round_x([0.0, -0.06, 0.0], [1.62, 0.11, 0.11], STEEL),
+    leaned(
+        [0.0, 0.02, 0.0],
+        [1.92, 0.06, 1.80],
+        Look::Tex([tex::SOLAR_SIDE, tex::MAT_METAL, tex::SOLAR_SIDE]),
+        0.0,
+        0.28,
+    ),
+    leaned([-0.46, 0.068, 0.014], [0.88, 0.03, 1.72], Look::Tex(CELLS), 0.0, 0.28),
+    leaned([0.46, 0.068, 0.014], [0.88, 0.03, 1.72], Look::Tex(CELLS), 0.0, 0.28),
+    part([0.78, -0.32, 0.78], [0.12, 0.08, 0.12], Look::Lamp),
 ];
 
 /// A casing with lit charge cells on the front (they glow while it charges or gives), a roof plate, two

@@ -64,9 +64,9 @@ impl Pipework {
             Part::Pump => {
                 let skid = if self.tier > 0 { tex::stripe(self.tier) } else { tex::FRAME };
                 push_box(out, rel + Vec3::new(0.0, -0.425, 0.0), 0.0, [0.86, 0.13, 0.86], 0.0, [skid; 3], false);
-                let casing = [tex::FRAME, tex::PIPE_WATER, tex::FRAME];
+                let casing = [tex::PUMP_TOP, tex::PUMP_SIDE, tex::FRAME];
                 push_round(out, rel + Vec3::new(0.0, -0.06, 0.0), 0.0, Axis::X, [0.6, 0.62, 0.62], 1.0, casing, false);
-                let motor = [tex::FRAME, tex::MOTOR, tex::FRAME];
+                let motor = [tex::PUMP_TOP, tex::PUMP_SIDE, tex::FRAME];
                 push_box(out, rel + Vec3::new(0.0, 0.33, 0.0), 0.0, [0.34, 0.2, 0.34], 0.0, motor, false);
             }
             Part::Outlet => draw_outlet_static(out, rel, self.facing),
@@ -110,7 +110,7 @@ fn draw_outlet_static(out: &mut Vec<f32>, rel: Vec3, facing: u8) {
     let water_pipe = [tex::PIPE_WATER; 3];
 
     // Central round cast-iron valve housing (radius 0.21, y = -0.20 .. +0.20).
-    push_round(out, rel, 0.0, Axis::Up, [0.42, 0.40, 0.42], 1.0, [tex::STEEL, tex::MAT_GUNMETAL, tex::STEEL], false);
+    push_round(out, rel, 0.0, Axis::Up, [0.42, 0.40, 0.42], 1.0, [tex::PUMP_TOP, tex::OUTLET_SIDE, tex::STEEL], false);
     // Horizontal discharge neck pointing cleanly toward `facing` (spans 0.05..0.39, clear of pipe arm caps at 0/0.5).
     push_round(out, rel + d * 0.22, 0.0, AXES[horiz_axis], along(horiz_axis, 0.34, 0.26), 1.0, water_pipe, false);
     // Bolted steel flange collar around the neck.

@@ -9,7 +9,7 @@
 //! item. Later items live in submodules by kind (`stock`, `components`, `wear`, `craft`, `space`, `power`) with the shape
 //! helpers in `shapes`; a new item gets a const there and a row in its module's `parts`.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_6};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
 
 use crate::block::{tex, COAL_MINER, MINER, MINER_MK2};
 pub use crate::factory::{Axis, Form};
@@ -82,10 +82,23 @@ const ROD: [Part; 3] = [
     part([-0.39, 0.0, 0.0], [0.13, 0.19, 0.19], tex::IRON_PLATE),
     part([0.39, 0.0, 0.0], [0.13, 0.19, 0.19], tex::IRON_PLATE),
 ];
-const SCREWS: [Part; 3] = [
-    part([-0.09, -0.06, -0.1], [0.62, 0.1, 0.1], tex::SCREW),
-    part([-0.36, -0.06, -0.1], [0.13, 0.24, 0.24], tex::IRON_PLATE),
-    part([0.11, 0.09, 0.17], [0.43, 0.09, 0.09], tex::SCREW),
+/// A pair of cylindrical machine screws lying side by side (back one pointing +x, front one reversed so its slotted
+/// round pan head faces the icon viewer; threads wrap around the cylindrical shanks via `tex::SCREW`).
+const SCREWS: [Part; 8] = [
+    shapes::bar_x([-0.34, -0.035, -0.15], 0.11, 0.28, tex::MAT_METAL),
+    shapes::bar_x([-0.26, -0.035, -0.15], 0.06, 0.17, tex::MAT_METAL),
+    shapes::bar_x([0.01, -0.035, -0.15], 0.48, 0.15, tex::SCREW),
+    shapes::cone_x([0.32, -0.035, -0.15], 0.14, 0.15, 0.2, tex::SCREW),
+    Part {
+        center: [-0.30, -0.045, 0.16],
+        size: [0.13, 0.14, 0.14],
+        yaw: PI,
+        tex: [tex::SCREW; 3],
+        form: Form::Round(Axis::X, 0.2),
+    },
+    shapes::bar_x([-0.02, -0.045, 0.16], 0.44, 0.14, tex::SCREW),
+    shapes::bar_x([0.245, -0.045, 0.16], 0.11, 0.26, tex::MAT_METAL),
+    part([0.305, -0.045, 0.16], [0.02, 0.17, 0.036], tex::MAT_GUNMETAL),
 ];
 /// A round spool on its side: copper windings (rings, `tex::COIL`) between two round wooden flanges, a dark axle hole,
 /// and a loose end unrolled from under it along the ground.

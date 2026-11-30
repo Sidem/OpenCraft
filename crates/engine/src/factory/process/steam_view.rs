@@ -14,11 +14,11 @@ use crate::block::tex;
 use crate::math::{IVec3, Vec3};
 
 use super::super::footprint::Role;
-use super::super::render::push_box;
+use super::super::render::{mark_beacon_tinted, push_box, push_framed, push_round, Axis, Framed};
 use super::super::DIRS;
 use super::model::local;
-use super::steam::{UNIT_ENERGY, WATER_LOW};
-use super::Processor;
+use super::steam::{TURBINE_KW, UNIT_ENERGY, WATER_LOW};
+use super::{Processor, Status};
 
 /// The nipple's and the flange's width across, and how far from the cell's centre the nipple ends.
 pub(super) const WATER_WIDE: f32 = 0.3;
@@ -77,6 +77,52 @@ pub(super) fn draw_boiler_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Vec
 /// Draws the steam inlets of turbine `p`; `rel` is its anchor cell's centre relative to the camera.
 pub(super) fn draw_turbine(p: &Processor, out: &mut Vec<f32>, rel: Vec3) {
     fittings(p, out, rel, Role::Steam, tex::PIPE_STEAM, STEAM_WIDE);
+}
+
+/// Draws the steam turbine's exposed spinning drive shaft, multi-blade flywheel coupling (rotating around its local
+/// X-axis at speed scaled by steam power output), and pulsing cyan alternator excitation strips while generating.
+pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
+    let working = p.status == Status::Working;
+    let load = (f64::from(p.steam.output) / f64::from(TURBINE_KW)).clamp(0.0, 1.0);
+    let angle = if working { time * (8.0 + 10.0 * load) } else { 0.0 };
+    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
+    let (sy, cy) = (f64::from(yaw).sin(), f64::from(yaw).cos());
+    let x_ax = Vec3::new(cy, 0.0, sy);
+    let z_base = Vec3::new(-sy, 0.0, cy);
+    let y_base = Vec3::new(0.0, 1.0, 0.0);
+
+    // Exposed coupling shaft & bronze bearing collar between the LP turbine stage and the alternator.
+    let hub = loc(-0.44, 0.06, 0.0);
+    push_round(out, hub, yaw, Axis::X, [0.36, 0.24, 0.24], 1.0, [tex::MAT_METAL; 3], false);
+    push_round(out, hub, yaw, Axis::X, [0.10, 0.42, 0.42], 1.0, [tex::MAT_BRASS; 3], false);
+
+    // Three crossed steel turbine rotor/flywheel blades spinning smoothly around the local X axis.
+    for k in 0..3usize {
+        let a = angle + k as f64 * (std::f64::consts::PI / 3.0);
+        let (sa, ca) = (a.sin(), a.cos());
+        let y_rot = y_base * ca + z_base * sa;
+        let z_rot = z_base * ca - y_base * sa;
+        push_framed(
+            out,
+            hub,
+            [x_ax, y_rot, z_rot],
+            [0.09, 0.96, 0.14],
+            [tex::MAT_METAL, tex::STEEL, tex::MAT_METAL],
+            Framed { taper: None, slide: None },
+        );
+    }
+
+    if working {
+        let pulse = (0.65 + 0.35 * load) * (0.86 + 0.14 * (time * 8.0).sin());
+        let r = (0.12 * pulse * 255.0) as u32;
+        let g = (0.86 * pulse * 255.0) as u32;
+        let b = (0.94 * pulse * 255.0) as u32;
+        let tint = (r << 16) | (g << 8) | b;
+        for sz in [-0.57, 0.57] {
+            push_box(out, loc(-0.98, 0.18, sz), yaw, [0.54, 0.10, 0.04], 0.0, [tex::LAMP_BLUE; 3], false);
+            mark_beacon_tinted(out, tint);
+        }
+    }
 }
 
 /// A nipple on a flange at every port of `role`, in `look`.

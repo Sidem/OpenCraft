@@ -1,17 +1,19 @@
-//! The ore washer (Milestone 10): a processor that takes only *crushed* ore (`Pick::ByInput`, `Category::Washing`), so
-//! the crusher stays the first step of the chain and raw ore does not fit. Three crushed ore and a unit of water
-//! (a blue inlet on the left, `steam.rs`) make four washed ore at the front and a tailings block at the right-hand
-//! hatch, which belts must take away (a full hatch stops it, the status naming the tailings). Washed ore smelts one
-//! for one, so raw ore gives 1.0 ingots, crushed 1.5 and washed 2.0 (`recipes/machine.rs`); the crusher grinds
-//! tailings to sand. Tailings are also a plain fill block for the Planner.
+//! The ore washer (Milestone 10): a compact 1×1×1 ported processor that takes only *crushed* ore (`Pick::ByInput`,
+//! `Category::Washing`), so the crusher stays the first step of the chain and raw ore does not fit. Three crushed ore
+//! (back inlet) and a unit of water (blue pipe inlet on the left, `steam.rs`) make four washed ore at the front and a
+//! tailings block at the right-hand hatch, which belts must take away (a full hatch stops it, the status naming the
+//! tailings). Washed ore smelts one for one, so raw ore gives 1.0 ingots, crushed 1.5 and washed 2.0
+//! (`recipes/machine.rs`); the crusher grinds tailings to sand. Tailings are also a plain fill block for the Planner.
 //!
 //! To wash another ore: a washed item, a `Washing` recipe row, and the smelter's (or machine's) row for it.
 
-use crate::block::{tex, WASHER};
+use crate::block::{tex, AIR, MACHINE_PART, WASHER};
+use crate::world::World;
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
-use super::model::{part, round_x, Look, Part};
-use super::parts::DISPLAY;
+use super::super::Factory;
+use super::model::{part, round, round_x, Look, Part};
+use super::parts::SMALL_DISPLAY;
 use super::{Energy, Pick, ProcessSpec, ProcessTier};
 use crate::recipes::Category;
 
@@ -26,7 +28,7 @@ pub const WASHER_SPEC: ProcessSpec = ProcessSpec {
     side: 1,
     tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 60 }],
     footprint: Footprint {
-        size: [2, 2, 2],
+        size: [1, 1, 1],
         ports: &[
             Port { side: Side::Back, role: Role::In, cell: Which::All },
             Port { side: Side::Front, role: Role::Out, cell: Which::All },
@@ -43,18 +45,36 @@ pub const WASHER_SPEC: ProcessSpec = ProcessSpec {
 };
 
 const BODY: [u16; 3] = [tex::WASHER_TOP, tex::WASHER_SIDE, tex::FRAME];
-const FRAME: Look = Look::Tex([tex::FRAME; 3]);
 
-/// Across and deep 2, 2 high (±1): a banded plinth, an open trough of water, a rotating screen drum lying over it
-/// (two crossed parts) fed by a hopper at one end, a spray pipe along it, a status lamp and the product display on the
-/// drum.
-const WASHER_PARTS: [Part; 8] = [
-    part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
-    part([0.0, -0.55, 0.0], [1.9, 0.5, 1.7], Look::Tex(BODY)),
-    part([0.0, -0.29, 0.0], [1.7, 0.04, 1.5], Look::Tex([tex::WATER; 3])),
-    round_x([0.1, 0.15, 0.0], [1.5, 0.8, 0.8], Look::Tex([tex::FRAME, tex::WASHER_TOP, tex::FRAME])),
-    part([-0.75, 0.65, 0.0], [0.5, 0.4, 0.6], FRAME),
-    part([0.1, 0.62, 0.3], [1.4, 0.08, 0.08], Look::Tex([tex::PIPE_WATER; 3])),
-    part([0.8, -0.5, 0.86], [0.14, 0.1, 0.06], Look::Lamp),
-    part([0.5, 0.85, -0.05], DISPLAY, Look::Product),
+/// Compact 1×1×1 vertical hydro-scrubber: a bolted plinth, a riveted marine-teal settling tank recessed cleanly behind
+/// the Back/Front/Right belt ports and Left water inlet, a shimmering wash-water basin, twin bronze trunnion brackets
+/// cradling a perforated stainless trommel drum, a vertical water riser from the left pipe coupling into an overhead
+/// spray bar, a status lamp, and the top product display.
+const WASHER_PARTS: [Part; 11] = [
+    part([0.0, -0.46, 0.0], [0.92, 0.08, 0.92], Look::Band(tex::FRAME)),
+    part([0.0, -0.22, 0.0], [0.76, 0.40, 0.76], Look::Tex(BODY)),
+    part([0.0, -0.01, 0.0], [0.64, 0.02, 0.64], Look::Tex([tex::WATER; 3])),
+    part([-0.27, 0.14, 0.0], [0.06, 0.28, 0.42], Look::Tex([tex::FRAME, tex::MAT_BRASS, tex::FRAME])),
+    part([0.27, 0.14, 0.0], [0.06, 0.28, 0.42], Look::Tex([tex::FRAME, tex::MAT_BRASS, tex::FRAME])),
+    round_x([0.0, 0.20, 0.0], [0.48, 0.38, 0.38], Look::Tex([tex::MAT_BRASS, tex::WASHER_TOP, tex::MAT_BRASS])),
+    round([-0.37, 0.16, 0.0], [0.11, 0.56, 0.11], Look::Tex([tex::STEEL, tex::PIPE_WATER, tex::STEEL])),
+    round_x([-0.03, 0.43, 0.0], [0.66, 0.09, 0.09], Look::Tex([tex::MAT_BRASS, tex::PIPE_WATER, tex::MAT_BRASS])),
+    part([0.0, 0.46, 0.0], [0.40, 0.04, 0.38], Look::Tex([tex::STEEL, tex::FRAME, tex::FRAME])),
+    part([0.33, 0.34, 0.28], [0.09, 0.08, 0.09], Look::Lamp),
+    part([0.0, 0.70, 0.0], SMALL_DISPLAY, Look::Product),
 ];
+
+impl Factory {
+    /// Saves before version 99 stood ore washers 2×2×2: each keeps its anchor cell and its other seven `MACHINE_PART`
+    /// cells are cleared to air.
+    pub(in crate::factory) fn shrink_old_washers(&self, world: &mut World) {
+        const OLD: Footprint = Footprint { size: [2, 2, 2], ports: &[] };
+        for p in self.processors.iter().filter(|p| p.spec.block == WASHER) {
+            for c in OLD.cells(p.pos, p.dir).into_iter().skip(1) {
+                if world.block_anywhere_or_generate(c) == MACHINE_PART {
+                    world.set_block_anywhere(c, AIR);
+                }
+            }
+        }
+    }
+}

@@ -145,6 +145,9 @@ impl Factory {
         if r.version < 64 {
             f.shrink_old_docks(world);
         }
+        if r.version < 99 {
+            f.shrink_old_washers(world);
+        }
         Some(f)
     }
 }

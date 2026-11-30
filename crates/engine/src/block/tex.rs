@@ -341,7 +341,21 @@ pub const SPRING: u16 = ICE + 1;
 /// The Mk1 belts' side rails (`textures/stripes.rs` `belt_rail`): the Mk1 stripe in the chevrons' own colour. Not a tier
 /// layer, so no palette recolours it and a Mk1 belt's sides always match its chevrons (user, 2026-11-29).
 pub const BELT_RAIL_1: u16 = SPRING + 1;
-pub const COUNT: usize = BELT_RAIL_1 as usize + 1;
+/// Belt ejector housing (`block/ejector.rs`, `textures/machines.rs`): riveted steel with throw-direction chevron.
+pub const EJECTOR_SIDE: u16 = BELT_RAIL_1 + 1;
+pub const EJECTOR_TOP: u16 = EJECTOR_SIDE + 1;
+/// Quarry gantry rig (`factory/quarry/model.rs`, `textures/machines.rs`): hydraulic control unit and structural truss.
+pub const QUARRY_SIDE: u16 = EJECTOR_TOP + 1;
+pub const QUARRY_TOP: u16 = QUARRY_SIDE + 1;
+pub const QUARRY_TRUSS: u16 = QUARRY_TOP + 1;
+/// Pump and outlet housings (`factory/pipe_model.rs`, `textures/piping.rs`).
+pub const PUMP_SIDE: u16 = QUARRY_TRUSS + 1;
+pub const PUMP_TOP: u16 = PUMP_SIDE + 1;
+pub const OUTLET_SIDE: u16 = PUMP_TOP + 1;
+/// Research Center cleanroom facade and observatory dome (`factory/process/center.rs`, `textures/compute.rs`).
+pub const CENTER_SIDE: u16 = OUTLET_SIDE + 1;
+pub const CENTER_TOP: u16 = CENTER_SIDE + 1;
+pub const COUNT: usize = CENTER_TOP as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

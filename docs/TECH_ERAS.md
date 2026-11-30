@@ -163,7 +163,7 @@ right-hand hatches on one belt, to sort with filters; the water inlet is on the 
 | Sulfur | acid (1 sulfur + 1 water → 1 acid barrel; ore leaching, etched circuits, the chip fab) |
 
 **Ore washing and the crusher do not conflict:** the crusher (steel, 30 kW) stays the first step for iron, copper and
-bauxite (2 ore → 3 crushed, and it grinds slag to sand); the **washer** (2×2×2, 60 kW, needs a water pipe) takes only
+bauxite (2 ore → 3 crushed, and it grinds slag to sand); the **washer** (1×1×1, 60 kW, needs a water pipe) takes only
 *crushed* ore: 3 crushed + 1 water → 4 washed ore + 1 tailings. Washed ore smelts one for one, so the chain gives raw 1.0,
 crushed 1.5, washed 2.0 ingots an ore. The washer refuses raw ore, the crusher is never skipped, and **tailings must
 leave by belt** (they are a new fill block for the Planner and, ground in the crusher, sand), so the step costs space,
@@ -184,7 +184,7 @@ no slot for is researched only in a center; the small lab stays valid for the fo
 | Plastic | 2 naphtha + 1 coal → 4 (chemical plant 3×2×3, 4 s; the empties come back) | gold pack and kit, chips, frames |
 | Acid barrel | 1 sulfur + 1 water → 1 (chemical plant, 3 s) | etched circuits (4 per batch), chip fab |
 | Hydrogen, oxygen barrels | 3 empties + 2 water → 2 H + 1 O barrels (electrolyser 2×2×2, 500 kW, 6 s; built, 10.5) | rocket fuel, fuel cells |
-| Washed ore | 3 crushed + 1 water → 4 + 1 tailings (washer 2×2×2, 60 kW, 3 s; built, 10.6: crushed ore only, tailings are a fill block the crusher grinds to sand) | smelting |
+| Washed ore | 3 crushed + 1 water → 4 + 1 tailings (washer 1×1×1, 60 kW, 3 s; built, 10.6: crushed ore only, tailings are a fill block the crusher grinds to sand) | smelting |
 | Uranium fuel cell | 4 uranium ore + a steel plate → centrifuge (2×2×3, 200 kW, 10 s; built, 10.10: Nuclear Power, after Steam Power and Refining) → fuel cell | reactor (3×3×3, up to 2 MW, a cell lasts 150 s at full load; water-cooled, overheating stops it until cooled; built, 10.10) |
 | Gold pack, gold kit | pack: 1 plastic, 1 battery, 1 processor → 2 (assembler, 20 s); kit: 1 processor, 2 aluminium plates, 1 plastic → 4 (assembler, 5 s); built, 10.11: Gold Science (after Processors, Bauxite Processing, Plastics, Research Center) | packs: centers only; kits make Mk5 (Mk5 Machines, all five packs: miner, smelter, constructor, assembler, blast furnace, drone port, research center; boxes also reach Mk5 and the pumpjack's Mk2 takes gold kits, `Family::first_kit`; belts, poles and labs stop at Mk4) |
 

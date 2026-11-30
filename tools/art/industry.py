@@ -220,24 +220,89 @@ def constructor_top():
     return f.rgba()
 
 
+IVORY_LAB = ramp(["#343c4c", "#626d80", "#95a0b2", "#c4ccd8", "#e2e7f0", "#f4f7fc"])
+
+
 def lab_side():
+    """Precision scientific research lab bench side: porcelain-ivory laboratory enamel panel inside brushed dark-steel
+    framing, recessed cyan oscilloscope waveform screen, brass rotary calibration dials, and intake louvers."""
     f = Face(41, STEEL, 7)
-    f.window((16, 16, 112, 70), AETHER, 0.75)
-    f.screen((24, 24, 104, 62), AETHER, 0.9, "grid")
-    f.rect((16, 80, 52, 112), DARK, 0.3, -1.0, 3)
-    f.rect((60, 80, 112, 112), STEEL, 0.55, -1.0, 4)
-    f.lines((64, 86, 108, 108), 3, STEEL, 0.85)
-    f.disc((34, 96), 8, AETHER, 0.6, -1.0, 3, 0.7)
-    f.bolts()
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.72, 1.0, 4, grain=0.08)
+    # Recessed oscilloscope / spectral analyzer instrument bay in upper half.
+    f.rect((16, 16, 112, 68), STEEL, 0.34, 1.0, 3)
+    f.screen((20, 20, 108, 64), AETHER, glow=0.82, style="wave")
+    # Brass divider trim bar across mid-height.
+    f.rect((12, 72, 116, 78), BRONZE, 0.56, 1.0, 2)
+    # Lower instrument console: twin brass calibration dials & status readout + cooling vents.
+    f.disc((30, 96), 12, BRONZE, 0.52, 1.0, 3)
+    f.disc((30, 96), 7, AETHER, 0.68, -1.0, 2, glow=0.65)
+    f.disc((58, 96), 10, STEEL, 0.44, 1.0, 3)
+    f.disc((58, 96), 5, BRONZE, 0.62, 1.0, 2)
+    f.slots((76, 84, 112, 110), 4, False, DARK)
+    f.bolts(((14, 14), (114, 14), (14, 114), (114, 114)), 2, BRONZE)
     return f.rgba()
 
 
 def lab_top():
+    """Research lab optical spectrometer stage & observatory dome cap: porcelain-ivory collar framing a precision
+    concentric bronze aperture ring around a glowing cyan optical lens with reticle crosshairs."""
     f = Face(42, STEEL, 7)
-    f.rect((16, 16, 112, 112), BRONZE, 0.5, 1.0, 5)
-    f.disc((64, 64), 38, AETHER, 0.55, -1.0, 8, 0.6)
-    f.gauge((64, 64), 18, 0.7)
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.70, 1.0, 5, grain=0.08)
+    f.disc((64, 64), 46, STEEL, 0.42, 1.0, 5)
+    f.disc((64, 64), 38, BRONZE, 0.54, 1.0, 4)
+    f.disc((64, 64), 30, DARK, 0.20, -1.0, 4)
+    f.disc((64, 64), 26, AETHER, 0.65, -1.0, 6, glow=0.78)
+    # Precision optical reticle crosshairs inside the aperture lens.
+    f.bar((42, 64), (86, 64), 2, STEEL, 0.78)
+    f.bar((64, 42), (64, 86), 2, STEEL, 0.78)
+    f.disc((64, 64), 6, GOLD, 0.78, 1.0, 2, glow=0.55)
+    for k in range(8):
+        a = k * np.pi / 4.0
+        f.bolts(((int(64 + np.cos(a) * 42), int(64 + np.sin(a) * 42)),), 2, BRONZE)
     f.bolts()
+    return f.rgba()
+
+
+def center_side():
+    """Research Center architectural cleanroom facade: porcelain-white modular panels with dark titanium mullions,
+    panoramic cyan-and-gold spectral observation window, brass sensor strip, and clean intake plinth."""
+    f = Face(567, STEEL, 7)
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.74, 1.0, 4, grain=0.08)
+    # Architectural vertical titanium structural mullions dividing modular facade bays.
+    f.rect((42, 8, 48, 120), STEEL, 0.38, 1.0, 2)
+    f.rect((80, 8, 86, 120), STEEL, 0.38, 1.0, 2)
+    # Panoramic horizontal cleanroom observation window with glowing spectral data lattice.
+    f.rect((14, 22, 114, 72), STEEL, 0.32, 1.0, 3)
+    f.screen((18, 26, 110, 68), AETHER, glow=0.80, style="grid")
+    # Accent gold spectral wave inside the panoramic window.
+    f.bar((24, 52), (54, 38), 3, GOLD, 0.78, glow=0.65)
+    f.bar((54, 38), (82, 56), 3, GOLD, 0.78, glow=0.65)
+    f.bar((82, 56), (104, 36), 3, GOLD, 0.78, glow=0.65)
+    # Brass instrument cornice & recessed lower cleanroom intake vents.
+    f.rect((10, 76, 118, 84), BRONZE, 0.54, 1.0, 2)
+    f.slots((18, 92, 58, 112), 3, False, DARK)
+    f.slots((70, 92, 110, 112), 3, False, DARK)
+    f.bolts(((14, 14), (114, 14), (14, 114), (114, 114)), 2, BRONZE)
+    return f.rgba()
+
+
+def center_top():
+    """Research Center observatory rotunda dome cladding: segmented ivory-titanium shell with concentric bronze
+    shutter seams, glowing cyan skylight slits, and central optical telemetry crown."""
+    f = Face(568, STEEL, 7)
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.72, 1.0, 4, grain=0.08)
+    # Concentric observatory shutter rings & radial panel seams.
+    f.disc((64, 64), 50, IVORY_LAB, 0.76, 1.0, 5, grain=0.06)
+    for p0, p1 in (((16, 64), (112, 64)), ((64, 16), (64, 112)), ((28, 28), (100, 100)), ((100, 28), (28, 100))):
+        f.bar(p0, p1, 3, STEEL, 0.42)
+    f.disc((64, 64), 34, BRONZE, 0.54, 1.0, 4)
+    f.disc((64, 64), 26, DARK, 0.18, -1.0, 4)
+    f.disc((64, 64), 22, AETHER, 0.72, -1.0, 5, glow=0.85)
+    f.disc((64, 64), 9, STEEL, 0.48, 1.0, 3)
+    f.disc((64, 64), 4, GOLD, 0.80, 1.0, 2, glow=0.65)
+    for k in range(8):
+        a = k * np.pi / 4.0
+        f.bolts(((int(64 + np.cos(a) * 44), int(64 + np.sin(a) * 44)),), 2, BRONZE)
     return f.rgba()
 
 
@@ -381,25 +446,115 @@ def motor_side():
 
 
 def blast_side():
-    """A blast furnace's shell: firebrick-red plates in staggered courses, bound by riveted steel hoops. It wraps once
-    round the stack, hearth and stove (so it wraps sideways without a seam and reads stretched along the courses) and
-    also clads the cast-house floor and the boiler's firebox."""
-    f = Face(127, STEEL, 7)
-    f.rect((-8, -8, 136, 136), FIREBRICK, 0.42, 1.0, 3, grain=0.4)
-    courses = ((-8, 16), (30, 56), (70, 96), (110, 136))
-    for row, (y0, y1) in enumerate(courses):
-        for k in range(4):
-            x = (k * 32 + row * 16) % 128
-            f.rect((x, y0, x + 2, y1), DARK, 0.35, -1.0, 1)
-    for y in (16, 56, 96):
-        f.rect((-8, y, 136, y + 14), STEEL, 0.42, 1.0, 3)
-        f.bolts(tuple((x, y + 7) for x in range(8, 128, 16)), 2, STEEL)
+    """Blast furnace armor shell: kiln-fired refractory firebrick courses with heat variation and soot weathering, bound
+    by heavy riveted dark-steel tension hoops with drop shadows and bronze buckstay bolts (wraps seamlessly around X)."""
+    from masonry import bricks
+    X, Y = coords()
+    f = Face(127, STEEL, 1)
+    base = bricks(127, heights=(26, 26, 26, 25, 25), mortar=2, moss=False)[..., :3]
+    lum = (base.astype(float) @ [0.3, 0.59, 0.11]) / 255.0
+    heat = (fbm(X, Y, 5, 3, 129) - 0.5) * 0.20
+    soot = np.clip(1.0 - YS / 36.0, 0.0, 1.0) * (0.14 + 0.12 * fbm(X, Y, 8, 2, 130))
+    f.img = paint(FIREBRICK, np.clip(lum * 1.04 + 0.03 + heat - soot, 0.03, 0.94), 0.26)
+    # Three heavy forged steel stave-clamping hoops with drop shadows and bronze rivets.
+    for y0 in (14, 56, 98):
+        y1 = y0 + 14
+        f.rect((-8, y0, 136, y1), STEEL, 0.38, 1.0, 3, outline=False)
+        shad = (YS >= y1) & (YS < y1 + 3)
+        f.img[shad] = paint(FIREBRICK, np.clip(lum * 0.42, 0.02, 0.36), 0.25)[shad]
+        f.bolts(tuple((x, y0 + 7) for x in range(8, 128, 16)), 2, BRONZE)
+    # Vertical cast-iron buckstay tie-plates between hoops.
+    for cx in (32, 96):
+        f.rect((cx - 4, 28, cx + 4, 56), STEEL, 0.34, 1.0, 2)
+        f.rect((cx - 4, 70, cx + 4, 98), STEEL, 0.34, 1.0, 2)
+        f.bolts(((cx, 42), (cx, 84)), 2, BRONZE)
     return f.rgba()
 
 
 def blast_top():
+    """Blast furnace top charging deck: riveted dark-steel crown plate with radial stiffening ribs, bronze bell-hopper
+    flange ring, and glowing incandescent furnace throat."""
     f = Face(128, STEEL, 7)
-    f.rect((12, 12, 116, 116), FIREBRICK, 0.4, 1.0, 4, grain=0.3)
-    f.port((64, 64), 40, EMBER, 0.9, STEEL)
+    f.rect((10, 10, 118, 118), STEEL, 0.36, 1.0, 4)
+    # Radial cast-steel crown stiffening ribs.
+    for p0, p1 in (((16, 16), (112, 112)), ((112, 16), (16, 112)), ((64, 12), (64, 116)), ((12, 64), (116, 64))):
+        f.bar(p0, p1, 6, STEEL, 0.48)
+    f.port((64, 64), 40, EMBER, 0.85, BRONZE)
+    for k in range(8):
+        a = k * np.pi / 4.0
+        f.bolts(((int(64 + np.cos(a) * 35), int(64 + np.sin(a) * 35)),), 2, STEEL)
     f.bolts()
+    return f.rgba()
+
+
+def ejector_side():
+    """Belt ejector housing side: dark-steel panel, amber hazard lip, forward-pointing ejection chevrons and vents."""
+    f = Face(559, STEEL, 7)
+    f.rect((10, 10, 118, 118), STEEL, 0.36, 1.0, 4)
+    f.hazard((10, 12, 118, 28), GOLD, DARK, 16, 0.62)
+    f.rect((18, 34, 110, 92), DARK, 0.25, -1.0, 4)
+    # Three directional throw chevrons in amber/ember.
+    f.chevrons((26, 38, 102, 88), EMBER, count=2, up=True, glow=0.45, thick=10)
+    f.slots((20, 98, 108, 112), 5, True, DARK)
+    f.bolts()
+    return f.rgba()
+
+
+def ejector_top():
+    """Belt ejector top deck / muzzle collar: bronze-trimmed steel deck with central ejection chute plate and bolts."""
+    f = Face(560, BRONZE, 8)
+    f.rect((12, 12, 116, 116), STEEL, 0.42, -1.0, 5)
+    f.rect((24, 24, 104, 104), STEEL, 0.34, 1.0, 4)
+    f.chevrons((34, 30, 94, 98), GOLD, count=2, up=True, glow=0.25, thick=9)
+    f.bolts(((18, 18), (110, 18), (18, 110), (110, 110)), 3, BRONZE)
+    return f.rgba()
+
+
+def quarry_side():
+    """Industrial gantry quarry control & hydraulic unit side: heavy steel frame, ochre machinery casing, bottom
+    hazard skirt, glowing telemetry readout, pressure gauge, and cooling intake louvers."""
+    f = Face(561, STEEL, 7)
+    f.rect((8, 8, 120, 102), GOLD, 0.42, 1.0, 4, grain=0.25)
+    f.rect((12, 12, 116, 98), STEEL, 0.34, 1.0, 4)
+    # Recessed yellow-trimmed telemetry & hydraulic service bay.
+    f.rect((16, 18, 66, 60), GOLD, 0.50, 1.0, 3)
+    f.screen((20, 22, 62, 56), AETHER, glow=0.72, style="bars")
+    f.gauge((92, 40), 18, needle=0.68, glow=0.55)
+    # Recessed radiator intake louvers across the lower panel.
+    f.slots((18, 68, 110, 92), 4, False, DARK)
+    f.hazard((8, 102, 120, 120), GOLD, DARK, 18, 0.62)
+    f.bolts(((14, 14), (114, 14), (14, 96), (114, 96)), 3, BRONZE)
+    return f.rgba()
+
+
+def quarry_top():
+    """Quarry top machinery deck: industrial steel tread plate inside a high-vis yellow safety rim with fan vent."""
+    f = Face(562, GOLD, 8)
+    f.rect((10, 10, 118, 118), STEEL, 0.34, -1.0, 4)
+    # Embossed diamond tread bumps across the service deck.
+    tread = (((XS + YS) % 16 < 3) & ((XS - YS) % 16 < 8)) | (((XS - YS) % 16 < 3) & ((XS + YS) % 16 < 8))
+    f.fill(tread & (XS >= 14) & (XS < 114) & (YS >= 14) & (YS < 114), STEEL, 0.54, grain=0.08)
+    f.fan((64, 64), 32, blades=6, tones=STEEL, inner=DARK)
+    f.bolts(((18, 18), (110, 18), (18, 110), (110, 110)), 3, BRONZE)
+    return f.rgba()
+
+
+def quarry_truss():
+    """Seamless tiling structural steel gantry box-girder & shoring stanchion with yellow-accented X-bracing."""
+    f = Face(563, STEEL, 1)
+    f.fill(np.ones((N, N), bool), DARK, 0.18, grain=0.14)
+    # Seamless X-bracing diagonals wrapping exactly at period 128.
+    d1 = np.abs(((XS - YS + 64) % N) - 64)
+    d2 = np.abs(((XS + YS + 64) % N) - 64)
+    brace = (d1 < 8) | (d2 < 8)
+    brace_rim = ((d1 >= 6) & (d1 < 9)) | ((d2 >= 6) & (d2 < 9))
+    f.fill(brace, GOLD, 0.48, grain=0.12)
+    f.fill(brace_rim, DARK, 0.12, grain=0.06)
+    # Heavy vertical side flanges with riveted gusset bands (wraps vertically cleanly).
+    f.rect((0, 0, 22, N), STEEL, 0.44, 1.0, 4, outline=False)
+    f.rect((N - 22, 0, N, N), STEEL, 0.44, 1.0, 4, outline=False)
+    for y in (0, 64):
+        f.rect((0, y, N, y + 10), STEEL, 0.48, 1.0, 2, outline=False)
+    pts = tuple((x, y) for x in (11, N - 11) for y in range(16, N, 32))
+    f.bolts(pts, 3, BRONZE)
     return f.rgba()

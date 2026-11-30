@@ -316,3 +316,72 @@ pub(super) fn sign(x: i32, y: i32) -> [u8; 4] {
     }
     rgb([188.0, 198.0, 208.0], 0.96 + 0.05 * n(261, x, y) - 0.004 * y as f64)
 }
+
+/// Belt ejector side housing: dark riveted steel with a gold-amber hazard band and throw-direction chevrons.
+pub(super) fn ejector_side(x: i32, y: i32) -> [u8; 4] {
+    if x == 0 || y == 0 || x == 15 || y == 15 {
+        return rgb([44.0, 52.0, 66.0], 0.95);
+    }
+    if y <= 2 {
+        let band = (x + y).rem_euclid(4) < 2;
+        return rgb(if band { [224.0, 172.0, 46.0] } else { [26.0, 30.0, 38.0] }, 0.96);
+    }
+    let dx = (x - 8).abs();
+    if (4..=12).contains(&y) && ((y - dx).rem_euclid(5) <= 1) && dx <= 4 {
+        return rgb([232.0, 148.0, 48.0], 0.98);
+    }
+    rgb([74.0, 86.0, 106.0], 0.92 + 0.14 * n(262, x, y))
+}
+
+/// Belt ejector deck / muzzle rim: brushed steel with bronze flange bolts and a dark guide seam.
+pub(super) fn ejector_top(x: i32, y: i32) -> [u8; 4] {
+    if x == 0 || y == 0 || x == 15 || y == 15 {
+        return rgb([162.0, 118.0, 52.0], 0.96);
+    }
+    if (x == 2 || x == 13) && (y == 2 || y == 13) {
+        return rgb([216.0, 168.0, 76.0], 1.0);
+    }
+    rgb([90.0, 104.0, 124.0], 0.92 + 0.12 * n(263, x, y))
+}
+
+/// Quarry control/hydraulic unit side: weathered ochre-yellow industrial casing with hazard skirt and gauge console.
+pub(super) fn quarry_side(x: i32, y: i32) -> [u8; 4] {
+    if x == 0 || y == 0 || x == 15 || y == 15 {
+        return rgb([40.0, 46.0, 58.0], 0.95);
+    }
+    if y >= 13 {
+        let stripe = (x + y).rem_euclid(4) < 2;
+        return rgb(if stripe { [226.0, 174.0, 42.0] } else { [24.0, 28.0, 36.0] }, 0.96);
+    }
+    if (3..=7).contains(&x) && (3..=7).contains(&y) {
+        return rgb([54.0, 186.0, 162.0], 0.96);
+    }
+    if (9..=13).contains(&x) && (4..=10).contains(&y) && y % 2 == 0 {
+        return rgb([34.0, 40.0, 50.0], 0.92);
+    }
+    rgb([182.0, 138.0, 48.0], 0.90 + 0.14 * n(264, x, y))
+}
+
+/// Quarry service deck: dark steel tread plate with yellow perimeter trim and central cooling vent.
+pub(super) fn quarry_top(x: i32, y: i32) -> [u8; 4] {
+    if x <= 1 || y <= 1 || x >= 14 || y >= 14 {
+        return rgb([206.0, 158.0, 46.0], 0.94);
+    }
+    if (x - 8).abs() <= 3 && (y - 8).abs() <= 3 {
+        let spoke = x == 8 || y == 8;
+        return rgb(if spoke { [112.0, 124.0, 140.0] } else { [32.0, 38.0, 48.0] }, 0.94);
+    }
+    let diamond = (x + y) % 4 == 0;
+    rgb(if diamond { [102.0, 114.0, 132.0] } else { [74.0, 84.0, 100.0] }, 0.92 + 0.12 * n(265, x, y))
+}
+
+/// Quarry structural gantry truss: riveted dark-steel girder flanges with yellow-trimmed cross bracing (tiling).
+pub(super) fn quarry_truss(x: i32, y: i32) -> [u8; 4] {
+    if x <= 2 || x >= 13 {
+        return rgb([68.0, 78.0, 96.0], 0.92 + 0.12 * n(266, x, y));
+    }
+    if (x - y).rem_euclid(16) <= 1 || (x + y).rem_euclid(16) <= 1 {
+        return rgb([194.0, 148.0, 46.0], 0.95);
+    }
+    rgb([32.0, 38.0, 48.0], 0.90 + 0.10 * n(267, x, y))
+}
