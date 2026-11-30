@@ -18,13 +18,32 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
     }
 }
 
-/// A slim handheld torch: wooden shaft, charred collar and warm flame tip (`icon_frame` keeps its flat sprite icon).
-const TORCH_MODEL: [Part; 4] = [
-    cylinder([0.0, -0.14, 0.0], 0.13, 0.54, tex::HANDLE),
-    cylinder([0.0, 0.15, 0.0], 0.16, 0.07, tex::SOOT),
-    frustum([0.0, 0.25, 0.0], 0.14, 0.14, 0.45, tex::LAMP_YELLOW),
-    frustum([0.0, 0.34, 0.0], 0.09, 0.09, 0.2, tex::LAMP),
-];
+/// A realistic handheld frontier torch: brass pommel, weathered scorched hardwood shaft, cross-laced leather grip
+/// between brass binding rings, forged iron drip-guard & flared fire-basket with four cage ribs, and a charred
+/// pitch-soaked glowing ember head crowned by a hot coal tip (the last two parts anchor the live moving flame in
+/// `avatars/model.rs` and `fire_view/hand_torch.rs`; `icon_frame` keeps its flat sprite icon).
+const TORCH_MODEL: [Part; 14] = Build::new()
+    // Brass pommel cap & lower weathered hardwood shaft
+    .with(frustum([0.0, -0.415, 0.0], 0.092, 0.044, 1.15, tex::MAT_BRASS))
+    .with(frustum([0.0, -0.345, 0.0], 0.094, 0.105, 1.06, tex::TORCH_WOOD))
+    // Cross-laced oiled leather grip sleeve (hand grip pivot at [0.0, -0.195, 0.0]) & brass binding rings
+    .with(cylinder([0.0, -0.295, 0.0], 0.118, 0.022, tex::MAT_BRASS))
+    .with(cylinder([0.0, -0.195, 0.0], 0.112, 0.190, tex::TORCH_WRAP))
+    .with(cylinder([0.0, -0.095, 0.0], 0.118, 0.022, tex::MAT_BRASS))
+    // Flared scorched upper wooden shaft
+    .with(frustum([0.0, 0.022, 0.0], 0.104, 0.220, 1.24, tex::TORCH_WOOD))
+    // Forged iron drip-guard flange & flared blackened iron sconce fire-cup
+    .with(frustum([0.0, 0.142, 0.0], 0.175, 0.034, 1.16, tex::MAT_GUNMETAL))
+    .with(frustum([0.0, 0.192, 0.0], 0.148, 0.072, 1.32, tex::SOOT))
+    // Four wrought-iron brazier cage ribs cradling the burning pitch head
+    .with(part([0.088, 0.242, 0.0], [0.020, 0.108, 0.020], tex::MAT_GUNMETAL))
+    .with(part([-0.088, 0.242, 0.0], [0.020, 0.108, 0.020], tex::MAT_GUNMETAL))
+    .with(part([0.0, 0.242, 0.088], [0.020, 0.108, 0.020], tex::MAT_GUNMETAL))
+    .with(part([0.0, 0.242, -0.088], [0.020, 0.108, 0.020], tex::MAT_GUNMETAL))
+    // Charred pitch-soaked ember head & glowing coal crown (last two parts define flame axis and tip)
+    .with(frustum([0.0, 0.252, 0.0], 0.166, 0.128, 0.72, tex::TORCH_EMBER))
+    .with(frustum([0.0, 0.320, 0.0], 0.114, 0.044, 0.44, tex::TORCH_EMBER))
+    .done();
 
 /// A small cluster of charred wood billets: matte charcoal cylinders and fractured chunks resting on -0.175.
 const CHARCOAL_MODEL: [Part; 5] = [

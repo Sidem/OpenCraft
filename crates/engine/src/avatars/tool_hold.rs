@@ -52,6 +52,9 @@ pub(super) struct Pose {
 
 /// `held`'s handle grip and stroke, or `None` when it isn't held by a handle (bare hand, blocks, scanner, drone).
 pub(super) fn hold(held: ItemId) -> Option<Hold> {
+    if held == ItemId::block(crate::block::TORCH) {
+        return Some(Hold { grip: [0.0, -0.195, 0.0], stroke: Stroke::Punch });
+    }
     let (grip, stroke) = match tools::tool(held)?.kind {
         ToolKind::Pickaxe => ([0.0, -0.38, 0.0], Stroke::Pick),
         ToolKind::Axe => ([0.0, -0.38, 0.0], Stroke::Axe),

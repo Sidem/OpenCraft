@@ -78,7 +78,11 @@ fn the_sign_is_followed_only_by_the_forester_and_the_trees() {
         usize::from(crate::block::SPRING) + crate::block::SPRING_COUNT,
         usize::from(crate::block::PLACED_LOG_FIRST)
     );
-    assert_eq!(usize::from(crate::block::PLACED_LOG_FIRST) + crate::block::PLACED_LOG_COUNT, BLOCK_COUNT);
+    assert_eq!(
+        usize::from(crate::block::PLACED_LOG_FIRST) + crate::block::PLACED_LOG_COUNT,
+        usize::from(crate::block::WALL_TORCH_FIRST)
+    );
+    assert_eq!(usize::from(crate::block::WALL_TORCH_FIRST) + crate::block::WALL_TORCH_COUNT, BLOCK_COUNT);
 }
 
 #[test]

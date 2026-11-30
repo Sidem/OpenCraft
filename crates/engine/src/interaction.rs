@@ -121,7 +121,13 @@ impl Game {
                     world.get_block(p).filter(|&b| !block::replaceable(b) && !(inside(p) && player::climbable(b)));
                 solid.or_else(|| upper_pole(p).then_some(block::POLE))
             },
-            |p| factory.aim_boxes(p).or_else(|| factory.tall_pole_boxes(p)).or_else(|| self.shape_hit_boxes(p)),
+            |p| {
+                factory
+                    .aim_boxes(p)
+                    .or_else(|| factory.tall_pole_boxes(p))
+                    .or_else(|| self.shape_hit_boxes(p))
+                    .or_else(|| world.get_block(p).and_then(crate::fire_view::placed_torch::torch_hit_boxes))
+            },
         );
         // A multi-block machine's part cells stand for the machine (its name, panel, breaking time).
         let machine = |h: &RayHit| (h.id == block::MACHINE_PART).then(|| factory.block_at(h.block)).flatten();
@@ -141,7 +147,10 @@ impl Game {
         // A train car nearer than the block stands in for it (not with a locomotive, wagon or signal in hand, which aim
         // at the rail nodes under a train).
         let block_at = self.target.map_or(f64::MAX, |h| {
-            let slim = factory.aim_boxes(h.block).or_else(|| self.shape_hit_boxes(h.block));
+            let slim = factory
+                .aim_boxes(h.block)
+                .or_else(|| self.shape_hit_boxes(h.block))
+                .or_else(|| crate::fire_view::placed_torch::torch_hit_boxes(h.id));
             (aim::surface(origin, dir, h, slim.as_ref()) - origin).length()
         });
         let reach = self.reach() + (origin - eye).length();
@@ -162,7 +171,12 @@ impl Game {
         }
         self.target_fit = self
             .target
-            .and_then(|h| factory.hit_boxes(h.block).or_else(|| self.shape_hit_boxes(h.block)))
+            .and_then(|h| {
+                factory
+                    .hit_boxes(h.block)
+                    .or_else(|| self.shape_hit_boxes(h.block))
+                    .or_else(|| crate::fire_view::placed_torch::torch_hit_boxes(h.id))
+            })
             .map(|b| b.bounds());
         // Aiming at a belt's item outlines the item instead of the belt.
         self.target_item = self.target.and_then(|h| factory.belt_item_under(h.block, origin, dir));

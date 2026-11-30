@@ -59,7 +59,7 @@ def hints(first, make, **kw):
 COVER_PLANTS = [(306, "tuft"), (307, "daisy"), (308, "poppy"), (309, "bluebell"), (310, "fern"), (311, "reed"),
                 (312, "dry_brush"), (313, "lichen"), (322, "rust_bloom"), (323, "coal_shrub"), (324, "copper_bell"),
                 (325, "pale_star")]
-PLANTS = [(57, "sapling"), (320, "birch_sapling"), (321, "pine_sapling"), (108, "torch")]
+PLANTS = [(57, "sapling"), (320, "birch_sapling"), (321, "pine_sapling")]
 
 NATURAL = [
     Entry(11, "bedrock", rocks.bedrock, tiles=True, real=True),
@@ -81,6 +81,7 @@ NATURAL = [
     Entry(318, "cactus_top", forest.cactus_top),
     Entry(319, "dead_wood", wood.dead_wood, tiles=True, real=True),
     *[Entry(layer, name, getattr(plants, name), cutout=True, cover=(0.02, 0.55), real=True) for layer, name in COVER_PLANTS],
+    Entry(108, "torch", plants.torch, cutout=True, cover=(0.02, 0.5), real=True),
     *[Entry(layer, name, getattr(plants, name), cutout=True, cover=(0.02, 0.5)) for layer, name in PLANTS],
 ]
 
@@ -328,6 +329,9 @@ BELT_RAILS = [
     Entry(566, "outlet_side", heavy.outlet_side),
     Entry(567, "center_side", industry.center_side),
     Entry(568, "center_top", industry.center_top),
+    Entry(569, "torch_wood", materials.torch_wood, real=True),
+    Entry(570, "torch_wrap", materials.torch_wrap, real=True),
+    Entry(571, "torch_ember", materials.torch_ember, real=True),
 ]
 
 LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS

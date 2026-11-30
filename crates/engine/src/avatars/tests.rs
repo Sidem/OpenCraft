@@ -287,3 +287,39 @@ fn left_hand_sits_lower_at_rest_and_keeps_held_lights_compact() {
     );
     assert!(last_y(&left_lamp) < last_y(&left_raised) - 0.02, "resting left hand sits lower than raised left hand");
 }
+
+#[test]
+fn held_torch_in_right_and_left_hands_anchors_independent_moving_flames() {
+    use crate::block::TORCH;
+    use crate::tests::run_until_ready;
+    let torch = ItemId::block(TORCH);
+    let m = Motion::default();
+    let mut right_boxes = Vec::new();
+    let (_, right_flame) = view_hand::push_view_hand(&mut right_boxes, 0.0, 0.0, &m, torch);
+    let mut left_boxes = Vec::new();
+    let left_flame = view_hand::push_view_left_hand(&mut left_boxes, 0.0, 0.0, &m, torch, 0.0);
+    let rf = right_flame.expect("right-hand torch reports a flame anchor");
+    let lf = left_flame.expect("left-hand torch reports a flame anchor");
+    assert!(rf.tip.x > 0.05 && lf.tip.x < -0.05, "right and left flames sit on their own sides: {rf:?} {lf:?}",);
+    assert!(rf.width > 0.005 && lf.width > 0.005);
+
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    g.give(TORCH, 4);
+    g.update(1.0 / 60.0);
+    let slot = (0..9).find(|&i| g.slot_item(i) == TORCH).expect("torch in hotbar");
+    g.select_slot(slot);
+    g.update(1.0 / 60.0);
+    assert_eq!(g.avatars.torch_flames.len(), 1, "right hand emits one live torch flame");
+    assert!(g.fire_count() >= 1, "right-hand torch writes a fire emitter");
+
+    // Put torches in both hands at once: two independent flames with distinct seeds.
+    g.swap_offhand();
+    g.give(TORCH, 2);
+    g.update(1.0 / 60.0);
+    let slot2 = (0..9).find(|&i| g.slot_item(i) == TORCH).expect("second torch in hotbar");
+    g.select_slot(slot2);
+    g.update(1.0 / 60.0);
+    assert_eq!(g.avatars.torch_flames.len(), 2, "dual-wielding emits two live torch flames");
+    assert_ne!(g.avatars.torch_flames[0].seed, g.avatars.torch_flames[1].seed);
+}

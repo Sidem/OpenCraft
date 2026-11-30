@@ -50,9 +50,11 @@ fn blocks_below_256_are_their_own_items_and_wide_ones_are_listed() {
     assert_eq!(ItemId::block(BLOCK_COUNT as BlockId), ItemId::NONE, "a wide block with no listed item has none");
     assert_eq!(IRON_INGOT.as_block(), None, "an ingot is no block");
     // Every breakable or placeable block past 255 needs its item row, whose `places` is that block, so it can be held
-    // and placed (an ore, like clay, is held but stays in the ground; unbreakable natural blocks like SPRING have none).
+    // and placed (an ore, like clay, is held but stays in the ground; unbreakable natural blocks like SPRING and
+    // non-placeable wall variants that drop another block, like WALL_TORCH_*, have none).
     for b in 256..BLOCK_COUNT as BlockId {
-        if crate::block::def(b).break_time < 0.0 && !crate::block::def(b).placeable {
+        let d = crate::block::def(b);
+        if !d.placeable && (d.break_time < 0.0 || d.drop != b) {
             continue;
         }
         let (_, item) = *WIDE_BLOCK_ITEMS.iter().find(|p| p.0 == b).unwrap_or_else(|| panic!("block {b} has no item"));

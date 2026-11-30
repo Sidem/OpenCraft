@@ -4,23 +4,32 @@
 
 use super::{n, rgb};
 
-/// A stick two texels wide with a coal head and a flame above it.
+/// A carved wooden torch with leather grip, iron fire cup, glowing ember head and curved flickering flame.
 pub fn torch(x: i32, y: i32) -> [u8; 4] {
     let stick = (7..=8).contains(&x);
-    if stick && y >= 8 {
-        return rgb([122.0, 88.0, 52.0], 0.82 + 0.2 * n(283, x, y));
+    if stick && (11..=13).contains(&y) {
+        let wrap = if (x + y) & 1 == 0 { 0.85 } else { 1.05 };
+        return rgb([74.0, 48.0, 32.0], wrap + 0.1 * n(282, x, y));
+    }
+    if stick && y >= 9 {
+        return rgb([122.0, 84.0, 48.0], 0.84 + 0.2 * n(283, x, y));
+    }
+    if (6..=9).contains(&x) && y == 8 {
+        return rgb([84.0, 74.0, 68.0], 0.9 + 0.15 * n(284, x, y));
     }
     if stick && (6..=7).contains(&y) {
-        return rgb([48.0, 40.0, 36.0], 0.9 + 0.2 * n(284, x, y));
+        let glow = if y == 6 && x == 7 { 1.0 } else { 0.0 };
+        return rgb([54.0 + 180.0 * glow, 38.0 + 72.0 * glow, 32.0], 0.9 + 0.15 * n(284, x, y));
     }
-    let (dx, dy) = (x as f64 - 7.5, y as f64 - 3.5);
-    let r = dx * dx / 4.0 + dy * dy / 6.0;
+    let bend = ((5 - y).max(0) as f64) * 0.12;
+    let (dx, dy) = (x as f64 - 7.5 - bend, y as f64 - 3.6);
+    let r = dx * dx / 3.8 + dy * dy / 6.2;
     if r <= 1.0 {
         let hot = 1.0 - r;
-        let c = [255.0, 150.0 + 100.0 * hot, 40.0 + 150.0 * hot * hot];
-        return rgb(c, 0.95 + 0.1 * n(285, x, y));
+        let c = [255.0, 128.0 + 122.0 * hot, 26.0 + 175.0 * hot * hot];
+        return rgb(c, 0.94 + 0.1 * n(285, x, y));
     }
-    let mut c = rgb([255.0, 170.0, 60.0], 0.8);
+    let mut c = rgb([255.0, 160.0, 48.0], 0.8);
     c[3] = 0;
     c
 }

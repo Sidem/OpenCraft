@@ -1,7 +1,8 @@
-// Instanced fire emitters (engine `fire_view.rs`): burning trees (`kind 0`), localized ground embers (`kind 1`), and
+// Instanced fire emitters (engine `fire_view.rs`): burning trees (`kind 0`), localized ground embers (`kind 1`),
 // continuous blowtorch plumes (`kind 2.0..=3.0`, where `t = kind - 2.0` transitions from an electric-blue pressurized
-// nozzle core into a billowing golden-orange flame head). One camera-facing quad per emitter drawn in a single
-// instanced draw call with alpha blending and no depth writes, animated purely in GLSL from `u_time`.
+// nozzle core into a billowing golden-orange flame head), and realistic living torch flames (`kind >= 3.5`, where
+// `lean = kind - 4.5` bends the flickering flame into movement/wind airflow). One camera-facing quad per emitter drawn
+// in a single instanced draw call with alpha blending and no depth writes, animated purely in GLSL from `u_time`.
 
 import { createProgram, uniforms } from './gl';
 
@@ -9,7 +10,7 @@ const vert = /* glsl */ `#version 300 es
 precision highp float;
 layout(location = 0) in vec2 a_corner;  // x in -1..1, y in 0..1
 layout(location = 1) in vec4 a_i0;      // base centre (camera-relative), width
-layout(location = 2) in vec4 a_i1;      // height, seed, intensity, kind (0 blaze, 1 ember, 2..3 torch plume)
+layout(location = 2) in vec4 a_i1;      // height, seed, intensity, kind (0 blaze, 1 ember, 2..3 jet, 3.5+ torch)
 uniform mat4 u_view;
 uniform mat4 u_proj;
 out vec2 v_uv;
@@ -18,13 +19,24 @@ out float v_dist;
 void main() {
   vec4 base = u_view * vec4(a_i0.xyz, 1.0);
   float dist = length(base.xyz);
-  // Pull tree/ground flames slightly towards the eye so tongues wrap around bark and foliage cleanly;
-  // leave torch plume slices right at their exact nozzle-to-target positions.
-  if (a_i1.w < 1.5) {
+  // Pull flames slightly towards the eye so tongues wrap cleanly over bark/ember crowns without depth-slicing;
+  // handheld torches sit near the eye (~0.20 blocks) so clamp pull against 0.08 rather than 0.25.
+  if (a_i1.w >= 3.5) {
+    float pull = min(a_i0.w * 0.34, max(dist - 0.08, 0.0));
+    base.xyz *= (dist - pull) / max(dist, 1e-4);
+  } else if (a_i1.w < 1.5) {
     float pull = min(a_i0.w * 0.30, max(dist - 0.25, 0.0));
     base.xyz *= (dist - pull) / max(dist, 1e-4);
   }
-  vec3 upV = a_i1.w >= 1.5 ? vec3(0.0, 1.0, 0.0) : normalize(vec3(u_view[1][0], u_view[1][1], u_view[1][2]));
+  vec3 worldUp = vec3(u_view[1][0], u_view[1][1], u_view[1][2]);
+  vec3 upV;
+  if (a_i1.w >= 1.5 && a_i1.w < 3.5) {
+    upV = vec3(0.0, 1.0, 0.0);
+  } else {
+    // Keep flames buoyant along world up, easing smoothly to screen up only when looking nearly straight up/down.
+    float flatBlend = smoothstep(0.82, 0.98, abs(worldUp.z));
+    upV = normalize(mix(worldUp, vec3(0.0, 1.0, 0.0), flatBlend));
+  }
   vec3 rightV = normalize(cross(vec3(0.0, 0.0, -1.0), upV));
   if (length(rightV) < 0.01) rightV = vec3(1.0, 0.0, 0.0);
   base.xyz += rightV * (a_corner.x * a_i0.w * 0.5) + upV * (a_corner.y * a_i1.x);
@@ -70,6 +82,60 @@ void main() {
   float fade = 1.0 - smoothstep(u_fog.x, u_fog.y, v_dist);
   vec2 uv = v_uv;
   float x = uv.x * 2.0 - 1.0;
+
+  // Realistic living torch flame (kind >= 3.5): buoyant billowing pitch-torch flame bending with airflow, licking tips & organic sparks.
+  if (kind >= 3.5) {
+    float lean = clamp(kind - 4.5, -0.8, 0.8);
+    float pulse = 0.94 + 0.05 * sin(u_time * 8.7 + seed * 3.1) + 0.03 * cos(u_time * 16.3 + seed * 1.9);
+    float sway = sin(u_time * 5.4 + seed * 2.3 + uv.y * 5.8) * 0.13 + sin(u_time * 10.9 - seed + uv.y * 9.2) * 0.055;
+    float bend = (lean * 0.85 + sway) * pow(uv.y, 1.3);
+    float fx = x - bend;
+    float fy = uv.y / pulse;
+
+    // Multi-scale upward thermal convection for billowing pitch-torch turbulence.
+    float w0 = fbm(vec2(fx * 2.4 + seed, fy * 2.9 - u_time * 4.6)) - 0.5;
+    float n = fbm(vec2((fx + w0 * 0.62) * 3.6 + seed * 1.7, fy * 4.4 - u_time * 6.4));
+    float tipWisp = fbm(vec2(fx * 5.4 - seed * 2.1, fy * 5.2 - u_time * 8.4));
+
+    // Broad, rounded ember cradle flaring into a full billowing belly and tapering into licking tongues.
+    float baseArc = sqrt(clamp(smoothstep(0.0, 0.24, fy), 0.0, 1.0));
+    float envW = mix(0.76, 0.06, pow(clamp(fy, 0.0, 1.0), 0.82)) * baseArc;
+    float radial = abs(fx) / max(envW, 0.03);
+    float lick = 0.26 * sin(fx * 6.8 + seed * 4.0 - u_time * 7.8 + fy * 4.8) * smoothstep(0.18, 0.82, fy);
+    float bodyField = (1.0 - radial) + (n - 0.44) * (0.52 + 0.72 * fy) + (tipWisp - 0.48) * 0.52 * smoothstep(0.30, 0.88, fy) + lick - fy * 0.20;
+
+    float mask = smoothstep(0.06, 0.46, bodyField) * smoothstep(0.0, 0.08, fy) * smoothstep(1.00, 0.72, fy);
+    float inner = smoothstep(0.32, 0.84, bodyField) * smoothstep(0.04, 0.16, fy) * (1.0 - smoothstep(0.34, 0.76, fy));
+    float hotHeart = smoothstep(0.54, 0.94, bodyField) * smoothstep(0.06, 0.18, fy) * (1.0 - smoothstep(0.24, 0.56, fy));
+
+    // Soft radiant warm aura hugging the lower flame belly.
+    vec2 auraP = vec2(fx * 1.05, (fy - 0.28) * 1.3);
+    float aura = exp(-dot(auraP, auraP) * 4.4) * 0.28 * pulse;
+
+    // Organic jittered golden-orange ember sparks drifting upward and curving with airflow (no uniform grid rows).
+    vec2 sg = vec2((x - lean * 1.1 * pow(uv.y, 1.25)) * 3.8 + seed * 1.3, uv.y * 5.2 - u_time * 3.2);
+    vec2 cell = floor(sg), sf = fract(sg) - 0.5;
+    float sh = hash21(cell + floor(seed * 11.0));
+    vec2 jitter = vec2(hash21(cell + 19.3) - 0.5, hash21(cell + 47.7) - 0.5) * 0.62;
+    float sparkR = mix(0.09, 0.17, hash21(cell + 83.1));
+    float spark = sh > 0.82
+      ? smoothstep(sparkR, sparkR * 0.22, length(sf - jitter)) * smoothstep(0.28, 0.56, uv.y) * smoothstep(0.96, 0.68, uv.y) * (1.0 - smoothstep(0.45, 0.88, abs(x)))
+      : 0.0;
+
+    // Physically inspired blackbody gradient: faint hot blue base rim -> deep orange-red tips -> gold -> white-cream core.
+    vec3 col = mix(vec3(0.76, 0.10, 0.01), vec3(1.0, 0.42, 0.04), smoothstep(0.04, 0.52, mask));
+    col = mix(col, vec3(1.0, 0.82, 0.22), smoothstep(0.28, 0.88, mask) * (0.45 + 0.55 * inner));
+    col = mix(col, vec3(1.0, 0.98, 0.84), hotHeart);
+    float blueBase = smoothstep(0.20, 0.04, fy) * smoothstep(0.0, 0.08, fy) * (1.0 - inner) * mask * 0.45;
+    col = mix(col, vec3(0.30, 0.48, 1.0), blueBase);
+    col = mix(vec3(1.0, 0.50, 0.10), col, smoothstep(0.02, 0.26, mask));
+    col = mix(col, vec3(1.0, 0.84, 0.36), clamp(spark * 1.5, 0.0, 1.0));
+
+    float alpha = clamp((max(mask * 0.96, aura) + spark * 0.92) * intensity * fade, 0.0, 1.0);
+    if (alpha < 0.02) discard;
+    o_color = vec4(col, alpha);
+    return;
+  }
 
   // Continuous blowtorch plume (kind in 2.0..=3.0): electric-blue nozzle core -> golden-orange roaring flame tip.
   if (kind >= 1.5) {

@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-11-30 · v0.18.22 · Wall torches, moving torch flames & hotbar names
+- **Place torches on walls.** Right-click any solid wall face with a torch to mount it on an angled forged-iron wall sconce, or right-click a floor to stand it upright. Breaking the wall or floor block pops the torch back off as an item.
+- **New 3D torch model, textures & moving flames.** Both held and placed torches now have a weathered wooden shaft, stitched leather grip with brass rings, iron brazier cage, glowing charred embers, and a living flame with rising sparks that leans into wind and movement while held in either hand.
+- **The selected item's name shows above the hotbar again** when you pick a slot or the item in it changes. Since v0.14.0 only the Paint Sprayer's showed. Blocks you can shape show their shape hint there again too.
+
 ## 2026-11-30 · v0.18.21 · Pallet Jack & Electric Forklift
 - **Move full storage boxes intact.** Two hands-on warehouse machines let you reorganize factories without breaking boxes and spilling stacks: the **Pallet Jack** (unlocked with **Assembly** in Green science) and the **Electric Forklift** (unlocked with **Electronics** in Blue science, maintenance-free).
 - **Place, operate and park while loaded.** Place either machine on flat ground, right-click to operate, right-click a storage box (Mk1–Mk5) to fork it intact — preserving every stack, its tier, lid label and Mk2+ slot locks — and right-click to set it down where belts reconnect at once. Press **Space** to step off and park even while holding a box while you rebuild belts.

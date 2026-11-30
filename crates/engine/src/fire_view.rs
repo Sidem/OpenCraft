@@ -7,10 +7,13 @@
 //! Cost contract: zero work when no fire or torch puff is active; at most `MAX_SHOWN` nearest blazes, `MAX_FRONT_SHOWN`
 //! nearest scorches, and `torch::MAX_PUFFS` travelling puffs; all flame animation runs in GLSL (`web/src/render/fire.ts`).
 
+mod hand_torch;
+pub(crate) mod placed_torch;
 mod torch;
 
 use std::f64::consts::TAU;
 
+use hand_torch::TorchFlameState;
 use torch::{TorchEmitter, TorchPuff};
 
 use crate::factory::smoke;
@@ -36,6 +39,7 @@ pub(crate) struct FireView {
     pub emitters: Vec<f32>,
     puffs: Vec<TorchPuff>,
     torches: Vec<TorchEmitter>,
+    hand_torch: TorchFlameState,
     seq: u32,
     /// Cached nearest blaze/ember/torch halo entries: `[x, y, z, r, cr, cg, cb, strength]`.
     halos: Vec<f32>,
@@ -48,6 +52,17 @@ impl Game {
         self.fire_view.emitters.clear();
         self.fire_view.halos.clear();
         let local_burning = self.flamethrower_burning();
+        let has_torch_flames = !self.avatars.torch_flames.is_empty() || self.sim.world.glows().next().is_some();
+        if self.sim.fire.is_empty()
+            && !local_burning
+            && self.fire_view.puffs.is_empty()
+            && self.fire_view.torches.is_empty()
+            && !has_torch_flames
+        {
+            return;
+        }
+        let dt = dt.clamp(0.0, 0.05) as f32;
+        self.write_hand_and_placed_torches(dt, eye, time);
         if self.sim.fire.is_empty()
             && !local_burning
             && self.fire_view.puffs.is_empty()
@@ -55,7 +70,6 @@ impl Game {
         {
             return;
         }
-        let dt = dt.clamp(0.0, 0.05) as f32;
         self.step_torch_puffs(dt, eye, time, local_burning);
 
         let max_d2 = FIRE_RANGE * FIRE_RANGE;

@@ -282,7 +282,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
             decor::stained_glass(x, y, (layer - tex::STAINED_GLASS_FIRST) as usize)
         }
         tex::GAS_SHALE..=tex::REFORMER_TOP => gas::pixel(layer, x, y),
-        tex::CHARCOAL..=tex::FLAMETHROWER_CHROME => fire::pixel(layer, x, y),
+        tex::CHARCOAL..=tex::FLAMETHROWER_CHROME | tex::TORCH_WOOD..=tex::TORCH_EMBER => fire::pixel(layer, x, y),
         tex::THUMPER_SIDE..=tex::THUMPER_PISTON => thumper::pixel(layer, x, y),
         tex::GRADER_YELLOW..=tex::GRADER_BUCKET => grader::pixel(layer, x, y),
         tex::KILN_SIDE..=tex::PAINT_SPRAYER => kiln::pixel(layer, x, y),

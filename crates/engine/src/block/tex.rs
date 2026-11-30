@@ -355,7 +355,12 @@ pub const OUTLET_SIDE: u16 = PUMP_TOP + 1;
 /// Research Center cleanroom facade and observatory dome (`factory/process/center.rs`, `textures/compute.rs`).
 pub const CENTER_SIDE: u16 = OUTLET_SIDE + 1;
 pub const CENTER_TOP: u16 = CENTER_SIDE + 1;
-pub const COUNT: usize = CENTER_TOP as usize + 1;
+/// Handheld 3D torch materials (`item_models/fire.rs`, `textures/fire.rs`): weathered scorched hardwood shaft,
+/// cross-laced dark leather grip wrap, and charred resin-soaked pitch head with glowing ember fissures.
+pub const TORCH_WOOD: u16 = CENTER_TOP + 1;
+pub const TORCH_WRAP: u16 = TORCH_WOOD + 1;
+pub const TORCH_EMBER: u16 = TORCH_WRAP + 1;
+pub const COUNT: usize = TORCH_EMBER as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

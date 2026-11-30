@@ -176,3 +176,65 @@ def dies(seed=247):
     img = (_hex("#5c6278")[None, None] * 0.84 + tint * 255 * 0.16) * v[..., None]
     img[lane] = _hex("#9aa0aa")
     return rgba(np.clip(img, 0, 255).astype(np.uint8))
+
+
+def torch_wood(seed=569):
+    """Weathered hardwood torch shaft: warm vertical wood fibres, darker growth lines, and heat-scorch near the top."""
+    X, Y = coords()
+    warp = (fbm(X, Y, 3, 2, seed) - 0.5) * 0.08
+    grain = fbm((X + warp) % 1.0, Y * 0.25, 24, 3, seed + 1)
+    fine = fbm(X, Y * 0.5, 48, 2, seed + 2)
+    rings = np.sin(((X + warp) * 18.0 + grain * 2.4) * np.pi * 2.0) * 0.5 + 0.5
+    scorch = np.clip(1.0 - np.exp(-Y * 5.2) * 0.48, 0.52, 1.0)
+    v = (0.76 + 0.28 * grain + 0.12 * fine - 0.14 * (rings ** 2)) * scorch * _sheen(X, Y, 0.08)
+    img = _shade("#8e5b34", v).astype(float)
+    # Warm smoky char tint right under the fire-basket collar (top of texture).
+    char_w = np.clip((0.24 - Y) / 0.24, 0.0, 1.0)[..., None] * 0.55
+    img = img * (1.0 - char_w) + _hex("#2d201a") * char_w
+    return rgba(np.clip(img, 0, 255).astype(np.uint8))
+
+
+def torch_wrap(seed=570):
+    """Cross-laced dark oiled leather grip wrapping for the handheld torch handle."""
+    X, Y = coords()
+    # Overlapping diagonal leather bands with recessed seams and rounded strap profiles.
+    band = (X * 2.0 + Y * 5.0 + (fbm(X, Y, 4, 2, seed) - 0.5) * 0.18) % 1.0
+    strap = np.sin(band * np.pi) ** 0.45
+    seam = np.clip(np.minimum(band, 1.0 - band) / 0.08, 0.0, 1.0)
+    pebble = (fbm(X, Y, 28, 3, seed + 1) - 0.5) * 0.18 + (hash2(XS, YS, seed + 2) - 0.5) * 0.07
+    # Subtle saddle-stitching dashes near each strap edge.
+    edge_band = ((band > 0.11) & (band < 0.16)) | ((band > 0.84) & (band < 0.89))
+    dash = ((X * 14.0 - Y * 5.6) % 1.0) < 0.52
+    stitch = edge_band & dash
+    v = (0.58 + 0.44 * strap) * (0.62 + 0.38 * seam) + pebble
+    img = _shade("#5a3723", v).astype(float)
+    img[stitch] = _shade("#9c7046", np.full((N, N), 0.95) + pebble * 0.4)[stitch]
+    return rgba(np.clip(img, 0, 255).astype(np.uint8))
+
+
+def torch_ember(seed=571):
+    """Charred pitch-soaked burlap & glowing coal head: dark fissured crust with incandescent orange-gold embers."""
+    X, Y = coords()
+    # Coarse charred lumps & deep heat fissures running through the fuel head.
+    base_n = fbm(X, Y, 8, 3, seed)
+    fine_n = fbm(X, Y, 24, 3, seed + 1)
+    ridge = np.abs(fbm(X, Y, 6, 3, seed + 2) - 0.5) * 2.0
+    ridge2 = np.abs(fbm(X + 0.37, Y + 0.19, 10, 2, seed + 3) - 0.5) * 2.0
+    cracks = np.maximum(np.clip((0.20 - ridge) / 0.20, 0.0, 1.0), np.clip((0.14 - ridge2) / 0.14, 0.0, 1.0) * 0.8)
+    # Hottest incandescent glow at the crown (top of tile Y->0) and inside deep ember cracks.
+    top_heat = np.clip((0.46 - Y) / 0.46, 0.0, 1.0) ** 1.35
+    heat = np.clip(cracks * (0.65 + 0.55 * top_heat) + top_heat * (0.48 + 0.42 * base_n), 0.0, 1.0)
+    # Dark charred pitch crust with subtle ash flecks.
+    ash = np.clip((fine_n - 0.66) * 3.0, 0.0, 1.0) * (1.0 - heat)
+    crust = _shade("#2e2422", 0.72 + 0.55 * base_n + 0.22 * fine_n).astype(float)
+    crust = crust * (1.0 - ash[..., None] * 0.45) + _hex("#6e6664") * (ash[..., None] * 0.45)
+    # Blackbody ember colour ramp from deep cherry red -> glowing orange -> white-gold coal heart.
+    ember = np.zeros((N, N, 3), float)
+    h1 = np.clip(heat / 0.45, 0.0, 1.0)[..., None]
+    h2 = np.clip((heat - 0.35) / 0.40, 0.0, 1.0)[..., None]
+    h3 = np.clip((heat - 0.72) / 0.28, 0.0, 1.0)[..., None]
+    ember = _hex("#7c1608") * h1 + (_hex("#f56212") - _hex("#7c1608")) * h2 + (_hex("#fff0a8") - _hex("#f56212")) * h3
+    mix_k = np.clip((heat - 0.14) / 0.45, 0.0, 1.0)[..., None]
+    img = crust * (1.0 - mix_k) + ember * mix_k
+    glow = np.clip((heat - 0.18) / 0.62, 0.0, 1.0)
+    return rgba(np.clip(img, 0, 255).astype(np.uint8), glow=glow)

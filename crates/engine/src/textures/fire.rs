@@ -1,5 +1,5 @@
 //! Procedural textures for FIRE items: charred wood charcoal, the flamethrower's tan vented shroud, dark olive-green
-//! fuel cylinder, and mirror-polished chrome torch bell.
+//! fuel cylinder, mirror-polished chrome torch bell, and the handheld torch's scorched wood, leather grip and embers.
 
 use super::{n, rgb};
 use crate::block::tex;
@@ -10,6 +10,9 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::FLAMETHROWER => tan_shroud(x, y),
         tex::FLAMETHROWER_TANK => olive_tank(x, y),
         tex::FLAMETHROWER_CHROME => chrome_bell(x, y),
+        tex::TORCH_WOOD => torch_wood(x, y),
+        tex::TORCH_WRAP => torch_wrap(x, y),
+        tex::TORCH_EMBER => torch_ember(x, y),
         _ => [255, 0, 255, 255],
     }
 }
@@ -81,4 +84,39 @@ fn chrome_bell(x: i32, y: i32) -> [u8; 4] {
     };
     let tint = if x == 0 || x == 15 { 0.86 } else { 1.0 };
     rgb([v * 0.96 * tint, v * 0.98 * tint, (v * 1.03).min(255.0) * tint], k)
+}
+
+/// Weathered, slightly scorched hardwood torch shaft: vertical grain darkening near the top collar.
+fn torch_wood(x: i32, y: i32) -> [u8; 4] {
+    let grain = 0.86 + 0.22 * n(915, x, y / 4) + 0.08 * n(916, x, y);
+    let char_top = if y < 4 { 0.62 + 0.09 * y as f64 } else { 1.0 };
+    let groove = if (x & 3) == 1 { 0.86 } else { 1.0 };
+    rgb([128.0 * char_top * groove, 84.0 * char_top * groove, 50.0 * char_top * groove], grain)
+}
+
+/// Cross-laced dark oiled leather grip wrap for the torch handle.
+fn torch_wrap(x: i32, y: i32) -> [u8; 4] {
+    let diag = (x + y * 2).rem_euclid(5);
+    let seam = diag == 0;
+    let ridge = if diag == 1 {
+        1.12
+    } else if seam {
+        0.64
+    } else {
+        0.96
+    };
+    let k = ridge * (0.92 + 0.14 * n(917, x, y));
+    rgb([72.0, 44.0, 30.0], k)
+}
+
+/// Charred resin-soaked pitch and coal head split by glowing orange-amber ember cracks.
+fn torch_ember(x: i32, y: i32) -> [u8; 4] {
+    let g = n(918, x, y);
+    let crack = (x * 3 + y * 2).rem_euclid(7) == 0 && g > 0.35 || y <= 2 && g > 0.28;
+    if crack {
+        let hot = (1.0 - y as f64 / 16.0).clamp(0.25, 1.0);
+        return rgb([255.0, 118.0 + 115.0 * hot, 24.0 + 96.0 * hot * hot], 0.92 + 0.14 * g);
+    }
+    let v = 32.0 + 24.0 * g;
+    rgb([v * 1.05, v * 0.88, v * 0.82], 1.0)
 }

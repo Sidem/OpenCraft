@@ -49,3 +49,41 @@ fn a_torch_drops_when_its_block_is_broken() {
     let torch = |e: &SimEvent| matches!(e, SimEvent::Dropped { item, .. } if *item == ItemId::from(TORCH));
     assert_eq!(sim.events.iter().filter(|e| torch(e)).count(), 1, "the torch comes off as an item");
 }
+
+#[test]
+fn torches_mount_on_all_four_wall_faces_reject_ceilings_and_drop_when_their_wall_breaks() {
+    let mut sim = Sim::new(SEED, 2);
+    let wall = at(0, SKY, 0);
+    put(&mut sim, wall, STONE);
+    // Underside of a ceiling: refused when no floor lies underneath.
+    sim.apply(A, Action::Give { item: TORCH.into(), count: 6 });
+    let slot = sim.player(A).unwrap().inventory.slots.iter().position(|s| s.item == TORCH.into()).unwrap() as u8;
+    sim.apply(A, Action::PlaceBlock { pos: wall - UP, slot, facing: 0, against: wall });
+    assert_eq!(sim.block(wall - UP), AIR, "cannot hang a torch upside-down from a ceiling");
+
+    let cases = [
+        (IVec3::new(0, 0, 1), WALL_TORCH_N),
+        (IVec3::new(-1, 0, 0), WALL_TORCH_E),
+        (IVec3::new(0, 0, -1), WALL_TORCH_S),
+        (IVec3::new(1, 0, 0), WALL_TORCH_W),
+    ];
+    for (normal, expected) in cases {
+        let pos = wall + normal;
+        sim.apply(A, Action::PlaceBlock { pos, slot, facing: 0, against: wall });
+        assert_eq!(sim.block(pos), expected, "mounted on wall face {normal:?}");
+    }
+    // Breaking one wall torch directly drops the standard TORCH item.
+    sim.events.clear();
+    sim.apply(A, Action::BreakBlock { pos: wall + IVec3::new(0, 0, 1) });
+    assert_eq!(sim.block(wall + IVec3::new(0, 0, 1)), AIR);
+    let is_torch_drop = |e: &SimEvent| matches!(e, SimEvent::Dropped { item, .. } if *item == ItemId::from(TORCH));
+    assert_eq!(sim.events.iter().filter(|e| is_torch_drop(e)).count(), 1);
+
+    // Breaking the wall block pops off the remaining three wall torches as TORCH items.
+    sim.events.clear();
+    sim.apply(A, Action::BreakBlock { pos: wall });
+    for (normal, _) in &cases[1..] {
+        assert_eq!(sim.block(wall + *normal), AIR, "wall torch at {normal:?} popped off");
+    }
+    assert_eq!(sim.events.iter().filter(|e| is_torch_drop(e)).count(), 3, "all three remaining wall torches dropped");
+}

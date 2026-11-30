@@ -6,7 +6,7 @@
 
 use super::grip::{self, apply, mul, rx_m, rz_m, yaw_m};
 use super::hand::{self, HandGrip};
-use super::model::{grip_for, rotate, Muzzle, Rig};
+use super::model::{grip_for, rotate, Muzzle, Rig, TorchFlame};
 use super::motion::Motion;
 use super::tool_hold::{self, Pose, Stroke};
 use crate::item::ItemId;
@@ -15,8 +15,14 @@ use std::f64::consts::FRAC_PI_2;
 /// First-person POV right arm & modelled hand: shares the exact Kestrel forearm gauntlet and articulated hand from
 /// `hand.rs`, scaled to [`VIEW_SCALE`] so it looks life-size while staying strictly inside the player's body cylinder.
 /// Active, tool-appropriate animations drive both the hand and elbow; no walking bob (motion-sickness safe).
-pub(super) fn push_view_hand(out: &mut Vec<f32>, yaw: f64, pitch: f64, m: &Motion, held: ItemId) -> Option<Muzzle> {
-    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None };
+pub(super) fn push_view_hand(
+    out: &mut Vec<f32>,
+    yaw: f64,
+    pitch: f64,
+    m: &Motion,
+    held: ItemId,
+) -> (Option<Muzzle>, Option<TorchFlame>) {
+    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
     let tool = tool_hold::hold(held).map(|h| h.stroke);
     let stroke = tool.unwrap_or(Stroke::Punch);
     let sweeping = stroke == Stroke::Sweep && m.using > m.mining;
@@ -105,21 +111,45 @@ pub(super) fn push_view_hand(out: &mut Vec<f32>, yaw: f64, pitch: f64, m: &Motio
     let item_anchor =
         if tool.is_some() { at(hand) + apply(hand_basis, hand::GRIP_POCKET * VIEW_SCALE) } else { at(hand) };
     rig.held_item(item_anchor, pitch, tip, held, VIEW_SCALE, true, &pose);
-    rig.muzzle
+    (rig.muzzle, rig.torch_flames.pop())
 }
 
 /// First-person left arm, tucked low on the left edge so it stays out of the view at rest, drawn only while the left
-/// hand holds something; it lifts gently while `G` works it (`raise`, 0 to 1). Light-emitting items are drawn even more
-/// compactly so carrying a light never crowds the viewport.
-pub(super) fn push_view_left_hand(out: &mut Vec<f32>, yaw: f64, pitch: f64, m: &Motion, held: ItemId, raise: f64) {
+/// hand holds something; it lifts gently while `G` works it (`raise`, 0 to 1). Handled torches are gripped cleanly
+/// around the shaft with fingers curled; bulky light blocks stay compact so carrying a lamp never crowds the viewport.
+pub(super) fn push_view_left_hand(
+    out: &mut Vec<f32>,
+    yaw: f64,
+    pitch: f64,
+    m: &Motion,
+    held: ItemId,
+    raise: f64,
+) -> Option<TorchFlame> {
     if held == ItemId::NONE {
-        return;
+        return None;
     }
-    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None };
+    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
     let breath_y = m.breath.sin() * 0.006 * (1.0 - raise);
-    let hand = Vec3::new(-0.37 + 0.05 * raise, -0.43 + 0.09 * raise + breath_y, -0.46 + 0.04 * raise) * VIEW_SCALE;
-    let elbow = Vec3::new(-0.54 + 0.03 * raise, -0.64 + 0.05 * raise, -0.20) * VIEW_SCALE;
+    let breath_x = (m.breath * 0.5).cos() * 0.003 * (1.0 - raise);
     let at = |p: Vec3| rotate(p, pitch);
+    let elbow = Vec3::new(-0.54 + 0.03 * raise, -0.64 + 0.05 * raise, -0.20) * VIEW_SCALE;
+    if tool_hold::hold(held).is_some() {
+        // Gripped handheld torch: fingers wrap right around the leather grip sleeve, tilted gently forward-outward.
+        let hand = Vec3::new(-0.38 + 0.04 * raise + breath_x, -0.37 + 0.07 * raise + breath_y, -0.40 + 0.03 * raise)
+            * VIEW_SCALE;
+        let left_lean = -0.24 + 0.14 * raise;
+        let left_roll = 0.08;
+        let hand_own = mul(rx_m(left_lean), mul(rz_m(left_roll), rz_m(FRAC_PI_2)));
+        let basis = mul(rx_m(pitch), hand_own);
+        let dorsal = apply(basis, Vec3::new(0.0, 1.0, 0.0));
+        rig.hand_parts(&hand::forearm_parts(at(elbow), at(hand), dorsal, VIEW_SCALE));
+        rig.hand_parts(&hand::hand_parts(at(hand), basis, VIEW_SCALE, -1.0, HandGrip::Tool));
+        let anchor = at(hand) + apply(basis, hand::GRIP_POCKET * VIEW_SCALE);
+        let pose = Pose { lean: left_lean, roll: left_roll, ..Pose::default() };
+        rig.held_item(anchor, pitch, 0.0, held, VIEW_SCALE * LEFT_TORCH_SCALE, false, &pose);
+        return rig.torch_flames.pop();
+    }
+    let hand = Vec3::new(-0.37 + 0.05 * raise, -0.43 + 0.09 * raise + breath_y, -0.46 + 0.04 * raise) * VIEW_SCALE;
     let basis = mul(rx_m(pitch), mul(yaw_m(-0.26), mul(rx_m(0.24 + 0.34 * raise), rz_m(0.52))));
     let dorsal = apply(basis, Vec3::new(0.0, 1.0, 0.0));
     rig.hand_parts(&hand::forearm_parts(at(elbow), at(hand), dorsal, VIEW_SCALE));
@@ -127,11 +157,14 @@ pub(super) fn push_view_left_hand(out: &mut Vec<f32>, yaw: f64, pitch: f64, m: &
     let is_light = crate::held_light::reach(held) > 0.0;
     let item_scale = VIEW_SCALE * if is_light { LEFT_LIGHT_SCALE } else { LEFT_ITEM_SCALE };
     rig.held_item(at(hand), pitch, VIEW_TIP_BACK * 0.6, held, item_scale, false, &Pose::default());
+    rig.torch_flames.pop()
 }
 /// Scale of an instrument held in the left hand relative to `VIEW_SCALE` (without `VIEW_GROW`, keeping the view clear).
 const LEFT_ITEM_SCALE: f64 = 0.78;
-/// Scale of a light-emitting item in the left hand: compact so a lamp or torch never blocks the viewport.
+/// Scale of a light-emitting block in the left hand: compact so a lamp cube never blocks the viewport.
 const LEFT_LIGHT_SCALE: f64 = 0.56;
+/// Scale of a gripped torch in the left hand: slim and life-sized without crowding the viewport.
+const LEFT_TORCH_SCALE: f64 = 0.90;
 /// How far a held item that isn't a tool tips its top towards the eye in first person, radians.
 pub(super) const VIEW_TIP_BACK: f64 = 0.45;
 

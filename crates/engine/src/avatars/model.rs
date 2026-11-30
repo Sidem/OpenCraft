@@ -25,13 +25,22 @@ pub(super) struct Muzzle {
     pub bell: f32,
 }
 
+/// Camera-relative ember-crown tip and diameter of a held torch, anchoring its live moving flame.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct TorchFlame {
+    pub tip: Vec3,
+    pub width: f32,
+}
+
 /// `hands` is what the right and then the left hand hold; nothing is worn.
 #[cfg(test)]
 pub(super) fn push_avatar(out: &mut Vec<f32>, at: Vec3, yaw: f64, pitch: f64, m: &Motion, hands: [ItemId; 2]) -> bool {
-    push_avatar_muzzle(out, at, yaw, pitch, m, &Outfit::bare(hands), &mut None)
+    push_avatar_muzzle(out, at, yaw, pitch, m, &Outfit::bare(hands), &mut None, &mut Vec::new())
 }
 
-/// A robot holding and wearing `outfit` (`worn.rs`). Writes any held flamethrower's nozzle into `muzzle`.
+/// A robot holding and wearing `outfit` (`worn.rs`). Writes any held flamethrower's nozzle into `muzzle` and any
+/// held torches' ember-crown tips into `torches`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn push_avatar_muzzle(
     out: &mut Vec<f32>,
     at: Vec3,
@@ -40,13 +49,14 @@ pub(super) fn push_avatar_muzzle(
     m: &Motion,
     outfit: &Outfit,
     muzzle: &mut Option<Muzzle>,
+    torches: &mut Vec<TorchFlame>,
 ) -> bool {
     let hands = outfit.hands;
     let hip_y = 0.83 - m.crouch * 0.26;
     if (at + Vec3::new(0.0, hip_y + 0.78, 0.0)).length() < NEAR {
         return false;
     }
-    let mut rig = Rig { out, at, yaw, head_yaw: yaw, muzzle: None };
+    let mut rig = Rig { out, at, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
     let stroke = tool_hold::stroke_of(hands[0]);
     let work_arm = tool_hold::arm(hands[0], m.work_phase);
     let work_pose = tool_hold::pose(stroke, m.work_phase, m.mining);
@@ -182,6 +192,13 @@ pub(super) fn push_avatar_muzzle(
             upper += m.mining * (0.28 - work_arm * 0.22) + m.using * 0.55;
             elbow += m.mining * 0.35;
         }
+        let held = hands[usize::from(side < 0.0)];
+        if held == ItemId::block(crate::block::TORCH) && stroke != Stroke::Aim {
+            // Carry a lit torch raised slightly forward and out so its flame clears the shoulder in 3rd person.
+            upper = upper.max(0.36 + pitch * 0.35);
+            elbow = elbow.max(0.88);
+            abduct += side * 0.16;
+        }
         let swing_m = yaw_m(abduct);
         let joint = shoulder + apply(swing_m, rotate(Vec3::new(0.0, -0.27, 0.0), upper));
         let wrist = joint + apply(swing_m, rotate(Vec3::new(0.0, -0.26, 0.0), upper + elbow));
@@ -204,7 +221,6 @@ pub(super) fn push_avatar_muzzle(
         worn::wrist(&mut rig, &outfit.worn, joint, wrist);
 
         // Shared modelled articulated hand.
-        let held = hands[usize::from(side < 0.0)];
         let hand_grip = grip_for(held, if side > 0.0 { m.mining } else { 0.0 });
         let arm_pitch = upper + elbow;
         let base_hand = hand::cols(Vec3::new(0.0, 0.0, side), Vec3::new(side, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
@@ -216,6 +232,7 @@ pub(super) fn push_avatar_muzzle(
         rig.held_item(anchor, arm_pitch - FRAC_PI_2, 0.0, held, 1.0, false, &item_pose);
     }
     *muzzle = rig.muzzle;
+    torches.extend_from_slice(&rig.torch_flames);
     true
 }
 
@@ -237,6 +254,7 @@ pub(super) struct Rig<'a> {
     pub yaw: f64,
     pub head_yaw: f64,
     pub muzzle: Option<Muzzle>,
+    pub torch_flames: Vec<TorchFlame>,
 }
 
 impl Rig<'_> {
@@ -265,7 +283,7 @@ impl Rig<'_> {
     fn head_part(&mut self, head: Vec3, offset: Vec3, size: [f32; 3], pitch: f64, roll: f64, taper: f32, layer: u16) {
         let at = self.world(head);
         let yaw = self.head_yaw;
-        Rig { out: self.out, at, yaw, head_yaw: yaw, muzzle: None }.part(
+        Rig { out: self.out, at, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() }.part(
             rotate(offset, pitch),
             size,
             pitch,
@@ -312,6 +330,15 @@ impl Rig<'_> {
             // `last.size[1]` is the flared rim's length along the cylinder axis, `last.size[0]` its diameter.
             let tip = rim + dir * (f64::from(last.size[1]) * 0.55);
             self.muzzle = Some(Muzzle { tip, dir, bell: last.size[0] });
+        } else if held == ItemId::block(crate::block::TORCH) && parts.len() >= 2 {
+            let crown = self.world(parts[parts.len() - 1].center);
+            let head = self.world(parts[parts.len() - 2].center);
+            let d = crown - head;
+            let len = d.length().max(1e-6);
+            let dir = d * (1.0 / len);
+            let last = &parts[parts.len() - 1];
+            let tip = crown + dir * (f64::from(last.size[1]) * 0.12);
+            self.torch_flames.push(TorchFlame { tip, width: last.size[0] });
         }
         self.model_parts(&parts);
     }

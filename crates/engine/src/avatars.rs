@@ -27,6 +27,15 @@ const SNAP: f64 = 8.0;
 /// From an avatar's feet to where its held light shines.
 const CHEST: Vec3 = Vec3::new(0.0, 1.2, 0.0);
 
+/// Camera-relative wick tip of a rendered handheld torch this frame (first-person or 3rd-person avatar).
+#[derive(Clone, Copy)]
+pub(crate) struct HeldTorchFlame {
+    pub rel: Vec3,
+    pub width: f32,
+    pub first_person: bool,
+    pub seed: f32,
+}
+
 #[derive(Default)]
 pub struct Avatars {
     shown: Vec<Option<Shown>>,
@@ -36,6 +45,8 @@ pub struct Avatars {
     pub lights: Vec<f32>,
     /// Exact world-space `(player_id, muzzle_tip, barrel_dir, bell_diameter)` of every rendered flamethrower this frame.
     pub(crate) muzzles: Vec<(u8, Vec3, Vec3, f32)>,
+    /// Exact camera-relative ember-crown tips of every rendered handheld torch this frame (`fire_view/hand_torch.rs`).
+    pub(crate) torch_flames: Vec<HeldTorchFlame>,
 }
 
 impl Avatars {
@@ -84,6 +95,7 @@ impl Game {
         a.labels.clear();
         a.lights.clear();
         a.muzzles.clear();
+        a.torch_flames.clear();
         a.shown.resize_with(self.bodies.len(), || None);
         for (slot, body) in self.bodies.iter().enumerate() {
             let Some(body) = body.as_ref() else {
@@ -98,6 +110,7 @@ impl Game {
                 add_light(&mut a.lights, at, reach);
                 let mut muzzle = None;
                 if let Some(feet) = self.third_person.feet {
+                    let mut torches = Vec::new();
                     model::push_avatar_muzzle(
                         &mut self.instances,
                         feet - eye,
@@ -106,12 +119,38 @@ impl Game {
                         &a.local_motion,
                         &outfit,
                         &mut muzzle,
+                        &mut torches,
                     );
+                    for (i, t) in torches.into_iter().enumerate() {
+                        a.torch_flames.push(HeldTorchFlame {
+                            rel: t.tip,
+                            width: t.width,
+                            first_person: false,
+                            seed: 2.3 + i as f32 * 6.2,
+                        });
+                    }
                 } else if view_hand {
                     let (yaw, pitch, m) = (body.yaw, body.pitch, &a.local_motion);
-                    muzzle = view_hand::push_view_hand(&mut self.instances, yaw, pitch, m, hands[0]);
+                    let (m_out, right_torch) = view_hand::push_view_hand(&mut self.instances, yaw, pitch, m, hands[0]);
+                    muzzle = m_out;
+                    if let Some(t) = right_torch {
+                        a.torch_flames.push(HeldTorchFlame {
+                            rel: t.tip,
+                            width: t.width,
+                            first_person: true,
+                            seed: 1.7,
+                        });
+                    }
                     let raise = f64::from(u8::from(self.left.using));
-                    view_hand::push_view_left_hand(&mut self.instances, yaw, pitch, m, hands[1], raise);
+                    if let Some(t) = view_hand::push_view_left_hand(&mut self.instances, yaw, pitch, m, hands[1], raise)
+                    {
+                        a.torch_flames.push(HeldTorchFlame {
+                            rel: t.tip,
+                            width: t.width,
+                            first_person: true,
+                            seed: 7.9,
+                        });
+                    }
                 }
                 if let Some(m) = muzzle {
                     a.muzzles.push((slot as u8, eye + m.tip, m.dir, m.bell));
@@ -143,10 +182,27 @@ impl Game {
                 });
             add_light(&mut a.lights, at + CHEST, inv.map_or(0.0, held_light::reach_of));
             let mut muzzle = None;
-            let shown =
-                model::push_avatar_muzzle(&mut self.instances, at, s.yaw, s.pitch, &s.motion, &outfit, &mut muzzle);
+            let mut torches = Vec::new();
+            let shown = model::push_avatar_muzzle(
+                &mut self.instances,
+                at,
+                s.yaw,
+                s.pitch,
+                &s.motion,
+                &outfit,
+                &mut muzzle,
+                &mut torches,
+            );
             if let Some(m) = muzzle {
                 a.muzzles.push((slot as u8, eye + m.tip, m.dir, m.bell));
+            }
+            for (i, t) in torches.into_iter().enumerate() {
+                a.torch_flames.push(HeldTorchFlame {
+                    rel: t.tip,
+                    width: t.width,
+                    first_person: false,
+                    seed: slot as f32 * 17.3 + i as f32 * 6.2 + 2.3,
+                });
             }
             if shown && at.length() < LABEL_RANGE {
                 let tag = at + Vec3::new(0.0, 2.05 - s.motion.crouch * 0.3, 0.0);

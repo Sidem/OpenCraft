@@ -15,7 +15,7 @@ impl Mesher {
                 for x in 0..N {
                     let p = pidx(x + 1, y + 1, z + 1);
                     let b = self.pad[p];
-                    if !PLANT[b as usize] {
+                    if !PLANT[b as usize] || b == crate::block::TORCH {
                         continue;
                     }
                     let layer = FACE_TEX[b as usize][0] as u32;

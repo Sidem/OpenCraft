@@ -124,6 +124,7 @@ impl Game {
         self.write_signs(eye);
         self.write_leds(eye);
         self.write_streets(eye);
+        self.write_placed_torches(eye);
         self.write_lifters(eye);
         self.write_port_pads(eye);
         self.write_fire(dt, eye, time);

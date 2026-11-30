@@ -85,7 +85,7 @@ pub(super) fn head(rig: &mut Rig, worn: &[ItemId; SLOTS], head: Vec3, tilt: f64)
     }
     let at = rig.world(head);
     let yaw = rig.head_yaw;
-    let mut on_head = Rig { out: rig.out, at, yaw, head_yaw: yaw, muzzle: None };
+    let mut on_head = Rig { out: rig.out, at, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
     let turn = mul(rx_m(tilt), yaw_m(PI));
     let parts = placed_parts(goggles, super::model::rotate(Vec3::new(0.0, 0.1, -0.16), tilt), turn, K_GOGGLES);
     on_head.model_parts(&parts);

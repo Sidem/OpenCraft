@@ -24,6 +24,7 @@ use super::street::STREET_DEFS;
 use super::thumper::THUMPER_DEFS;
 use super::tints::TINT_DEFS;
 use super::trees::TREES_DEFS;
+use super::wall_torch::WALL_TORCH_DEFS;
 use super::weather_station::WEATHER_STATION_DEFS;
 use super::woods::WOODS_DEFS;
 use super::*;
@@ -56,6 +57,7 @@ pub(crate) const DEFS: [BlockDef; BLOCK_COUNT] = crate::join::join(&[
     &ICE_DEFS,
     &SPRING_DEFS,
     &PLACED_LOG_DEFS,
+    &WALL_TORCH_DEFS,
 ]);
 
 const BASE_DEFS: [BlockDef; BASE_COUNT] = [

@@ -9,7 +9,16 @@ const AT: Vec3 = Vec3::new(0.0, 0.0, -4.0);
 
 fn draw(worn: [ItemId; SLOTS], m: &Motion) -> Vec<f32> {
     let mut out = Vec::new();
-    push_avatar_muzzle(&mut out, AT, 0.0, 0.0, m, &Outfit { hands: [ItemId::NONE; 2], worn }, &mut None);
+    push_avatar_muzzle(
+        &mut out,
+        AT,
+        0.0,
+        0.0,
+        m,
+        &Outfit { hands: [ItemId::NONE; 2], worn },
+        &mut None,
+        &mut Vec::new(),
+    );
     out
 }
 

@@ -62,7 +62,9 @@ pub(super) fn rest(stroke: Stroke, view: bool) -> (M3, f64, f64) {
         // Flamethrower: model points along +x; turn -π/2 so the chrome torch bell aims straight ahead (-z) toward the crosshair.
         (Stroke::Aim, false) => (yaw_m(-FRAC_PI_2), 0.0, 0.0),
         (Stroke::Aim, true) => (yaw_m(-FRAC_PI_2 - 0.11), 0.03, 0.0),
-        (Stroke::Punch, _) => (IDENTITY, 0.0, 0.0),
+        // Handheld torch: upright on an avatar, tilted slightly forward-outward in POV so the flame dances in view.
+        (Stroke::Punch, false) => (IDENTITY, 0.0, 0.0),
+        (Stroke::Punch, true) => (yaw_m(0.18), -0.24, -0.05),
     }
 }
 

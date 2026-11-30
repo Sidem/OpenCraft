@@ -337,11 +337,35 @@ def pale_star():
 
 
 def torch():
-    pen = Pen(glow=True)
-    pen.stroke(curve((0.5, 0.0), (0.5, 0.5), 0.0), 0.048, OAK, 0.35)
-    pen.ellipse((0.5, 0.5), 0.085, 0.045, 0.0, BRONZE, 0.55)
-    pen.ellipse((0.5, 0.45), 0.075, 0.02, 0.0, BRONZE, 0.25)
-    pen.ellipse((0.5, 0.55), 0.06, 0.03, 0.0, COAL, 0.25)
-    for r, h, tone in ((0.085, 0.3, 0.25), (0.062, 0.24, 0.5), (0.04, 0.17, 0.78), (0.022, 0.1, 1.0)):
-        pen.ellipse((0.5, 0.57 + h * 0.5), r, h * 0.55, 0.0, FLAME, tone, glow=1.0)
+    pen = Pen(glow=True, smooth=True, seed=108)
+    # Pommel cap, weathered hardwood shaft, cross-wrapped dark leather grip and brass binding rings.
+    shaft = curve((0.50, 0.01), (0.50, 0.51), 0.0, n=70)
+    pen.stroke(shaft, np.linspace(0.036, 0.048, len(shaft)), OAK, 0.42)
+    pen.ellipse((0.50, 0.028), 0.044, 0.022, 0.0, BRONZE, 0.48)
+    grip = curve((0.50, 0.12), (0.50, 0.30), 0.0, n=40)
+    pen.stroke(grip, 0.046, DRY, 0.18)
+    for gy in (0.12, 0.30):
+        pen.ellipse((0.50, gy), 0.050, 0.014, 0.0, BRONZE, 0.58)
+    # Forged iron drip-guard flange, flared sconce fire-cup and charred glowing coal/pitch head.
+    pen.ellipse((0.50, 0.455), 0.088, 0.024, 0.0, SLATE, 0.34)
+    pen.ellipse((0.50, 0.505), 0.078, 0.046, 0.0, BRONZE, 0.44)
+    pen.ellipse((0.50, 0.552), 0.068, 0.044, 0.0, COAL, 0.24)
+    pen.ellipse((0.482, 0.562), 0.030, 0.018, 0.2, FLAME, 0.45, glow=0.75)
+    pen.ellipse((0.522, 0.556), 0.024, 0.016, -0.3, FLAME, 0.38, glow=0.65)
+    # Organic curved teardrop flame with glowing outer mantle, golden belly, cream-white heart and sparks.
+    outer = curve((0.50, 0.565), (0.525, 0.915), 0.14, n=80)
+    t = np.linspace(0.0, 1.0, len(outer))
+    pen.stroke(outer, 0.092 * np.sin(np.pi * (t ** 0.62)) ** 0.78 + 0.004, FLAME, 0.28, glow=0.95)
+    lick = curve((0.49, 0.66), (0.435, 0.825), -0.18, n=50)
+    tl = np.linspace(0.0, 1.0, len(lick))
+    pen.stroke(lick, 0.036 * np.sin(np.pi * (tl ** 0.65)) + 0.002, FLAME, 0.38, glow=0.90)
+    mid = curve((0.50, 0.575), (0.514, 0.835), 0.09, n=60)
+    tm = np.linspace(0.0, 1.0, len(mid))
+    pen.stroke(mid, 0.064 * np.sin(np.pi * (tm ** 0.62)) ** 0.8 + 0.003, FLAME, 0.62, glow=1.0)
+    core = curve((0.50, 0.585), (0.506, 0.745), 0.04, n=45)
+    tc = np.linspace(0.0, 1.0, len(core))
+    pen.stroke(core, 0.038 * np.sin(np.pi * (tc ** 0.65)) + 0.002, FLAME, 0.95, glow=1.0)
+    # Floating golden ember sparks above the licking tip.
+    for sx, sy, sr, tone in ((0.465, 0.885, 0.012, 0.72), (0.558, 0.855, 0.010, 0.65), (0.515, 0.952, 0.009, 0.80)):
+        pen.ellipse((sx, sy), sr, sr * 1.15, 0.0, FLAME, tone, glow=1.0)
     return pen.rgba()

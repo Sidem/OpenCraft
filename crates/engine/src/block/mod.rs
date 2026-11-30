@@ -260,6 +260,14 @@ pub use spring::{SPRING, SPRING_COUNT};
 /// Placed logs of the woods after the oak, ids 276–284 (`placed_logs.rs`).
 mod placed_logs;
 pub use placed_logs::*;
+/// Wall-mounted torches on the four horizontal wall faces, ids 285–288 (`wall_torch.rs`).
+mod wall_torch;
+#[cfg(test)]
+pub use wall_torch::WALL_TORCH_FIRST;
+pub use wall_torch::{
+    is_torch, wall_torch_dir, wall_torch_for_normal, WALL_TORCH_COUNT, WALL_TORCH_E, WALL_TORCH_N, WALL_TORCH_S,
+    WALL_TORCH_W,
+};
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT
     + DECOR_COUNT
@@ -285,7 +293,8 @@ pub const BLOCK_COUNT: usize = BASE_COUNT
     + ROPE_COUNT
     + ICE_COUNT
     + SPRING_COUNT
-    + PLACED_LOG_COUNT;
+    + PLACED_LOG_COUNT
+    + WALL_TORCH_COUNT;
 
 /// Every block's row (`defs.rs`), built with `make.rs`.
 mod defs;

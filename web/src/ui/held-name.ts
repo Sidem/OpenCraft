@@ -25,13 +25,14 @@ export class HeldName {
     const shapeMode = g.held_shapeable_block() ? g.held_shape_mode() : -1;
     const paintInfo = g.held_paint_info();
     const paintHex = paintInfo ? g.held_paint_hex() : '';
-    const key = g.slot_count(slot) > 0 ? `${slot}:${item}:${shapeMode}:${paintInfo}` : `${slot}:`;
+    const held = g.slot_count(slot) > 0;
+    const key = held ? `${slot}:${item}:${shapeMode}:${paintInfo}` : `${slot}:`;
     if (key !== this.key) {
       this.key = key;
       this.shownAt = now;
       this.swatch.style.display = paintHex ? 'inline-block' : 'none';
       if (paintHex) this.swatch.style.backgroundColor = paintHex;
-      if (key.endsWith(':')) this.label.textContent = '';
+      if (!held) this.label.textContent = '';
       else if (paintInfo) this.label.textContent = `${g.item_name(item)} · ${paintInfo}`;
       else if (shapeMode === 0) this.label.textContent = `${g.item_name(item)} · Shift+R shapes`;
       else if (shapeMode > 0) this.label.textContent = `${g.item_name(item)} · ${g.held_shape_name()}`;
