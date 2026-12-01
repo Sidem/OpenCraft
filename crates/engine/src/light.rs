@@ -48,7 +48,7 @@ const CLASS: [u8; TABLE_LEN] = {
     while i < BLOCK_COUNT {
         let passes = match DEFS[i].render {
             // A grown tree's wood is drawn round and thinner than its cell: the ground beside it shows, lit.
-            _ if is_tree_wood(i as BlockId) => PASSES,
+            _ if is_tree_wood(i as BlockId) || crate::block::is_door(i as BlockId) => PASSES,
             Render::Opaque => 0,
             Render::Cutout if i != GLASS as usize && i != LADDER as usize && i != HOIST as usize => PASSES,
             Render::Liquid => PASSES | DIMS,

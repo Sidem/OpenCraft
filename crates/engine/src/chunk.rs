@@ -10,10 +10,11 @@ use std::cell::Cell;
 use crate::block::{is_leaves, is_log, BlockId, BLOCK_COUNT, SHINES, TABLE_LEN};
 use crate::bytes::{ByteReader, ByteWriter};
 
-/// Kinds of block [`Chunk::holds`] answers for: light-giving blocks, tree logs, leaves.
+/// Kinds of block [`Chunk::holds`] answers for: light-giving blocks, tree logs, leaves, doors/ladders.
 pub const HOLDS_LIGHT: u8 = 1;
 pub const HOLDS_LOGS: u8 = 2;
 pub const HOLDS_LEAVES: u8 = 4;
+pub const HOLDS_FIXTURES: u8 = 8;
 /// Set in `Chunk::kinds` once the other bits are known.
 const KNOWN: u8 = 0x80;
 /// Per block id, its `HOLDS_*` bits.
@@ -22,7 +23,11 @@ const KINDS: [u8; TABLE_LEN] = {
     let mut i = 0;
     while i < BLOCK_COUNT {
         let b = i as BlockId;
-        t[i] = (SHINES[i] as u8 * HOLDS_LIGHT) | (is_log(b) as u8 * HOLDS_LOGS) | (is_leaves(b) as u8 * HOLDS_LEAVES);
+        let fix = crate::block::is_door(b) || b == crate::block::LADDER;
+        t[i] = (SHINES[i] as u8 * HOLDS_LIGHT)
+            | (is_log(b) as u8 * HOLDS_LOGS)
+            | (is_leaves(b) as u8 * HOLDS_LEAVES)
+            | (fix as u8 * HOLDS_FIXTURES);
         i += 1;
     }
     t

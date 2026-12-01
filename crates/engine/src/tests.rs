@@ -939,6 +939,7 @@ mod ice;
 mod machine_panels;
 mod machine_upgrade;
 mod time_console;
+mod town_review;
 mod train_aim;
 mod train_journey;
 mod tree_gallery;

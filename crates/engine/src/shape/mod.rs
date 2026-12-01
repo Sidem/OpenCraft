@@ -18,7 +18,7 @@ mod boxes;
 #[cfg(test)]
 mod tests;
 
-pub use boxes::{boxes_for, hit_boxes, CellBoxes};
+pub use boxes::{boxes_for, door_closed_boxes, door_hit_boxes, hit_boxes, ladder_hit_boxes, CellBoxes};
 
 /// Default unshaped full cube (never stored in a chunk's sparse shape list).
 pub const FULL: u8 = 0;
@@ -44,6 +44,12 @@ pub const STAIR_INV_BASE: u8 = 20;
 /// 45° pitched slopes / roofs: upright (`24..28`) and inverted (`28..32`), rising toward `DIRS[dir]`.
 pub const SLOPE_BASE: u8 = 24;
 pub const SLOPE_INV_BASE: u8 = 28;
+
+/// Flat wall-mounted ladders (`32..36`), pressed against wall `DIRS[dir]`.
+pub const LADDER_BASE: u8 = 32;
+/// Flat 1×2 doors: lower half (`40..44`) and upper half (`44..48`), exterior face toward `DIRS[dir]`.
+pub const DOOR_LOWER_BASE: u8 = 40;
+pub const DOOR_UPPER_BASE: u8 = 44;
 
 /// Player-selectable placement modes cycled with Shift+R / Shift+Wheel.
 pub const MODE_COUNT: u8 = 8;
@@ -79,6 +85,15 @@ pub enum Kind {
     Slope {
         dir: u8,
         inverted: bool,
+    },
+    /// Flat ladder pressed against wall `DIRS[dir]`.
+    Ladder {
+        dir: u8,
+    },
+    /// Flat 1×2 door half with closed exterior toward `DIRS[dir]`.
+    Door {
+        dir: u8,
+        upper: bool,
     },
 }
 
@@ -124,16 +139,61 @@ const fn is_building_block(id: BlockId) -> bool {
     }
 }
 
-/// Whether `id` can take a non-full shape modifier.
+/// Whether `id` can take a non-full architectural shape modifier (slabs, stairs, slopes).
 #[inline]
 pub const fn is_shapeable(id: BlockId) -> bool {
     (id as usize) < TABLE_LEN && SHAPEABLE[id as usize]
 }
 
+/// Whether `id` may store `shape` in a chunk's sparse shape list (architectural shapes + door/ladder fixtures).
+#[inline]
+pub const fn accepts_shape(id: BlockId, shape: u8) -> bool {
+    match shape {
+        FULL => true,
+        SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 => is_shapeable(id),
+        LADDER_BASE..=35 => id == block::LADDER,
+        DOOR_LOWER_BASE..=47 => block::is_door(id),
+        _ => false,
+    }
+}
+
 /// Whether `shape` is a valid encoded shape byte (used to validate saves and co-op actions).
 #[inline]
 pub const fn is_valid(shape: u8) -> bool {
-    matches!(shape, FULL | SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31)
+    matches!(shape, FULL | SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 | LADDER_BASE..=35 | DOOR_LOWER_BASE..=47)
+}
+
+#[inline]
+pub const fn ladder_shape(dir: u8) -> u8 {
+    LADDER_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn door_lower(dir: u8) -> u8 {
+    DOOR_LOWER_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn door_upper(dir: u8) -> u8 {
+    DOOR_UPPER_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn ladder_dir(shape: u8) -> Option<u8> {
+    if matches!(shape, LADDER_BASE..=35) {
+        Some(shape - LADDER_BASE)
+    } else {
+        None
+    }
+}
+
+#[inline]
+pub const fn door_part(shape: u8) -> Option<(u8, bool)> {
+    match shape {
+        DOOR_LOWER_BASE..=43 => Some((shape - DOOR_LOWER_BASE, false)),
+        DOOR_UPPER_BASE..=47 => Some((shape - DOOR_UPPER_BASE, true)),
+        _ => None,
+    }
 }
 
 /// Decodes a shape byte into its structured [`Kind`]. Invalid bytes decode as [`Kind::Full`].
@@ -148,6 +208,9 @@ pub const fn kind(shape: u8) -> Kind {
         STAIR_INV_BASE..=23 => Kind::Stair { dir: shape - STAIR_INV_BASE, inverted: true },
         SLOPE_BASE..=27 => Kind::Slope { dir: shape - SLOPE_BASE, inverted: false },
         SLOPE_INV_BASE..=31 => Kind::Slope { dir: shape - SLOPE_INV_BASE, inverted: true },
+        LADDER_BASE..=35 => Kind::Ladder { dir: shape - LADDER_BASE },
+        DOOR_LOWER_BASE..=43 => Kind::Door { dir: shape - DOOR_LOWER_BASE, upper: false },
+        DOOR_UPPER_BASE..=47 => Kind::Door { dir: shape - DOOR_UPPER_BASE, upper: true },
         _ => Kind::Full,
     }
 }
@@ -167,6 +230,9 @@ pub const fn encode(k: Kind) -> u8 {
         Kind::Stair { dir, inverted: true } => STAIR_INV_BASE + (dir & 3),
         Kind::Slope { dir, inverted: false } => SLOPE_BASE + (dir & 3),
         Kind::Slope { dir, inverted: true } => SLOPE_INV_BASE + (dir & 3),
+        Kind::Ladder { dir } => ladder_shape(dir),
+        Kind::Door { dir, upper: false } => door_lower(dir),
+        Kind::Door { dir, upper: true } => door_upper(dir),
     }
 }
 
@@ -303,10 +369,9 @@ pub const fn full_face_mask(shape: u8, corner: Corner) -> u8 {
                 Corner::InnerRight => cap | back | (1 << dir_face((dir + 1) & 3)),
             }
         }
+        Kind::Ladder { .. } | Kind::Door { .. } => 0,
     }
 }
-
-/// Maps `factory::DIRS` index (`0=-Z, 1=+X, 2=+Z, 3=-X`) to `mesher::FACES` index (`0=+X, 1=-X, 4=+Z, 5=-Z`).
 #[inline]
 pub const fn dir_face(dir: u8) -> u8 {
     match dir & 3 {
@@ -372,5 +437,6 @@ pub const fn shape_label(shape: u8) -> &'static str {
         Kind::Stair { inverted: true, .. } => "Inverted Stairs",
         Kind::Slope { inverted: false, .. } => "Pitched Slope",
         Kind::Slope { inverted: true, .. } => "Inverted Slope",
+        Kind::Ladder { .. } | Kind::Door { .. } => "",
     }
 }

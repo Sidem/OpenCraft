@@ -61,10 +61,30 @@ impl World {
             return CellBoxes::EMPTY;
         }
         let s = self.get_shape(p);
+        if crate::block::is_door(b) {
+            let dir = shape::door_part(s).map_or(0, |(d, _)| d);
+            return shape::door_closed_boxes(p, dir);
+        }
         if s == shape::FULL {
             return CellBoxes::full(p);
         }
         shape::boxes_for(p, s, self.cell_corner(p, s))
+    }
+
+    /// Wall direction (`0..4`, `factory::DIRS`) for a ladder at `p`: its saved shape if present,
+    /// otherwise inferred from an adjacent solid non-door block (legacy saves), else `0`.
+    pub fn ladder_dir_at(&self, p: IVec3) -> u8 {
+        if let Some(d) = shape::ladder_dir(self.get_shape(p)) {
+            return d;
+        }
+        for (dir, &off) in crate::factory::DIRS.iter().enumerate() {
+            if let Some(nb) = self.get_block(p + off) {
+                if SOLID[nb as usize] && !crate::block::is_door(nb) {
+                    return dir as u8;
+                }
+            }
+        }
+        0
     }
 
     /// Sets both block id and shape modifier at `p` anywhere in the world (loaded or unloaded).
@@ -73,7 +93,7 @@ impl World {
         if !(0..WORLD_HEIGHT).contains(&p.y) || !shape::is_valid(s) {
             return false;
         }
-        let s = if shape::is_shapeable(b) { s } else { shape::FULL };
+        let s = if shape::accepts_shape(b, s) { s } else { shape::FULL };
         let c = chunk_of(p);
         if let Some(entry) = self.chunks.get_mut(&c) {
             let (x, y, z) = local_of(p);

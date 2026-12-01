@@ -367,6 +367,12 @@ impl Game {
         if self.body_blocks(placed, pos) {
             return None;
         }
+        if block::is_closed_door(placed) {
+            let top = pos + IVec3::new(0, 1, 0);
+            if !self.sim.world.get_block(top).is_some_and(block::replaceable) || self.body_blocks(placed, top) {
+                return None;
+            }
+        }
         if placed == block::FORESTER && self.forester_refused().is_some() {
             return None;
         }

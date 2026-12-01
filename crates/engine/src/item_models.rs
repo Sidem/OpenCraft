@@ -23,6 +23,7 @@ mod belts;
 mod components;
 mod craft;
 mod fire;
+mod fixtures;
 mod gas;
 mod grader;
 mod icon_frame;
@@ -368,6 +369,7 @@ pub fn parts(item: ItemId) -> &'static [Part] {
                 components::parts,
                 wear::parts,
                 fire::parts,
+                fixtures::parts,
                 craft::parts,
                 space::parts,
                 power::parts,

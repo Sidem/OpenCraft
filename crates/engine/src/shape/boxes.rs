@@ -125,8 +125,37 @@ pub fn boxes_for(cell: IVec3, shape: u8, corner: Corner) -> CellBoxes {
                 }
             }
         }
+        Kind::Ladder { .. } => {}
+        Kind::Door { dir, .. } => {
+            push_local(&mut out, origin, dir, [0.0, 0.0, 0.80], [1.0, 1.0, 0.94]);
+        }
     }
     out
+}
+
+/// Collision AABB for a closed flat door cell facing `DIRS[dir]`.
+pub fn door_closed_boxes(cell: IVec3, dir: u8) -> CellBoxes {
+    let mut out = CellBoxes::EMPTY;
+    push_local(&mut out, cell.as_vec3(), dir, [0.0, 0.0, 0.80], [1.0, 1.0, 0.94]);
+    out
+}
+
+/// Cell-local aim/selection hit box for a flat door (`open` swings leaf against the hinge side).
+pub fn door_hit_boxes(dir: u8, open: bool) -> Option<Boxes> {
+    let mut cb = CellBoxes::EMPTY;
+    if open {
+        push_local(&mut cb, Vec3::ZERO, dir, [0.04, 0.0, 0.02], [0.20, 1.0, 0.94]);
+    } else {
+        push_local(&mut cb, Vec3::ZERO, dir, [0.0, 0.0, 0.78], [1.0, 1.0, 0.96]);
+    }
+    Boxes::from_aabbs(cb.slice())
+}
+
+/// Cell-local aim/selection hit box for a flat wall-mounted ladder pressed against wall `DIRS[dir]`.
+pub fn ladder_hit_boxes(dir: u8) -> Option<Boxes> {
+    let mut cb = CellBoxes::EMPTY;
+    push_local(&mut cb, Vec3::ZERO, dir, [0.08, 0.0, 0.86], [0.92, 1.0, 1.0]);
+    Boxes::from_aabbs(cb.slice())
 }
 
 /// Cell-local aim/selection hit boxes for a non-full shaped block (`hitbox::Boxes`), so rays pass through

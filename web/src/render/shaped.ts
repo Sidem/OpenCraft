@@ -162,42 +162,46 @@ void main() {
     uint a = kind - 4u;
     uv = vec2(p[(a + 1u) % 3u], p[(a + 2u) % 3u]);
   } else if (kind == 7u) {
-    // Ground cover (engine mesher/cover/shape.rs): 6-bit u and v in 60ths, drawn whole without the leaf-card mask.
+    // Ground cover (engine mesher/cover/shape.rs) and rigid shaped blocks (bit 30 set in mesher/blocks/mod.rs):
+    // 6-bit u and v in 60ths, drawn whole without the leaf-card mask.
     uint b = (w1 >> 12u) & 4095u;
     uv = vec2(float(b & 63u), float((b >> 6u) & 63u)) / 60.0;
-    if (u_hideTufts > 0.5 && v_seasonRole == 1u) {
-      hidden = true;
-    } else if (v_seasonRole == 3u && u_seasonGround[2].y < 0.999) {
-      ivec3 fc = ivec3(floor(u_worldOrigin + p));
-      uint fh = uint(fc.x * 374761393 + fc.z * 668265263 + fc.y * 1274126177);
-      fh = (fh ^ (fh >> 13u)) * 1274126177u;
-      if (float((fh ^ (fh >> 16u)) & 1023u) / 1024.0 >= u_seasonGround[2].y) hidden = true;
-    }
-    if (!hidden) {
-      // Dynamic wind sway & player foot parting matched to GrassPass; roots (h = 0) and rock lichen (h < 0.03) stay pinned.
-      float h = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
-      float flex = h * h * smoothstep(0.03, 0.10, h);
-      if (flex > 0.0005) {
-        vec2 wxz = u_worldOrigin.xz + p.xz;
-        vec2 cellXZ = floor(wxz);
-        float cHash = fract(sin(dot(cellXZ, vec2(127.1, 311.7))) * 43758.5453);
-        vec2 wdir = u_wind.xy;
-        vec2 wperp = vec2(-wdir.y, wdir.x);
-        float gust = sin(dot(wxz, wdir) * 0.28 - u_wind.w) * 0.65
-                   + sin(dot(wxz, wdir * 0.7 + wperp * 0.7) * 0.54 - u_wind.w * 1.45 + cHash * 4.0) * 0.35;
-        float flutter = sin(u_wind.w * 2.3 + cHash * 6.28318) * 0.035 * (0.4 + u_wind.z);
-        // Woodland ferns & reeds flex slightly fuller than stiffer woody brush/shrubs.
-        float supple = v_seasonRole == 0u ? 0.55 : 1.0;
-        float wAmp = u_wind.z * (0.55 + 0.55 * gust) * supple;
-        vec2 dispXZ = (wdir * (0.34 * wAmp) + wperp * (0.07 * gust * u_wind.z * supple + flutter)) * flex;
-        vec3 footRel = u_offset + p;
-        if (abs(footRel.y + 1.62) < 1.35) {
-          float footDist = length(footRel.xz);
-          float push = smoothstep(0.95, 0.15, footDist) * 0.42 * smoothstep(0.03, 0.25, h);
-          dispXZ += (footRel.xz / max(footDist, 0.05)) * push;
+    bool rigid = (w0 & (1u << 30u)) != 0u;
+    if (!rigid) {
+      if (u_hideTufts > 0.5 && v_seasonRole == 1u) {
+        hidden = true;
+      } else if (v_seasonRole == 3u && u_seasonGround[2].y < 0.999) {
+        ivec3 fc = ivec3(floor(u_worldOrigin + p));
+        uint fh = uint(fc.x * 374761393 + fc.z * 668265263 + fc.y * 1274126177);
+        fh = (fh ^ (fh >> 13u)) * 1274126177u;
+        if (float((fh ^ (fh >> 16u)) & 1023u) / 1024.0 >= u_seasonGround[2].y) hidden = true;
+      }
+      if (!hidden) {
+        // Dynamic wind sway & player foot parting matched to GrassPass; roots (h = 0) and rock lichen (h < 0.03) stay pinned.
+        float h = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
+        float flex = h * h * smoothstep(0.03, 0.10, h);
+        if (flex > 0.0005) {
+          vec2 wxz = u_worldOrigin.xz + p.xz;
+          vec2 cellXZ = floor(wxz);
+          float cHash = fract(sin(dot(cellXZ, vec2(127.1, 311.7))) * 43758.5453);
+          vec2 wdir = u_wind.xy;
+          vec2 wperp = vec2(-wdir.y, wdir.x);
+          float gust = sin(dot(wxz, wdir) * 0.28 - u_wind.w) * 0.65
+                     + sin(dot(wxz, wdir * 0.7 + wperp * 0.7) * 0.54 - u_wind.w * 1.45 + cHash * 4.0) * 0.35;
+          float flutter = sin(u_wind.w * 2.3 + cHash * 6.28318) * 0.035 * (0.4 + u_wind.z);
+          // Woodland ferns & reeds flex slightly fuller than stiffer woody brush/shrubs.
+          float supple = v_seasonRole == 0u ? 0.55 : 1.0;
+          float wAmp = u_wind.z * (0.55 + 0.55 * gust) * supple;
+          vec2 dispXZ = (wdir * (0.34 * wAmp) + wperp * (0.07 * gust * u_wind.z * supple + flutter)) * flex;
+          vec3 footRel = u_offset + p;
+          if (abs(footRel.y + 1.62) < 1.35) {
+            float footDist = length(footRel.xz);
+            float push = smoothstep(0.95, 0.15, footDist) * 0.42 * smoothstep(0.03, 0.25, h);
+            dispXZ += (footRel.xz / max(footDist, 0.05)) * push;
+          }
+          p.xz += dispXZ;
+          p.y -= min(h * 0.32, dot(dispXZ, dispXZ) * 0.45);
         }
-        p.xz += dispXZ;
-        p.y -= min(h * 0.32, dot(dispXZ, dispXZ) * 0.45);
       }
     }
   }
@@ -210,7 +214,7 @@ void main() {
   v_pos = p;
   v_kind = kind;
   v_rel = u_offset + u_pivot + u_turn * (p - u_pivot);
-  if (kind == 7u && !hidden) {
+  if (kind == 7u && !hidden && (w0 & (1u << 30u)) == 0u) {
     float sky = pow(0.8, 15.0 - float(light & 15u));
     float h = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
     float backLit = pow(max(dot(normalize(v_rel), u_sunDir), 0.0), 3.0);

@@ -34,7 +34,7 @@
 //! faces beside them (`HIDES`).
 
 use crate::block::{is_leaves, is_log, BlockId, AIR, LIQUID, MESHED, OPAQUE};
-use crate::chunk::{index, Chunk, HOLDS_LEAVES, HOLDS_LOGS};
+use crate::chunk::{index, Chunk, HOLDS_FIXTURES, HOLDS_LEAVES, HOLDS_LOGS};
 use shaped::HIDES;
 
 mod blocks;
@@ -182,9 +182,11 @@ impl Mesher {
             if let Some(cover) = cover {
                 self.mesh_cover(n, light, cover);
             }
-            if n[neighbor_index(0, 0, 0)].has_shapes() {
+            let centre = n[neighbor_index(0, 0, 0)];
+            if centre.has_shapes() || centre.holds(HOLDS_FIXTURES) {
                 let paint = if self.has_paint { Some(self.centre_paint.as_slice()) } else { None };
-                blocks::mesh_shaped_blocks(&self.pad, &self.pad_shapes, paint, light, &mut self.shaped);
+                let shapes = self.has_shapes.then_some(self.pad_shapes.as_slice());
+                blocks::mesh_shaped_blocks(&self.pad, shapes, paint, light, &mut self.shaped);
             }
             // Only a neighbourhood holding tree blocks can put one in `pad` (`Chunk::holds`, cached): no scan otherwise.
             let trees = n.iter().any(|c| c.holds(HOLDS_LOGS | HOLDS_LEAVES))

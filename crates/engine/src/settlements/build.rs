@@ -10,15 +10,16 @@
 //!
 //! Invariants: core state, saved with the town (since save version 50); runs inside `Sim::step` (`step_towns`).
 
-use crate::block::{BlockId, AIR, LIQUID};
+use crate::block::{self, BlockId, AIR, LIQUID};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::drones::{approach, target_centre, Phase, SPEED};
 use crate::math::{IVec3, Vec3};
+use crate::shape;
 use crate::sim::Sim;
 use crate::world::World;
 use crate::{TICK, TICK_RATE};
 
-use super::plans::Role;
+use super::plans::{PlanCell, Role};
 use super::plots::takeable;
 
 /// Drones a town keeps, by stages built: [`FLEET_BASE`] plus [`FLEET_PER_STAGE`] a stage.
@@ -34,7 +35,7 @@ pub const HOP: i32 = 6;
 /// How high over its cell a drone hovers while it works.
 const HOVER: f64 = 1.6;
 
-const ROLES: [Role; 9] = [
+const ROLES: [Role; 14] = [
     Role::Foundation,
     Role::Fill,
     Role::Wall,
@@ -44,7 +45,15 @@ const ROLES: [Role; 9] = [
     Role::Lamp,
     Role::Chimney,
     Role::Clear,
+    Role::Floor,
+    Role::Door,
+    Role::Ladder,
+    Role::Trim,
+    Role::Torch,
 ];
+
+/// Save format version that added `TownDrone::shape`.
+const DRONE_SHAPE_SAVED: u32 = 101;
 
 /// How many drones a town with `built` stages keeps.
 pub fn fleet(built: u8) -> usize {
@@ -57,9 +66,10 @@ pub struct TownDrone {
     pub pos: Vec3,
     /// Where it was a tick ago (derived, for drawing between ticks; not saved).
     pub prev: Vec3,
-    /// The cell it builds, with its block and role.
+    /// The cell it builds, with its block, shape modifier and role.
     pub target: IVec3,
     pub block: BlockId,
+    pub shape: u8,
     pub role: Role,
     pub phase: Phase,
     /// Ticks of work left (`Phase::Work`).
@@ -77,6 +87,7 @@ impl TownDrone {
         w.u8(self.phase as u8);
         w.u32(self.timer);
         w.u8(self.load);
+        w.u8(self.shape);
     }
 
     pub fn read(r: &mut ByteReader) -> Option<TownDrone> {
@@ -84,15 +95,20 @@ impl TownDrone {
         let role = *ROLES.get(r.u8()? as usize)?;
         let phase = [Phase::Out, Phase::Work, Phase::Home].get(r.u8()? as usize).copied()?;
         let (timer, load) = (r.u32()?, r.u8()?);
-        let finite = pos.x.is_finite() && pos.y.is_finite() && pos.z.is_finite();
-        finite.then_some(TownDrone { pos, prev: pos, target, block, role, phase, timer, load })
+        let shape = if r.version >= DRONE_SHAPE_SAVED { r.u8()? } else { shape::FULL };
+        let finite = pos.x.is_finite() && pos.y.is_finite() && pos.z.is_finite() && shape::is_valid(shape);
+        finite.then_some(TownDrone { pos, prev: pos, target, block, shape, role, phase, timer, load })
     }
 }
 
-/// Whether `cell` still needs `block` for `role` (see the module header).
-pub fn pending(world: &mut World, cell: IVec3, block: BlockId, role: Role) -> bool {
+/// Whether `cell` still needs `block` + `shape` for `role` (see the module header).
+pub fn pending(world: &mut World, cell: IVec3, block: BlockId, s: u8, role: Role) -> bool {
     let now = world.block_anywhere_or_generate(cell);
-    if now == block || !takeable(now) {
+    let now_s = world.shape_anywhere(cell);
+    if (now == block && now_s == s) || (role == Role::Door && block::toggled(block) == Some(now) && now_s == s) {
+        return false;
+    }
+    if !takeable(now) {
         return false;
     }
     match role {
@@ -115,8 +131,8 @@ fn over_water(world: &mut World, cell: IVec3) -> bool {
     false
 }
 
-/// A cell to build: where, which block, in which role.
-type Job = (IVec3, BlockId, Role);
+/// A cell to build: where, which block, shape, and role.
+type Job = PlanCell;
 
 impl Sim {
     /// One tick of town `i`'s drones: their flights and work, then a launch when one is due.
@@ -140,10 +156,20 @@ impl Sim {
         let due = (self.tick + stagger as u64).is_multiple_of(LAUNCH_EVERY);
         if due && t.built > 0 && !t.stalled && drones.len() < fleet(t.built) {
             let busy: Vec<IVec3> = drones.iter().map(|d| d.target).collect();
-            if let Some((target, block, role)) = self.town_job(i, &busy, None) {
+            if let Some(job) = self.town_job(i, &busy, None) {
                 let pos = self.depot_top(i);
                 let phase = Phase::Out;
-                drones.push(TownDrone { pos, prev: pos, target, block, role, phase, timer: 0, load: LOAD });
+                drones.push(TownDrone {
+                    pos,
+                    prev: pos,
+                    target: job.pos,
+                    block: job.block,
+                    shape: job.shape,
+                    role: job.role,
+                    phase,
+                    timer: 0,
+                    load: LOAD,
+                });
             }
         }
         self.settlements.towns[i].drones = drones;
@@ -166,16 +192,17 @@ impl Sim {
                 if d.timer > 0 {
                     return false;
                 }
-                if pending(&mut self.world, d.target, d.block, d.role) {
+                if pending(&mut self.world, d.target, d.block, d.shape, d.role) {
                     let old = self.world.block_anywhere_or_generate(d.target);
-                    self.world.set_block_anywhere(d.target, d.block);
+                    self.world.set_shaped_anywhere(d.target, d.block, d.shape);
                     self.block_changed(d.target, old);
                 }
                 let stalled = self.settlements.towns[i].stalled;
                 let next = (d.load > 1 && !stalled).then(|| self.town_job(i, busy, Some(d.target))).flatten();
                 match next {
-                    Some((target, block, role)) => {
-                        (d.target, d.block, d.role, d.load, d.phase) = (target, block, role, d.load - 1, Phase::Out)
+                    Some(job) => {
+                        (d.target, d.block, d.shape, d.role, d.load, d.phase) =
+                            (job.pos, job.block, job.shape, job.role, d.load - 1, Phase::Out)
                     }
                     None => d.phase = Phase::Home,
                 }
@@ -197,17 +224,17 @@ impl Sim {
         let mut first = true;
         for (p, plot) in plots.iter().enumerate().skip(self.settlements.towns[i].cursor as usize) {
             let mut open = false;
-            for (cell, block, role) in plot.cells(anchor, kind) {
-                if busy.contains(&cell) {
+            for c in plot.cells(anchor, kind) {
+                if busy.contains(&c.pos) {
                     open = true;
                     continue;
                 }
-                let far = |n: IVec3| (cell.x - n.x).abs().max((cell.y - n.y).abs()).max((cell.z - n.z).abs()) > HOP;
+                let far = |n: IVec3| (c.pos.x - n.x).abs().max((c.pos.y - n.y).abs()).max((c.pos.z - n.z).abs()) > HOP;
                 if near.is_some_and(far) {
                     continue;
                 }
-                if pending(&mut self.world, cell, block, role) {
-                    return Some((cell, block, role));
+                if pending(&mut self.world, c.pos, c.block, c.shape, c.role) {
+                    return Some(c);
                 }
             }
             if first && !open && near.is_none() {

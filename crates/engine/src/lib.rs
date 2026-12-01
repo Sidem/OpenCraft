@@ -237,6 +237,8 @@ pub struct Game {
     chop: Option<(IVec3, crate::sim::Trunk)>,
     mine_cooldown: f32,
     using: bool,
+    /// Latched while the right button stays held after toggling a door, so one click swings once.
+    door_use_down: bool,
     use_cooldown: f32,
     /// Seconds until a refused placement may sound again (`place_refusal.rs`).
     refuse_cooldown: f32,
@@ -395,6 +397,7 @@ impl Game {
             chop: None,
             mine_cooldown: 0.0,
             using: false,
+            door_use_down: false,
             use_cooldown: 0.0,
             refuse_cooldown: 0.0,
             panel_request: None,

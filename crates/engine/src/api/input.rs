@@ -165,7 +165,10 @@ impl Game {
 
     /// Hold to place blocks: places immediately, then repeats while held.
     pub fn set_using(&mut self, on: bool) {
-        if on && !self.using {
+        if !on {
+            self.door_use_down = false;
+        }
+        if on && !self.using && !self.door_use_down {
             self.use_cooldown = 0.0;
             self.refuse_cooldown = 0.0;
         }

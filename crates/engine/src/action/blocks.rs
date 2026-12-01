@@ -84,11 +84,15 @@ impl Sim {
         let ore = block::is_ore(id);
         let share = if ore { self.factory.deposits.hand_mined(&mut self.world, pos) } else { None };
         let old_wet = if block::waterloggable(id) { self.world.wet_anywhere(pos) } else { 0 };
+        let old_shape = self.world.shape_anywhere(pos);
         if !self.world.set_block_anywhere(pos, block::block_of_wet(old_wet)) {
             return None;
         }
         self.events.push(SimEvent::BlockBroken { player, pos, block: id });
         self.block_changed(pos, id);
+        if block::is_door(id) {
+            self.remove_door_twin(pos, id, old_shape);
+        }
         self.clear_parts(pos);
         if id == block::TOWN_DEPOT {
             self.settlements.sleep(pos);
@@ -174,6 +178,12 @@ impl Sim {
         }
         if placed == block::TORCH {
             return self.put_torch(player, pos, against);
+        }
+        if placed == block::LADDER {
+            return self.put_ladder(player, pos, facing, against);
+        }
+        if block::is_closed_door(placed) {
+            return self.put_door(player, pos, placed, facing);
         }
         if block::is_sapling(placed) && !self.can_plant(pos) {
             return false;

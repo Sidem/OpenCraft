@@ -290,18 +290,22 @@ fn a_camp_is_built_by_the_towns_own_drones_on_uneven_ground_around_the_players_b
     assert_eq!(t.plots.len(), BUILDINGS[0].len(), "every camp building found a plot");
     assert!(t.plots.iter().all(|p| p.slot != 0), "the plot with the player's block is skipped");
     assert_eq!(sim.world.block_anywhere_or_generate(mine), block::STORAGE);
-    let (mut placed, mut below_floor) = (0, 0);
+    let (mut placed, mut below_floor, mut shaped_cells, mut doors) = (0, 0, 0, 0);
     for p in &t.plots {
-        for (cell, b, role) in p.cells(t.pos, t.kind) {
-            assert!(!build::pending(&mut sim.world, cell, b, role), "{cell:?} {role:?} still to build");
-            if b != AIR && sim.world.block_anywhere_or_generate(cell) == b {
+        for c in p.cells(t.pos, t.kind) {
+            assert!(!build::pending(&mut sim.world, c.pos, c.block, c.shape, c.role), "{c:?} still to build");
+            if c.block != AIR && sim.world.block_anywhere_or_generate(c.pos) == c.block {
                 placed += 1;
-                below_floor += i32::from(cell.y < p.base - 1);
+                below_floor += i32::from(c.pos.y < p.base - 1);
+                shaped_cells += i32::from(c.shape != crate::shape::FULL && sim.world.shape_anywhere(c.pos) == c.shape);
+                doors += i32::from(c.role == Role::Door);
             }
         }
     }
     assert!(placed > 200, "{placed} blocks placed");
     assert!(below_floor > 0, "the foundation reaches down to uneven ground");
+    assert!(shaped_cells > 50, "pitched roofs, steps and trims use shaped blocks ({shaped_cells})");
+    assert_eq!(doors, BUILDINGS[0].len() as i32 * 2, "each camp building gets a 1x2 flat door");
 }
 
 #[test]
@@ -309,20 +313,61 @@ fn a_broken_town_block_is_rebuilt_unless_the_player_filled_the_gap() {
     let (mut sim, at, _) = found_camp();
     assert!(keep_town(&mut sim, at, MINUTES_20, finished));
     let t = sim.settlements.towns[0].clone();
-    let walls: Vec<_> = t.plots[1].cells(t.pos, t.kind).into_iter().filter(|c| c.2 == Role::Wall).collect();
+    let walls: Vec<_> = t.plots[1].cells(t.pos, t.kind).into_iter().filter(|c| c.role == Role::Wall).collect();
     let (a, b) = (walls[0], walls[1]);
     sim.events.clear();
-    sim.apply(P, Action::BreakBlock { pos: a.0 });
-    sim.apply(P, Action::BreakBlock { pos: b.0 });
-    assert_eq!(sim.world.block_anywhere_or_generate(a.0), AIR);
+    sim.apply(P, Action::BreakBlock { pos: a.pos });
+    sim.apply(P, Action::BreakBlock { pos: b.pos });
+    assert_eq!(sim.world.block_anywhere_or_generate(a.pos), AIR);
     let dropped = sim.events.iter().any(|e| matches!(e, crate::sim::SimEvent::Dropped { .. }));
     assert!(!dropped, "a town's own blocks drop nothing, so they can't be farmed");
     assert_eq!(sim.settlements.towns[0].cursor, 1, "back to the broken building");
-    sim.world.set_block_anywhere(b.0, block::CONCRETE);
+    sim.world.set_block_anywhere(b.pos, block::CONCRETE);
 
     assert!(keep_town(&mut sim, at, MINUTES_20, finished), "rebuilt");
-    assert_eq!(sim.world.block_anywhere_or_generate(a.0), a.1);
-    assert_eq!(sim.world.block_anywhere_or_generate(b.0), block::CONCRETE, "the player's block stays");
+    assert_eq!(sim.world.block_anywhere_or_generate(a.pos), a.block);
+    assert_eq!(sim.world.block_anywhere_or_generate(b.pos), block::CONCRETE, "the player's block stays");
+}
+
+#[test]
+fn every_town_kind_and_stage_uses_its_palette_shapes_doors_and_ladders() {
+    for (kind, palette) in PALETTES.iter().enumerate() {
+        let mut saw_slope = false;
+        let mut saw_stair = false;
+        let mut saw_slab = false;
+        let mut saw_door = false;
+        let mut saw_ladder = false;
+        for stage in BUILDINGS {
+            for s in stage {
+                let list = plans::cells(s, palette, 2);
+                let doors = list.iter().filter(|c| c.role == Role::Door).count();
+                assert_eq!(doors, 2, "every building has a 1x2 door (kind {kind})");
+                if s.storeys >= 2 {
+                    assert!(list.iter().any(|c| c.role == Role::Ladder), "multi-storey buildings have ladders");
+                    saw_ladder = true;
+                }
+                for c in &list {
+                    match crate::shape::kind(c.shape) {
+                        crate::shape::Kind::Slope { .. } => saw_slope = true,
+                        crate::shape::Kind::Stair { .. } => saw_stair = true,
+                        crate::shape::Kind::Slab { .. } => saw_slab = true,
+                        crate::shape::Kind::Door { .. } => saw_door = true,
+                        _ => {}
+                    }
+                    assert!(
+                        crate::shape::accepts_shape(c.block, c.shape),
+                        "kind {kind}: block {} rejects shape {}",
+                        c.block,
+                        c.shape
+                    );
+                }
+            }
+        }
+        assert!(
+            saw_slope && saw_stair && saw_slab && saw_door && saw_ladder,
+            "kind {kind} uses all architectural pieces"
+        );
+    }
 }
 
 #[test]

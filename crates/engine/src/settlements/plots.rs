@@ -15,7 +15,8 @@ use crate::math::IVec3;
 use crate::sim::Sim;
 use crate::worldgen::SEA_LEVEL;
 
-use super::plans::{cells, height, slot_offset, slots, Role, Shape, BUILDINGS, FOUNDATION_DEPTH, PALETTES};
+use super::palettes::PALETTES;
+use super::plans::{cells, height, slot_offset, slots, PlanCell, Shape, BUILDINGS, FOUNDATION_DEPTH};
 use super::STAGES;
 
 /// Most a plot's ground may rise across it.
@@ -57,15 +58,14 @@ impl Plot {
         IVec3::new(mid.x - s.w / 2, self.base, mid.z - s.d / 2)
     }
 
-    /// Its cells in the world, bottom first, with their block and role, for a town of `kind` anchored at `anchor`.
-    pub fn cells(&self, anchor: IVec3, kind: u8) -> Vec<(IVec3, BlockId, Role)> {
+    /// Its cells in the world, bottom first, with their block, shape and role, for a town of `kind` anchored at `anchor`.
+    pub fn cells(&self, anchor: IVec3, kind: u8) -> Vec<PlanCell> {
         let palette = &PALETTES[kind as usize];
         let corner = self.corner(anchor);
         let (i, j) = slots()[self.slot as usize];
         // The door faces the depot.
         let door = if i.abs() >= j.abs() { u8::from(i < 0) } else { 2 + u8::from(j < 0) };
-        let cells = cells(self.shape(), palette.chimneys, door);
-        cells.into_iter().map(|(at, role)| (corner + at, palette.block(role), role)).collect()
+        cells(self.shape(), palette, door).into_iter().map(|c| PlanCell { pos: corner + c.pos, ..c }).collect()
     }
 
     pub fn write(&self, w: &mut ByteWriter) {

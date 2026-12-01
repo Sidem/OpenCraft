@@ -62,9 +62,39 @@ pub const fn toggled(id: BlockId) -> Option<BlockId> {
     }
 }
 
+/// Whether `id` is any door (closed or open, wooden or iron).
+pub const fn is_door(id: BlockId) -> bool {
+    toggled(id).is_some()
+}
+
 /// Whether `id` is a door that is open (see-through, not solid).
 pub const fn is_open_door(id: BlockId) -> bool {
     matches!(id, WOOD_DOOR_OPEN | IRON_DOOR_OPEN) || matches!(super::woods::wood_block(id), Some((_, 3)))
+}
+
+/// Whether `id` is a closed door (solid).
+pub const fn is_closed_door(id: BlockId) -> bool {
+    is_door(id) && !is_open_door(id)
+}
+
+/// Whether `id` is an iron door (closed or open).
+pub const fn is_iron_door(id: BlockId) -> bool {
+    matches!(id, IRON_DOOR | IRON_DOOR_OPEN)
+}
+
+/// Texture layer of the solid wood or metal material for a door's leaf & frame.
+pub const fn door_material_tex(id: BlockId) -> (u16, u16) {
+    match id {
+        WOOD_DOOR | WOOD_DOOR_OPEN => (super::tex::WOOD_FLOOR, super::tex::PLANKS),
+        IRON_DOOR | IRON_DOOR_OPEN => (super::tex::MAT_GUNMETAL, super::tex::MAT_METAL),
+        _ => match super::woods::wood_block(id) {
+            Some((w, 2 | 3)) => {
+                let p = super::woods::layers::planks_layer(w);
+                (p + 1, p)
+            }
+            _ => (super::tex::WOOD_FLOOR, super::tex::PLANKS),
+        },
+    }
 }
 
 /// An open door: a see-through block that is not held and breaks into its closed twin.

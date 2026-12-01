@@ -83,6 +83,7 @@ impl Game {
             Kind::VSlab { dir, .. } => (shape::MODE_VSLAB_HALF, Some(dir)),
             Kind::Stair { dir, .. } => (shape::MODE_STAIR, Some(dir)),
             Kind::Slope { dir, .. } => (shape::MODE_SLOPE, Some(dir)),
+            Kind::Ladder { .. } | Kind::Door { .. } => (shape::MODE_CUBE, None),
         };
         self.held_shape_mode = mode;
         if let Some(dir) = shape_dir.or(facing) {

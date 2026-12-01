@@ -5,9 +5,10 @@
 //! so textures align upright on walls and run cleanly down pitched roof slopes. Runs only when the centre
 //! chunk holds at least one shaped block (zero cost for unshaped chunks).
 
+mod fixtures;
 mod slope;
 
-use crate::block::{BlockId, CUTOUT, FACE_TEX, OPAQUE, TRANSLUCENT};
+use crate::block::{self, BlockId, CUTOUT, FACE_TEX, LADDER, OPAQUE, TRANSLUCENT};
 use crate::chunk::Chunk;
 use crate::math::IVec3;
 use crate::shape::{self, corner_of, dir_face, full_face_mask, kind, to_local, Corner, Kind};
@@ -46,23 +47,26 @@ pub(super) fn fill_pad_shapes(n: &[&Chunk; 27], pad_shapes: &mut [u8]) -> bool {
     true
 }
 
-/// Emits shaped building blocks in the centre chunk into `out`.
+/// Emits shaped building blocks and thin fixtures (doors, ladders) in the centre chunk into `out`.
 pub(super) fn mesh_shaped_blocks(
     pad: &[BlockId],
-    shapes: &[u8],
+    shapes: Option<&[u8]>,
     centre_paint: Option<&[u32]>,
     light: &[u8],
     out: &mut Shaped,
 ) {
+    let empty: &[u8] = &[];
+    let shapes_slice = shapes.unwrap_or(empty);
     for y in 0..N {
         for z in 0..N {
             for x in 0..N {
                 let p = pidx(x + 1, y + 1, z + 1);
-                let s = shapes[p];
-                if s == shape::FULL {
+                let b = pad[p];
+                let s = if shapes.is_some() { shapes_slice[p] } else { shape::FULL };
+                let is_fix = b == LADDER || block::is_door(b);
+                if s == shape::FULL && !is_fix {
                     continue;
                 }
-                let b = pad[p];
                 let pass = if TRANSLUCENT[b as usize] {
                     Pass::Translucent
                 } else if CUTOUT[b as usize] {
@@ -72,16 +76,31 @@ pub(super) fn mesh_shaped_blocks(
                 };
                 let paint = centre_paint.map_or(0, |cp| cp[crate::chunk::index(x, y, z)]);
                 let cell = [x as i32, y as i32, z as i32];
+                let ctx = Ctx { pad, shapes: shapes_slice, light, p, b, paint, cell, pass, out };
+                if b == LADDER {
+                    fixtures::emit_ladder(ctx, s);
+                    continue;
+                }
+                if block::is_door(b) {
+                    fixtures::emit_door(ctx, s);
+                    continue;
+                }
                 let corner = corner_of(s, IVec3::new(x as i32 + 1, y as i32 + 1, z as i32 + 1), |q| {
-                    if q.x >= 0 && q.x < P as i32 && q.y >= 0 && q.y < P as i32 && q.z >= 0 && q.z < P as i32 {
-                        shapes[pidx(q.x as usize, q.y as usize, q.z as usize)]
+                    if !shapes_slice.is_empty()
+                        && q.x >= 0
+                        && q.x < P as i32
+                        && q.y >= 0
+                        && q.y < P as i32
+                        && q.z >= 0
+                        && q.z < P as i32
+                    {
+                        shapes_slice[pidx(q.x as usize, q.y as usize, q.z as usize)]
                     } else {
                         shape::FULL
                     }
                 });
-                let ctx = Ctx { pad, shapes, light, p, b, paint, cell, pass, out };
                 match kind(s) {
-                    Kind::Full => {}
+                    Kind::Full | Kind::Ladder { .. } | Kind::Door { .. } => {}
                     Kind::Slab { quarters, top } => emit_slab(ctx, quarters, top),
                     Kind::VSlab { quarters, dir } => emit_vslab(ctx, quarters, dir),
                     Kind::Stair { dir, inverted } => emit_stair(ctx, dir, inverted, corner),
@@ -106,9 +125,9 @@ pub(super) struct Ctx<'a> {
     pub(super) p: usize,
     pub(super) b: BlockId,
     paint: u32,
-    cell: [i32; 3],
+    pub(super) cell: [i32; 3],
     pass: Pass,
-    out: &'a mut Shaped,
+    pub(super) out: &'a mut Shaped,
 }
 
 impl Ctx<'_> {
@@ -116,7 +135,7 @@ impl Ctx<'_> {
     pub(super) fn hidden(&self, face: usize) -> bool {
         let q = neighbor_pidx(self.p, face);
         let nb = self.pad[q];
-        let ns = self.shapes[q];
+        let ns = self.shapes.get(q).copied().unwrap_or(shape::FULL);
         if matches!(self.pass, Pass::Translucent) && nb == self.b && ns == shape::FULL {
             return true;
         }
@@ -311,13 +330,23 @@ fn emit_stair(mut ctx: Ctx<'_>, dir: u8, inverted: bool, corner: Corner) {
     }
 }
 
-fn vert(cell: [i32; 3], off: [f32; 3], normal: [f32; 3], uv: [f32; 2], occlusion: u32, light: u8) -> [u32; 3] {
+/// Bit 30 marks rigid architectural geometry in `shapedVert` (skips plant wind sway & foot parting).
+const RIGID_BIT: u32 = 1 << 30;
+
+pub(super) fn vert(
+    cell: [i32; 3],
+    off: [f32; 3],
+    normal: [f32; 3],
+    uv: [f32; 2],
+    occlusion: u32,
+    light: u8,
+) -> [u32; 3] {
     let [x, y, z] = [fixed(cell[0], off[0]), fixed(cell[1], off[1]), fixed(cell[2], off[2])];
     let u = (uv[0].clamp(0.0, 1.0) * 60.0).round_ties_even() as u32;
     let v = (uv[1].clamp(0.0, 1.0) * 60.0).round_ties_even() as u32;
     let packed_uv = (u & 63) | ((v & 63) << 6);
     [
-        x | y << 12 | KIND_PLANT << 24 | occlusion.min(7) << 27,
+        x | y << 12 | KIND_PLANT << 24 | occlusion.min(7) << 27 | RIGID_BIT,
         z | packed_uv << 12 | u32::from(light) << 24,
         octahedral(normal),
     ]
@@ -337,7 +366,7 @@ fn neighbor_pidx(p: usize, face: usize) -> usize {
 }
 
 #[inline]
-fn rot_normal(dir: u8, nr: f32, ny: f32, nb: f32) -> [f32; 3] {
+pub(super) fn rot_normal(dir: u8, nr: f32, ny: f32, nb: f32) -> [f32; 3] {
     match dir & 3 {
         0 => [nr, ny, -nb],
         1 => [nb, ny, nr],

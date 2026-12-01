@@ -33,7 +33,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `ghosts.rs` (planned blocks). `drones/` (construction drones, `earthworks.rs`, `cargo/`). `lifters/` (Pallet Jack & Electric Forklift: move full storage boxes intact, save 100; `ops.rs`, `model.rs`).
 - `helpers/`: jetpack, hover pack, `drone/` (personal drone, `trip.rs`). `blueprint/mod.rs` (data, bytes; `plan.rs` the view from above).
 - `signs/` (note signs; `view.rs` draws boards). `led/` (LED lamp colours, `SetLed`; `view.rs` the tint box). `street/` (street lamps: placing and breaking a 1Ã—1Ã—4 column of blocks, no state; `model.rs` the model, `view.rs` draws it from the head). `satellites.rs`, `pods.rs`, `opening.rs` (+ `opening/miners.rs`).
-- `settlements/`: towns. `orders.rs`, `run.rs`, `plans.rs`, `plots.rs`, `build.rs`, `state.rs`, `perks/` (+ `harbour/`).
+- `settlements/`: towns. `orders.rs`, `run.rs`, `palettes.rs`, `plans.rs`, `roofs.rs`, `plots.rs`, `build.rs`, `state.rs`, `perks/` (+ `harbour/`).
 - `elevator/`: the space elevator, phase 1 (M14A): sections as orders, the climbers' draw (`mod.rs`); the tether and placement hint (`view.rs`).
 - `shape/`: block shape modifiers (slabs Â¼/Â½/Â¾, vertical slabs, auto-corner stairs, 45Â° pitched slopes/roofs); `boxes.rs`.
 - `colour/`: per-face surface paint modifier (`FacePaint`, 16-hue palette, `PaintCharges`, legacy concrete migration).
@@ -86,7 +86,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `refit.rs`, `timing.rs`, `group.rs` + `menu_order.rs`, `item_groups.rs`, `recycling.rs`, `content.rs`; one file per era or
   set: `materials`, `tooling`, `heavy`, `electronics`, `aluminium`, `transport`, `wiring`, `solar`, `chemistry`, `compute`,
   `gear`, `gold`, `orbit`, `automate`, `recycler`, `scrap`, `towns`, `decor`, `house`, `led`.
-- `item_models.rs` + `item_models/`: loose items and icons built of boxes and cylinders (`shapes.rs`, `power.rs`, `belts.rs`,
+- `item_models.rs` + `item_models/`: loose items and icons built of boxes and cylinders (`shapes.rs`, `fixtures.rs`, `power.rs`, `belts.rs`,
   `icon_frame.rs`, `machines.rs` + `machines_plant.rs`, `placed.rs`, `plants.rs`).
 - `textures.rs` + `textures/`: procedural placeholder layers (the art pack overrides them in the browser).
 
@@ -109,7 +109,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - Tools: `prospect.rs`, `seismic/` (`mod.rs`, `scan.rs`, `volume.rs`: 2D MRI slice + 48Â³ 3D volume query), `survey.rs` + `survey/orbit.rs`, `telescope.rs` + `telescope/` (`ground.rs`, `beacons.rs`), `bladerang.rs` (the throw's flight, cuts and carried items), `rope_hands.rs` (right-click hangs rope: `action/rope.rs`, block `block/rope.rs`), `flame_hands.rs`, `flares.rs` + `api/flares.rs` (co-op flare columns, presentation only; relayed as `net/protocol.ts` `flare`, raised by `web/src/flare.ts`).
 
 ### Presentation: drawing, sound, maps, analytics (never feeds the core)
-- `mesher.rs` + `mesher/` (`faces.rs` (cube faces from visible-face bit rows), `quad.rs`, `face_layer.rs` (alternates, turf's lit grown faces), `plants.rs`, `water.rs`, `blocks/` + `blocks/slope.rs` shaped slabs/stairs/roofs, `cover.rs` + `cover/shape.rs`); trees: `shaped.rs`, `tree_grid.rs`, `logs.rs` + `logs/`
+- `mesher.rs` + `mesher/` (`faces.rs` (cube faces from visible-face bit rows), `quad.rs`, `face_layer.rs` (alternates, turf's lit grown faces), `plants.rs`, `water.rs`, `blocks/` + `blocks/slope.rs` + `blocks/fixtures.rs` shaped slabs/stairs/roofs, flat doors & ladders, `cover.rs` + `cover/shape.rs`); trees: `shaped.rs`, `tree_grid.rs`, `logs.rs` + `logs/`
   (`node.rs`, `ring.rs`, `pillar.rs`: placed logs), `foliage.rs` + `foliage/style.rs` + `foliage/season.rs` (seasonal phenology, grass and litter).
 - `entities.rs` + `entities/merge.rs`, `avatars.rs` + `avatars/` (`grip.rs`, `hand.rs`, `tool_hold.rs`, `view_hand.rs`, `worn.rs`: worn gear on the body; first-person hands & character rig), `halos.rs`, `fire_view.rs` + `fire_view/torch.rs` + `fire_view/hand_torch.rs` + `fire_view/placed_torch.rs` (burning tree/ember emitters, ballistic blowtorch plumes, moving handheld/placed torch flames, 3D floor & wall sconce torches, flame lights & glow), `wire_props.rs`,
   `held_light.rs`, `drone_view.rs` + `companion_view.rs`, `orbit_fx.rs`, `sound.rs`.

@@ -1,31 +1,32 @@
-//! What a town builds, as data (step 13.3a; talked with the user on 2026-10-16, `docs/DECISIONS.md`).
+//! What a town builds, as data (`settlements/`): architectural buildings per stage with pitched 45°
+//! sloped roofs (gable, hip, clerestory monitor, crenellated watchtower), 1×2 flat doors, front porch
+//! steps, windowsills, interior floors, climbable flat wall ladders on multi-storey buildings, wall
+//! sconces, and brick chimneys.
 //!
-//! - **Buildings** ([`BUILDINGS`]): the shapes each stage adds (2 to 4), the same for every kind. A shape is a box of
-//!   storeys (3 cells of wall, then a ceiling) with a door facing the depot, windows, a lamp in each ceiling, a stepped
-//!   or flat roof and maybe a chimney. [`cells`] turns one into cells by [`Role`], bottom first, on a foundation.
-//! - **Palettes** ([`PALETTES`]): which block each role is, per town kind; the forge and the workshop give every
-//!   building a chimney.
-//! - **Plot slots** ([`slot_offset`]): a grid [`PITCH`] blocks apart round the depot, nearest first.
-//!
-//! Only a plot's slot, stage, building and base height are saved (`Town::plots`), so changing a shape changes the
-//! town still to build; built blocks stay. To add a building: a row in `BUILDINGS` (append within a stage).
+//! Only a plot's slot, stage, building and base height are saved (`Town::plots`), so changing a shape
+//! upgrades buildings still to be built while keeping already-built blocks. To add a building: append
+//! a `Shape` row within its stage in `BUILDINGS`.
 
-use crate::block::{BlockId, AIR, BASALT, CONCRETE, GLASS, GRANITE, LAMP, LOG, PLANKS, STONE, STONE_BRICKS};
+use crate::block::{wall_torch_for_normal, BlockId, AIR, LADDER};
+use crate::factory::DIRS;
 use crate::math::IVec3;
+use crate::shape::{self, Kind};
 
+use super::palettes::Palette;
+use super::roofs::{build_crenel, build_gable, build_hip, build_monitor};
 use super::STAGES;
 
-/// Blocks between plot centres; the biggest building is 9 wide.
+/// Blocks between plot centres; the biggest building is 9×9 (leaving 3-block streets between plots).
 pub const PITCH: i32 = 12;
 /// Rings of plots round the depot (8, 16 and 24 slots).
 pub const RINGS: i32 = 3;
 /// How far below its floor a building's foundation can reach (a plot's slope plus shallow water).
 pub const FOUNDATION_DEPTH: i32 = 7;
 
-/// What a cell of a building is; its kind's palette says which block.
+/// What a cell of a building is (stable order for `TownDrone` save serialization).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Role {
-    /// The floor under the walls and the corner stilts.
+    /// Floor perimeter under walls and corner stilts.
     Foundation,
     /// Below the floor, between the stilts: filled on land, left open over water.
     Fill,
@@ -35,119 +36,138 @@ pub enum Role {
     Roof,
     Lamp,
     Chimney,
-    /// Inside a building or its door: cleared of leaves and plants.
+    /// Inside a building or doorway approach: cleared of leaves, logs and plants.
     Clear,
+    /// Interior floor decking.
+    Floor,
+    /// 1×2 flat door half.
+    Door,
+    /// Flat wall-mounted interior ladder.
+    Ladder,
+    /// Slabs, stairs, sills, awnings, and cornice trim.
+    Trim,
+    /// Exterior wall-mounted entrance torch sconce.
+    Torch,
 }
 
-/// One building: its size along x and z, storeys, and its roof.
+/// Roof silhouette of a town building.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum RoofKind {
+    /// 45° pitched A-frame gable roof with overhanging eaves, gable walls, and ridge cap.
+    Gable,
+    /// 45° pitched 4-sided hip roof with auto-connecting hip corners and ridge/peak cap.
+    Hip,
+    /// Sloped eaves skirt with a raised glazed clerestory monitor roof (storehouses, workshops, halls).
+    Monitor,
+    /// Walkable rooftop lookout deck with corbelled eaves, crenellated slab parapet, and beacon lamp.
+    Crenel,
+}
+
+/// One building archetype: total plot footprint (`w × d`, including 1-block eaves when `>= 7`),
+/// number of storeys, roof style, and architectural flags.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Shape {
     pub w: i32,
     pub d: i32,
     pub storeys: i32,
-    pub peaked: bool,
+    pub roof: RoofKind,
     pub chimney: bool,
+    pub heavy_door: bool,
+    pub camp_roof: bool,
 }
 
-const fn shape(w: i32, d: i32, storeys: i32, peaked: bool, chimney: bool) -> Shape {
-    Shape { w, d, storeys, peaked, chimney }
+/// One resolved cell in a building plan: local position (floor at `y = 0`), block id, shape byte, role.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct PlanCell {
+    pub pos: IVec3,
+    pub block: BlockId,
+    pub shape: u8,
+    pub role: Role,
+}
+
+const fn shape(
+    w: i32,
+    d: i32,
+    storeys: i32,
+    roof: RoofKind,
+    chimney: bool,
+    heavy_door: bool,
+    camp_roof: bool,
+) -> Shape {
+    Shape { w, d, storeys, roof, chimney, heavy_door, camp_roof }
 }
 
 /// The buildings each stage adds (index: the stage just built minus 1).
 pub const BUILDINGS: [&[Shape]; STAGES] = [
-    // Camp: two huts and a store.
-    &[shape(5, 5, 1, true, false), shape(5, 5, 1, true, false), shape(7, 5, 1, false, false)],
-    // Hamlet: two houses and a workshop.
-    &[shape(5, 7, 1, true, false), shape(7, 5, 1, true, false), shape(7, 7, 1, false, true)],
-    // Village: a hall, two tall houses and a watchtower.
+    // Stage 1 — Camp: two rustic gable cottages and a clerestory storehouse.
     &[
-        shape(9, 7, 1, true, true),
-        shape(5, 7, 2, true, false),
-        shape(7, 5, 2, true, false),
-        shape(3, 3, 3, false, false),
+        shape(7, 7, 1, RoofKind::Gable, false, false, true),
+        shape(7, 7, 1, RoofKind::Gable, false, false, true),
+        shape(9, 7, 1, RoofKind::Monitor, false, false, true),
     ],
-    // Town: two tall houses, a big hall and a tower.
+    // Stage 2 — Hamlet: two tiled gable houses with chimneys and a heavy workshop.
     &[
-        shape(7, 7, 2, true, false),
-        shape(7, 7, 2, true, false),
-        shape(9, 9, 2, false, true),
-        shape(5, 5, 3, true, false),
+        shape(7, 9, 1, RoofKind::Gable, true, false, false),
+        shape(9, 7, 1, RoofKind::Gable, true, false, false),
+        shape(9, 9, 1, RoofKind::Monitor, true, true, false),
     ],
-    // City: two towers, a great hall and a tall house.
+    // Stage 3 — Village: a hip-roofed hall, two 2-storey townhouses (with ladders), and a climbable watchtower.
     &[
-        shape(5, 5, 4, true, false),
-        shape(5, 5, 4, true, false),
-        shape(9, 9, 3, false, true),
-        shape(7, 7, 3, true, true),
+        shape(9, 9, 1, RoofKind::Hip, true, false, false),
+        shape(7, 9, 2, RoofKind::Gable, false, false, false),
+        shape(9, 7, 2, RoofKind::Gable, false, false, false),
+        shape(5, 5, 3, RoofKind::Crenel, false, true, false),
+    ],
+    // Stage 4 — Town: two 2-storey grand houses, a 2-storey guild hall, and a 3-storey bell tower.
+    &[
+        shape(9, 9, 2, RoofKind::Hip, true, false, false),
+        shape(9, 9, 2, RoofKind::Gable, false, false, false),
+        shape(9, 9, 2, RoofKind::Monitor, true, true, false),
+        shape(7, 7, 3, RoofKind::Hip, false, true, false),
+    ],
+    // Stage 5 — City: two 4-storey towers, a 3-storey great hall, and a 3-storey manor house.
+    &[
+        shape(7, 7, 4, RoofKind::Hip, false, true, false),
+        shape(7, 7, 4, RoofKind::Crenel, false, true, false),
+        shape(9, 9, 3, RoofKind::Hip, true, true, false),
+        shape(9, 9, 3, RoofKind::Gable, true, false, false),
     ],
 ];
 
-/// The blocks of a kind's buildings.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Palette {
-    pub foundation: BlockId,
-    pub wall: BlockId,
-    pub corner: BlockId,
-    pub roof: BlockId,
-    pub chimney: BlockId,
-    /// Whether every building has a chimney.
-    pub chimneys: bool,
+/// Eaves margin inset on each side (`1` for buildings `>= 7×7`, `0` for compact `5×5` watchtowers).
+pub(super) const fn inset(s: &Shape) -> i32 {
+    if s.w >= 7 && s.d >= 7 {
+        1
+    } else {
+        0
+    }
 }
 
-/// Per town kind (`KINDS` order).
-pub const PALETTES: [Palette; 4] = [
-    // Harbour: plank walls on log posts under stone-brick roofs.
-    Palette {
-        foundation: STONE,
-        wall: PLANKS,
-        corner: LOG,
-        roof: STONE_BRICKS,
-        chimney: STONE_BRICKS,
-        chimneys: false,
-    },
-    // River town: brick walls on log posts under plank roofs.
-    Palette {
-        foundation: STONE,
-        wall: STONE_BRICKS,
-        corner: LOG,
-        roof: PLANKS,
-        chimney: STONE_BRICKS,
-        chimneys: false,
-    },
-    // Highland workshop: concrete on granite, every house with a chimney.
-    Palette {
-        foundation: GRANITE,
-        wall: CONCRETE,
-        corner: GRANITE,
-        roof: GRANITE,
-        chimney: STONE_BRICKS,
-        chimneys: true,
-    },
-    // Basalt forge: brick on basalt, every house with a chimney.
-    Palette {
-        foundation: BASALT,
-        wall: STONE_BRICKS,
-        corner: BASALT,
-        roof: BASALT,
-        chimney: STONE_BRICKS,
-        chimneys: true,
-    },
-];
-
-impl Palette {
-    /// The block a role is built of (air for `Clear`).
-    pub fn block(&self, role: Role) -> BlockId {
-        match role {
-            Role::Foundation | Role::Fill => self.foundation,
-            Role::Wall => self.wall,
-            Role::Corner => self.corner,
-            Role::Window => GLASS,
-            Role::Roof => self.roof,
-            Role::Lamp => LAMP,
-            Role::Chimney => self.chimney,
-            Role::Clear => AIR,
-        }
+/// Height of the roof peak above floor level (`y = 0`), exclusive of chimney crown.
+const fn roof_peak(s: &Shape) -> i32 {
+    let ceiling = s.storeys * 4 - 1;
+    let minor = if s.w < s.d { s.w } else { s.d };
+    match s.roof {
+        RoofKind::Gable | RoofKind::Hip => ceiling + minor / 2,
+        RoofKind::Monitor => ceiling + 2,
+        RoofKind::Crenel => ceiling + 1,
     }
+}
+
+/// Topmost chimney block `y` above floor level.
+const fn chimney_top(s: &Shape) -> i32 {
+    roof_peak(s) + 1
+}
+
+/// Cells above a building's floor (walls, roof and chimney cap).
+pub fn height(s: &Shape) -> i32 {
+    chimney_top(s) + 1
+}
+
+/// Where a building with a chimney puffs smoke, from its lowest corner at floor level.
+pub fn chimney_mouth(s: &Shape) -> IVec3 {
+    let m = inset(s);
+    IVec3::new(s.w - 1 - m - 1, chimney_top(s) + 1, m + 1)
 }
 
 /// The plot slots round the depot, nearest first: offsets in plots (multiply by [`PITCH`]).
@@ -166,71 +186,167 @@ pub fn slot_offset(slot: u8) -> IVec3 {
     IVec3::new(i * PITCH, 0, j * PITCH)
 }
 
-/// Cells above a building's floor (walls, roof and chimney).
-pub fn height(s: &Shape) -> i32 {
-    s.storeys * 4 + s.w.min(s.d) / 2 + 3
-}
-
-/// A building's cells by role, from its lowest corner at floor level (foundation below 0), bottom first. `door`
-/// is the side facing the depot: 0 is -x, 1 is +x, 2 is -z, 3 is +z.
-pub fn cells(s: &Shape, chimney: bool, door: u8) -> Vec<(IVec3, Role)> {
+/// Builds a building's cells from its lowest corner at floor level (`y = 0`), bottom-first with
+/// structural blocks before doors, ladders, and wall torches. `door` is the side facing the depot:
+/// `0 = -x`, `1 = +x`, `2 = -z`, `3 = +z`.
+pub fn cells(s: &Shape, p: &Palette, door: u8) -> Vec<PlanCell> {
     let (w, d, top) = (s.w, s.d, height(s));
     let low = -FOUNDATION_DEPTH;
     let at = |x: i32, y: i32, z: i32| (((y - low) * d + z) * w + x) as usize;
-    let mut grid: Vec<Option<Role>> = vec![None; (w * d * (top - low)) as usize];
-    let edge = |x: i32, z: i32| x == 0 || z == 0 || x == w - 1 || z == d - 1;
-    let corner = |x: i32, z: i32| (x == 0 || x == w - 1) && (z == 0 || z == d - 1);
-    for z in 0..d {
-        for x in 0..w {
+    let mut grid: Vec<Option<(BlockId, u8, Role)>> = vec![None; (w * d * (top - low)) as usize];
+    let mut put = |x: i32, y: i32, z: i32, block: BlockId, shape: u8, role: Role| {
+        if (0..w).contains(&x) && (low..top).contains(&y) && (0..d).contains(&z) {
+            grid[at(x, y, z)] = Some((block, shape, role));
+        }
+    };
+
+    let m = inset(s);
+    let (wx0, wx1, wz0, wz1) = (m, w - 1 - m, m, d - 1 - m);
+    let on_wall = |x: i32, z: i32| {
+        (wx0..=wx1).contains(&x) && (wz0..=wz1).contains(&z) && (x == wx0 || x == wx1 || z == wz0 || z == wz1)
+    };
+    let inside_wall = |x: i32, z: i32| x > wx0 && x < wx1 && z > wz0 && z < wz1;
+    let wall_corner = |x: i32, z: i32| (x == wx0 || x == wx1) && (z == wz0 || z == wz1);
+
+    // Door cell on the wall facing the depot, its outward `DIRS` index, and the step cell outside it.
+    let (door_x, door_z, out_dir, torch_off) = match door {
+        0 => (wx0, d / 2, 3u8, (0, 1)),
+        1 => (wx1, d / 2, 1u8, (0, -1)),
+        2 => (w / 2, wz0, 0u8, (1, 0)),
+        _ => (w / 2, wz1, 2u8, (-1, 0)),
+    };
+    let in_dir = (out_dir + 2) & 3;
+    let step_x = door_x + DIRS[out_dir as usize].x;
+    let step_z = door_z + DIRS[out_dir as usize].z;
+    let has_ladder = s.storeys >= 2;
+    let (lad_x, lad_z) = (wx0 + 1, wz1 - 1);
+    let lad_wall = (wx0, wz1 - 1);
+
+    // 1. Foundation, stilts over water, interior ground floor, and front porch step column.
+    for z in wz0..=wz1 {
+        for x in wx0..=wx1 {
             for y in low..-1 {
-                grid[at(x, y, z)] = Some(if corner(x, z) { Role::Foundation } else { Role::Fill });
+                if wall_corner(x, z) {
+                    put(x, y, z, p.stilt, shape::FULL, Role::Foundation);
+                } else {
+                    put(x, y, z, p.foundation, shape::FULL, Role::Fill);
+                }
             }
-            grid[at(x, -1, z)] = Some(Role::Foundation);
+            if on_wall(x, z) {
+                put(x, -1, z, p.foundation, shape::FULL, Role::Foundation);
+            } else {
+                put(x, -1, z, p.floor, shape::FULL, Role::Floor);
+            }
         }
     }
+    if m == 1 {
+        for y in low..-1 {
+            put(step_x, y, step_z, p.foundation, shape::FULL, Role::Fill);
+        }
+        let step_shape = shape::encode(Kind::Stair { dir: in_dir, inverted: false });
+        put(step_x, -1, step_z, p.step, step_shape, Role::Trim);
+        put(step_x, 0, step_z, AIR, shape::FULL, Role::Clear);
+        put(step_x, 1, step_z, AIR, shape::FULL, Role::Clear);
+        let hood = shape::encode(Kind::Stair { dir: in_dir, inverted: true });
+        put(step_x, 2, step_z, p.trim, hood, Role::Trim);
+        // Corner plinth buttresses on taller 7×7 towers (3+ storeys).
+        if s.storeys >= 3 && s.w == 7 && s.d == 7 {
+            for (cx, cz, dir) in [
+                (0, 1, 1),
+                (0, d - 2, 1),
+                (w - 1, 1, 3),
+                (w - 1, d - 2, 3),
+                (1, 0, 2),
+                (w - 2, 0, 2),
+                (1, d - 1, 0),
+                (w - 2, d - 1, 0),
+            ] {
+                if (cx, cz) != (step_x, step_z) {
+                    put(cx, -1, cz, p.foundation, shape::FULL, Role::Foundation);
+                    put(cx, 0, cz, p.foundation, shape::encode(Kind::Stair { dir, inverted: false }), Role::Trim);
+                }
+            }
+        }
+    }
+
+    // 2. Storeys: ground & upper walls, corners, windows + sills, 1×2 door, floors, and ceiling lamps.
     let ceiling = s.storeys * 4 - 1;
+    let door_block = if s.heavy_door { p.heavy_door } else { p.door };
     for st in 0..s.storeys {
         let y0 = st * 4;
-        for z in 0..d {
-            for x in 0..w {
+        let wall_block = if st == 0 { p.ground_wall } else { p.upper_wall };
+        for z in wz0..=wz1 {
+            for x in wx0..=wx1 {
                 for y in y0..y0 + 3 {
-                    grid[at(x, y, z)] = Some(match () {
-                        _ if !edge(x, z) => Role::Clear,
-                        _ if corner(x, z) => Role::Corner,
-                        _ if st == 0 && y < y0 + 2 && is_door(x, z, w, d, door) => Role::Clear,
-                        _ if y == y0 + 1 && (x + z) % 2 == 1 => Role::Window,
-                        _ => Role::Wall,
-                    });
-                }
-                let lid = if y0 + 3 == ceiling { Role::Roof } else { Role::Wall };
-                grid[at(x, y0 + 3, z)] = Some(lid);
-            }
-        }
-        grid[at(w / 2, y0 + 3, d / 2)] = Some(Role::Lamp);
-    }
-    if s.peaked {
-        for k in 1..=w.min(d) / 2 {
-            for z in k..d - k {
-                for x in k..w - k {
-                    if x == k || z == k || x == w - 1 - k || z == d - 1 - k {
-                        grid[at(x, ceiling + k, z)] = Some(Role::Roof);
+                    if inside_wall(x, z) {
+                        put(x, y, z, AIR, shape::FULL, Role::Clear);
+                    } else if wall_corner(x, z) {
+                        put(x, y, z, p.corner, shape::FULL, Role::Corner);
+                    } else if st == 0 && x == door_x && z == door_z && y < y0 + 2 {
+                        let ds = if y == y0 { shape::door_lower(out_dir) } else { shape::door_upper(out_dir) };
+                        put(x, y, z, door_block, ds, Role::Door);
+                    } else if y == y0 + 1
+                        && is_window(x, z, wx0, wx1, wz0, wz1, st, door_x, door_z, has_ladder, lad_wall)
+                    {
+                        put(x, y, z, p.window, shape::FULL, Role::Window);
+                    } else {
+                        put(x, y, z, wall_block, shape::FULL, Role::Wall);
                     }
                 }
+                let lid_block = if on_wall(x, z) { p.trim } else { p.floor };
+                let lid_role = if on_wall(x, z) { Role::Trim } else { Role::Floor };
+                put(x, y0 + 3, z, lid_block, shape::FULL, lid_role);
             }
         }
+        put(w / 2, y0 + 3, d / 2, p.lamp, shape::FULL, Role::Lamp);
     }
-    if s.chimney || chimney {
-        // A stove's flue from the floor up through the roof.
-        for y in 0..top {
-            grid[at(w - 2, y, 1)] = Some(Role::Chimney);
+
+    // Entrance wall-mounted torch sconce beside the front door.
+    if m == 1 {
+        let (tx, tz) = (step_x + torch_off.0, step_z + torch_off.1);
+        if let Some(wt) = wall_torch_for_normal(DIRS[out_dir as usize]) {
+            put(tx, 1, tz, wt, shape::FULL, Role::Torch);
         }
     }
+
+    // 3. Roof (pitched 45° slopes, gable walls, clerestory monitor, or crenellated lookout).
+    let roof_block = if s.camp_roof { p.camp_roof } else { p.roof };
+    let gable_wall = if s.storeys >= 2 { p.upper_wall } else { p.ground_wall };
+    match s.roof {
+        RoofKind::Gable => build_gable(s, ceiling, roof_block, gable_wall, p.trim, &mut put),
+        RoofKind::Hip => build_hip(s, ceiling, roof_block, &mut put),
+        RoofKind::Monitor => build_monitor(s, ceiling, roof_block, p.window, p.trim, &mut put),
+        RoofKind::Crenel => build_crenel(s, ceiling, p.foundation, p.trim, p.lamp, &mut put),
+    }
+
+    // 4. Multi-storey interior flat wall ladder climbing the back-west wall through floor openings.
+    if has_ladder {
+        let lad_top = if s.roof == RoofKind::Crenel { ceiling } else { (s.storeys - 1) * 4 + 1 };
+        for y in 0..=lad_top {
+            put(lad_x, y, lad_z, LADDER, shape::ladder_shape(3), Role::Ladder);
+        }
+    }
+
+    // 5. Chimney flue rising cleanly through the roof to its brick crown.
+    if s.chimney || p.chimneys {
+        let (cx, cz, ctop) = (wx1 - 1, wz0 + 1, chimney_top(s));
+        for y in 0..ctop {
+            put(cx, y, cz, p.chimney, shape::FULL, Role::Chimney);
+        }
+        put(cx, ctop, cz, p.chimney, shape::SLAB_B2, Role::Chimney);
+    }
+
+    // Collect bottom-first, placing solid structure before clearings and wall-attached fixtures.
     let mut out = Vec::new();
     for y in low..top {
-        for z in 0..d {
-            for x in 0..w {
-                if let Some(role) = grid[at(x, y, z)] {
-                    out.push((IVec3::new(x, y, z), role));
+        for pass in 0..3u8 {
+            for z in 0..d {
+                for x in 0..w {
+                    if let Some((block, shape, role)) = grid[at(x, y, z)] {
+                        if order_pass(role) == pass {
+                            out.push(PlanCell { pos: IVec3::new(x, y, z), block, shape, role });
+                        }
+                    }
                 }
             }
         }
@@ -238,17 +354,42 @@ pub fn cells(s: &Shape, chimney: bool, door: u8) -> Vec<(IVec3, Role)> {
     out
 }
 
-/// Where a building with a chimney puffs smoke, from its lowest corner at floor level.
-pub fn chimney_mouth(s: &Shape) -> IVec3 {
-    IVec3::new(s.w - 2, height(s), 1)
+fn order_pass(r: Role) -> u8 {
+    match r {
+        Role::Clear => 1,
+        Role::Door | Role::Ladder | Role::Torch => 2,
+        _ => 0,
+    }
 }
 
-/// Whether (x, z) is the door's cell on side `door`.
-fn is_door(x: i32, z: i32, w: i32, d: i32, door: u8) -> bool {
-    match door {
-        0 => x == 0 && z == d / 2,
-        1 => x == w - 1 && z == d / 2,
-        2 => z == 0 && x == w / 2,
-        _ => z == d - 1 && x == w / 2,
+/// Whether `(x, z)` on a wall should hold a window (never adjacent to the ground-floor door or behind the ladder).
+#[allow(clippy::too_many_arguments)]
+fn is_window(
+    x: i32,
+    z: i32,
+    wx0: i32,
+    wx1: i32,
+    wz0: i32,
+    wz1: i32,
+    st: i32,
+    door_x: i32,
+    door_z: i32,
+    has_ladder: bool,
+    lad_wall: (i32, i32),
+) -> bool {
+    if has_ladder && (x, z) == lad_wall {
+        return false;
+    }
+    if st == 0 && (x - door_x).abs() + (z - door_z).abs() <= 1 {
+        return false;
+    }
+    let span_x = wx1 - wx0;
+    let span_z = wz1 - wz0;
+    let on_x_wall = x == wx0 || x == wx1;
+    let (pos, span) = if on_x_wall { (z - wz0, span_z) } else { (x - wx0, span_x) };
+    if span <= 4 {
+        pos == span / 2
+    } else {
+        pos % 2 == 0 && pos > 0 && pos < span
     }
 }

@@ -44,9 +44,17 @@ impl Game {
         true
     }
 
-    /// Sub-voxel aim hit boxes for a placed shaped block at `p` (`None` for full cubes and air).
+    /// Sub-voxel aim hit boxes for a placed shaped block, flat door, or wall ladder at `p`.
     pub(crate) fn shape_hit_boxes(&self, p: IVec3) -> Option<Boxes> {
+        let b = self.sim.world.get_block(p)?;
+        if b == block::LADDER {
+            return shape::ladder_hit_boxes(self.sim.world.ladder_dir_at(p));
+        }
         let s = self.sim.world.get_shape(p);
+        if block::is_door(b) {
+            let dir = shape::door_part(s).map_or(0, |(d, _)| d);
+            return shape::door_hit_boxes(dir, block::is_open_door(b));
+        }
         if s == shape::FULL {
             return None;
         }

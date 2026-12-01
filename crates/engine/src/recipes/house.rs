@@ -15,7 +15,7 @@ pub const WOOD_DOOR_RECIPE: Recipe = Recipe {
     group: Group::Building,
     count: 2,
     inputs: &[(b(PLANKS), 6), (STICK, 2)],
-    blurb: "Right-click to open or close it; an open door can be walked through. Stack two for a doorway.",
+    blurb: "A flat 1×2 wooden door. Right-click to open or close it; an open door can be walked through.",
 };
 
 pub const IRON_DOOR_RECIPE: Recipe = Recipe {
@@ -23,7 +23,7 @@ pub const IRON_DOOR_RECIPE: Recipe = Recipe {
     group: Group::Building,
     count: 2,
     inputs: &[(IRON_PLATE, 4), (IRON_ROD, 2)],
-    blurb: "A door that is slower to break than a wooden one. Right-click to open or close it.",
+    blurb: "A flat 1×2 riveted iron door. Right-click to open or close it.",
 };
 
 pub const WINDOW_RECIPE: Recipe = Recipe {

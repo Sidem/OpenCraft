@@ -28,17 +28,23 @@
 
 mod build;
 mod orders;
+mod palettes;
 mod perks;
 mod plans;
 mod plots;
+mod roofs;
 mod run;
 pub(crate) use run::{deliver, take_upkeep, MINUTE};
 mod state;
 
 pub use build::{fleet, TownDrone};
 pub use orders::{upkeep, Line, ORDERS, STAGES, STAGE_NAMES};
+#[cfg(test)]
+pub(crate) use palettes::PALETTES;
 pub use perks::harbour::{self, Made};
 pub use perks::{discounted, gear_cost};
+#[cfg(test)]
+pub(crate) use plans::{cells, BUILDINGS};
 pub use plans::{chimney_mouth, height};
 pub use plots::Plot;
 
@@ -299,7 +305,10 @@ impl Settlements {
         for t in &mut self.towns {
             for (k, p) in t.plots.iter().enumerate().filter(|(_, p)| p.holds(t.pos, pos)) {
                 t.cursor = t.cursor.min(k as u16);
-                owned |= pos.y >= p.base - 1 && p.cells(t.pos, t.kind).iter().any(|c| c.0 == pos && c.1 == id);
+                owned |= pos.y >= p.base - 1
+                    && p.cells(t.pos, t.kind)
+                        .iter()
+                        .any(|c| c.pos == pos && (c.block == id || crate::block::toggled(c.block) == Some(id)));
             }
         }
         owned

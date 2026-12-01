@@ -160,23 +160,29 @@ fn place_fixtures_row(g: &mut Game, x_start: i32, z: i32) -> i32 {
     // Sample Note Sign
     put_sign(g, x, y, z, "NOTE SIGN\nSample Text");
     x += 4;
-    // Ladder on a 2-tall stone post
+    // Ladder on a 2-tall stone post (flat against North face, dir = 0)
     g.fill_blocks(x, y, z - 1, x, y + 1, z - 1, STONE_BRICKS);
-    g.fill_blocks(x, y, z, x, y + 1, z, LADDER);
+    g.sim.world.set_shaped_anywhere(IVec3::new(x, y, z), LADDER, shape::ladder_shape(0));
+    g.sim.world.set_shaped_anywhere(IVec3::new(x, y + 1, z), LADDER, shape::ladder_shape(0));
     x += 3;
     // Hanging rope from a 4-tall arch
     g.fill_blocks(x, y, z - 1, x, y + 3, z - 1, STONE_BRICKS);
     g.sim.world.set_block_anywhere_later(IVec3::new(x, y + 3, z), STONE_BRICKS);
     g.fill_blocks(x, y, z, x, y + 2, z, ROPE);
     x += 3;
-    // Doors (Oak closed/open, Iron closed/open, plus all 9 other woods closed/open)
+    // 1x2 flat doors (Oak closed/open, Iron closed/open, plus all 9 other woods closed/open)
     for &b in &[WOOD_DOOR, WOOD_DOOR_OPEN, IRON_DOOR, IRON_DOOR_OPEN] {
-        g.sim.world.set_block_anywhere_later(IVec3::new(x, y, z), b);
+        g.sim.world.set_shaped_anywhere(IVec3::new(x, y, z), b, shape::door_lower(2));
+        g.sim.world.set_shaped_anywhere(IVec3::new(x, y + 1, z), b, shape::door_upper(2));
         x += 2;
     }
     for w in 0..OTHER_WOODS {
-        g.sim.world.set_block_anywhere_later(IVec3::new(x, y, z), door_of(w));
-        g.sim.world.set_block_anywhere_later(IVec3::new(x + 1, y, z), toggled(door_of(w)).unwrap());
+        let closed = door_of(w);
+        let open = toggled(closed).unwrap();
+        g.sim.world.set_shaped_anywhere(IVec3::new(x, y, z), closed, shape::door_lower(2));
+        g.sim.world.set_shaped_anywhere(IVec3::new(x, y + 1, z), closed, shape::door_upper(2));
+        g.sim.world.set_shaped_anywhere(IVec3::new(x + 1, y, z), open, shape::door_lower(2));
+        g.sim.world.set_shaped_anywhere(IVec3::new(x + 1, y + 1, z), open, shape::door_upper(2));
         x += 3;
     }
     z - 7

@@ -100,8 +100,8 @@ fn the_view_will_not_shut_a_door_on_the_player_but_swings_it_otherwise() {
     g.run_ticks(2);
     assert_eq!(g.sim.world.block_anywhere_or_generate(AT), WOOD_DOOR_OPEN, "the player stands in it");
 
-    g.teleport(8.5, 200.0, 3.5);
-    g.set_look(-std::f64::consts::FRAC_PI_2, 0.0); // towards -X, at the door
+    g.teleport(7.5, 200.0, 3.5);
+    g.set_look(-std::f64::consts::FRAC_PI_2, 0.0); // towards -X, at the open door leaf
     g.update(1.0 / 60.0);
     g.set_using(false);
     g.update(1.0 / 60.0);
@@ -110,4 +110,91 @@ fn the_view_will_not_shut_a_door_on_the_player_but_swings_it_otherwise() {
     g.run_ticks(2);
     let now = (g.sim.world.block_anywhere_or_generate(AT), g.sim.world.block_anywhere_or_generate(up(1)));
     assert_eq!(now, (WOOD_DOOR, WOOD_DOOR), "from outside it closes, both halves");
+}
+
+#[test]
+fn placing_a_door_builds_a_flat_1x2_door_and_breaking_either_half_drops_one() {
+    let mut sim = Sim::new(7, 2);
+    sim.apply(P, Action::Give { item: ItemId::block(WOOD_DOOR), count: 1 });
+    sim.apply(P, Action::PlaceBlock { pos: AT, slot: 0, facing: 0, against: AT - IVec3::new(0, 1, 0) });
+    assert_eq!(block_at(&mut sim, AT), WOOD_DOOR);
+    assert_eq!(block_at(&mut sim, up(1)), WOOD_DOOR);
+    assert_eq!(sim.world.shape_anywhere(AT), crate::shape::door_lower(2));
+    assert_eq!(sim.world.shape_anywhere(up(1)), crate::shape::door_upper(2));
+    assert_eq!(sim.player(P).unwrap().inventory.count(ItemId::block(WOOD_DOOR)), 0);
+
+    // Toggling the top half opens both halves while preserving their shapes.
+    sim.apply(P, Action::ToggleDoor { pos: up(1) });
+    assert_eq!((block_at(&mut sim, AT), block_at(&mut sim, up(1))), (WOOD_DOOR_OPEN, WOOD_DOOR_OPEN));
+    assert_eq!(sim.world.shape_anywhere(AT), crate::shape::door_lower(2));
+    assert_eq!(sim.world.shape_anywhere(up(1)), crate::shape::door_upper(2));
+
+    // Breaking the top half clears both halves and drops exactly 1 closed door.
+    sim.events.clear();
+    sim.apply(P, Action::BreakBlock { pos: up(1) });
+    assert_eq!((block_at(&mut sim, AT), block_at(&mut sim, up(1))), (AIR, AIR));
+    let drops: Vec<_> = sim
+        .events
+        .iter()
+        .filter_map(|e| match e {
+            SimEvent::Dropped { item, count, .. } => Some((*item, *count)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(drops, vec![(ItemId::block(WOOD_DOOR), 1)]);
+}
+
+#[test]
+fn holding_right_click_on_a_door_toggles_only_once_until_released() {
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    g.toggle_fly();
+    g.sim.world.set_shaped_anywhere(AT, WOOD_DOOR, crate::shape::door_lower(2));
+    g.sim.world.set_shaped_anywhere(up(1), WOOD_DOOR, crate::shape::door_upper(2));
+    g.sim.world.set_block_anywhere(AT - IVec3::new(0, 0, 2), STONE);
+    g.sim.apply(P, Action::Give { item: ItemId::block(STONE), count: 8 });
+    // Stand south of the door looking north straight at its closed face.
+    g.teleport(3.5, 200.0, 5.5);
+    g.set_look(0.0, 0.0);
+    g.update(1.0 / 60.0);
+
+    // Simulate the host calling set_using(true) every frame across a held click (~10 frames).
+    for _ in 0..10 {
+        g.set_using(true);
+        g.update(1.0 / 60.0);
+    }
+    assert_eq!(
+        (g.sim.world.block_anywhere_or_generate(AT), g.sim.world.block_anywhere_or_generate(up(1))),
+        (WOOD_DOOR_OPEN, WOOD_DOOR_OPEN),
+        "a held click opens the door exactly once"
+    );
+    assert_eq!(g.sim.world.block_anywhere_or_generate(AT - IVec3::new(0, 0, 1)), AIR, "no held block placed behind it");
+
+    // Release, aim toward the open leaf on the +X hinge side (dir = 2), and click again: closes once.
+    g.set_using(false);
+    g.update(1.0 / 60.0);
+    g.set_look(0.2, 0.0);
+    g.update(1.0 / 60.0);
+    for _ in 0..10 {
+        g.set_using(true);
+        g.update(1.0 / 60.0);
+    }
+    assert_eq!(
+        (g.sim.world.block_anywhere_or_generate(AT), g.sim.world.block_anywhere_or_generate(up(1))),
+        (WOOD_DOOR, WOOD_DOOR),
+        "a second click after release closes it exactly once"
+    );
+}
+
+#[test]
+fn placing_a_ladder_attaches_flat_against_the_clicked_wall() {
+    let mut sim = Sim::new(7, 2);
+    sim.world.set_block_anywhere(AT, STONE);
+    sim.apply(P, Action::Give { item: ItemId::block(block::LADDER), count: 4 });
+    for (dir, offset) in crate::factory::DIRS.iter().enumerate() {
+        let pos = AT - *offset;
+        sim.apply(P, Action::PlaceBlock { pos, slot: 0, facing: 0, against: AT });
+        assert_eq!(block_at(&mut sim, pos), block::LADDER);
+        assert_eq!(sim.world.shape_anywhere(pos), crate::shape::ladder_shape(dir as u8));
+    }
 }
