@@ -90,6 +90,7 @@ mod line_hook;
 mod map_lesson;
 mod math;
 mod mesher;
+mod milestones;
 mod minimap;
 mod mode;
 mod need_lesson;

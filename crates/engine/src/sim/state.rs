@@ -17,6 +17,7 @@ use crate::helpers::Helpers;
 use crate::inventory::Inventory;
 use crate::led::Leds;
 use crate::math::Rng;
+use crate::milestones::Milestones;
 use crate::mode::Mode;
 use crate::opening::Opening;
 use crate::settlements::Settlements;
@@ -72,6 +73,7 @@ impl Sim {
         self.world.write_wet(w);
         self.atmosphere.write_state(w);
         self.lifters.write_state(w);
+        self.milestones.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -163,6 +165,7 @@ impl Sim {
             self.clear_strays();
         }
         self.lifters = if r.version >= 100 { crate::lifters::Lifters::read_state(r)? } else { Default::default() };
+        self.milestones = if r.version >= 102 { Milestones::read_state(r)? } else { Milestones::default() };
         Some(())
     }
 }

@@ -56,6 +56,7 @@ mod pumping;
 mod quarry;
 mod rail;
 mod render;
+mod rotate;
 mod router;
 mod router_model;
 mod sensor;
@@ -132,7 +133,7 @@ pub use facts::facts;
 pub use miner::MinerStatus;
 pub use miner::MINER_TIERS;
 pub use miner_burner::CoalMinerView;
-pub use panel::{turns, ROLE_FUEL, ROLE_INPUT, ROLE_OUTPUT, ROLE_STORE};
+pub use panel::{ROLE_FUEL, ROLE_INPUT, ROLE_OUTPUT, ROLE_STORE};
 pub use pole::{
     long_top, preview_pole, preview_wire, tier_stats, LongLink, LONG_LOCAL_LINK, LONG_STATS, LONG_TIER, POLE_TIERS,
     POLE_UNLINKED, POLE_WIRE_Y,

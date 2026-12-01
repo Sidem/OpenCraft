@@ -37,6 +37,10 @@ export interface Play {
 
 export class MusicDirector {
   mode: Mode;
+  /** When true, picks pieces automatically from region/time/era; when false, stays on the player's chosen track/playlist. */
+  auto = true;
+  /** In manual mode (`!auto`), loop the current track instead of advancing through the playlist. */
+  repeat = false;
   /** The piece the director believes is playing. */
   playing: PieceInfo | null = null;
   /** The place the music follows (the latest place held for `HOLD` seconds). */
@@ -74,6 +78,12 @@ export class MusicDirector {
       this.committed = now;
       moved = true;
     }
+    if (!this.auto) {
+      if (this.playing) return null;
+      this.wait -= dt;
+      if (this.wait > 0) return null;
+      return this.nextManual();
+    }
     if (this.playing) {
       if (!moved && !this.reselect) return null;
       this.reselect = false;
@@ -94,7 +104,7 @@ export class MusicDirector {
   /** The piece finished playing: silence until the next. */
   ended(): void {
     this.playing = null;
-    this.wait = this.between(GAP[this.mode]);
+    this.wait = this.auto ? this.between(GAP[this.mode]) : this.repeat ? 1.5 : 3;
   }
 
   /** The piece could not be played: never choose it again, and try another soon. */
@@ -104,12 +114,68 @@ export class MusicDirector {
     this.wait = AFTER_FAILURE;
   }
 
-  /** The player picked another mode: a playing piece that no longer fits is faded out, silence is cut short. */
+  /** The player picked an automatic mode: re-enables auto and fades into a fitting piece if needed. */
   setMode(mode: Mode): void {
-    if (mode === this.mode) return;
+    const wasAuto = this.auto;
+    this.auto = true;
+    if (mode === this.mode && wasAuto) return;
     this.mode = mode;
     if (this.playing) this.reselect = true;
     else this.wait = Math.min(this.wait, this.between(mode === 'context' ? FIRST_WAIT : [0, 3]));
+  }
+
+  /** Switches between automatic region/time selection and manual track lock. */
+  setAuto(on: boolean): void {
+    if (this.auto === on) return;
+    this.auto = on;
+    if (on) {
+      if (this.playing) this.reselect = true;
+      else this.wait = Math.min(this.wait, this.between(this.mode === 'context' ? FIRST_WAIT : [0, 3]));
+    }
+  }
+
+  /** Picks a specific track to play now and locks out automatic region/time switches until Auto is chosen again. */
+  playTrack(id: string): Play | null {
+    const piece = this.pieces.find((p) => p.id === id);
+    if (!piece) return null;
+    this.bad.delete(id);
+    this.auto = false;
+    this.reselect = false;
+    return this.start(piece, this.playing !== null);
+  }
+
+  /** Skips to the next (`+1`) or previous (`-1`) piece in the library right away. */
+  stepTrack(delta: 1 | -1): Play | null {
+    const avail = this.pieces.filter((p) => !this.bad.has(p.id));
+    if (avail.length === 0) return null;
+    const ref = this.playing?.id ?? this.last;
+    const idx = ref ? avail.findIndex((p) => p.id === ref) : -1;
+    const nextIdx = idx < 0 ? (delta > 0 ? 0 : avail.length - 1) : (idx + delta + avail.length) % avail.length;
+    this.reselect = false;
+    return this.start(avail[nextIdx], this.playing !== null);
+  }
+
+  /** Starts a fitting piece right away (used when the player clicks Play during silence). */
+  playNow(): Play | null {
+    if (this.playing) return null;
+    if (!this.auto) return this.nextManual();
+    const pool = this.committed ? this.pool(this.committed) : this.pieces.filter((p) => !this.bad.has(p.id));
+    if (pool.length === 0) return null;
+    return this.start(this.choose(pool), false);
+  }
+
+  private nextManual(): Play | null {
+    const avail = this.pieces.filter((p) => !this.bad.has(p.id));
+    if (avail.length === 0) {
+      this.wait = RETRY;
+      return null;
+    }
+    if (this.repeat && this.last) {
+      const same = avail.find((p) => p.id === this.last);
+      if (same) return this.start(same, false);
+    }
+    const idx = this.last ? avail.findIndex((p) => p.id === this.last) : -1;
+    return this.start(avail[(idx + 1) % avail.length], false);
   }
 
   /** The pieces that suit `place` in the current mode: the ones made for it, else the fallbacks, else (in an "always" mode) any of the mood. */

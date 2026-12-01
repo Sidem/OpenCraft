@@ -207,3 +207,39 @@ test('machines lower the music by at most 30%', () => {
   assert.ok(Math.abs(duckFor(1) - 0.7) < 1e-9);
   assert.ok(Math.abs(duckFor(5) - 0.7) < 1e-9, 'clamped');
 });
+
+test('picking a song switches to manual mode and ignores region/time changes until auto is restored', () => {
+  const d = make(4);
+  d.update(DT, 'day');
+  const picked = d.playTrack('basalt');
+  assert.equal(picked?.piece.id, 'basalt');
+  assert.equal(d.auto, false);
+  // Staying in a cave for longer than HOLD must NOT interrupt the chosen track in manual mode.
+  for (let t = 0; t < HOLD + 30; t += DT) {
+    assert.equal(d.update(DT, 'underground'), null);
+  }
+  assert.equal(d.playing?.id, 'basalt');
+  // Switching back to automatic context mode crossfades to the committed region's piece.
+  d.setMode('context');
+  assert.equal(d.auto, true);
+  const autoSwitch = d.update(DT, 'underground');
+  assert.equal(autoSwitch?.piece.id, 'underground');
+  assert.equal(autoSwitch?.crossfade, true);
+});
+
+test('manual mode supports repeat-one and playlist stepping with prev/next', () => {
+  const d = make(5);
+  d.playTrack('desert');
+  d.repeat = true;
+  d.ended();
+  let again = null;
+  for (let t = 0; t < 10 && !again; t += DT) again = d.update(DT, 'day');
+  assert.equal(again?.piece.id, 'desert', 'repeat loops the same track');
+
+  d.repeat = false;
+  const next = d.stepTrack(1);
+  const desertIdx = PIECES.findIndex((p) => p.id === 'desert');
+  assert.equal(next?.piece.id, PIECES[(desertIdx + 1) % PIECES.length].id);
+  const prev = d.stepTrack(-1);
+  assert.equal(prev?.piece.id, 'desert');
+});

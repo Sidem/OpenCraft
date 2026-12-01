@@ -52,7 +52,7 @@ export const BINDINGS: readonly Binding[] = [
   mouse('build', ['right'], 'Right mouse', 'Place the selected block (belts run the way you face; drag to lay a line)'),
   mouse('build', ['right'], 'Right mouse on a box or machine', 'Open it (hold {KeyC} to place against it instead)'),
   mouse('build', ['middle'], 'Middle mouse / {KeyV}', 'Pick the block, machine or ghost you point at into your hand, matching its direction and shape', ['KeyV']),
-  key('build', ['KeyR'], '{KeyR}', 'Turn the belt, machine, stair, roof slope or vertical slab you point at (connect/sever wire with a pole, or eyedropper paint with a Paint Sprayer)'),
+  key('build', ['KeyR'], '{KeyR}', 'Turn the belt, built building, stair, roof slope or vertical slab you point at (connect/sever wire with a pole, or eyedropper paint with a Paint Sprayer)'),
   key('build', [...SHIFTS, 'KeyR'], '{ShiftLeft} + {KeyR}', 'Bend the belt you point at (or next belt laid); with a building block or roof tile, cycle shape; with a Paint Sprayer, cycle pigment colour ({ShiftLeft} + wheel works too)'),
   key('build', ['KeyI'], '{KeyI}', 'Pick up the item on a belt you point at (or the one you clicked to select)'),
   mouse('build', ['wheel'], '{Digit1}–{Digit9} / wheel', 'Pick a hotbar slot', DIGITS),

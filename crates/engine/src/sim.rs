@@ -26,6 +26,7 @@ use crate::helpers::Helpers;
 use crate::inventory::Inventory;
 use crate::led::Leds;
 use crate::math::{hash2, Rng, Vec3};
+use crate::milestones::Milestones;
 use crate::mode::Mode;
 use crate::opening::Opening;
 use crate::settlements::Settlements;
@@ -124,6 +125,8 @@ pub struct Sim {
     pub atmosphere: crate::weather::Atmosphere,
     /// World-wide discovered items bitset for the periodic table & achievements (`codex/`).
     pub codex: Codex,
+    /// Speedrunning progression milestone timestamps in simulation ticks (`milestones/`, save 102).
+    pub milestones: Milestones,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
     /// Trees that came down since the last drain, for the host to draw falling; not state.
@@ -176,6 +179,7 @@ impl Sim {
             fire: Fire::default(),
             atmosphere: crate::weather::Atmosphere::default(),
             codex: Codex::default(),
+            milestones: Milestones::default(),
             paint: crate::colour::PaintCharges::default(),
             fallen: Vec::new(),
             hints_reached: 0,
@@ -251,6 +255,8 @@ impl Sim {
         self.run_fire();
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
+        let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
+        self.milestones.note(self.tick + 1, &self.events[events_from..], elevator_done);
         self.tick += 1;
     }
 

@@ -398,6 +398,15 @@ impl Grader {
         }
     }
 
+    /// Restarts the serpentine sweep after the grader rotates in place (settings and hopper stay intact).
+    pub fn reset_scan(&mut self) {
+        self.col = 0;
+        self.rest = 0;
+        self.active = ACT_IDLE;
+        self.pass_worked = false;
+        self.needs_floor = false;
+    }
+
     /// Routes an excavated block either into the typed cut-and-fill hopper (up to `FILL_CAP` bulk natural earth) or
     /// straight to the rear output belt (ores, coal, clay, excess earth). Never drops or loses a block.
     fn harvest_block(&mut self, s: &mut Site, b: BlockId) -> Result<(), Status> {

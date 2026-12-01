@@ -1,0 +1,207 @@
+/* Music player inside the Sound page (ui/music-player.ts). */
+
+.mplay {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.mplay-now {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.045);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mplay-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mplay-disc {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.mplay-disc.playing {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: rgba(245, 158, 66, 0.14);
+}
+
+.mplay-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.mplay-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mplay-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.mplay-transport {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.mplay-btn {
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.mplay-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.mplay-btn.active {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(245, 158, 66, 0.16);
+}
+
+.mplay-play {
+  width: 38px;
+  background: rgba(245, 158, 66, 0.2);
+  border-color: rgba(245, 158, 66, 0.55);
+}
+
+.mplay-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mplay-time {
+  font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--muted);
+  min-width: 34px;
+  text-align: center;
+}
+
+.mplay-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.mplay-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.25s linear;
+}
+
+.mplay-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mplay-modes .secondary-btn {
+  flex: 1 1 110px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.mplay-help {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mplay-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.mplay-track {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 7px;
+  align-items: center;
+  text-align: left;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mplay-track:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.mplay-track.active {
+  border-color: var(--accent);
+  background: rgba(245, 158, 66, 0.14);
+}
+
+.mplay-eq {
+  grid-row: 1 / 3;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.mplay-track.active .mplay-eq {
+  color: var(--accent);
+}
+
+.mplay-tname {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mplay-ttag {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

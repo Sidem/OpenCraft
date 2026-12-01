@@ -202,6 +202,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.atmosphere.write_state(&mut air);
         let mut lifters = ByteWriter::default();
         sim.lifters.write_state(&mut lifters);
+        let mut milestones = ByteWriter::default();
+        sim.milestones.write_state(&mut milestones);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -217,6 +219,7 @@ fn signs_are_saved_and_older_saves_have_none() {
             &wet.bytes,
             &air.bytes,
             &lifters.bytes,
+            &milestones.bytes,
         ]
         .concat();
         assert!(
@@ -230,8 +233,8 @@ fn signs_are_saved_and_older_saves_have_none() {
     let fresh = crate::sim::Sim::new(2024, 2);
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
-    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step) and empty lifters (8 bytes), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 78];
+    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes) and empty milestones (1 byte), which a save 62 does not have either.)
+    let old = &cut[..cut.len() - 79];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

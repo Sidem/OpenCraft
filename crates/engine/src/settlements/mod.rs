@@ -313,6 +313,15 @@ impl Settlements {
         }
         owned
     }
+
+    /// Updates a town's depot anchor when its 3×3 depot is rotated in place.
+    pub fn relocate_depot(&mut self, old: IVec3, new: IVec3) {
+        for t in &mut self.towns {
+            if t.pos == old {
+                t.pos = new;
+            }
+        }
+    }
 }
 
 /// The kind of town column (x, z) fits by its place alone (an index into `KINDS`, the first that fits), ignoring spawn

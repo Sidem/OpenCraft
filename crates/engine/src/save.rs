@@ -36,7 +36,8 @@ use crate::Game;
 /// 99 = nothing new is written, but the ore washer is 1×1×1 with ports: older saves clear its other seven cells (`Factory::shrink_old_washers`).
 /// 100 = placed Pallet Jacks and Electric Forklifts (`lifters/`) end the core (older saves have none).
 /// 101 = `TownDrone::shape` follows `TownDrone::load` (older saves default to `shape::FULL`).
-pub const SAVE_VERSION: u32 = 101;
+/// 102 = speedrunning milestone timestamps (`milestones/`) end the core (older saves start empty).
+pub const SAVE_VERSION: u32 = 102;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

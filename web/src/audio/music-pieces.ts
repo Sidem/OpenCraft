@@ -7,6 +7,23 @@
 // "always adventurous" modes.
 
 import type { PieceInfo } from './music-director';
+import type { Context } from './surroundings';
+
+export const CONTEXT_LABELS: Record<Context, string> = {
+  day: 'Open Ground · Day',
+  night: 'Night',
+  underground: 'Underground',
+  desert: 'Desert',
+  highlands: 'Highlands',
+  lowlands: 'Forest',
+  basalt: 'Basalt',
+  sea: 'Sea',
+  town: 'Town',
+  factory_early: 'Early Factory',
+  factory_mid: 'Mid Factory',
+  factory_high: 'High-Tech Factory',
+  space: 'Orbit',
+};
 
 export interface Piece extends PieceInfo {
   label: string;

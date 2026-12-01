@@ -84,6 +84,26 @@ impl Cargo {
         self.routes.iter().find(|r| r.0 == from).map(|r| r.1)
     }
 
+    /// Updates route and in-flight courier endpoints when a drone port rotates and its anchor shifts.
+    pub fn relocate_port(&mut self, old: IVec3, new: IVec3) {
+        for (a, b) in &mut self.routes {
+            if *a == old {
+                *a = new;
+            }
+            if *b == old {
+                *b = new;
+            }
+        }
+        for c in &mut self.list {
+            if c.port == old {
+                c.port = new;
+            }
+            if c.dest == old {
+                c.dest = new;
+            }
+        }
+    }
+
     pub fn write_state(&self, w: &mut ByteWriter) {
         w.count(self.routes.len());
         for &(a, b) in &self.routes {

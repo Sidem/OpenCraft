@@ -71,6 +71,9 @@ import { WorldMap } from './ui/worldmap';
 import { LeavePrompt } from './ui/leave-prompt';
 import { PerfPanel } from './ui/perf-report';
 import { QualityPanel } from './ui/quality';
+import { SpeedrunStore } from './ui/speedrun-model';
+import { SpeedrunOverlay } from './ui/speedrun-overlay';
+import { SpeedrunPanel } from './ui/speedrun-panel';
 import { WorldsPanel } from './ui/worlds';
 import { WorldUpgrade } from './ui/world-upgrade';
 
@@ -236,9 +239,13 @@ async function main(): Promise<void> {
   const qualityPanel = new QualityPanel({ store: quality, game, renderer, frames, notice: (text) => playerList.notice(text) });
   document.getElementById('quality-settings')!.append(qualityPanel.el);
   document.getElementById('quality-suggestion')!.append(qualityPanel.suggestion);
+  const speedrun = new SpeedrunStore(meta.id);
+  const speedrunOverlay = new SpeedrunOverlay(game, speedrun, (id) => hud.itemIcon(id));
+  const speedrunPanel = new SpeedrunPanel(game, speedrun, (id) => hud.itemIcon(id));
+  document.getElementById('speedrun-settings')!.append(speedrunPanel.el);
 
   const handles = {
-    frames, perf, quality, qualityPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
@@ -273,7 +280,12 @@ async function main(): Promise<void> {
       else if (a.kind === 'drop') game.drop_selected();
       else if (a.kind === 'swap-hands') game.swap_offhand();
       else if (a.kind === 'pipette') playerList.notice(game.pipette());
-      else if (a.kind === 'rotate') game.rotate_target();
+      else if (a.kind === 'rotate') {
+        if (!game.rotate_target()) {
+          const why = game.rotate_refusal();
+          if (why) playerList.notice(why);
+        }
+      }
       else if (a.kind === 'bend') game.bend_target();
       else if (a.kind === 'ghost') playerList.notice(game.toggle_ghost_mode()); // "" unless research locks it
       else if (a.kind === 'build-ghost') playerList.notice(game.build_ghost()); // "" when the build was queued
@@ -444,6 +456,8 @@ async function main(): Promise<void> {
     frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
     qualityPanel.update(now, frameMs, ready && !menu.isOpen && !panelOpen() && !document.hidden);
     hud.update(now, { frames, frameMs, workMs, ...renderer.stats });
+    speedrunOverlay.update();
+    if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) speedrunPanel.refresh();
     inventory.update(); // and the machine panel shown in it
     graderPanel.update();
     quarryPanel.update();

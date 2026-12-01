@@ -129,9 +129,22 @@ impl Sim {
                 let s = self.world.shape_anywhere(pos);
                 if crate::shape::is_rotatable(s) {
                     self.world.set_shape_anywhere(pos, crate::shape::rotate_cw(s));
-                } else if self.factory.rotate(pos) && self.world.block_anywhere_or_generate(pos) == crate::block::OUTLET
-                {
-                    self.water_changed(pos, crate::block::OUTLET);
+                } else if let Some(rot) = self.factory.rotate_in_world(&mut self.world, pos) {
+                    for (c, old) in rot.changed {
+                        self.block_changed(c, old);
+                    }
+                    if rot.old_anchor != rot.new_anchor {
+                        self.cargo.relocate_port(rot.old_anchor, rot.new_anchor);
+                        self.settlements.relocate_depot(rot.old_anchor, rot.new_anchor);
+                        if let Some(e) = &mut self.elevator {
+                            if e.pos == rot.old_anchor {
+                                e.pos = rot.new_anchor;
+                            }
+                        }
+                    }
+                    if self.world.block_anywhere_or_generate(pos) == crate::block::OUTLET {
+                        self.water_changed(pos, crate::block::OUTLET);
+                    }
                 }
             }
             Action::BendBelt { pos, bend } => {

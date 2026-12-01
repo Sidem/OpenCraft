@@ -27,6 +27,7 @@ mod inventory;
 mod led;
 mod lessons;
 mod machine;
+mod milestones;
 mod minimap;
 mod net;
 mod opening;

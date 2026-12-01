@@ -3,10 +3,10 @@
 // not in focus; and a reset for every level. The sound designer opens with the O key, not from here. To add a control: a row below.
 
 import './sound-panel.css';
-import { MODES } from '../audio/music';
 import type { SoundSystem } from '../audio/sound';
 import { button, h } from './dom';
 import { MASTER_HELP, MasterVolume } from './master-volume';
+import { MusicPlayer } from './music-player';
 import { VolumeControl } from './volume-control';
 
 export class SoundPanel {
@@ -30,13 +30,7 @@ export class SoundPanel {
     );
     mixer.append(new MasterVolume(sound).el, channels);
 
-    const tracks = h('div', 'sound-tracks');
-    const buttons = MODES.map((m) => button('secondary-btn', m.label, () => {
-      sound.unlock();
-      sound.music.setMode(m.id);
-    }));
-    tracks.append(...buttons);
-    const help = h('p', 'sound-panel-help');
+    const player = new MusicPlayer(sound);
 
     const syncs: (() => void)[] = [];
     const check = (label: string, get: () => boolean, set: (on: boolean) => void) => {
@@ -53,21 +47,15 @@ export class SoundPanel {
       check('Mute sound effects and ambience', () => sound.settings.muteInBackground, (on) => sound.setMuteInBackground(on)),
     ];
 
-    const draw = () => {
-      const current = sound.music.settings.mode;
-      buttons.forEach((b, i) => b.classList.toggle('active', MODES[i].id === current));
-      help.textContent = MODES.find((m) => m.id === current)?.help ?? '';
-      syncs.forEach((fn) => fn());
-    };
+    const draw = () => syncs.forEach((fn) => fn());
     sound.subscribe(draw);
     draw();
 
     this.el.append(
       mixer,
       h('p', 'sound-panel-help', MASTER_HELP),
-      h('h3', '', 'Music'),
-      tracks,
-      help,
+      h('h3', '', 'Music player'),
+      player.el,
       h('h3', '', 'When the tab is not in focus'),
       ...checks,
       button('secondary-btn sound-reset', 'Reset levels', () => sound.resetLevels()),

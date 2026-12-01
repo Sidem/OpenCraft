@@ -85,6 +85,16 @@ impl Factory {
         }
     }
 
+    /// Moves a switched-off machine's anchor when it rotates in place.
+    pub(super) fn relocate_manual_off(&mut self, old: IVec3, new: IVec3) {
+        if let Ok(i) = self.manual_off.binary_search_by_key(&key(old), |&p| key(p)) {
+            self.manual_off.remove(i);
+            if let Err(j) = self.manual_off.binary_search_by_key(&key(new), |&p| key(p)) {
+                self.manual_off.insert(j, new);
+            }
+        }
+    }
+
     pub(crate) fn write_manual_off(&self, w: &mut ByteWriter) {
         w.count(self.manual_off.len());
         for &p in &self.manual_off {

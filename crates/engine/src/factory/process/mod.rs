@@ -378,5 +378,16 @@ impl Machine for Processor {
     }
 }
 
+impl Processor {
+    /// Resets direction-dependent scan jobs when the processor is rotated in place (`factory/rotate/`).
+    pub(super) fn on_rotated(&mut self) {
+        match &mut self.extra {
+            Extra::Forest(f) => *f = forester::Forest::default(),
+            Extra::Grader(g) => g.reset_scan(),
+            _ => {}
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

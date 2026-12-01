@@ -44,17 +44,6 @@
   cursor: pointer;
 }
 
-.sound-tracks {
-  display: flex;
-  gap: 6px;
-  margin: 8px 0;
-}
-
-.sound-tracks .secondary-btn {
-  flex: 1;
-  padding: 6px 4px;
-}
-
 .sound-panel-help {
   margin: 8px 0;
   font-size: 12px;

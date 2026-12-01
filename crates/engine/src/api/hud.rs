@@ -281,6 +281,9 @@ impl Game {
             };
             let mut lines = vec![text, self.efficiency_line(hit.block)];
             lines.extend(self.stuck_lines(hit.block));
+            if self.sim.factory.can_rotate_machine(hit.block) && !lines.iter().any(|l| l.contains("\tR=")) {
+                lines.push("\tR=Turn".to_string());
+            }
             lines.retain(|l| !l.is_empty());
             return lines.join("\n");
         }

@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-01 · v0.18.24 · Music player, turn built buildings & speedrun splits
+- **Music player on the Sound page.** See which track is playing, scrub or pause/resume, skip forward and back, loop a favourite piece, or pick any of the 14 tracks directly — and switch back to **Auto · Region & time** (or Calm / Adventurous) whenever you want the soundtrack to follow your biome, time of day, and tech era again.
+- **Turn built buildings with R.** Aim at any placed single-block or multi-block machine (including any part cell) and press **R** to turn it 90° clockwise in place, keeping its wires, contents and settings. Square buildings stay on their exact footprint, rectangular ones turn around their centre, and turning is prevented whenever another block, machine or player would overlap.
+- **Speedrunning milestones & customizable splits overlay.** Every world now records exact game-time timestamps for 20 progression milestones (from First Ore and White/Green/Blue/Purple/Gold Science to First Rocket and Space Elevator). Open **Settings → Speedrun** to view your run times against Personal Bests and toggle a LiveSplit-style HUD overlay with custom title, corner placement, opacity, item icons, PB deltas, and selectable split presets.
+
 ## 2026-11-30 · v0.18.23 · Updated build tools
 - **Nothing changes in how the game plays.** It is now built with newer versions of the tools behind it. For co-op, everyone needs to be on this version.
 

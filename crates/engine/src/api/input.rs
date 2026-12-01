@@ -7,7 +7,6 @@ use wasm_bindgen::prelude::*;
 
 use crate::action::Action;
 use crate::block;
-use crate::factory::{self, Kind};
 use crate::math::Vec3;
 use crate::player::PlayerInput;
 use crate::sound;
@@ -66,9 +65,10 @@ impl Game {
         self.ghost_lock_note()
     }
 
-    /// Turns the targeted belt, splitter or filter a quarter turn clockwise, at the next tick, or the
-    /// box of a quarry or the footprint of a multi-block machine in hand at once; with an advanced scanner in
-    /// hand it steps the scanner's ore filter instead. False when nothing turns.
+    /// Turns the targeted belt, router, sensor, outlet, quarry or built building a quarter turn clockwise at the next
+    /// tick (refusing if turning would overlap another block, machine or player body), or the box of a quarry or
+    /// footprint of a multi-block machine in hand at once; with an advanced scanner in hand it steps the scanner's ore
+    /// filter instead. False when nothing turns or when turning is blocked.
     pub fn rotate_target(&mut self) -> bool {
         if self.cycle_scan_filter() || self.wire_toggle() || self.eyedrop_paint_colour() {
             return true;
@@ -88,14 +88,39 @@ impl Game {
             self.play(sound::PLACE, block::sound::STONE, hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.5);
             return true;
         }
-        let belt_like =
-            factory::machine(hit.id).is_some_and(|m| matches!(m.kind, Kind::Belt | Kind::Router | Kind::Sensor));
-        if !belt_like && !factory::turns(hit.id) {
+        if !self.sim.factory.can_rotate_machine(hit.block) {
             return self.turn_held_shape();
+        }
+        if self.rotate_block_reason(hit.block).is_some() {
+            self.play(sound::DENIED, 0, hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.8);
+            return false;
         }
         self.act(Action::Rotate { pos: hit.block });
         self.play(sound::PLACE, block::sound::METAL, hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.6);
         true
+    }
+
+    /// Why turning the aimed building with R is blocked, or "" when it is clear (or not a rotatable building).
+    pub fn rotate_refusal(&self) -> String {
+        if self.ghost_mode || self.holds_boxed() || self.holds_outlet() || self.held_footprint().is_some() {
+            return String::new();
+        }
+        self.target.and_then(|h| self.rotate_block_reason(h.block)).unwrap_or("").to_string()
+    }
+
+    fn rotate_block_reason(&self, pos: crate::math::IVec3) -> Option<&'static str> {
+        let plan = self.sim.factory.rotate_plan(pos)?;
+        for &c in &plan.added_cells {
+            if !self.sim.world.get_block(c).is_some_and(block::replaceable) || self.sim.factory.has_machine_at(c) {
+                return Some("Cannot turn: something is in the way");
+            }
+        }
+        for &c in &plan.added_cells {
+            if self.body_blocks(plan.block, c) {
+                return Some("Cannot turn: you are standing in the way");
+            }
+        }
+        None
     }
 
     /// Shift+R: bends the targeted flat belt or held belt (`belt_bend.rs`), cycles paint colour when holding a
