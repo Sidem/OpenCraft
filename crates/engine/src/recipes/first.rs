@@ -4,8 +4,8 @@
 
 use crate::block::*;
 use crate::item::{
-    COPPER_INGOT, COPPER_WIRE, CORE_DRILL, GEAR, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, IRON_ROD, MOTOR,
-    RED_PACK, SCANNER, SCREW, STICK, TELESCOPE,
+    BLUE_KIT, COPPER_INGOT, COPPER_WIRE, CORE_DRILL, GEAR, GREEN_KIT, GREEN_PACK, IRON_INGOT, IRON_PLATE, IRON_ROD,
+    LIFT_MK2, LIFT_MK3, LIFT_MK4, MOTOR, RED_PACK, SCANNER, SCREW, STICK, TELESCOPE, VIOLET_KIT,
 };
 
 use super::{b, Group, Recipe};
@@ -101,6 +101,30 @@ pub const LIFT_RECIPE: Recipe = Recipe {
     inputs: &[(IRON_ROD, 2), (b(BELT), 2)],
     blurb: "Carries items straight up. Stack lifts facing the same way to climb higher; the top one \
             hands items on one block ahead and one up. You can climb a lift stack like a ladder.",
+};
+
+pub const LIFT_MK2_RECIPE: Recipe = Recipe {
+    output: LIFT_MK2,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(b(LIFT), 1), (GREEN_KIT, 1)],
+    blurb: "A belt lift at Belt Mk2 speed (2 blocks/s). Or upgrade a placed lift with a green kit.",
+};
+
+pub const LIFT_MK3_RECIPE: Recipe = Recipe {
+    output: LIFT_MK3,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(LIFT_MK2, 1), (BLUE_KIT, 1)],
+    blurb: "A belt lift at Belt Mk3 speed (4 blocks/s). Or upgrade a placed lift with a blue kit.",
+};
+
+pub const LIFT_MK4_RECIPE: Recipe = Recipe {
+    output: LIFT_MK4,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(LIFT_MK3, 1), (VIOLET_KIT, 1)],
+    blurb: "A belt lift at Belt Mk4 speed (8 blocks/s). Or upgrade a placed lift with a purple kit.",
 };
 
 pub const UNDERPASS_RECIPE: Recipe = Recipe {

@@ -203,6 +203,8 @@ const EARLY_INGREDIENTS: &[(&str, &str)] = &[
     ("Glass", "Copper Ingot"),
     ("Glass", "Sand"),
     ("Chip Fab", "Sand"),
+    ("Mechanics", "Belt Lift"),
+    ("Mechanics", "Power Belt"),
     ("Mechanics", "Pump"),
     ("Mechanics", "Forester"),
     ("Mk5 Kits", "Drone Port Mk4"),

@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-02 · v0.18.25 · Power Belts & Belt Lifts Mk1–Mk4
+- **Power Belts (Mk1–Mk4).** A new powered conveyor unlocked with **Mechanics** (Green science) that carries items like a regular belt while letting a single power pole tap into its copper insulator post to bridge power grids losslessly across any contiguous belt network — including underpasses, lifts, drops, splitters, filters and mergers. Craftable with extra Copper Wire and upgradable from Mk1 to Mk4 with kits or the Upgrader.
+- **Belt Lifts Mk2–Mk4 keep their tier.** Breaking an upgraded Belt Lift now drops its true `Belt Lift Mk2`–`Mk4` item instead of Mk1 (and fixes the same drop/blueprint loss for legacy `Fast Belt` and `Miner Mk2` upgraded past Mk2). Belt Lifts Mk2–Mk4 can now be crafted directly, refit in the Upgrader, picked with Pipette (`V`), preserved in blueprints, and identified at a glance by tier studs along their spines.
+
 ## 2026-12-01 · v0.18.24 · Music player, turn built buildings & speedrun splits
 - **Music player on the Sound page.** See which track is playing, scrub or pause/resume, skip forward and back, loop a favourite piece, or pick any of the 14 tracks directly — and switch back to **Auto · Region & time** (or Calm / Adventurous) whenever you want the soundtrack to follow your biome, time of day, and tech era again.
 - **Turn built buildings with R.** Aim at any placed single-block or multi-block machine (including any part cell) and press **R** to turn it 90° clockwise in place, keeping its wires, contents and settings. Square buildings stay on their exact footprint, rectangular ones turn around their centre, and turning is prevented whenever another block, machine or player would overlap.

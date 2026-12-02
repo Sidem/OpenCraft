@@ -10,7 +10,7 @@ use crate::world::World;
 #[test]
 fn every_tier_has_numbers_and_round_trips() {
     let numbers = |block: BlockId| match block {
-        BELT => BELT_TIERS.len(),
+        BELT | LIFT | POWER_BELT => BELT_TIERS.len(),
         UNDERPASS_IN => crate::factory::underpass::UNDERPASS_SPAN.len(),
         MINER => MINER_TIERS.len(),
         POLE => crate::factory::pole::POLE_TIERS.len(),

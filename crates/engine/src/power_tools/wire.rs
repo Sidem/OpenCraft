@@ -152,7 +152,9 @@ impl Game {
         let f = &self.sim.factory;
         let sel_mid = f.pole_top(sel)?;
         let pole_mid = f.pole_top(aim.anchor).filter(|_| aim.pole);
-        let lead = pole_mid.unwrap_or(aim.anchor.as_vec3() + Vec3::new(0.5, 0.7, 0.5));
+        let lead = pole_mid
+            .or_else(|| f.belt_tap_point(aim.anchor))
+            .unwrap_or(aim.anchor.as_vec3() + Vec3::new(0.5, 0.7, 0.5));
         let end = if pole_mid.is_some() { f.pole_hang(aim.anchor, sel_mid)? } else { lead };
         Some((f.pole_hang(sel, lead)?, end, layer))
     }

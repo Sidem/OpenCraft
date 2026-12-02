@@ -2,8 +2,8 @@
 
 use crate::block::{
     ACCUMULATOR, ARC_FURNACE, ASSEMBLER, BELT, BLAST_FURNACE, BOILER, CONSTRUCTOR, CRUSHER, FORESTER, HOIST, LAB, LED,
-    MINER, POLE, PUMP, QUARRY, RECYCLER, SENSOR, SILO, SMELTER, SOLAR_PANEL, STORAGE, STREET, TOWN_DEPOT, TURBINE,
-    UNDERPASS_IN, WASHER, WINCH,
+    LIFT, MINER, POLE, POWER_BELT, PUMP, QUARRY, RECYCLER, SENSOR, SILO, SMELTER, SOLAR_PANEL, STORAGE, STREET,
+    TOWN_DEPOT, TURBINE, UNDERPASS_IN, WASHER, WINCH,
 };
 use crate::item::{
     BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, RED_PACK, SCANNER_MK2, SPRING_BOOTS, TOOL_BELT_MK3,
@@ -36,7 +36,9 @@ pub(super) const BLUE: [Tech; 16] = [
             Unlock::Recipe(HAULER_PACK_MK3),
             Unlock::Recipe(WORK_GLOVES_MK3),
             Unlock::Upgrade(BELT, 2),
+            Unlock::Upgrade(LIFT, 2),
             Unlock::Upgrade(UNDERPASS_IN, 2),
+            Unlock::Upgrade(POWER_BELT, 2),
             Unlock::Upgrade(POLE, 2),
             Unlock::Upgrade(STORAGE, 2),
             Unlock::Upgrade(MINER, 2),

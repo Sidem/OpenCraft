@@ -59,7 +59,7 @@ impl Belt {
         if let (Shape::Flat, Some(side)) = (self.shape, self.curve_from) {
             return self.curve_model(out, base, side);
         }
-        if matches!(self.shape, Shape::Flat | Shape::Entry | Shape::Exit) {
+        if matches!(self.shape, Shape::Flat | Shape::Entry | Shape::Exit | Shape::Power) {
             let top = [BELT_TIERS[self.tier as usize].top, tex::FRAME, tex::FRAME];
             push_box(out, at(0.0, BELT_HEIGHT * 0.5, 0.0), yaw, [0.84, BELT_HEIGHT, 1.0], 0.0, top, true);
             mark_belt_scroll(out, self.tier);
@@ -79,15 +79,15 @@ impl Belt {
         self.shape_model(out, &at, yaw);
     }
 
-    /// Whether this belt draws Mk studs when near the camera (1 in `BELT_EVERY` flat belts, or any underpass piece).
+    /// Whether this belt draws Mk studs when near the camera (1 in `BELT_EVERY` flat belts, or any underpass, lift or Power Belt).
     pub(super) fn has_studs(&self) -> bool {
-        matches!(self.shape, Shape::Entry | Shape::Exit)
+        matches!(self.shape, Shape::Entry | Shape::Exit | Shape::Lift | Shape::Drop | Shape::Power)
             || (self.shape == Shape::Flat
                 && self.curve_from.is_none()
                 && (self.pos.x + self.pos.z).rem_euclid(tier_mark::BELT_EVERY) == 0)
     }
 
-    /// Near-camera Mk studs for this belt (flat rail studs or underpass hood studs).
+    /// Near-camera Mk studs for this belt (flat rail studs, underpass hood studs, lift spine studs, or Power Belt left rail).
     pub(super) fn write_studs(&self, out: &mut Vec<f32>, rel: Vec3) {
         if !self.has_studs() {
             return;
@@ -105,11 +105,23 @@ impl Belt {
                     push_box(out, at(side, 0.26 + d / 2.0, o), yaw, [0.1, d, tier_mark::STUD], 0.0, paint, false);
                 }
             }
+            Shape::Power if tier_mark::near(rel) => {
+                for o in tier_mark::offsets(self.tier) {
+                    push_box(out, at(-0.46, 0.26 + d / 2.0, o), yaw, [0.1, d, tier_mark::STUD], 0.0, paint, false);
+                }
+            }
             Shape::Entry | Shape::Exit if tier_mark::near(base) => {
                 let z = if self.shape == Shape::Entry { -0.25 } else { 0.25 };
                 let stud = [tier_mark::STUD, d, tier_mark::STUD];
                 for o in tier_mark::offsets(self.tier) {
                     push_box(out, at(o, 0.67 + d / 2.0, z), yaw, stud, 0.0, paint, false);
+                }
+            }
+            Shape::Lift | Shape::Drop if tier_mark::near(rel) => {
+                let z = if self.shape == Shape::Lift { -0.44 - d / 2.0 } else { 0.44 + d / 2.0 };
+                let stud = [tier_mark::STUD, tier_mark::STUD, d];
+                for o in tier_mark::offsets(self.tier) {
+                    push_box(out, at(o, 0.5, z), yaw, stud, 0.0, paint, false);
                 }
             }
             _ => {}

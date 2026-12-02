@@ -133,18 +133,20 @@ pub fn belt_preview(out: &mut Vec<f32>, pos: IVec3, facing: u8, shape: Shape, ti
     belt.model(out, rel, time);
 }
 
-/// A lift or drop of a planned line (`shape`), drawn as part of its column: `stack` says whether pieces of the
+/// A lift or drop of a planned line (`shape`, `tier`), drawn as part of its column: `stack` says whether pieces of the
 /// column stand below and above it.
+#[allow(clippy::too_many_arguments)]
 pub fn lift_preview(
     out: &mut Vec<f32>,
     pos: IVec3,
     facing: u8,
     shape: Shape,
+    tier: u8,
     stack: (bool, bool),
     rel: Vec3,
     time: f64,
 ) {
-    let mut belt = Belt::new(pos, facing, shape, 0);
+    let mut belt = Belt::new(pos, facing, shape, tier);
     (belt.lift_below, belt.lift_above, belt.fed_by_belt) = (stack.0, stack.1, true);
     belt.model(out, rel, time);
 }
@@ -390,6 +392,11 @@ impl Machine for Belt {
             None => hud_bar("Flow", 0, u64::from(most), &format!("up to {most} /m"), "accent"),
         };
         let mut lines = Vec::new();
+        if self.shape.is_power() {
+            if let Some(power) = super::belt_power::describe_tap(f, self.pos) {
+                lines.push(power);
+            }
+        }
         if let Some(s) = hud_stats(&chips) {
             lines.push(s);
         }

@@ -380,6 +380,7 @@ fn building_gallery() {
             LIFT,
             UNDERPASS_IN,
             UNDERPASS_OUT,
+            POWER_BELT,
             SPLITTER,
             FILTER,
             MERGER,

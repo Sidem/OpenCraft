@@ -108,8 +108,9 @@ impl Sim {
             let kept = tool_belt::ore_yield(belt);
             self.events.push(SimEvent::HandMined { player, ore: id, kept, lost: share.saturating_sub(kept) });
         }
-        // A tiered machine drops its tier's item (`factory/tiers.rs`).
-        let tiered = self.factory.tiered_at(pos).and_then(|t| factory::tiers::item_of(def.drop, t.1));
+        // A tiered machine drops its tier's item (`factory/tiers.rs`), using its family block so legacy blocks
+        // (`FAST_BELT`, `MINER_MK2`) and lifts keep their upgraded tier on break.
+        let tiered = self.factory.tiered_at(pos).and_then(|(family, tier)| factory::tiers::item_of(family, tier));
         let mut drops = if factory::is_dock(id) { self.take_dock(pos) } else { self.factory.remove(pos) };
         // Breaking a port calls its drones home as items.
         drops.extend(self.recall_drones(pos));

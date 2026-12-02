@@ -5,14 +5,13 @@
 //! parts rest on the cell's floor (y = -0.5). Add a const and a `parts` row.
 
 use super::{part, Form, Part};
-use crate::block::{tex, BELT, UNDERPASS_IN};
-use crate::factory::{tiers::placed_by, BELT_TIERS, EJECTOR_ICON};
+use crate::block::{tex, BELT, LIFT, POWER_BELT, UNDERPASS_IN};
+use crate::factory::{tiers::placed_by, Axis, BELT_TIERS, EJECTOR_ICON};
 use crate::item::ItemId;
 
 const ITEM_SPLITTER: ItemId = ItemId::block(crate::block::SPLITTER);
 const ITEM_FILTER: ItemId = ItemId::block(crate::block::FILTER);
 const ITEM_MERGER: ItemId = ItemId::block(crate::block::MERGER);
-const ITEM_LIFT: ItemId = ItemId::block(crate::block::LIFT);
 const ITEM_EJECTOR: ItemId = ItemId::block(crate::block::BELT_EJECTOR);
 
 const fn boxed(center: [f32; 3], size: [f32; 3], tex: [u16; 3]) -> Part {
@@ -53,8 +52,28 @@ const fn underpass(tier: u8) -> [Part; 8] {
     [rail(tier, -0.46), slab(tier), bar(-0.45), bar(0.45), wall(tier, -0.42), wall(tier, 0.42), rail(tier, 0.46), roof]
 }
 
+const fn round(center: [f32; 3], size: [f32; 3], tex: [u16; 3]) -> Part {
+    Part { center, size, yaw: 0.0, tex, form: Form::Round(Axis::Up, 1.0) }
+}
+
+/// A flat belt with a right-rail copper power terminal post and ceramic insulator collar.
+const fn power_belt(tier: u8) -> [Part; 9] {
+    [
+        rail(tier, -0.46),
+        slab(tier),
+        bar(-0.45),
+        bar(0.45),
+        rail(tier, 0.46),
+        boxed([0.44, -0.16, 0.0], [0.10, 0.16, 0.22], [tex::FRAME; 3]),
+        round([0.44, 0.105, 0.0], [0.06, 0.37, 0.06], [tex::COPPER_WIRE; 3]),
+        round([0.44, 0.23, 0.0], [0.12, 0.06, 0.12], [tex::GRID_FIRST; 3]),
+        round([0.44, 0.31, 0.0], [0.09, 0.06, 0.09], [tex::COPPER_WIRE; 3]),
+    ]
+}
+
 const BELTS: [[Part; 5]; 4] = [belt(0), belt(1), belt(2), belt(3)];
 const UNDERPASSES: [[Part; 8]; 4] = [underpass(0), underpass(1), underpass(2), underpass(3)];
+const POWER_BELTS: [[Part; 9]; 4] = [power_belt(0), power_belt(1), power_belt(2), power_belt(3)];
 
 /// The routers' family (`factory/router_model.rs`, squat: an icon is about 36 pixels, and a low model lets the roof fill
 /// its width): a gatehouse of four posts under a roof in the kind's top (which says the kind: its arrows are the ports,
@@ -144,30 +163,36 @@ const fn post(x: f32, z: f32) -> Part {
     part([x, -0.045, z], [0.08, 0.91, 0.08], tex::FRAME)
 }
 
-/// A bar of the lift's top frame.
-const fn frame(center: [f32; 3], size: [f32; 3]) -> Part {
-    boxed(center, size, [tex::FRAME, tex::stripe(0), tex::FRAME])
+/// A bar of the lift's top frame, wearing the tier's stripe.
+const fn frame(tier: u8, center: [f32; 3], size: [f32; 3]) -> Part {
+    boxed(center, size, [tex::FRAME, tex::stripe(tier), tex::FRAME])
 }
 
 /// A standing belt panel in a cage of four posts and a top frame, over a belt slab.
-const LIFT_MODEL: [Part; 10] = [
-    slab(0),
-    boxed([0.0, -0.02, -0.4], [0.66, 0.86, 0.08], [top(0); 3]),
-    post(-0.42, -0.42),
-    post(0.42, -0.42),
-    post(-0.42, 0.42),
-    post(0.42, 0.42),
-    frame([0.0, 0.455, -0.42], [0.92, 0.09, 0.08]),
-    frame([-0.42, 0.455, 0.0], [0.08, 0.09, 0.76]),
-    frame([0.42, 0.455, 0.0], [0.08, 0.09, 0.76]),
-    frame([0.0, 0.455, 0.42], [0.92, 0.09, 0.08]),
-];
+const fn lift(tier: u8) -> [Part; 10] {
+    [
+        slab(tier),
+        boxed([0.0, -0.02, -0.4], [0.66, 0.86, 0.08], [top(tier); 3]),
+        post(-0.42, -0.42),
+        post(0.42, -0.42),
+        post(-0.42, 0.42),
+        post(0.42, 0.42),
+        frame(tier, [0.0, 0.455, -0.42], [0.92, 0.09, 0.08]),
+        frame(tier, [-0.42, 0.455, 0.0], [0.08, 0.09, 0.76]),
+        frame(tier, [0.42, 0.455, 0.0], [0.08, 0.09, 0.76]),
+        frame(tier, [0.0, 0.455, 0.42], [0.92, 0.09, 0.08]),
+    ]
+}
+
+const LIFTS: [[Part; 10]; 4] = [lift(0), lift(1), lift(2), lift(3)];
 
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     if let Some((block, tier)) = placed_by(item) {
         match block {
             BELT => return &BELTS[usize::from(tier)],
+            LIFT => return &LIFTS[usize::from(tier)],
             UNDERPASS_IN => return &UNDERPASSES[usize::from(tier)],
+            POWER_BELT => return &POWER_BELTS[usize::from(tier)],
             _ => {}
         }
     }
@@ -175,7 +200,6 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         ITEM_SPLITTER => &SPLITTER_MODEL,
         ITEM_FILTER => &FILTER_MODEL,
         ITEM_MERGER => &MERGER_MODEL,
-        ITEM_LIFT => &LIFT_MODEL,
         ITEM_EJECTOR => &EJECTOR_ICON,
         _ => &[],
     }

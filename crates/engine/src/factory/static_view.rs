@@ -142,7 +142,8 @@ impl ChunkIndex {
                 | (u64::from(b.fed_by_belt) << 26)
                 | (u64::from(b.fed_by_port) << 27)
                 | (u64::from(b.hands_to_belt()) << 28)
-                | (u64::from(b.ends_in_opening()) << 29);
+                | (u64::from(b.ends_in_opening()) << 29)
+                | (if b.shape.is_power() { u64::from(f.power.belt_layer(i as u32)) << 32 } else { 0 });
             mix(&mut m.factory_fp, flags);
         }
         for (i, p) in f.poles.iter().enumerate() {
@@ -297,7 +298,9 @@ impl Factory {
         let rel = |p: IVec3| p.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - origin;
         for &i in &m.belts {
             let b = &self.belts[i as usize];
-            b.frame_static(out, rel(b.pos));
+            let r = rel(b.pos);
+            b.frame_static(out, r);
+            self.write_belt_accent(out, i as usize, r);
         }
         for &i in &m.poles {
             let p = &self.poles[i as usize];

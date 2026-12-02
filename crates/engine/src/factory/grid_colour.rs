@@ -53,6 +53,11 @@ impl Power {
         tex::GRID_FIRST + u16::from(colour.copied().unwrap_or(0))
     }
 
+    /// The accent texture layer of Power Belt `belt`'s collar (its grid's colour, or copper when unwired).
+    pub(super) fn belt_layer(&self, belt: u32) -> u16 {
+        self.belt_pole.get(belt as usize).copied().flatten().map_or(tex::COPPER_INGOT, |p| self.pole_layer(p))
+    }
+
     /// What a pole's readout calls its grid: "Main grid (blue)" or "Separate grid (orange)".
     #[cfg(test)]
     pub(super) fn grid_label(&self, pole: u32) -> String {
@@ -87,12 +92,18 @@ impl Factory {
         push_box(out, rel + Vec3::new(0.0, 0.34 + rise, 0.0), 0.0, [0.40, 0.10, 0.14], 0.0, layer, false);
     }
 
-    /// A collar on the post and a sleeve on the crossarm of every pole within `range`, in its grid's colour.
+    /// A collar on the post and a sleeve on the crossarm of every pole (and Power Belt tap) within `range`, in its grid's colour.
     pub(super) fn write_accents(&self, out: &mut Vec<f32>, eye: Vec3, range: f64) {
         for (i, p) in self.poles.iter().enumerate().filter(|(_, p)| !p.is_cable()) {
             let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
             if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range * range {
                 self.write_pole_accent(out, i, rel);
+            }
+        }
+        for (i, b) in self.belts.iter().enumerate().filter(|(_, b)| b.shape.is_power()) {
+            let rel = b.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+            if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range * range {
+                self.write_belt_accent(out, i, rel);
             }
         }
     }

@@ -24,7 +24,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use rustc_hash::FxHashMap;
 
-use crate::block::{tex, BlockId, LIFT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN, UNDERPASS_OUT};
+use crate::block::{tex, BlockId, LIFT, POWER_BELT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN, UNDERPASS_OUT};
 use crate::math::{IVec3, Vec3};
 
 use super::belt::{Belt, BELT_HEIGHT, BELT_TIERS};
@@ -47,9 +47,11 @@ pub enum Shape {
     Entry,
     Exit,
     Drop,
+    Power,
 }
 
-const SHAPES: [Shape; 7] = [Shape::Flat, Shape::Up, Shape::Down, Shape::Lift, Shape::Entry, Shape::Exit, Shape::Drop];
+const SHAPES: [Shape; 8] =
+    [Shape::Flat, Shape::Up, Shape::Down, Shape::Lift, Shape::Entry, Shape::Exit, Shape::Drop, Shape::Power];
 
 impl Shape {
     /// The shape belt block `block` has.
@@ -59,6 +61,7 @@ impl Shape {
             RAMP_DOWN => Shape::Down,
             LIFT => Shape::Lift,
             UNDERPASS_IN | UNDERPASS_OUT => Shape::Entry,
+            POWER_BELT => Shape::Power,
             _ => Shape::Flat,
         }
     }
@@ -69,7 +72,7 @@ impl Shape {
 
     /// Hands items on straight ahead at its own level, like a flat belt (a drop: the bottom of its column).
     pub fn flat_out(self) -> bool {
-        matches!(self, Shape::Flat | Shape::Down | Shape::Exit | Shape::Drop)
+        matches!(self, Shape::Flat | Shape::Down | Shape::Exit | Shape::Drop | Shape::Power)
     }
 
     /// Takes items from the cell behind it at its own level (belts and machines feed it there).
@@ -87,6 +90,11 @@ impl Shape {
         matches!(self, Shape::Entry | Shape::Exit)
     }
 
+    /// A Power Belt piece: carries items straight on and bridges power grids across its belt network (`belt_power/`).
+    pub fn is_power(self) -> bool {
+        self == Shape::Power
+    }
+
     /// Flat belts and ramps: placement decides which (`derive_slopes`), not the block.
     pub fn sloped_by_placement(self) -> bool {
         matches!(self, Shape::Flat | Shape::Up | Shape::Down)
@@ -102,6 +110,7 @@ impl Shape {
             Shape::Drop => ", lowering items down",
             Shape::Entry => ", taking items under to its exit ahead",
             Shape::Exit => ", bringing items back up",
+            Shape::Power => ", power line tap",
         }
     }
 }
@@ -214,7 +223,7 @@ impl Belt {
                     along(0.0, 1.0 - (p - a) / (b - a))
                 }
             }
-            Shape::Flat | Shape::Entry | Shape::Exit => {
+            Shape::Flat | Shape::Entry | Shape::Exit | Shape::Power => {
                 let (x, z) = self.offset(p);
                 (x, 0.0, z)
             }
@@ -239,6 +248,7 @@ impl Belt {
         let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
         match self.shape {
             Shape::Flat => {}
+            Shape::Power => super::belt_power::draw_terminal(out, at, yaw),
             Shape::Up | Shape::Down => {
                 // Three steps, each topped with belt, rising towards the high end.
                 for i in 0..3 {

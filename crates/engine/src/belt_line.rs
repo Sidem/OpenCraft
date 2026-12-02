@@ -31,7 +31,7 @@
 //! upgrading.
 
 use crate::action::Action;
-use crate::block::{self, BlockId, BELT, FAST_BELT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN};
+use crate::block::{self, BlockId, BELT, FAST_BELT, LIFT, POWER_BELT, RAMP_DOWN, RAMP_UP, UNDERPASS_IN};
 use crate::factory::{self, tiers, upgrades, Shape};
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -184,7 +184,7 @@ impl Game {
                                 self.sim
                                     .factory
                                     .tiered_at(p)
-                                    .filter(|t| matches!(t.0, BELT | UNDERPASS_IN))
+                                    .filter(|t| matches!(t.0, BELT | LIFT | UNDERPASS_IN | POWER_BELT))
                                     .map(|t| t.1)
                             };
                             plan_upgrade(belt_tier, start, end, tier - 1)
@@ -198,7 +198,7 @@ impl Game {
                                 })
                             }
                             None => {
-                                let lifts = self.inventory().count(ItemId::block(block::LIFT)) as usize;
+                                let lifts = self.stocked_lifts(stack.item);
                                 let (cells, blocked) = plan(|p| self.sim.world.get_block(p), start, end, facing, lifts);
                                 (self.line.route, self.line.blocked) = (Route::Off, blocked);
                                 cells
@@ -305,14 +305,14 @@ impl Game {
     fn start_upgrade(&mut self, tier: u8) -> bool {
         let Some(hit) = self.target else { return false };
         match self.sim.factory.tiered_at(hit.block) {
-            Some((BELT | UNDERPASS_IN, t)) if t + 1 == tier && self.body().input.sprint => {
-                // Shift: the whole line of belts joined to this one, underpasses included.
+            Some((BELT | LIFT | UNDERPASS_IN | POWER_BELT, t)) if t + 1 == tier && self.body().input.sprint => {
+                // Shift: the whole line of belts joined to this one, lifts and underpasses included.
                 let chain = self.sim.factory.belt_chain(hit.block, MAX_CHAIN);
                 let cells: Vec<_> = chain.iter().map(|&pos| LineCell::belt(pos, 0, Shape::Flat)).collect();
                 self.queue_build(&cells, true);
                 self.using = false;
             }
-            Some((BELT | UNDERPASS_IN, t)) => {
+            Some((BELT | LIFT | UNDERPASS_IN | POWER_BELT, t)) => {
                 self.line.start = Some((hit.block, 0));
                 self.line.hold_ticks = 0;
                 self.line.dragging = false;

@@ -297,6 +297,13 @@ pub const RECIPES: &[Recipe] = &[
     LINE_HOOK_RECIPE,
     PALLET_JACK_RECIPE,
     FORKLIFT_RECIPE,
+    LIFT_MK2_RECIPE,
+    LIFT_MK3_RECIPE,
+    LIFT_MK4_RECIPE,
+    POWER_BELT_RECIPE,
+    POWER_BELT_MK2_RECIPE,
+    POWER_BELT_MK3_RECIPE,
+    POWER_BELT_MK4_RECIPE,
 ];
 
 /// The item that is block `id`, to keep the tables short.

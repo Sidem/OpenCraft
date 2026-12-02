@@ -177,3 +177,12 @@ pub const ICE_ITEM: ItemId = ItemId(469);
 pub const PALLET_JACK: ItemId = ItemId(470);
 /// Electric Forklift (lifters/): faster, climbs half-slab and 45° loading ramps, and lifts boxes up to 3 blocks high.
 pub const FORKLIFT: ItemId = ItemId(471);
+/// The belt lift tiers above Mk1 (Mk1 is the block's own item): same belt speeds as Mk2–Mk4 belts.
+pub const LIFT_MK2: ItemId = ItemId(472);
+pub const LIFT_MK3: ItemId = ItemId(473);
+pub const LIFT_MK4: ItemId = ItemId(474);
+/// Power Belt Mk1–Mk4 (wide block 289, `factory/belt_power/`): conveyor belt with a single-pole power tap.
+pub const POWER_BELT_ITEM: ItemId = ItemId(475);
+pub const POWER_BELT_MK2: ItemId = ItemId(476);
+pub const POWER_BELT_MK3: ItemId = ItemId(477);
+pub const POWER_BELT_MK4: ItemId = ItemId(478);

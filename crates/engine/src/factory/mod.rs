@@ -13,6 +13,7 @@ mod belt_curve;
 mod belt_items;
 mod belt_model;
 mod belt_order;
+mod belt_power;
 mod belt_shape;
 pub mod box_label;
 pub mod box_locks;

@@ -670,3 +670,66 @@ fn damaged_action_bytes_fail_cleanly() {
         }
     }
 }
+
+#[test]
+fn breaking_upgraded_belt_lifts_and_legacy_tiered_blocks_drops_their_true_tier() {
+    use crate::block::{FAST_BELT, LIFT, MINER_MK2};
+    use crate::item::{BELT_MK3, BELT_MK4, BLUE_KIT, GREEN_KIT, LIFT_MK2, LIFT_MK3, LIFT_MK4, MINER_MK3, VIOLET_KIT};
+    let mut sim = Sim::new(7, 2);
+    for tech in ["Mechanics", "Mk3 Kits", "Mk4 Kits"] {
+        sim.factory.research.finish(tech);
+    }
+    let dropped_item = |sim: &mut Sim, pos: IVec3| {
+        sim.events.clear();
+        sim.apply(P, Action::BreakBlock { pos });
+        sim.events.iter().find_map(|e| match *e {
+            SimEvent::Dropped { item, .. } => Some(item),
+            _ => None,
+        })
+    };
+
+    // Upgrade a placed Mk1 Belt Lift step by step to Mk2, Mk3, Mk4 and check break drops each time.
+    let cases = [(1u8, LIFT_MK2), (2, LIFT_MK3), (3, LIFT_MK4)];
+    for (idx, &(target_tier, expected_item)) in cases.iter().enumerate() {
+        let pos = IVec3::new(10 + idx as i32 * 2, 120, 10);
+        sim.world.set_block_anywhere(pos, crate::block::AIR);
+        sim.world.set_block_anywhere(pos - IVec3::new(0, 1, 0), STONE);
+        sim.apply(P, Action::Give { item: LIFT.into(), count: 1 });
+        let slot = inv(&sim).slots.iter().position(|s| s.item == ItemId::block(LIFT)).unwrap() as u8;
+        sim.apply(P, Action::PlaceBlock { pos, slot, facing: 1, against: pos - IVec3::new(0, 1, 0) });
+        for (kit, colour) in [(GREEN_KIT, 1u8), (BLUE_KIT, 2), (VIOLET_KIT, 3)].into_iter().take(target_tier as usize) {
+            sim.apply(P, Action::Give { item: kit, count: 1 });
+            sim.apply(P, Action::Upgrade { pos, tier: colour });
+        }
+        assert_eq!(sim.factory.tiered_at(pos), Some((LIFT, target_tier)));
+        assert_eq!(dropped_item(&mut sim, pos), Some(expected_item), "upgraded Belt Lift Mk{}", target_tier + 1);
+    }
+
+    // Placing LIFT_MK2..4 directly sets the tier and breaking returns the same item.
+    for (idx, &item) in [LIFT_MK2, LIFT_MK3, LIFT_MK4].iter().enumerate() {
+        let pos = IVec3::new(20 + idx as i32 * 2, 120, 10);
+        sim.world.set_block_anywhere(pos, crate::block::AIR);
+        sim.apply(P, Action::Give { item, count: 1 });
+        let slot = inv(&sim).slots.iter().position(|s| s.item == item).unwrap() as u8;
+        sim.apply(P, Action::PlaceBlock { pos, slot, facing: 0, against: pos - IVec3::new(0, 1, 0) });
+        assert_eq!(sim.factory.tiered_at(pos), Some((LIFT, idx as u8 + 1)));
+        assert_eq!(dropped_item(&mut sim, pos), Some(item));
+    }
+
+    // Legacy FAST_BELT and MINER_MK2 blocks from old saves upgraded past Mk2 must not drop as Mk2.
+    let fb = IVec3::new(30, 120, 10);
+    sim.world.set_block_anywhere(fb, FAST_BELT);
+    sim.factory.place(&mut sim.world, FAST_BELT, fb, 1, fb, 1);
+    assert!(sim.factory.upgrade(fb)); // Mk3
+    assert_eq!(dropped_item(&mut sim, fb), Some(BELT_MK3));
+    sim.world.set_block_anywhere(fb, FAST_BELT);
+    sim.factory.place(&mut sim.world, FAST_BELT, fb, 1, fb, 1);
+    assert!(sim.factory.upgrade(fb) && sim.factory.upgrade(fb)); // Mk4
+    assert_eq!(dropped_item(&mut sim, fb), Some(BELT_MK4));
+
+    let mm = IVec3::new(34, 120, 10);
+    sim.world.set_block_anywhere(mm, MINER_MK2);
+    sim.factory.place(&mut sim.world, MINER_MK2, mm, 0, mm - IVec3::new(0, 1, 0), 1);
+    assert!(sim.factory.upgrade(mm)); // Mk3
+    assert_eq!(dropped_item(&mut sim, mm), Some(MINER_MK3));
+}

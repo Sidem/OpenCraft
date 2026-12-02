@@ -18,7 +18,7 @@ use super::gas::GAS_MACHINES;
 use super::glass::{STAINED_GLASS, STAINED_GLASS_RAW};
 use super::machine_later::LATER;
 use super::orbit::ORBIT;
-use super::refit::{REFIT, REFIT_LATER, REFIT_SEISMIC};
+use super::refit::{REFIT, REFIT_LATER, REFIT_LIFT, REFIT_POWER_BELT, REFIT_SEISMIC};
 use super::rows::*;
 use super::scrap::SCRAP;
 use crate::block::*;
@@ -113,6 +113,8 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
             + REFIT_SEISMIC.len()
             + STAINED_GLASS_RAW.len()
             + CLAY_RECIPES.len()
+            + REFIT_LIFT.len()
+            + REFIT_POWER_BELT.len()
     },
 >(&[
     MAIN,
@@ -129,6 +131,8 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     REFIT_SEISMIC,
     STAINED_GLASS_RAW,
     CLAY_RECIPES,
+    REFIT_LIFT,
+    REFIT_POWER_BELT,
 ]);
 
 const MAIN: &[MachineRecipe] = &[

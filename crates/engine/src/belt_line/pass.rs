@@ -24,14 +24,14 @@ use super::{LineCell, Piece};
 const MAX_UNDER: usize = UNDERPASS_SPAN[UNDERPASS_SPAN.len() - 1] as usize;
 
 impl LineCell {
-    /// The item that places this cell: the held belt, or its underpass.
+    /// The item that places this cell: the held belt, its underpass, or its lift.
     pub(super) fn item(&self, belt: ItemId) -> ItemId {
         match self.piece {
             Piece::Belt => belt,
             Piece::Entry(_) | Piece::Exit => {
                 tiers::item_of(UNDERPASS_IN, self.tier).unwrap_or(ItemId::block(UNDERPASS_IN))
             }
-            Piece::Lift => ItemId::block(LIFT),
+            Piece::Lift => tiers::item_of(LIFT, self.tier).unwrap_or(ItemId::block(LIFT)),
         }
     }
 }
@@ -113,8 +113,33 @@ pub(super) fn affordable(cells: &[LineCell], belts: usize) -> Vec<bool> {
         .collect()
 }
 
+/// Chooses the lift tier of every `Piece::Lift` in `cells` from stocked lifts (`have`), preferring the lowest stocked
+/// tier at least `belt_tier` (so a fast belt line uses matching lifts). Lifts past stock stay `short` at `belt_tier`.
+pub(super) fn assign_lifts(cells: &mut [LineCell], belt_tier: u8, mut have: [u32; 4]) {
+    for c in cells.iter_mut().filter(|c| c.piece == Piece::Lift) {
+        if c.short {
+            c.tier = belt_tier;
+            continue;
+        }
+        if let Some(t) = (belt_tier as usize..have.len()).find(|&t| have[t] > 0) {
+            have[t] -= 1;
+            c.tier = t as u8;
+        } else {
+            c.tier = belt_tier;
+            c.short = true;
+        }
+    }
+}
+
 impl Game {
-    /// Picks the underpasses of the dragged line from what the inventory holds (every frame while dragging).
+    /// How many lifts of at least the held belt's Mk the inventory holds.
+    pub(super) fn stocked_lifts(&self, held: ItemId) -> usize {
+        let belt_tier = tiers::placed_by(held).map_or(0, |(_, t)| t) as usize;
+        let family = tiers::family(LIFT).map_or(&[][..], |f| f.items);
+        family.iter().skip(belt_tier).map(|&it| self.inventory().count(it) as usize).sum()
+    }
+
+    /// Picks the underpasses and lifts of the dragged line from what the inventory holds (every frame while dragging).
     pub(super) fn assign_passes(&mut self) {
         let held = self.inventory().selected_stack().item;
         let family = tiers::family(UNDERPASS_IN).map_or(&[][..], |f| f.items);
@@ -124,6 +149,12 @@ impl Game {
         }
         let belt_tier = tiers::placed_by(held).map_or(0, |(_, t)| t);
         assign(&mut self.line.cells, belt_tier, have);
+        let lift_family = tiers::family(LIFT).map_or(&[][..], |f| f.items);
+        let mut have_lifts = [0; 4];
+        for (n, &item) in have_lifts.iter_mut().zip(lift_family) {
+            *n = self.inventory().count(item);
+        }
+        assign_lifts(&mut self.line.cells, belt_tier, have_lifts);
     }
 
     /// The HUD card of a belt line being dragged (not an upgrade): belts, underpasses, what is missing.

@@ -55,10 +55,12 @@ fn the_rows_are_where_saved_machines_expect_them() {
     let seis = crate::recipes::refit::REFIT_SEISMIC.len();
     let glass_raw = crate::recipes::glass::STAINED_GLASS_RAW.len();
     let clay = crate::recipes::clay::CLAY_RECIPES.len();
+    let lift = crate::recipes::refit::REFIT_LIFT.len();
+    let power_belt = crate::recipes::refit::REFIT_POWER_BELT.len();
     assert_eq!(
         MACHINE_RECIPES.len(),
-        DYE_FIRST as usize + DYE.len() + glass + gas + seis + glass_raw + clay,
-        "only stained glass, gas, seismic refit, raw glass and clay rows follow the dye rows"
+        DYE_FIRST as usize + DYE.len() + glass + gas + seis + glass_raw + clay + lift + power_belt,
+        "only stained glass, gas, seismic refit, raw glass, clay, lift and power belt refit rows follow the dye rows"
     );
     assert_eq!(MACHINE_RECIPES[DYE_FIRST as usize - 1].category, Category::Refit, "REFIT_LATER ends right before them");
     assert_eq!(DYE_ROWS, 2 * DYE_PLANT_ROWS);

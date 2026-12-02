@@ -481,3 +481,34 @@ fn dragging_belts_up_and_down_a_wall_plans_a_vertical_lift_column() {
         .iter()
         .all(|c| c.piece == Piece::Lift && c.shape == Shape::Lift && c.dir == EAST && !c.short));
 }
+
+#[test]
+fn dragging_a_mk2_belt_line_down_a_cliff_uses_mk2_lifts_from_stock() {
+    use crate::block::FAST_BELT;
+    use crate::item::LIFT_MK2;
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    belt_test_slab(&mut g);
+    for x in -2..2 {
+        for y in 201..204 {
+            g.sim.world.set_block(IVec3::new(x, y, 0), STONE);
+        }
+    }
+    g.teleport(3.5, 202.0, 2.5);
+    stock(&mut g, &[(0, ItemId::block(FAST_BELT), 10), (1, LIFT_MK2, 5)], 0);
+    let (start, end) = (IVec3::new(-2, 204, 0), IVec3::new(4, 201, 0));
+    g.line.start = Some((start, EAST));
+    let lifts = g.stocked_lifts(ItemId::block(FAST_BELT));
+    g.line.cells = super::plan(|p| g.sim.world.get_block(p), start, end, EAST, lifts).0;
+    g.assign_passes();
+    let planned = g.line.cells.clone();
+    g.queue_build(&planned, false);
+    for _ in 0..60 {
+        g.update(1.0 / 60.0);
+    }
+    let f = &g.sim.factory;
+    for y in 201..204 {
+        assert_eq!(f.tiered_at(IVec3::new(2, y, 0)), Some((block::LIFT, 1)), "Mk2 drop at y {y}");
+    }
+    assert_eq!(g.item_total(LIFT_MK2.0), 2);
+}

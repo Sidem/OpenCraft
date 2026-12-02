@@ -17,6 +17,7 @@ use super::led::LED_DEFS;
 use super::make::{self, all, cube, frame, liquid, machine, ore, pillar};
 use super::merger::MERGER_DEFS;
 use super::placed_logs::PLACED_LOG_DEFS;
+use super::power_belt::POWER_BELT_DEFS;
 use super::rope::ROPE_DEFS;
 use super::sign::SIGN_DEFS;
 use super::spring::SPRING_DEFS;
@@ -58,6 +59,7 @@ pub(crate) const DEFS: [BlockDef; BLOCK_COUNT] = crate::join::join(&[
     &SPRING_DEFS,
     &PLACED_LOG_DEFS,
     &WALL_TORCH_DEFS,
+    &POWER_BELT_DEFS,
 ]);
 
 const BASE_DEFS: [BlockDef; BASE_COUNT] = [

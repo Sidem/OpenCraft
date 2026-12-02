@@ -162,6 +162,7 @@ impl Factory {
             Slot::Lab(i) => self.power.lab_pole.get(i as usize).copied().flatten().is_some(),
             Slot::Pipe(i) => self.power.pipe_pole.get(i as usize).copied().flatten().is_some(),
             Slot::Quarry(i) => self.power.quarry_pole.get(i as usize).copied().flatten().is_some(),
+            Slot::Belt(i) => self.power.belt_pole.get(i as usize).copied().flatten().is_some(),
             _ => false,
         }
     }
@@ -304,7 +305,7 @@ impl Factory {
     /// Every slot that takes a wire, kind by kind in list order (so that anything built from it is deterministic).
     fn power_slots(&self) -> impl Iterator<Item = Slot> {
         let (g, m, p) = (self.generators.len(), self.miners.len(), self.processors.len());
-        let (l, w, q) = (self.labs.len(), self.pipework.len(), self.quarries.len());
+        let (l, w, q, b) = (self.labs.len(), self.pipework.len(), self.quarries.len(), self.belts.len());
         let n = |n: usize| 0..n as u32;
         n(g).map(Slot::Generator)
             .chain(n(m).map(Slot::Miner))
@@ -312,6 +313,7 @@ impl Factory {
             .chain(n(l).map(Slot::Lab))
             .chain(n(w).map(Slot::Pipe))
             .chain(n(q).map(Slot::Quarry))
+            .chain(n(b).map(Slot::Belt))
     }
 
     /// The cells of the machine in `slot` if it takes a wire, its anchor first.
@@ -329,6 +331,7 @@ impl Factory {
                 (p.part == Part::Pump).then(|| vec![p.pos])
             }
             Slot::Quarry(i) => Some(vec![self.quarries[i as usize].pos]),
+            Slot::Belt(i) if self.belts[i as usize].shape.is_power() => Some(vec![self.belts[i as usize].pos]),
             _ => None,
         }
     }

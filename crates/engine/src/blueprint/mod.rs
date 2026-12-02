@@ -26,7 +26,7 @@ mod tests;
 
 use crate::block::{self, BlockId};
 use crate::bytes::{ByteReader, ByteWriter};
-use crate::factory::{self, tiers};
+use crate::factory;
 use crate::ghosts::{Ghost, Ghosts};
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -90,9 +90,9 @@ impl Blueprint {
                 for z in lo.z..=hi.z {
                     let cell = IVec3::new(x, y, z);
                     let sign = || sim.signs.list.iter().find(|s| s.pos == cell).map(|s| (s.dir, 0));
-                    let Some((facing, tier)) = sim.factory.placed_as(cell).or_else(sign) else { continue };
+                    let Some((facing, _)) = sim.factory.placed_as(cell).or_else(sign) else { continue };
                     let Some(id) = sim.world.block_anywhere(cell) else { continue };
-                    let tier = if tiers::family(id).is_some() { tier } else { 0 };
+                    let (id, tier) = sim.factory.tiered_at(cell).unwrap_or((id, 0));
                     if entries.len() == MAX_ENTRIES {
                         return Err("That is too many machines for one blueprint");
                     }

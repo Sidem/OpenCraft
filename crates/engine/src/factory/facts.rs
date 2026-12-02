@@ -22,7 +22,7 @@ use super::tiers::placed_by;
 use super::underpass::UNDERPASS_SPAN;
 use crate::block::{
     BELT, CABLE, COAL_MINER, FAST_BELT, FILTER, GENERATOR, LAB, LIFT, LONG_POLE, MERGER, MINER, MINER_MK2, OUTLET,
-    PIPE, POLE, PUMP, QUARRY, SENSOR, SPLITTER, STORAGE, UNDERPASS_IN,
+    PIPE, POLE, POWER_BELT, PUMP, QUARRY, SENSOR, SPLITTER, STORAGE, UNDERPASS_IN,
 };
 use crate::item::{self, ItemId};
 use crate::recipes::FUELS;
@@ -114,7 +114,17 @@ pub fn facts(item: ItemId) -> Option<Facts> {
         SPLITTER => f.stat("Splits", "Evenly between the belts leading away"),
         FILTER => f.stat("Sorts", "Picked items left, straight on or right; everything else one way"),
         MERGER => f.stat("Joins", "Up to three belts into one, taking from each in turn"),
-        LIFT => f.stat("Carries", "Items up or down one block at a time"),
+        POWER_BELT => {
+            let tier = tier.min(BELT_TIERS.len() - 1);
+            f.stat("Speed", format!("{} blocks/s", BELT_TIERS[tier].speed as u32));
+            f.stat("Carries", format!("Up to {} items a minute", most_a_minute(tier as u8)));
+            f.stat("Power", "Wires to 1 pole; bridges grids losslessly along connected belts");
+        }
+        LIFT => {
+            let tier = tier.min(BELT_TIERS.len() - 1);
+            f.stat("Speed", format!("{} blocks/s", BELT_TIERS[tier].speed as u32));
+            f.stat("Carries", format!("Up to {} items a minute, up or down", most_a_minute(tier as u8)));
+        }
         STORAGE => f.stat("Holds", format!("{} stacks", BOX_SLOTS[tier.min(BOX_SLOTS.len() - 1)])),
         PUMP => {
             let t = &PUMP_TIERS[tier.min(PUMP_TIERS.len() - 1)];

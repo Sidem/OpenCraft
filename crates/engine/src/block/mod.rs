@@ -268,6 +268,9 @@ pub use wall_torch::{
     is_torch, wall_torch_dir, wall_torch_for_normal, WALL_TORCH_COUNT, WALL_TORCH_E, WALL_TORCH_N, WALL_TORCH_S,
     WALL_TORCH_W,
 };
+/// Power Belt: a conveyor belt with a single-pole power terminal, id 289 (`power_belt.rs`).
+mod power_belt;
+pub use power_belt::{POWER_BELT, POWER_BELT_COUNT};
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT
     + DECOR_COUNT
@@ -294,7 +297,8 @@ pub const BLOCK_COUNT: usize = BASE_COUNT
     + ICE_COUNT
     + SPRING_COUNT
     + PLACED_LOG_COUNT
-    + WALL_TORCH_COUNT;
+    + WALL_TORCH_COUNT
+    + POWER_BELT_COUNT;
 
 /// Every block's row (`defs.rs`), built with `make.rs`.
 mod defs;

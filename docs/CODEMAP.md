@@ -42,7 +42,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 ### Factory (core): `factory/`
 - `mod.rs`: `Factory`. `tick.rs`, `table.rs` (`Kind`, `MACHINES`), `machine.rs` (trait), `state.rs`, `switch.rs` (on/off switches), `rotate/` (turn built buildings with R), `tiers.rs`, `upgrades.rs` (kits),
   `tier_mark.rs` (Mk studs).
-- Logistics: `belt.rs` (`BELT_TIERS`), `provenance.rs`, `belt_items.rs`, `belt_shape.rs` (ramps, lifts), `belt_model.rs`,
+- Logistics: `belt.rs` (`BELT_TIERS`), `provenance.rs`, `belt_items.rs`, `belt_shape.rs`, `belt_power/` (Power Belts), `belt_model.rs`,
   `belt_curve.rs`, `underpass.rs`, `belt_chain.rs`, `router.rs` (splitter, filter, merger) + `router_model.rs` + `filter_rules.rs`, `storage.rs` +
   `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `ports.rs` (drone pads), `stock.rs`.
 - Extraction: `miner.rs` (+ `miner_model.rs`, `miner_burner.rs`), `forecast.rs` (deposit depletion forecast), `quarry.rs` + `quarry/`, `pipes.rs` (+ `pipe_model.rs`), `pumping.rs`.
@@ -79,7 +79,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   Ice: block 274 (`block/ice.rs`), item 469 (`item/later.rs`), `textures/geology.rs` `ice`, `weather/ice.rs`, `ice_sweep.rs`.
   Placed logs of the nine other woods: blocks 276â€“284 (`block/placed_logs.rs`), paired with log items 401â€“409.
   River Spring: block 275 (`block/spring.rs`), `textures/geology.rs` `spring`, `worldgen/springs.rs` (v15 highland springs) & `worldgen/rivers.rs` (headwater springs).
-  Wall-mounted torches: blocks 285-288 (`block/wall_torch.rs`, four horizontal wall facings dropping `TORCH`).
+  Wall torches: 285-288 (`block/wall_torch.rs`). Power Belt: 289 (`block/power_belt.rs`, Mk1–Mk4).
   Clay & kilns (MAT-CLAY): blocks 263â€“269 (`block/clay.rs`; wide, paired in `WIDE_BLOCK_ITEMS`), items 451â€“457, `recipes/clay.rs` (rows 232â€“236, `Category::Firing`), `worldgen/clay.rs` (v14 beds and pockets), `textures/clay.rs`; river towns' `WARES` in `settlements/orders.rs`.
 - `item.rs` + `item/` (`later.rs` ids, `rows.rs`): `ItemId`; ids below 256 are blocks, wider blocks pair with items in `WIDE_BLOCK_ITEMS`. `wood.rs`: the ten woods.
 - `recipes/`: `mod.rs` (`RECIPES`; `first.rs`), `machine.rs` (`MACHINE_RECIPES`, `FUELS`; `machine_later.rs`), `process_notes.rs` (one line of real chemistry a chemical machine row; shown on its card and in the item guide), `rows.rs`, `tiers.rs`,

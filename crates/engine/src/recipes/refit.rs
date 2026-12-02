@@ -90,3 +90,13 @@ pub const REFIT_LATER: &[MachineRecipe] = rows! {
 pub const REFIT_SEISMIC: &[MachineRecipe] = rows! {
     THUMPER: 1 2;
 };
+
+/// Belt Lift upgrader rows (appended after `CLAY_RECIPES` so earlier indices never move).
+pub const REFIT_LIFT: &[MachineRecipe] = rows! {
+    LIFT: 1 2 3;
+};
+
+/// Power Belt upgrader rows (appended after `REFIT_LIFT` so earlier indices never move).
+pub const REFIT_POWER_BELT: &[MachineRecipe] = rows! {
+    POWER_BELT: 1 2 3;
+};

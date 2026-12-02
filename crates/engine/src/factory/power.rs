@@ -27,6 +27,8 @@ use crate::recipes::fuel_energy;
 use crate::research::Research;
 use crate::TICK_RATE;
 
+use super::belt::Belt;
+use super::belt_power::{belt_bridges, tap_point};
 use super::generator::Generator;
 use super::lab::Lab;
 use super::laser::LOSS_DIVISOR;
@@ -39,6 +41,7 @@ use super::process::{
 };
 use super::quarry::Quarry;
 use super::render::push_box;
+use super::router::Router;
 use super::wiring::{takes_pole, Hooked};
 use super::Factory;
 
@@ -81,6 +84,10 @@ pub(crate) struct Power {
     /// Per piece of pipework: the pole of each pump (other pieces: `None`).
     pub pipe_pole: Vec<Option<u32>>,
     pub quarry_pole: Vec<Option<u32>>,
+    /// Per belt: the pole of each Power Belt (`Shape::Power`; other belts: `None`).
+    pub belt_pole: Vec<Option<u32>>,
+    /// Per belt: `(wired_taps, belt_segments)` on that Power Belt's connected belt network.
+    pub belt_stats: Vec<(u16, u32)>,
     /// Machines (by anchor) a sensor has switched off: left out of the lists above.
     pub off: FxHashSet<IVec3>,
     /// Per grid, last tick: kW supplied, kW wanted, and kW its fuelled generators could give.
@@ -107,6 +114,8 @@ impl Power {
         labs: &[Lab],
         pipework: &[Pipework],
         quarries: &[Quarry],
+        belts: &[Belt],
+        routers: &[Router],
         beams: &[(u32, u32)],
     ) -> Power {
         let n = poles.len();
@@ -122,12 +131,19 @@ impl Power {
         for &(i, j) in &wires {
             join(&mut parent, i, j);
         }
-        // The sides are the pole groups the wires make; the laser links then join sides into grids.
-        let (pole_side, sides) = number(&mut parent);
         // A wired machine is on its pole; one with no wire hangs on the nearest cable in reach.
         let live = |pos: &IVec3| !hooked.off.contains(pos);
         let wired = |pos: IVec3| hooked.by_target.get(&pos).copied().filter(|_| live(&pos));
         let hang = |pos: IVec3| wired(pos).or_else(|| nearest_of(poles, pos, true).filter(|_| live(&pos)));
+        let belt_pole: Vec<Option<u32>> =
+            belts.iter().map(|b| b.shape.is_power().then(|| hang(b.pos)).flatten()).collect();
+        let bp = belt_bridges(belts, routers, &belt_pole);
+        // Contiguous belt networks bridge their wired Power Belts losslessly, like ordinary wires.
+        for &(a, b) in &bp.bridges {
+            join(&mut parent, a, b);
+        }
+        // The sides are the pole groups the wires (and lossless belt bridges) make; laser links join sides into grids.
+        let (pole_side, sides) = number(&mut parent);
         let process_pole: Vec<Option<u32>> = processors
             .iter()
             .map(|p| match takes_pole(p) && live(&p.pos) {
@@ -158,6 +174,8 @@ impl Power {
             lab_pole: labs.iter().map(|l| hang(l.pos)).collect(),
             pipe_pole: pipework.iter().map(|p| if p.part == Part::Pump { hang(p.pos) } else { None }).collect(),
             quarry_pole: quarries.iter().map(|q| hang(q.pos)).collect(),
+            belt_pole,
+            belt_stats: bp.stats,
             off: hooked.off.clone(),
             supply: vec![0; grids as usize],
             demand: vec![0; grids as usize],
@@ -346,6 +364,12 @@ impl Factory {
                     let lead = top(pos, 0.7);
                     span(self.hang_end(p, lead, &mut used), lead, p, false);
                 }
+            }
+        }
+        for (p, b) in self.power.belt_pole.iter().zip(&self.belts) {
+            if let Some(p) = *p {
+                let lead = tap_point(b);
+                span(self.hang_end(p, lead, &mut used), lead, p, false);
             }
         }
     }

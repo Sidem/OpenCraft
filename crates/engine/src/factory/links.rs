@@ -276,7 +276,7 @@ impl Factory {
             .map(|((b, &(below, above)), exit)| {
                 let d = DIRS[b.dir as usize];
                 match b.shape {
-                    Shape::Flat | Shape::Down | Shape::Exit => into(b.pos + d, b.dir),
+                    Shape::Flat | Shape::Down | Shape::Exit | Shape::Power => into(b.pos + d, b.dir),
                     Shape::Up => into(b.pos + d + UP, b.dir),
                     Shape::Lift if above => shaped(b.pos + UP, Shape::Lift, b.dir).map_or(Link::None, start),
                     Shape::Lift => into(b.pos + d + UP, b.dir),
@@ -384,8 +384,19 @@ impl Factory {
         let (power_beams, data_beams) = (self.beam_links(false), self.beam_links(true));
         let (poles, gens, miners, labs) = (&self.poles, &self.generators, &self.miners, &self.labs);
         let (processors, pipework) = (&self.processors, &self.pipework);
-        self.power =
-            Power::rebuild(poles, &hooked, gens, miners, processors, labs, pipework, &self.quarries, &power_beams);
+        self.power = Power::rebuild(
+            poles,
+            &hooked,
+            gens,
+            miners,
+            processors,
+            labs,
+            pipework,
+            &self.quarries,
+            &self.belts,
+            &self.routers,
+            &power_beams,
+        );
         self.data = Data::rebuild(&self.nodes, &self.processors, &data_beams);
         self.kinds = process::Kinds::of(&self.processors);
         self.link_pipework();

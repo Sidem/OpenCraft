@@ -12,9 +12,9 @@ use crate::block::{
     DIESEL_GENERATOR, DRONE_PORT, ELECTROLYSER, ELECTROLYTIC_CELL, ELEVATOR_ANCHOR, FAST_BELT, FIBRE_NODE, FILTER,
     FORESTER, GAS_PLANT, GAS_TURBINE, GAS_WELL, GENERATOR, GLASS_KILN, GROUND_STATION, LAB, LANDING_PAD, LASER_EMITTER,
     LASER_MIRROR, LASER_RECEIVER, LAUNCH_SITE, LIFT, LOADING_DOCK, LONG_POLE, MERGER, MINER, MINER_MK2, OPTIMIZER,
-    OUTLET, PIPE, POD_LAUNCHER, POLE, PUMP, PUMPJACK, QUARRY, RAIL, RAMP_DOWN, RAMP_UP, REACTOR, RECTENNA, RECYCLER,
-    REFINERY, RESEARCH_CENTER, SENSOR, SILO, SITE_GRADER, SMELTER, SOLAR_PANEL, SPLITTER, STEAM_REFORMER, STORAGE,
-    SWARM_HUB, THUMPER, TOWN_DEPOT, TURBINE, UNDERPASS_IN, UNDERPASS_OUT, UNLOADING_DOCK, UPGRADER, WASHER,
+    OUTLET, PIPE, POD_LAUNCHER, POLE, POWER_BELT, PUMP, PUMPJACK, QUARRY, RAIL, RAMP_DOWN, RAMP_UP, REACTOR, RECTENNA,
+    RECYCLER, REFINERY, RESEARCH_CENTER, SENSOR, SILO, SITE_GRADER, SMELTER, SOLAR_PANEL, SPLITTER, STEAM_REFORMER,
+    STORAGE, SWARM_HUB, THUMPER, TOWN_DEPOT, TURBINE, UNDERPASS_IN, UNDERPASS_OUT, UNLOADING_DOCK, UPGRADER, WASHER,
     WATER_WHEEL, WEATHER_STATION, WELLHEAD_SEPARATOR, WINCH,
 };
 /// Machine kinds, in `MACHINES` order.
@@ -48,7 +48,7 @@ pub struct MachineDef {
 
 /// The machine table: first one row per kind, in `Kind` order (`Kind::def`), then further blocks of
 /// an existing kind.
-pub const MACHINES: [MachineDef; 83] = [
+pub const MACHINES: [MachineDef; 84] = [
     MachineDef { block: BELT, kind: Kind::Belt, slots: 0, panel: false },
     MachineDef { block: MINER, kind: Kind::Miner, slots: 1, panel: true },
     MachineDef { block: STORAGE, kind: Kind::Storage, slots: 24, panel: true },
@@ -69,6 +69,7 @@ pub const MACHINES: [MachineDef; 83] = [
     MachineDef { block: LIFT, kind: Kind::Belt, slots: 0, panel: false },
     MachineDef { block: UNDERPASS_IN, kind: Kind::Belt, slots: 0, panel: false },
     MachineDef { block: UNDERPASS_OUT, kind: Kind::Belt, slots: 0, panel: false },
+    MachineDef { block: POWER_BELT, kind: Kind::Belt, slots: 0, panel: false },
     MachineDef { block: CONSTRUCTOR, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: ASSEMBLER, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: BLAST_FURNACE, kind: Kind::Process, slots: 0, panel: true },

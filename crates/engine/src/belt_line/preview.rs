@@ -22,7 +22,7 @@ impl Game {
             let rel = c.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
             if c.piece == Piece::Lift {
                 let stack = (lift_at(c.pos - UP), lift_at(c.pos + UP));
-                factory::lift_preview(&mut self.instances, c.pos, c.dir, c.shape, stack, rel, time);
+                factory::lift_preview(&mut self.instances, c.pos, c.dir, c.shape, c.tier, stack, rel, time);
                 continue;
             }
             let tier = if c.piece == Piece::Belt { tier } else { c.tier };

@@ -63,3 +63,24 @@ fn pipette_falls_back_to_held_tier_and_reports_missing_items() {
     g.run_ticks(1);
     assert_eq!(g.inventory().selected_stack().item, CONSTRUCTOR_MK2);
 }
+
+#[test]
+fn pipette_on_belt_lift_picks_lift_of_matching_tier_not_belt() {
+    use crate::block::LIFT;
+    use crate::item::LIFT_MK3;
+    let mut g = Game::new_normal(2024, 2);
+    run_until_ready(&mut g);
+    let pos = g.body().eye().floor() + IVec3::new(2, 0, 2);
+    g.sim.world.set_block_anywhere(pos, LIFT);
+    g.sim.factory.place(&mut g.sim.world, LIFT, pos, 1, pos, 2); // Belt Lift Mk3
+    g.give(BELT, 4);
+    g.give(LIFT, 2);
+    g.give(LIFT_MK3.0, 2);
+    g.run_ticks(1);
+    g.select_slot(0);
+    g.run_ticks(1);
+    aim(&mut g, pos, LIFT);
+    assert_eq!(g.pipette(), "");
+    g.run_ticks(1);
+    assert_eq!(g.inventory().selected_stack().item, LIFT_MK3);
+}

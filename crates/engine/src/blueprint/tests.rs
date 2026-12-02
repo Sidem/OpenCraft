@@ -403,3 +403,41 @@ fn the_controls_panel_stage_follows_the_keys() {
     g.mark_blueprint_corner(); // Z puts it away
     assert_eq!(g.ghost_stage_now(), 0);
 }
+
+#[test]
+fn blueprints_keep_belt_lift_tiers_and_normalize_legacy_blocks() {
+    use crate::block::{FAST_BELT, LIFT, MINER, MINER_MK2, UNDERPASS_IN, UNDERPASS_OUT};
+    use crate::item::{BELT_MK4, LIFT_MK3, MINER_MK3, UNDERPASS_MK2};
+    let mut sim = crate::sim::Sim::new(2024, 2);
+    let base = IVec3::new(4, 120, 4);
+    let p_lift = base;
+    let p_belt = base + IVec3::new(1, 0, 0);
+    let p_miner = base + IVec3::new(2, 0, 0);
+    let p_pass = base + IVec3::new(3, 0, 0);
+    // Belt Lift Mk3
+    sim.world.set_block_anywhere(p_lift, LIFT);
+    sim.factory.place(&mut sim.world, LIFT, p_lift, 1, p_lift, 2);
+    // Legacy FAST_BELT upgraded to Mk4
+    sim.world.set_block_anywhere(p_belt, FAST_BELT);
+    sim.factory.place(&mut sim.world, FAST_BELT, p_belt, 1, p_belt, 3);
+    // Legacy MINER_MK2 upgraded to Mk3
+    sim.world.set_block_anywhere(p_miner, MINER_MK2);
+    sim.factory.place(&mut sim.world, MINER_MK2, p_miner, 0, p_miner - IVec3::new(0, 1, 0), 2);
+    // Legacy UNDERPASS_OUT upgraded to Mk2
+    sim.world.set_block_anywhere(p_pass, UNDERPASS_OUT);
+    sim.factory.place(&mut sim.world, UNDERPASS_OUT, p_pass, 1, p_pass, 1);
+
+    let bp = Blueprint::copy(&sim, base, base + IVec3::new(3, 0, 0), "Tiered".into()).expect("copy");
+    let got: Vec<(BlockId, u8)> = bp.entries.iter().map(|e| (e.block, e.tier)).collect();
+    assert_eq!(got, [(LIFT, 2), (BELT, 3), (MINER, 2), (UNDERPASS_IN, 1)]);
+    let needs = bp.needs();
+    for item in [LIFT_MK3, BELT_MK4, MINER_MK3, UNDERPASS_MK2] {
+        assert!(needs.contains(&(item, 1)), "blueprint needs {item:?}: {needs:?}");
+    }
+    // Stamping into empty space plants every ghost cleanly.
+    let dst = base + IVec3::new(0, 4, 0);
+    for g in bp.ghosts_at(dst, 0) {
+        sim.plant_ghost(g.pos, g.block, g.facing, g.tier);
+    }
+    assert_eq!(sim.ghosts.len(), 4);
+}

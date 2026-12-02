@@ -26,3 +26,36 @@ pub const CABLE_RECIPE: Recipe = Recipe {
     blurb: "A cable to hang down a shaft or along a tunnel where poles don't belong. Click near a pole and the \
             cable drops to the ground (crouch places just one); a machine within 2 blocks of a cable is powered.",
 };
+
+pub const POWER_BELT_RECIPE: Recipe = Recipe {
+    output: POWER_BELT_ITEM,
+    group: Group::Logistics,
+    count: 2,
+    inputs: &[(b(BELT), 2), (COPPER_WIRE, 4), (IRON_PLATE, 2)],
+    blurb: "A conveyor belt with a single-pole power terminal. Wire power poles to Power Belts on different sides \
+            of a connected belt network to bridge their grids losslessly along belts, lifts, underpasses and routers.",
+};
+
+pub const POWER_BELT_MK2_RECIPE: Recipe = Recipe {
+    output: POWER_BELT_MK2,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(POWER_BELT_ITEM, 1), (GREEN_KIT, 1)],
+    blurb: "Power Belt at Belt Mk2 speed (2 blocks/s). Or upgrade a placed Power Belt with a green kit.",
+};
+
+pub const POWER_BELT_MK3_RECIPE: Recipe = Recipe {
+    output: POWER_BELT_MK3,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(POWER_BELT_MK2, 1), (BLUE_KIT, 1)],
+    blurb: "Power Belt at Belt Mk3 speed (4 blocks/s). Or upgrade a placed Power Belt with a blue kit.",
+};
+
+pub const POWER_BELT_MK4_RECIPE: Recipe = Recipe {
+    output: POWER_BELT_MK4,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(POWER_BELT_MK3, 1), (VIOLET_KIT, 1)],
+    blurb: "Power Belt at Belt Mk4 speed (8 blocks/s). Or upgrade a placed Power Belt with a purple kit.",
+};

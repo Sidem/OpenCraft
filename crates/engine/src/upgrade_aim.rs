@@ -55,7 +55,7 @@ impl Game {
             let short = if have < kits { format!(" (you have {have})") } else { String::new() };
             (kits, format!("{kits} × {}{short}", item::name(kit)))
         };
-        if block != block::BELT && block != block::UNDERPASS_IN {
+        if !matches!(block, block::BELT | block::LIFT | block::UNDERPASS_IN | block::POWER_BELT) {
             let cells = f.footprint_at(hit.block).map_or_else(|| vec![hit.block], |f| f.2);
             let (kits, cost) = cost(step.kits);
             let colour = if have >= kits { self.tier_colour(step.colour) as i32 } else { BLOCKED_RED };
@@ -70,6 +70,7 @@ impl Game {
         let whole_line = self.body().input.sprint;
         let belts = if whole_line { f.belt_chain(hit.block, MAX_CHAIN) } else { vec![hit.block] };
         let passes = belts.iter().filter(|&&p| f.tiered_at(p).is_some_and(|t| t.0 == block::UNDERPASS_IN)).count();
+        let lifts = belts.iter().filter(|&&p| f.tiered_at(p).is_some_and(|t| t.0 == block::LIFT)).count();
         let keys = if whole_line {
             crate::factory::hud_keys(&[("RMB", "Upgrade all"), ("Release Shift", "Single belt")])
         } else {
@@ -78,7 +79,7 @@ impl Game {
         let title = if whole_line { format!("{title} (whole line)") } else { title };
         let (_, cost) = cost(f.upgrade_kits(belts.iter().copied()));
         Aim {
-            label: format!("{title}\n{} · {cost}\n{keys}", pieces(belts.len() - passes, passes)),
+            label: format!("{title}\n{} · {cost}\n{keys}", pieces(belts.len() - passes - lifts, lifts, passes)),
             belts,
             ..Aim::default()
         }
@@ -91,25 +92,20 @@ impl Game {
     }
 }
 
-/// "3 belts", "1 underpass" or "3 belts + 2 underpasses".
-fn pieces(belts: usize, passes: usize) -> String {
-    let say = |n: usize, one: &str| {
-        format!(
-            "{n} {one}{}",
-            if n == 1 {
-                ""
-            } else if one == "belt" {
-                "s"
-            } else {
-                "es"
-            }
-        )
-    };
-    match (belts, passes) {
-        (_, 0) => say(belts, "belt"),
-        (0, _) => say(passes, "underpass"),
-        _ => format!("{} + {}", say(belts, "belt"), say(passes, "underpass")),
+/// "3 belts", "1 lift", "1 underpass", or combinations like "3 belts + 2 lifts + 2 underpasses".
+fn pieces(belts: usize, lifts: usize, passes: usize) -> String {
+    let say = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+    let mut parts = Vec::with_capacity(3);
+    if belts > 0 {
+        parts.push(say(belts, "belt", "belts"));
     }
+    if lifts > 0 {
+        parts.push(say(lifts, "lift", "lifts"));
+    }
+    if passes > 0 {
+        parts.push(say(passes, "underpass", "underpasses"));
+    }
+    parts.join(" + ")
 }
 
 /// The lowest and highest corner of `cells`.

@@ -37,7 +37,8 @@ use crate::Game;
 /// 100 = placed Pallet Jacks and Electric Forklifts (`lifters/`) end the core (older saves have none).
 /// 101 = `TownDrone::shape` follows `TownDrone::load` (older saves default to `shape::FULL`).
 /// 102 = speedrunning milestone timestamps (`milestones/`) end the core (older saves start empty).
-pub const SAVE_VERSION: u32 = 102;
+/// 103 = Power Belt (`Shape::Power`, block 289): belt shape byte accepts index 7 (older saves have shapes 0..=6).
+pub const SAVE_VERSION: u32 = 103;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";
