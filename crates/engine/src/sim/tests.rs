@@ -76,7 +76,7 @@ const B: PlayerId = PlayerId(1);
 // Save 98: each storage box writes its lock count (`factory/box_locks.rs`; previous: 9_972_406_781_514_805_803).
 // Save 100: the core ends with placed lifters (`lifters/`, 8 zero bytes when empty; previous: 5_178_293_873_967_749_287).
 // Save 102: the core ends with speedrunning milestone timestamps (`milestones/`; previous: 10_986_123_921_580_445_575).
-const GOLDEN_HASH: u64 = 13_068_970_641_466_994_402;
+const GOLDEN_HASH: u64 = 14_294_493_087_470_520_230;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {
@@ -215,6 +215,7 @@ fn same_actions_give_the_same_state_every_tick() {
         assert_eq!(a.state_hash(), b.state_hash(), "tick {t}");
     }
     assert_ne!(a.state_hash(), start);
+    // Save version 104 ends the core with the ghosts' setups (leaving those bytes out gives 13_068_970_641_466_994_402 again).
     // Recorded with generator version 11 (versions 6 and 11 moved the outcrop this script mines) and save version 79
     // (the core ends with the LED colours' count, and the research table has the LED Lamps tech 88; nothing else in
     // the script's bytes changed); before that 78 (0x6ef4_3108_63ef_1756: the inventory writes seven worn slots, with

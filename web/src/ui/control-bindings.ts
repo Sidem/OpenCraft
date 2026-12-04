@@ -73,7 +73,9 @@ export const BINDINGS: readonly Binding[] = [
   key('screens', ['Tab'], 'Hold {Tab}', 'Who is playing with you'),
 
   key('plan', ['KeyB'], '{KeyB}', 'Ghost mode (opens with Assembly): right-click plants a free ghost to build later'),
-  key('plan', ['KeyZ', 'Enter'], '{KeyZ}, {Enter}', 'In ghost mode: mark a box, then copy its machines as a blueprint'),
+  key('plan', ['KeyZ', 'Enter'], '{KeyZ}', 'In ghost mode: mark one corner, then the other, to copy what stands between them ({Enter} copies a box the game offers)'),
+  key('plan', [...SHIFTS, 'KeyZ'], '{ShiftLeft} + {KeyZ}', 'In ghost mode: copy only the blocks between the two you aim at, also a floor'),
+  key('plan', [...CTRLS, 'KeyZ'], '{ControlLeft} + {KeyZ}', 'In ghost mode: take back the last blueprint you planned'),
   key('plan', ['KeyX'], '{KeyX}', 'Build the ghost you aim at, taking its item from anywhere in your pack'),
   key('plan', ['KeyY'], '{KeyY}', 'Personal drone: fetch, put away, store, or fetch the parts and craft'),
   key('plan', [...SHIFTS, 'KeyY'], '{ShiftLeft} + {KeyY}', 'Your personal drone fetches a stack more of what you hold'),

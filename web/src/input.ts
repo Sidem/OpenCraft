@@ -23,7 +23,8 @@ export type Action =
   | { kind: 'drone' }
   | { kind: 'take-item' }
   | { kind: 'scan-target' }
-  | { kind: 'blueprint-mark' }
+  | { kind: 'blueprint-mark'; exact: boolean }
+  | { kind: 'blueprint-undo' }
   | { kind: 'blueprints' }
   | { kind: 'hint' }
   | { kind: 'flare' }
@@ -177,7 +178,7 @@ export class Input {
       else if (e.code === 'KeyY') this.actions.push({ kind: e.shiftKey ? 'fetch' : 'drone' });
       else if (e.code === 'KeyI') this.actions.push({ kind: 'take-item' });
       else if (e.code === 'KeyU') this.actions.push({ kind: 'scan-target' });
-      else if (e.code === 'KeyZ') this.actions.push({ kind: 'blueprint-mark' });
+      else if (e.code === 'KeyZ') this.actions.push(e.ctrlKey ? { kind: 'blueprint-undo' } : { kind: 'blueprint-mark', exact: e.shiftKey });
       else if (e.code === 'KeyL') this.actions.push({ kind: 'blueprints' });
       else if (e.code === 'KeyT') this.actions.push({ kind: e.shiftKey ? 'codex' : 'research' });
       else if (e.code === 'KeyP') this.actions.push({ kind: 'analytics' });

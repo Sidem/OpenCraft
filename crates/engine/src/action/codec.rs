@@ -15,7 +15,7 @@ mod read;
 
 /// Number of tags in use; `read` refuses the rest.
 #[cfg(test)]
-pub const TAG_COUNT: u8 = 100;
+pub const TAG_COUNT: u8 = 102;
 /// Tags only read, never written: 4, the filter's old one item straight on, now a `FilterPick` (tag 73); 38, the
 /// personal drone's old fetch, now an `Action::Drone` (tag 72); 53 and 84, the old pack and gloves upgrades, now an
 /// `UpgradeGear` (tag 85).
@@ -204,6 +204,15 @@ impl Action {
             Action::BuildGhost { pos } => {
                 w.u8(76);
                 w.ivec3(pos);
+            }
+            Action::SetGhost { pos, setup } => {
+                w.u8(100);
+                w.ivec3(pos);
+                setup.write(w);
+            }
+            Action::ExactPlans { on } => {
+                w.u8(101);
+                w.bool(on);
             }
             Action::PlantGhost { pos, block, facing, tier } => {
                 w.u8(35);

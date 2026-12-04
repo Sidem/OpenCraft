@@ -4,13 +4,16 @@
 // previous save stays as a backup; bytes and record are written in one transaction, so a crash
 // mid-write leaves the old pair intact. Bytes are gzipped when there's time (`pack`); saves made while
 // the page closes go in raw, and `unpack` accepts both. The explored map (the engine's `explored_map`,
-// up to a few MB) sits in `saves` too, under slot `MAP_SLOT`, so listing worlds never reads it. To store
-// more per world: a field on `WorldMeta` if it is small, else another slot.
+// up to a few MB) sits in `saves` too, under slot `MAP_SLOT`, so listing worlds never reads it, and so does the
+// blueprint library, which belongs to no world (blueprint-store.ts), under `[LIBRARY, blueprint id]`. To store more per
+// world: a field on `WorldMeta` if it is small, else another slot.
 
 const DB_NAME = 'opencraft';
 const DB_VERSION = 1;
 /** The `saves` slot holding a world's explored map. */
 const MAP_SLOT = 2;
+/** Where a world's id stands in the keys of the blueprint library. */
+const LIBRARY = 'blueprints';
 
 export interface WorldMeta {
   id: string;
@@ -28,7 +31,7 @@ export interface WorldMeta {
   marks?: number[];
   /** The player's map pins (ui/pins.ts), their notes too. Missing in older records. */
   pins?: { x: number; y?: number; z: number; kind: string; note: string }[];
-  /** The player's blueprints (the engine's blueprint_export bytes), notes like the pins. Missing in older records. */
+  /** Blueprints a world kept itself before 0.19; blueprint-store.ts moves them to the library. */
   blueprints?: Uint8Array;
   /** A creative world (the engine's `is_creative`; the save is the authority, this starts a never-saved
    * world in the right mode and labels it in the list). Missing in older records: a normal world. */
@@ -89,6 +92,23 @@ export class WorldStore {
     tx.objectStore('saves').put(bytes, [meta.id, meta.slot ?? 0]);
     if (map) tx.objectStore('saves').put(map, [meta.id, MAP_SLOT]);
     tx.objectStore('worlds').put(meta);
+    tx.commit?.();
+    return finished(tx);
+  }
+
+  /** Every record of the blueprint library with its blueprint's id. */
+  async library(): Promise<[string, unknown][]> {
+    const saves = this.db.transaction('saves').objectStore('saves');
+    const range = IDBKeyRange.bound([LIBRARY], [LIBRARY, []]);
+    const [keys, records] = await Promise.all([done(saves.getAllKeys(range)), done(saves.getAll(range))]);
+    return keys.map((key, i) => [(key as string[])[1], records[i]]);
+  }
+
+  /** Stores and deletes records of the blueprint library. */
+  changeLibrary(put: [string, unknown][], gone: string[]): Promise<void> {
+    const tx = this.db.transaction('saves', 'readwrite');
+    for (const [id, record] of put) tx.objectStore('saves').put(record, [LIBRARY, id]);
+    for (const id of gone) tx.objectStore('saves').delete([LIBRARY, id]);
     tx.commit?.();
     return finished(tx);
   }

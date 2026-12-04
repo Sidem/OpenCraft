@@ -13,6 +13,7 @@ import { raiseFlare } from './flare';
 import { hostWorld, startCoop } from './net/session';
 import { tickWhenStalled } from './net/ticker';
 import { Input } from './input';
+import { PlanKeys } from './plan-keys';
 import { wirePause } from './pause';
 import { composeTextures } from './render/art-pack';
 import { FrameTimes } from './render/frame-stats';
@@ -24,6 +25,7 @@ import { SignFaces } from './render/sign-faces';
 import { wireTierPalette } from './render/tier-wire';
 import { FIRST_SEED, message, openWorld, type Opened, Session } from './save/session';
 import { WorldStore } from './save/store';
+import { BlueprintLibrary } from './save/blueprint-store';
 import { noStorage } from './ui/no-storage';
 import { AnalyticsPanel } from './ui/analytics';
 import { CodexPanel } from './ui/codex';
@@ -121,6 +123,7 @@ async function main(): Promise<void> {
     return;
   }
   const { game, meta } = opened;
+  const library = await BlueprintLibrary.open(store, game);
   const session = store && !game.is_client() ? new Session(store, meta, game) : null;
   const upgrade = new WorldUpgrade({
     game,
@@ -211,6 +214,7 @@ async function main(): Promise<void> {
   analytics.onShowOnMap = (block, at) => (analytics.close(false), worldMap.showMachines(block, at));
   const nameTags = new NameTags();
   const playerList = new PlayerList();
+  const plans = new PlanKeys(game, (text) => playerList.notice(text));
   const coopPanel = new CoopPanel(coop, {
     host: async () => beginCoop(await hostWorld(game, '')),
     leave: () => session?.finish() ?? Promise.resolve(),
@@ -270,7 +274,7 @@ async function main(): Promise<void> {
       views.advance((MOUSE_SENSITIVITY * comfort.settings.sensitivity) / 100 / game.scope_zoom());
     }
     for (const a of input.takeActions()) {
-      if (views.action(a)) continue;
+      if (views.action(a) || plans.action(a)) continue;
       if (a.kind === 'debug') hud.toggleDebug();
       else if (a.kind === 'hint') hints.skip();
       else if (a.kind === 'map') minimap.toggle();
@@ -287,20 +291,15 @@ async function main(): Promise<void> {
         }
       }
       else if (a.kind === 'bend') game.bend_target();
-      else if (a.kind === 'ghost') playerList.notice(game.toggle_ghost_mode()); // "" unless research locks it
-      else if (a.kind === 'build-ghost') playerList.notice(game.build_ghost()); // "" when the build was queued
       else if (a.kind === 'toggle-xray') playerList.notice(xray.toggle()); // "" once switched
       else if (a.kind === 'fetch') game.drone_fetch_held();
       else if (a.kind === 'take-item') game.take_target_item();
       else if (a.kind === 'scan-target') prospect.nextTarget();
-      else if (a.kind === 'blueprint-mark') game.blueprint_mark();
       else if (a.kind === 'mute') sound.toggleMute();
       else if (a.kind === 'sound-lab') {
         // Open on the block being looked at, else on whatever was heard last (e.g. the ground).
         input.unlock();
         soundLab.open(game.has_target() ? game.block_sound(game.target_block()) : sound.lastMaterial);
-      } else if (a.kind === 'console' && !a.typed && game.ghost_stage() === 2) {
-        game.blueprint_copy_selection(); // Enter copies a box marked in ghost mode; otherwise it opens the chat line
       } else if (a.kind === 'console') {
         adminConsole.open(a.typed);
         input.unlock();
@@ -465,6 +464,7 @@ async function main(): Promise<void> {
     codex.update();
     analytics.update(now);
     hints.update();
+    void library.sync();
     todo.update();
     craftQueue.update();
     prospect.update();

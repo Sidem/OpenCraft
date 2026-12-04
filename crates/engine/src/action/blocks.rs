@@ -140,11 +140,12 @@ impl Sim {
     pub(super) fn place_block(&mut self, player: PlayerId, pos: IVec3, slot: u8, facing: u8, against: IVec3) {
         let held = self.player(player).and_then(|c| c.inventory.slots.get(slot as usize)).and_then(|s| s.item.places());
         let Some(placed) = held else { return };
-        let facing = self.ghosts.facing_for(pos, placed).unwrap_or(facing);
+        let plan = self.ghosts.plan_for(pos, placed);
+        let (facing, against) = plan.map_or((facing, against), |(f, side)| (f, side.unwrap_or(against)));
         self.build_block(player, pos, slot, facing, against);
         let now = self.world.block_anywhere_or_generate(pos);
         if now == placed || placed == block::TORCH && block::is_torch(now) {
-            self.ghosts.built(pos, placed);
+            self.ghost_built(pos, placed);
         }
     }
 
@@ -257,7 +258,7 @@ impl Sim {
             }
             self.events.push(SimEvent::BlockPlaced { player, pos, block: placed });
             self.block_changed(pos, old);
-            self.ghosts.built(pos, placed);
+            self.ghost_built(pos, placed);
             return;
         }
         // In-place slab growth: same material, strictly thicker slab on the same face (or Full cube).

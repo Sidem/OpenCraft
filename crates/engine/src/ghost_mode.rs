@@ -48,6 +48,12 @@ impl Game {
         }
     }
 
+    /// Every frame: what the hands keep doing by themselves.
+    pub(crate) fn update_plans(&mut self) {
+        self.watch_marking();
+        self.flow_stamps();
+    }
+
     /// One use-button press in ghost mode: remove the ghost in the aimed cell, else plant the held block's.
     pub(crate) fn update_ghosts(&mut self) {
         if !self.using {

@@ -1,6 +1,6 @@
-//! The blueprint library for the host (`web/src/ui/blueprints.ts`): the names to list, picking one up,
-//! renaming and deleting, the keys' marking and copying, the bytes the host keeps with the world, and the
-//! prompt offering a blueprint when a machine is built again (`blueprint/`).
+//! The blueprint library for the host (`web/src/ui/blueprints.ts`): the names to list, picking one up, renaming and
+//! deleting, the keys' marking and copying, each one's text (to share, and what the host stores), and the prompt
+//! offering a blueprint when a machine is built again (`blueprint/`).
 
 use wasm_bindgen::prelude::*;
 
@@ -9,13 +9,18 @@ use crate::Game;
 
 #[wasm_bindgen]
 impl Game {
-    /// Z in ghost mode: mark a box corner (replacing a selected box), finish the box, clear it when aimed at
-    /// nothing, or put a held blueprint away.
-    pub fn blueprint_mark(&mut self) {
-        self.mark_blueprint_corner();
+    /// Z in ghost mode: mark a corner, copy the box to the other one into the hand, clear it when aimed at nothing, or
+    /// put a held blueprint away. `exact` (Shift): just the blocks between the two aimed at.
+    pub fn blueprint_mark(&mut self, exact: bool) {
+        self.mark_blueprint_corner(exact);
     }
 
-    /// Enter in ghost mode: copy the machines in the selected box as a new blueprint.
+    /// Ctrl+Z in ghost mode: take the last stamp back. Returns what happened, for the player.
+    pub fn blueprint_undo(&mut self) -> String {
+        self.undo_stamp()
+    }
+
+    /// Enter in ghost mode: copy the preset box.
     pub fn blueprint_copy_selection(&mut self) {
         self.copy_blueprint();
     }
@@ -31,10 +36,23 @@ impl Game {
         self.library.version
     }
 
-    /// One line per blueprint: its name, a tab, and how many pieces (machines, belts, poles…) it holds.
+    /// One line per blueprint, tabs between: its id, how many pieces it holds, 1 when the player named it (an unnamed one
+    /// is a recent copy, kept until newer ones push it out), and its name or what it is.
     pub fn blueprint_list(&self) -> String {
-        let rows: Vec<String> = self.library.list.iter().map(|b| format!("{}\t{}", b.name, b.entries.len())).collect();
-        rows.join("\n")
+        let row = |b: &blueprint::Blueprint| {
+            format!("{:x}\t{}\t{}\t{}", b.id, b.entries.len(), u8::from(!b.name.is_empty()), b.title())
+        };
+        self.library.list.iter().map(row).collect::<Vec<_>>().join("\n")
+    }
+
+    /// Blueprint `i` as text, to share and to store.
+    pub fn blueprint_code(&self, i: u32) -> String {
+        self.library.list.get(i as usize).map_or_else(String::new, |b| b.to_text())
+    }
+
+    /// Adds every blueprint in `text`. Returns the first one's place in the list, or what is wrong with it in words.
+    pub fn blueprint_paste(&mut self, text: &str) -> String {
+        self.library.paste(text).map_or_else(Into::into, |i| i.to_string())
     }
 
     /// Blueprint `i` seen from above for the library's picture: its box size (x, y, z), then
@@ -51,7 +69,7 @@ impl Game {
     pub fn blueprint_needs(&self, i: u32) -> Vec<u32> {
         let Some(bp) = self.library.list.get(i as usize) else { return Vec::new() };
         let inv = self.inventory();
-        bp.needs().iter().flat_map(|&(it, n)| [u32::from(it.0), n, inv.count(it)]).collect()
+        bp.needs(self.sim.ghosts.exact).iter().flat_map(|&(it, n)| [u32::from(it.0), n, inv.count(it)]).collect()
     }
 
     /// The blueprint in hand, or -1.
@@ -66,11 +84,12 @@ impl Game {
         if held.is_some() && !self.ghost_lock_note().is_empty() {
             return;
         }
-        self.library.held = held;
-        self.library.turns = 0;
-        self.library.note.clear();
-        if held.is_some() {
-            self.ghost_mode = true;
+        match held {
+            Some(i) => {
+                self.library.hold(i);
+                self.ghost_mode = true;
+            }
+            None => self.library.held = None,
         }
     }
 
@@ -93,17 +112,9 @@ impl Game {
         self.dismiss_repeat_prompt();
     }
 
-    /// The library as bytes for the host to keep.
-    pub fn blueprint_export(&self) -> Vec<u8> {
-        blueprint::export(&self.library.list)
-    }
-
-    /// Loads bytes from `blueprint_export`; false (and nothing changes) when they are damaged.
+    /// Takes over the blueprints a world kept before 0.19; false when the bytes are damaged.
     pub fn blueprint_import(&mut self, bytes: &[u8]) -> bool {
         let Some(list) = blueprint::import(bytes) else { return false };
-        self.library.list = list;
-        self.library.held = None;
-        self.library.version += 1;
-        true
+        list.into_iter().all(|bp| self.library.keep(bp).is_ok())
     }
 }

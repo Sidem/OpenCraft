@@ -60,7 +60,7 @@ impl Game {
         let lib = &self.library;
         match (lib.selection, lib.corner) {
             (Some(_), _) => Stage::Copy,
-            (None, Some(c)) => Stage::Far(c),
+            (None, Some(c)) => Stage::Far(c.cell),
             (None, None) => Stage::First,
         }
     }

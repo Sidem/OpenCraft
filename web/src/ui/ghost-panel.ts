@@ -24,6 +24,8 @@ const LEFT: Icon = { mouse: 'left' };
 const Z: Icon = { key: 'KeyZ' };
 const R: Icon = { key: 'KeyR' };
 const ENTER: Icon = { key: 'Enter' };
+const SHIFT: Icon = { key: 'ShiftLeft' };
+const CTRL: Icon = { key: 'ControlLeft' };
 
 /** The way out, first in every stage. */
 const EXIT: Row = { icons: [{ key: 'KeyB' }], word: 'Exit', tip: 'Leave ghost mode (your ghosts stay)' };
@@ -43,19 +45,19 @@ const BUILD: Row = {
 
 /** By `ghost_stage`. */
 const ROWS: Row[][] = [
-  [...PLAN, BUILD, { icons: [Z], word: 'Mark a box', tip: 'Aim at one corner of a group of machines and press Z, then at the opposite corner' }],
+  [...PLAN, BUILD, { icons: [Z], word: 'Copy', tip: 'Aim at one corner of what you want to copy and press Z, then at the opposite corner (twice on one machine copies just that)' }],
   [
-    { icons: [Z], word: '2nd corner', tip: 'Aim at the opposite corner and press Z' },
-    { icons: [Z], word: 'Cancel (aim at sky)', tip: 'Press Z while aiming at the sky to drop the corner' },
+    { icons: [Z], word: 'Copy to here', tip: 'Copy everything in the gold box: recipes, filters and wires included. Aim at the sky to cancel' },
+    { icons: [SHIFT, Z], word: 'Only these blocks', tip: 'Copy just the blocks between the two you aimed at, also a floor, and nothing above' },
   ],
   [
-    { icons: [ENTER], word: 'Copy', tip: 'Copy the machines in the gold box as a blueprint' },
-    { icons: [Z], word: 'New box', tip: 'Aim at a block and press Z to start a different box' },
-    { icons: [Z], word: 'Deselect (aim at sky)', tip: 'Press Z while aiming at the sky to clear the box' },
+    { icons: [ENTER], word: 'Copy', tip: 'Copy what stands in the gold box' },
+    { icons: [Z], word: 'Other corner', tip: 'Aim at a block and press Z to mark a different box' },
   ],
   [
-    { icons: [RIGHT], word: 'Stamp', tip: 'Stamp the blueprint as ghosts where the green box stands' },
+    { icons: [RIGHT], word: 'Plan it here', tip: 'Plant the blueprint as ghosts where the green box stands; red parts are in the way of something and are left out' },
     { icons: [R], word: 'Turn', tip: 'Turn the blueprint a quarter turn' },
+    { icons: [CTRL, Z], word: 'Undo', tip: 'Take back the last blueprint you planned (what is built stays)' },
     BUILD,
     { icons: [Z], word: 'Put away', tip: 'Put the blueprint away' },
   ],

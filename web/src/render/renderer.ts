@@ -425,7 +425,8 @@ export class Renderer {
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
-    drawCalls += this.boxes.drawGhost(this.viewProj, sky, fog, f.ghost, f.ghostCount, f.ghostRound, f.ghostRoundCount, f.ghostBlocked, f.beltScroll);
+    drawCalls += this.boxes.drawGhost(this.viewProj, sky, fog, f.ghost, f.ghostCount, f.ghostRound, f.ghostRoundCount, false, f.beltScroll);
+    drawCalls += this.boxes.drawGhost(this.viewProj, sky, fog, f.red, f.redCount, f.redRound, f.redRoundCount, true, f.beltScroll);
     // The ghost writes no depth, so a port behind it still shows its marks; a wall still hides them.
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.marks, f.marksCount, f.marksRound, f.marksRoundCount, undefined, f.beltScroll);
     drawCalls += this.smoke.draw(this.view, this.proj, f.eye, sky, fog, [wv[0], wv[1]], f.smoke, f.smokeCount, f.smokeFloats, f.smokePhase);

@@ -114,6 +114,8 @@ impl Sim {
             Action::HangRope { pos, slot } => self.hang_rope(player, pos, slot),
             Action::PlaceGhost { pos, slot, facing } => self.place_ghost(player, pos, slot, facing),
             Action::PlantGhost { pos, block, facing, tier } => self.plant_ghost(pos, block, facing, tier),
+            Action::SetGhost { pos, setup } => self.ghosts.add_setup(pos, setup),
+            Action::ExactPlans { on } => self.ghosts.exact = on,
             Action::BuildGhost { pos } => self.build_ghost(player, pos),
             Action::MarkRemoval { pos } => self.mark_removal(pos),
             Action::Jetpack { on } => self.set_thrust(player, on),

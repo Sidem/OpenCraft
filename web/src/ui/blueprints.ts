@@ -8,6 +8,7 @@
 import './machine.css';
 import './blueprints.css';
 import type { Game } from '../wasm/engine.js';
+import { blueprintRows } from '../save/blueprint-store';
 import { drawPlan } from './blueprint-plan';
 import { button, h } from './dom';
 
@@ -84,19 +85,18 @@ export class BlueprintPanel {
   }
 
   private render(): void {
-    const rows = this.game.blueprint_list();
+    const rows = blueprintRows(this.game);
     const held = this.game.blueprint_held();
     const locked = this.game.ghost_mode_lock();
     this.lock.textContent = locked ? `${locked}: until then you can't copy or hold blueprints.` : '';
     this.lock.classList.toggle('hidden', !locked);
     this.list.replaceChildren();
-    if (!rows) {
+    if (!rows.length) {
       this.list.append(h('p', 'bp-empty', 'No blueprints yet.'));
       return;
     }
     const fields = this.game.blueprint_plan_fields();
-    rows.split('\n').forEach((row, i) => {
-      const [name, count] = row.split('\t');
+    rows.forEach(({ title: name, pieces: count }, i) => {
       const input = h('input', 'bp-name');
       input.value = name;
       input.maxLength = 32;
@@ -115,7 +115,7 @@ export class BlueprintPanel {
       plan.setAttribute('aria-label', `${name} seen from above`);
       drawPlan(plan, this.game.blueprint_plan(i), fields, PLAN_PX, this.icon);
       const head = h('div', 'bp-head');
-      head.append(input, h('span', 'bp-count', `${count} ${count === '1' ? 'piece' : 'pieces'}`));
+      head.append(input, h('span', 'bp-count', `${count} ${count === 1 ? 'piece' : 'pieces'}`));
       const info = h('div', 'bp-info');
       info.append(head, ...this.contents(i));
       const actions = h('div', 'bp-actions');

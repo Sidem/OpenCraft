@@ -208,6 +208,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.lifters.write_state(&mut lifters);
         let mut milestones = ByteWriter::default();
         sim.milestones.write_state(&mut milestones);
+        let mut setups = ByteWriter::default();
+        sim.ghosts.write_setups(&mut setups);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -224,11 +226,12 @@ fn signs_are_saved_and_older_saves_have_none() {
             &air.bytes,
             &lifters.bytes,
             &milestones.bytes,
+            &setups.bytes,
         ]
         .concat();
         assert!(
             core.bytes.ends_with(&tail),
-            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells, the air and the lifters"
+            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells, the air, the lifters, the milestones and the ghosts' setups"
         );
     }
     const { assert!(SAVE_VERSION >= 63, "signs came with save 63") };
@@ -237,8 +240,8 @@ fn signs_are_saved_and_older_saves_have_none() {
     let fresh = crate::sim::Sim::new(2024, 2);
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
-    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes) and empty milestones (1 byte), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 79];
+    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes) empty milestones (1 byte) and no ghost setups (5 bytes), which a save 62 does not have either.)
+    let old = &cut[..cut.len() - 84];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

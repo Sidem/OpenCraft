@@ -17,7 +17,10 @@ export function boxViews(game: Game, memory: WebAssembly.Memory, floats: number)
     ghostCount: game.ghost_count(),
     ghostRound: view(game.ghost_round_ptr(), game.ghost_round_count()),
     ghostRoundCount: game.ghost_round_count(),
-    ghostBlocked: game.ghost_blocked(),
+    red: view(game.red_ptr(), game.red_count()),
+    redCount: game.red_count(),
+    redRound: view(game.red_round_ptr(), game.red_round_count()),
+    redRoundCount: game.red_round_count(),
     marks: view(game.marks_ptr(), game.marks_count()),
     marksCount: game.marks_count(),
     marksRound: view(game.marks_round_ptr(), game.marks_round_count()),
@@ -68,12 +71,16 @@ export interface FrameInfo {
   /** The round bodies among them, copied out (`round_ptr`), drawn with the cylinder mesh. */
   round: Float32Array;
   roundCount: number;
-  /** See-through boxes (a held machine's ghost, belt stubs at ports), their round bodies, and whether the ghost is in the way. */
+  /** See-through boxes (a held machine's ghost, a blueprint's, belt stubs at ports) and their round bodies. */
   ghost: Float32Array;
   ghostCount: number;
   ghostRound: Float32Array;
   ghostRoundCount: number;
-  ghostBlocked: boolean;
+  /** The ones among them with something in the way, drawn red. */
+  red: Float32Array;
+  redCount: number;
+  redRound: Float32Array;
+  redRoundCount: number;
   /** Port marks (arrows, riding items) and their round bodies: solid, drawn after the ghost so they show through it. */
   marks: Float32Array;
   marksCount: number;
