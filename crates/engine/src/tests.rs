@@ -930,6 +930,7 @@ fn a_left_click_cancels_a_belt_line() {
 
 mod building_gallery;
 #[cfg(test)]
+mod copy_proof;
 mod ejector;
 mod fire_spikes;
 #[cfg(test)]

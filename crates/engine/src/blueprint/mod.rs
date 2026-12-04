@@ -12,7 +12,7 @@
 //! Invariants: at most [`MAX_ENTRIES`] pieces in a box of at most [`MAX_SPAN`] across, every piece's anchor inside it and
 //! one to a cell; at most [`MAX_BLUEPRINTS`]; names of at most [`MAX_NAME`] characters without control characters.
 
-mod capture;
+pub(crate) mod capture;
 mod code;
 mod hands;
 mod old;
