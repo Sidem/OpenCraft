@@ -136,7 +136,7 @@ impl Sinks<'_> {
             return false;
         }
         match slot {
-            Slot::Storage(i) => self.storages[i as usize].buf.add(item, n) == 0,
+            Slot::Storage(i) => self.storages[i as usize].receive(item, n) == 0,
             Slot::Process(i) => self.processors[i as usize].insert(item, n, self.unlocked) == n,
             Slot::Router(i) => self.routers[i as usize].accept(item, n, tag),
             Slot::Generator(i) => self.generators[i as usize].accept(item),

@@ -13,7 +13,7 @@
 use super::shaped::{Shaped, HIDES};
 use super::tree_grid::TreeGrid;
 use super::{pidx, N, STRIDE};
-use crate::block::{is_leaves, is_log, FACE_TEX, OPAQUE};
+use crate::block::{is_leaves, is_log, FACE_TEX, OPAQUE, PALM_LOG};
 
 mod node;
 mod pillar;
@@ -32,7 +32,7 @@ const TIP: f32 = 0.32;
 /// A join steeper than this (the sine of its slope) counts as upright: a trunk's, with a foot and a flat top.
 const UPRIGHT: f32 = 0.8;
 /// A run through a node bending less than this (the cosine between its two ways) is drawn as one straight stretch.
-const STRAIGHT: f32 = -0.94;
+const STRAIGHT: f32 = -0.9999;
 
 /// Every log node owned by the chunk (by its lowest corner) as wood, into `out`'s opaque list.
 pub fn mesh_logs(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], out: &mut Shaped) {
@@ -96,7 +96,6 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
         segs.push(seg);
     }
     let f = Ring {
-        cell: c,
         light: node_light(pad, light, c),
         occlusion: 7 - (leaves_round(g, c) / 5).min(4),
         side_layer: FACE_TEX[n.block as usize][0],
@@ -124,53 +123,57 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
         }
         return;
     }
-    // Ground root flare, or true free upright ends (never draw a bottom cut cap on an interior branch elbow!).
-    if up && !down {
-        if rooted {
+    // Rooted base feeding a single upward stretch (straight or leaning): flare into the ground and miter cleanly.
+    if rooted && segs.len() == 1 && segs[0].to[1] > n.centre[1] {
+        let s = &segs[0];
+        let d = unit(sub(s.to, n.centre));
+        if d[1] > -STRAIGHT && own_sides == s.sides {
             let rings = [(bottom, r * FLARE), (bottom + FLARE_HEIGHT, r), (n.centre[1], r)];
             upright(&f, n, &rings, own_sides, own_tiles, out);
-        } else if near.len() == 1 {
-            if n.leafy {
-                f.strip(n.centre, r, at_y(n.centre[1] - TIP - r * 0.5), 0.02, own_sides, own_tiles, out);
-            } else {
-                upright(&f, n, &[(bottom, r), (n.centre[1], r)], own_sides, own_tiles, out);
-                if !HIDES[below as usize] {
-                    f.cap(at_y(bottom), [0.0, -1.0, 0.0], r, own_sides, out);
-                }
-            }
+            f.strip(n.centre, s.r0, s.to, s.r1, s.sides, s.tiles, out);
+        } else {
+            let miter = unit([d[0], d[1] + 1.0, d[2]]);
+            f.strip(at_y(bottom), r * FLARE, at_y(bottom + FLARE_HEIGHT), r, own_sides, own_tiles, out);
+            f.strip_miter(at_y(bottom + FLARE_HEIGHT), r, n.centre, r, miter, own_sides, own_sides, own_tiles, out);
+            f.strip_miter(s.to, s.r1, n.centre, s.r0, miter, s.sides, own_sides, s.tiles, out);
         }
+        return;
     }
-    if down && !up && (near.len() == 1 || segs.len() == 1) {
-        if n.leafy {
-            f.strip(n.centre, r, at_y(n.centre[1] + TIP + r * 0.5), 0.02, own_sides, own_tiles, out);
-        } else if near.len() == 1 {
-            upright(&f, n, &[(n.centre[1], r), (top, r)], own_sides, own_tiles, out);
-            if !HIDES[above as usize] {
-                f.cap(at_y(top), [0.0, 1.0, 0.0], r, own_sides, out);
-            }
-        }
+    // Root flare on a multi-branch base node standing on the ground.
+    if up && !down && rooted {
+        let rings = [(bottom, r * FLARE), (bottom + FLARE_HEIGHT, r), (n.centre[1], r)];
+        upright(&f, n, &rings, own_sides, own_tiles, out);
     }
     // Draw the node's segments cleanly: straight/mitered through a 2-way run, or main stem + embedded branches at forks.
     match &segs[..] {
         [] => {}
         [s] => {
-            f.strip(n.centre, s.r0, s.to, s.r1, s.sides, s.tiles, out);
-            // A free end of a slanting or level branch: living limbs always taper cleanly, bare logs are cut flat.
-            if near.len() == 1 {
-                let d = unit(sub(s.to, n.centre));
-                if d[1].abs() <= UPRIGHT {
-                    if n.leafy {
-                        let tip = std::array::from_fn(|k| n.centre[k] - d[k] * (TIP + r * 0.5));
-                        f.strip(n.centre, r, tip, 0.02, s.sides, s.tiles, out);
+            let d = unit(sub(s.to, n.centre));
+            f.strip_axis(n.centre, s.r0, s.to, s.r1, d, s.sides, s.tiles, out);
+            // A free end (or top of a trunk with only thin twigs): continues along `-d` with the same ring, zero seam.
+            if near.len() == 1 || (down && !up) {
+                if n.leafy {
+                    if n.block == PALM_LOG && d[1] < 0.0 {
+                        let crown_mid = std::array::from_fn(|k| n.centre[k] - d[k] * 0.30);
+                        let crown_top = std::array::from_fn(|k| n.centre[k] - d[k] * 0.55);
+                        f.strip_axis(n.centre, r, crown_mid, r * 0.85, d, s.sides, s.tiles, out);
+                        f.strip_axis(crown_mid, r * 0.85, crown_top, 0.0, d, s.sides, s.tiles, out);
                     } else {
-                        let end = std::array::from_fn(|k| n.centre[k] - d[k] * 0.5);
-                        f.strip(n.centre, r, end, r, s.sides, s.tiles, out);
+                        let tip = std::array::from_fn(|k| n.centre[k] - d[k] * (TIP + r * 0.5));
+                        f.strip_axis(n.centre, r, tip, 0.0, d, s.sides, s.tiles, out);
+                    }
+                } else if near.len() == 1 {
+                    let end = std::array::from_fn(|k| n.centre[k] - d[k] * 0.5);
+                    f.strip_axis(n.centre, r, end, r, d, s.sides, s.tiles, out);
+                    let hidden =
+                        (d[1] > UPRIGHT && HIDES[below as usize]) || (d[1] < -UPRIGHT && HIDES[above as usize]);
+                    if !hidden {
                         f.cap(end, d.map(|v| -v), r, s.sides, out);
                     }
                 }
             }
         }
-        [a, b] => draw_pair(&f, n, a, b, out),
+        [a, b] => draw_pair(&f, n, a, b, own_sides, out),
         many => {
             let mut best = (0usize, 1usize, 1.0f32);
             for (i, si) in many.iter().enumerate() {
@@ -183,7 +186,7 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
                 }
             }
             if best.2 < -0.5 {
-                draw_pair(&f, n, &many[best.0], &many[best.1], out);
+                draw_pair(&f, n, &many[best.0], &many[best.1], own_sides, out);
                 for (k, s) in many.iter().enumerate() {
                     if k != best.0 && k != best.1 {
                         f.strip(n.centre, s.r0, s.to, s.r1, s.sides, s.tiles, out);
@@ -201,17 +204,17 @@ fn draw(g: &TreeGrid, pad: &[crate::block::BlockId], light: &[u8], n: &Node, nea
     }
 }
 
-/// Draws two segments meeting at `n.centre`: one direct strip when nearly straight, else two mitered strips flush on
-/// the bisecting plane so curved branches have no protruding cylinder butts or open elbow gaps.
-fn draw_pair(f: &Ring, n: &Node, a: &Seg, b: &Seg, out: &mut Shaped) {
+/// Draws two segments meeting at `n.centre`: one direct strip when strictly collinear, else two mitered strips sharing
+/// the exact same canonical ring on the bisecting plane so curved or tapering trunks have zero open seams.
+fn draw_pair(f: &Ring, n: &Node, a: &Seg, b: &Seg, mid_sides: usize, out: &mut Shaped) {
     let (da, db) = (unit(sub(a.to, n.centre)), unit(sub(b.to, n.centre)));
     let cos = dot(da, db);
     if cos < STRAIGHT && a.sides == b.sides && a.tiles == b.tiles {
         f.strip(a.to, a.r1, b.to, b.r1, a.sides, a.tiles, out);
     } else if cos < 0.25 {
         let miter = unit(sub(db, da));
-        f.strip_miter(a.to, a.r1, n.centre, a.r0, miter, a.sides, a.tiles, out);
-        f.strip_miter(b.to, b.r1, n.centre, b.r0, miter, b.sides, b.tiles, out);
+        f.strip_miter(a.to, a.r1, n.centre, a.r0, miter, a.sides, mid_sides, a.tiles, out);
+        f.strip_miter(b.to, b.r1, n.centre, b.r0, miter, b.sides, mid_sides, b.tiles, out);
     } else {
         let back = n.radius * 0.15;
         for (s, d) in [(a, da), (b, db)] {

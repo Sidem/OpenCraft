@@ -191,6 +191,11 @@ fn boxed(p: &Part) -> bool {
             | Look::Thumper
             | Look::WaterWheel
             | Look::Grader
+            | Look::ArcFurnace
+            | Look::BlastFurnace
+            | Look::ResearchCenter
+            | Look::Smelter
+            | Look::Constructor
     )
 }
 

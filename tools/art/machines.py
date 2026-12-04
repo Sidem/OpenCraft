@@ -128,7 +128,18 @@ def smelter_side(seed=0):
         img = np.where((plate_m & ~plate_rim)[..., None], np.where(lit_edge[..., None], STEEL[4], STEEL[2]), img)
         img = np.where((plate_m & plate_rim)[..., None], STEEL[0], img)
         rivet(img, cx, 64, 3, BRONZE)
-    return rgba(img)
+    # Recessed cast-iron draft & ember peep-vent in the center of the brickwork so every side reads as a hot furnace.
+    vent_frame = (xs >= 42) & (xs < 86) & (ys >= 48) & (ys < 80)
+    vent_in = (xs >= 47) & (xs < 81) & (ys >= 53) & (ys < 75)
+    vent_bevel = np.where((xs == 42) | (ys == 48), 0.56, np.where((xs == 85) | (ys == 79), 0.14, 0.30))
+    img = np.where(vent_frame[..., None], paint(STEEL, np.clip(vent_bevel + wear * 0.5, 0.06, 0.80), 0.2), img)
+    ember_h = np.clip(1.0 - np.hypot((xs - 63.5) / 18.0, (ys - 68.0) / 14.0), 0.0, 1.0)
+    ember_v = np.clip(0.28 + 0.62 * ember_h + (fbm(X, Y, 14, 2, seed + 27) - 0.5) * 0.20, 0.12, 0.96)
+    img = np.where(vent_in[..., None], paint(EMBER, ember_v, 0.2), img)
+    bars = vent_in & (((xs - 47) % 9) < 3)
+    img = np.where(bars[..., None], paint(STEEL, 0.24 + (xs % 3) * 0.08, 0.18), img)
+    glow = np.where(vent_in & ~bars, np.clip(0.25 + 0.65 * ember_h, 0.0, 0.9), 0.0)
+    return rgba(img, glow=glow)
 
 
 def smelter_top(seed=0):
@@ -137,11 +148,11 @@ def smelter_top(seed=0):
     ys, xs = np.mgrid[0:N, 0:N]
     base = bricks(seed + 21, heights=(32, 32, 32, 32), mortar=2, moss=False)[..., :3]
     lum = (base.astype(float) @ [0.3, 0.59, 0.11]) / 255.0
-    soot = np.clip(1.0 - np.hypot(xs - 63.5, ys - 63.5) / 56.0, 0.0, 1.0) * 0.18
+    soot = np.clip(1.0 - np.hypot(xs - 63.5, ys - 63.5) / 56.0, 0.0, 1.0) * 0.20
     img = paint(FIREBRICK, np.clip(lum * 1.02 + 0.03 - soot, 0.04, 0.92), 0.28)
     rim_img, rim, _ = plate(seed + 7, 9, STEEL)
     img = np.where(rim[..., None], rim_img, img)
-    # Central circular cast-iron damper inspection hatch with bronze flange ring and radial stiffening ribs.
+    # Central circular cast-iron crucible charging hatch with bronze flange ring, radial ribs and faint ember seam.
     dx, dy = xs - 63.5, ys - 63.5
     r = np.hypot(dx, dy)
     ang = np.arctan2(dy, dx)
@@ -150,9 +161,12 @@ def smelter_top(seed=0):
     ribs = cover & (r > 7) & (np.abs(np.sin(ang * 3.0)) < 0.16)
     ring_l = 0.5 + 0.35 * np.cos(ang + np.pi * 0.75)
     img = np.where(flange[..., None], paint(BRONZE, np.clip(0.32 + 0.38 * ring_l + (fbm(X, Y, 10, 2, seed + 8) - 0.5) * 0.14, 0.05, 0.92), 0.22), img)
-    cover_v = 0.28 + 0.14 * (1.0 - r / 28.0) + 0.16 * (ring_l - 0.5) + (fbm(X, Y, 14, 2, seed + 9) - 0.5) * 0.14
+    cover_v = 0.26 + 0.14 * (1.0 - r / 28.0) + 0.16 * (ring_l - 0.5) + (fbm(X, Y, 14, 2, seed + 9) - 0.5) * 0.14
     img = np.where(cover[..., None], paint(STEEL, np.clip(cover_v, 0.05, 0.85), 0.22), img)
     img = np.where(ribs[..., None], paint(STEEL, np.clip(cover_v + 0.22, 0.12, 0.94), 0.2), img)
+    # Subtle glowing heat crack along the inner hatch lip.
+    heat_seam = (r >= 25.2) & (r < 27.2)
+    img = np.where(heat_seam[..., None], paint(EMBER, 0.72, 0.18), img)
     # Dark outer groove around the damper flange.
     groove = (r >= 35) & (r < 37)
     img = np.where(groove[..., None], STEEL[0], img)
@@ -163,7 +177,7 @@ def smelter_top(seed=0):
         rivet(img, int(round(63.5 + np.cos(a) * 31)), int(round(63.5 + np.sin(a) * 31)), 2, STEEL)
     for cx, cy in ((18, 18), (109, 18), (18, 109), (109, 109)):
         rivet(img, cx, cy, 3, BRONZE)
-    return rgba(img)
+    return rgba(img, glow=np.where(heat_seam, 0.55, 0.0))
 
 
 def generator_side(seed=0):

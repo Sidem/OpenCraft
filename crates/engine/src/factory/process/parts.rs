@@ -15,54 +15,76 @@ pub(super) const SMALL_DISPLAY: [f32; 3] = [0.36, 0.44, 0.36];
 pub(super) const DISPLAY: [f32; 3] = [0.6, 0.6, 0.6];
 
 /// A reinforced firebrick smelter: cast-iron hearth plinth, refractory brick chamber bound by four forged steel corner
-/// buckstays, a framed front firebox with cast-iron grate bars over a glowing crucible, sloped ore-charge hopper hood,
-/// brass side damper, stepped iron crown mantel, tapered round cast-iron smokestack, status lamp and roof display.
-pub(super) const SMELTER_PARTS: [Part; 22] = [
+/// buckstays, open front smelting archway with forged grate bars, protruding cast-iron ingot-mold casting bench, sloped
+/// ore-charge hopper hood, forced-draft flank blower duct, stepped iron crown mantel, tapered round cast-iron
+/// smokestack, 360° status beacon, roof product display, and live smelting/pouring animation (`Look::Smelter`).
+pub(super) const SMELTER_PARTS: [Part; 29] = [
     part([0.0, -0.42, 0.0], [0.94, 0.16, 0.94], Look::Band(tex::FRAME)),
-    // Main refractory firebrick furnace chamber (x: ±0.40, y: -0.34..+0.24, z: -0.44..+0.28).
-    part([0.0, -0.05, -0.08], [0.80, 0.58, 0.72], Look::Tex(BRICK)),
+    // Main refractory firebrick furnace chamber (x: ±0.39, y: -0.34..+0.24, z: -0.44..+0.24).
+    part([0.0, -0.05, -0.10], [0.78, 0.58, 0.68], Look::Tex(BRICK)),
     // Four forged cast-iron corner buckstay piers reinforcing the brickwork.
-    part([-0.385, -0.05, -0.415], [0.09, 0.56, 0.09], JOINT),
-    part([0.385, -0.05, -0.415], [0.09, 0.56, 0.09], JOINT),
-    part([-0.385, -0.05, 0.255], [0.09, 0.56, 0.09], JOINT),
-    part([0.385, -0.05, 0.255], [0.09, 0.56, 0.09], JOINT),
-    // Front cast-iron firebox faceplate, protruding hearth ash sill, and sloped ore-charge hopper hood.
-    part([0.0, -0.07, 0.32], [0.58, 0.48, 0.08], JOINT),
-    part([0.0, -0.30, 0.365], [0.64, 0.06, 0.13], FRAME),
-    leaned([0.0, 0.14, 0.36], [0.46, 0.16, 0.10], SOOT, 0.0, 0.34),
-    // Crucible fire opening (soot when idle, glowing ember hearth when working) with three iron grate bars.
-    part([0.0, -0.14, 0.37], [0.38, 0.22, 0.04], Look::Fire(tex::SOOT)),
-    part([-0.10, -0.14, 0.395], [0.025, 0.21, 0.02], JOINT),
-    part([0.0, -0.14, 0.395], [0.025, 0.21, 0.02], JOINT),
-    part([0.10, -0.14, 0.395], [0.025, 0.21, 0.02], JOINT),
-    // Brass air-damper wheel on the right flank.
-    round_x([0.425, -0.05, -0.08], [0.05, 0.14, 0.14], Look::Tex([tex::MAT_BRASS; 3])),
+    part([-0.375, -0.05, -0.425], [0.09, 0.56, 0.09], JOINT),
+    part([0.375, -0.05, -0.425], [0.09, 0.56, 0.09], JOINT),
+    part([-0.375, -0.05, 0.225], [0.09, 0.56, 0.09], JOINT),
+    part([0.375, -0.05, 0.225], [0.09, 0.56, 0.09], JOINT),
+    // Open front smelting archway: protruding casting bench, side pilasters, arch lintel, grate bars & ore-charge hood.
+    part([0.0, -0.30, 0.355], [0.64, 0.08, 0.23], FRAME),
+    part([-0.24, -0.07, 0.30], [0.12, 0.38, 0.12], JOINT),
+    part([0.24, -0.07, 0.30], [0.12, 0.38, 0.12], JOINT),
+    part([0.0, 0.17, 0.305], [0.62, 0.10, 0.13], JOINT),
+    leaned([0.0, 0.20, 0.38], [0.42, 0.14, 0.10], SOOT, 0.0, 0.36),
+    part([-0.09, -0.07, 0.34], [0.024, 0.36, 0.024], JOINT),
+    part([0.0, -0.07, 0.34], [0.024, 0.36, 0.024], JOINT),
+    part([0.09, -0.07, 0.34], [0.024, 0.36, 0.024], JOINT),
+    // Rectangular cast-iron ingot casting mold resting on the front casting bench below the tap spout.
+    part([-0.13, -0.2375, 0.41], [0.04, 0.045, 0.11], JOINT),
+    part([0.13, -0.2375, 0.41], [0.04, 0.045, 0.11], JOINT),
+    part([0.0, -0.2375, 0.3675], [0.22, 0.045, 0.025], JOINT),
+    part([0.0, -0.2375, 0.4525], [0.22, 0.045, 0.025], JOINT),
+    // Right flank forced-draft blower housing (dynamic spinning brass fan sits on its outer face).
+    round_x([0.415, -0.06, -0.10], [0.05, 0.22, 0.22], JOINT),
     // Stepped cast-iron crown mantel (y: +0.24..+0.31) and upper refractory deck (y: +0.31..+0.37).
-    part([0.0, 0.275, -0.08], [0.88, 0.07, 0.77], FRAME),
-    part([0.0, 0.34, -0.08], [0.74, 0.06, 0.66], Look::Tex(BRICK)),
+    part([0.0, 0.275, -0.10], [0.86, 0.07, 0.74], FRAME),
+    part([0.0, 0.34, -0.12], [0.74, 0.06, 0.60], Look::Tex(BRICK)),
     // Rear-left brick flue collar, tapered round cast-iron smokestack, flared crown ring and smoke vent.
-    part([-0.27, 0.42, -0.27], [0.18, 0.10, 0.18], Look::Tex(BRICK)),
-    tapered([-0.27, 0.62, -0.27], [0.16, 0.30, 0.16], SOOT, 0.78),
-    round([-0.27, 0.79, -0.27], [0.17, 0.045, 0.17], JOINT),
-    part([-0.27, 0.82, -0.27], [0.5, 0.0, 0.0], Look::Smoke),
-    // Status lamp on the front-right mantel corner, and product display standing flush on the upper deck.
-    part([0.33, 0.345, 0.275], [0.10, 0.07, 0.04], Look::Lamp),
-    part([0.13, 0.59, 0.04], SMALL_DISPLAY, Look::Product),
+    part([-0.26, 0.42, -0.28], [0.18, 0.10, 0.18], Look::Tex(BRICK)),
+    tapered([-0.26, 0.62, -0.28], [0.16, 0.30, 0.16], SOOT, 0.78),
+    round([-0.26, 0.795, -0.28], [0.18, 0.05, 0.18], JOINT),
+    part([-0.26, 0.84, -0.28], [0.5, 0.0, 0.0], Look::Smoke),
+    // 360° raised cylindrical status beacon on the front-right mantel shelf, and roof product display.
+    round([0.34, 0.33, 0.225], [0.09, 0.04, 0.09], FRAME),
+    tapered([0.34, 0.38, 0.225], [0.08, 0.06, 0.08], Look::Lamp, 0.85),
+    part([0.13, 0.59, -0.02], SMALL_DISPLAY, Look::Product),
+    // Live hearth flames, spinning air blower, molten pour, cast ingot, sparks and electric coils (`furnace_view.rs`).
+    part([0.0, 0.0, 0.0], [0.0; 3], Look::Smelter),
 ];
 
-/// An open press: tray, rear gantry, a ram and head that pump while working, a status lamp, the product display on
-/// the gantry.
-pub(super) const CONSTRUCTOR_PARTS: [Part; 10] = [
-    part([0.0, -0.4, 0.0], [0.94, 0.18, 0.94], Look::Band(tex::CONSTRUCTOR_TOP)),
-    part([0.0, -0.25, 0.14], [0.67, 0.08, 0.57], FRAME),
-    part([-0.35, 0.0, -0.32], [0.13, 0.67, 0.16], Look::Tex(IVORY)),
-    part([0.35, 0.0, -0.32], [0.13, 0.67, 0.16], Look::Tex(IVORY)),
-    part([0.0, 0.35, -0.32], [0.85, 0.13, 0.22], Look::Tex(IVORY)),
-    part([0.0, 0.23, -0.1], [0.18, 0.34, 0.18], Look::Press(0.5, [tex::DRILL; 3])),
-    part([0.0, 0.04, -0.1], [0.48, 0.08, 0.48], Look::Press(1.0, [tex::IRON_PLATE; 3])),
-    part([0.0, -0.32, 0.49], [0.64, 0.04, 0.06], Look::Tex([tex::COPPER_INGOT; 3])), // above the Mk studs
-    part([0.39, 0.37, -0.31], [0.12, 0.08, 0.12], Look::Lamp),
-    part([0.0, 0.635, -0.32], SMALL_DISPLAY, Look::Product),
+/// A clean 2-post open-portal hydraulic stamping press: tier-banded plinth, satin-ivory machine bed with a straight
+/// front-to-back dark conveyor track, steel guide rails and flush central steel anvil die, open left/right press
+/// columns leaving both ends fully visible, overhead press crown with central cylindrical hydraulic actuator and brass
+/// cap, balanced brass accumulator and 360° status beacon, centered roof product display, and smooth pressing animation
+/// (`Look::Constructor`).
+pub(super) const CONSTRUCTOR_PARTS: [Part; 17] = [
+    part([0.0, -0.42, 0.0], [0.94, 0.16, 0.94], Look::Band(tex::FRAME)),
+    part([0.0, -0.28, 0.0], [0.84, 0.12, 0.84], Look::Tex(IVORY)),
+    // Straight flat through-track: rear feed belt, central machined steel anvil die, front exit belt, and steel rails.
+    part([0.0, -0.20, -0.305], [0.38, 0.04, 0.29], Look::Tex([tex::MAT_RUBBER, tex::FRAME, tex::FRAME])),
+    part([0.0, -0.20, 0.0], [0.38, 0.04, 0.32], STEEL),
+    part([0.0, -0.20, 0.305], [0.38, 0.04, 0.29], Look::Tex([tex::MAT_RUBBER, tex::FRAME, tex::FRAME])),
+    part([-0.21, -0.195, 0.0], [0.04, 0.05, 0.88], STEEL),
+    part([0.21, -0.195, 0.0], [0.04, 0.05, 0.88], STEEL),
+    // Open 2-post portal gantry: sleek left & right columns with wide-open front/back sightlines and overhead crown.
+    part([-0.335, 0.02, 0.0], [0.15, 0.48, 0.28], Look::Tex(IVORY)),
+    part([0.335, 0.02, 0.0], [0.15, 0.48, 0.28], Look::Tex(IVORY)),
+    part([0.0, 0.31, 0.0], [0.86, 0.10, 0.34], Look::Tex(IVORY)),
+    // Central cylindrical hydraulic actuator + brass pressure cap, left brass accumulator, and right 360° status lamp.
+    round([0.0, 0.3925, 0.0], [0.22, 0.065, 0.22], JOINT),
+    round([0.0, 0.44, 0.0], [0.16, 0.03, 0.16], Look::Tex([tex::MAT_BRASS; 3])),
+    round([-0.34, 0.385, 0.0], [0.10, 0.05, 0.10], Look::Tex([tex::MAT_BRASS; 3])),
+    round([0.34, 0.38, 0.0], [0.10, 0.04, 0.10], FRAME),
+    tapered([0.34, 0.43, 0.0], [0.08, 0.06, 0.08], Look::Lamp, 0.85),
+    part([0.0, 0.675, 0.0], SMALL_DISPLAY, Look::Product),
+    part([0.0, 0.0, 0.0], [0.0; 3], Look::Constructor),
 ];
 
 const TEAL: [u16; 3] = [tex::ASSEMBLER_TOP, tex::ASSEMBLER_SIDE, tex::FRAME];

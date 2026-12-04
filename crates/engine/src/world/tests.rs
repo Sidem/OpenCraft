@@ -97,7 +97,9 @@ fn bench_meshing() {
 /// (`mesher/foliage.rs`, `mesher/cover.rs`, SEASON-TREES), and 2026-11-27 when ground cover plants were reworked into
 /// sculpted multi-segment 3D shapes (cupped/domed blossoms, curved stems, 3-segment ferns, 2-segment reeds/bellflowers,
 /// peaked shrub domes; `mesher/cover/shape.rs`, `mesher/plants.rs`), and 2026-11-29 when turf undersides became
-/// soil (`face_layer.rs`) and `LOG` (this generator's oak trunks, now placed logs) straight pillars (`logs/node.rs`).
+/// soil (`face_layer.rs`) and `LOG` (this generator's oak trunks, now placed logs) straight pillars (`logs/node.rs`),
+/// and 2026-12-04 when tree trunks gained canonical miter rings, watertight side-count stitching, translation-invariant
+/// ring vertex quantization and closed tapered tips (`mesher/logs.rs`, `mesher/logs/ring.rs`).
 #[test]
 fn untouched_chunks_mesh_as_they_always_did() {
     // Generator version 10, so a new terrain version (11 flattened the spawn) never moves what this guards: the mesher.
@@ -119,7 +121,7 @@ fn untouched_chunks_mesh_as_they_always_did() {
     let cutout: u32 = meshes.iter().map(|m| m.cutout_quads).sum();
     // 39 chunks and 0 cube-cutout quads (ground cover and leaves live in `shaped_cutout`; cube vertices now carry
     // `[light, paint]` byte pairs for L-COLOUR per-face surface paint).
-    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 0xe4a9_a593_bab2_3977));
+    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 0x8134_b570_e388_47eb));
 }
 
 fn drain_meshes(w: &mut World) {

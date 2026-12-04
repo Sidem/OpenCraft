@@ -1,8 +1,8 @@
 //! Storage box labels: what a box shows on its lid, so a row of boxes reads at a glance. A light plate lies on the lid
-//! with an item standing on it, turned to the camera: by default (`AUTO`) the item the box holds most of (nothing
-//! when it is empty), or the icon of a category the player picked in the box screen (`Action::LabelBox`, saved with
-//! the box: `storage.rs`). Drawn as far as the box is (beyond `DETAIL` as one plain box); the picking is core state,
-//! the drawing presentation.
+//! with an item standing on it, turned to the camera: by default (`AUTO`) the item the box holds most of (held for
+//! [`HOLD_TICKS`] ticks after emptying so pass-through boxes do not flicker), or the icon of a category the player
+//! picked in the box screen (`Action::LabelBox`, saved with the box: `storage.rs`). Drawn as far as the box is (beyond
+//! `DETAIL` as one plain box); the picking is core state, the drawing presentation.
 //!
 //! To add a category: a [`LABELS`] row (its name and the item that stands for it). Rows are saved by index: append.
 
@@ -17,6 +17,10 @@ use super::{Factory, Slot};
 
 /// The label that shows the most common item inside.
 pub const AUTO: u8 = 0;
+
+/// How many ticks an `AUTO` box keeps showing its last item after becoming empty (3 seconds at 60 Hz), so boxes that
+/// receive and immediately feed items out do not flicker.
+pub const HOLD_TICKS: u16 = (3 * crate::TICK_RATE) as u16;
 
 /// The label that makes a box the personal drone's catch-all: it fills it, last, with anything (`stock.rs`).
 pub const MISC: u8 = 10;

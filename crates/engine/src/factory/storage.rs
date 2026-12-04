@@ -27,11 +27,49 @@ pub struct Storage {
     pub next_out: usize,
     /// A `box_label::LABELS` index: what its sides show.
     pub label: u8,
+    /// Transient display holdover (presentation only, never saved): last `AUTO` item and remaining hold ticks.
+    last_item: ItemId,
+    hold_ticks: u16,
 }
 
 impl Storage {
     pub fn new(pos: IVec3) -> Storage {
-        Storage { pos, tier: 0, buf: Buffer::new(BOX_SLOTS[0]), outs: Vec::new(), next_out: 0, label: box_label::AUTO }
+        Storage {
+            pos,
+            tier: 0,
+            buf: Buffer::new(BOX_SLOTS[0]),
+            outs: Vec::new(),
+            next_out: 0,
+            label: box_label::AUTO,
+            last_item: ItemId::NONE,
+            hold_ticks: 0,
+        }
+    }
+
+    /// Refreshes the lid display's 3-second holdover from current contents.
+    pub(super) fn remember_contents(&mut self) {
+        if let Some(item) = box_label::shown(&self.buf.slots, box_label::AUTO) {
+            self.last_item = item;
+            self.hold_ticks = box_label::HOLD_TICKS + 1;
+        }
+    }
+
+    /// Adds `n` of `item` into the box, refreshing its display holdover if anything fit; returns what didn't fit.
+    pub(super) fn receive(&mut self, item: ItemId, n: u32) -> u32 {
+        let left = self.buf.add(item, n);
+        if left < n {
+            self.remember_contents();
+        }
+        left
+    }
+
+    /// What the box's lid display currently shows: explicit category label, else current dominant item, else the last
+    /// item held for at least [`box_label::HOLD_TICKS`] ticks after emptying.
+    pub fn shown_item(&self) -> Option<ItemId> {
+        box_label::shown(&self.buf.slots, self.label).or_else(|| {
+            (self.label == box_label::AUTO && self.hold_ticks > 0 && self.last_item != ItemId::NONE)
+                .then_some(self.last_item)
+        })
     }
 
     /// Makes it tier `tier`, adding empty slots.
@@ -46,6 +84,15 @@ impl Storage {
     /// Pushes one item into the next belt leading away that accepts it (never from a locked slot: `box_locks.rs`).
     pub fn step(&mut self, belts: &mut [Belt]) {
         self.buf.sync_locks();
+        if let Some(item) = box_label::shown(&self.buf.slots, box_label::AUTO) {
+            self.last_item = item;
+            self.hold_ticks = box_label::HOLD_TICKS + 1;
+        } else if self.hold_ticks > 0 {
+            self.hold_ticks -= 1;
+            if self.hold_ticks == 0 {
+                self.last_item = ItemId::NONE;
+            }
+        }
         self.buf.feed(&self.outs, &mut self.next_out, belts, self.pos);
     }
 
@@ -97,7 +144,7 @@ impl Storage {
     /// Near-camera Mk studs and top lid label at camera-relative `rel`.
     pub(in crate::factory) fn write_dynamic(&self, out: &mut Vec<f32>, rel: Vec3) {
         tier_mark::ring(out, rel - Vec3::new(0.0, 0.43, 0.0), 0.0, [0.46, 0.46], self.tier);
-        if let Some(item) = box_label::shown(&self.buf.slots, self.label) {
+        if let Some(item) = self.shown_item() {
             box_label::draw(out, item, rel);
         }
     }
@@ -134,6 +181,7 @@ impl Machine for Storage {
             return None;
         }
         s.buf.read_locks(r)?;
+        s.remember_contents();
         Some(s)
     }
 

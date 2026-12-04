@@ -266,3 +266,76 @@ fn season_layers_and_ground_respect_grass_flowers_and_ore_indicators() {
     assert!(autumn[10] < spring[10] && autumn[10] > winter[10], "autumn 3D grass shortens toward winter");
     assert!(winter[10] < 0.5 && winter[11] < 0.5, "winter 3D grass is short and sparse");
 }
+
+#[test]
+fn palm_fronds_connect_to_trunk_crown_and_stay_within_packing_bounds() {
+    use crate::block::{PALM_LOG, SAND};
+    use crate::math::IVec3;
+    use crate::worldgen::{grow, height_of};
+    const PALM: usize = 5;
+    for seed in 1u32..=10 {
+        let mut c = Chunk::uniform(AIR);
+        for z in 0..32 {
+            for x in 0..32 {
+                c.set(x, 3, z, SAND);
+            }
+        }
+        let mut top_log = IVec3::new(16, 0, 16);
+        let h = height_of(PALM, seed.wrapping_mul(0x9E37_79B1));
+        grow(PALM, IVec3::new(16, 3, 16), h, seed, |p, b, _| {
+            if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (0..32).contains(&p.y) {
+                c.set(p.x as usize, p.y as usize, p.z as usize, b);
+                if b == PALM_LOG && p.y > top_log.y {
+                    top_log = p;
+                }
+            }
+        });
+        let air = Chunk::uniform(AIR);
+        let mut refs = [&air; 27];
+        refs[neighbor_index(0, 0, 0)] = &c;
+        let out = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+        let frond_quads = cards(&out);
+        assert!(frond_quads.len() >= 20, "palm seed {seed} emitted too few frond quads: {}", frond_quads.len());
+        let hub = [top_log.x as f32 + 0.5, top_log.y as f32 + 0.8, top_log.z as f32 + 0.5];
+        let mut touching_crown = 0usize;
+        let mut radial_outward = 0usize;
+        for (q, _) in &frond_quads {
+            let base = [(q[0][0] + q[1][0]) * 0.5, (q[0][1] + q[1][1]) * 0.5, (q[0][2] + q[1][2]) * 0.5];
+            let tip = [(q[2][0] + q[3][0]) * 0.5, (q[2][1] + q[3][1]) * 0.5, (q[2][2] + q[3][2]) * 0.5];
+            let d_base = ((base[0] - hub[0]).powi(2) + (base[1] - hub[1]).powi(2) + (base[2] - hub[2]).powi(2)).sqrt();
+            if d_base < 0.65 {
+                touching_crown += 1;
+            }
+            let r_base = ((base[0] - hub[0]).powi(2) + (base[2] - hub[2]).powi(2)).sqrt();
+            let r_tip = ((tip[0] - hub[0]).powi(2) + (tip[2] - hub[2]).powi(2)).sqrt();
+            if r_tip > r_base {
+                radial_outward += 1;
+            }
+        }
+        assert!(
+            touching_crown >= 10,
+            "palm seed {seed} has too few frond bases connected to crown hub: {touching_crown}"
+        );
+        assert!(
+            radial_outward * 100 >= frond_quads.len() * 90,
+            "palm seed {seed}: only {radial_outward}/{} frond quads point radially outward",
+            frond_quads.len()
+        );
+    }
+
+    // Palm crown straddling x = 0 chunk border must not clamp any frond vertex to the -2.0 packing floor.
+    let mut blocks = HashMap::new();
+    let mut put = |p: IVec3, b: BlockId, _| {
+        blocks.insert((p.x, p.y, p.z), b);
+    };
+    grow(PALM, IVec3::new(-1, 3, 16), 8, 7, &mut put);
+    let w = world(|x, y, z| blocks.get(&(x, y, z)).copied().unwrap_or(if y == 3 { SAND } else { AIR }));
+    for cx in [-1, 0] {
+        let out = mesh(&mut Mesher::new(), &w, [cx, 0, 0]);
+        for (q, _) in cards(&out) {
+            for pt in q {
+                assert!(pt[0] > -1.99 && pt[1] > -1.99 && pt[2] > -1.99, "frond vertex clamped on chunk {cx}: {pt:?}");
+            }
+        }
+    }
+}

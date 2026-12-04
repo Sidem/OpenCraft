@@ -22,46 +22,67 @@ pub(super) fn belt_top(x: i32, y: i32, chevron_color: [f64; 3]) -> [u8; 4] {
     }
 }
 
-/// Ivory extractor housing with a narrow burnt-orange warning band.
+/// Industrial drill-rig housing: louvered intake vent, brass hydraulic gauge, tier stripe and safety hazard chevrons.
 pub(super) fn miner_side(x: i32, y: i32, stripe: [f64; 3]) -> [u8; 4] {
     let edge = x == 0 || y == 0 || x == 15 || y == 15;
     let k = 0.88 + 0.12 * n(47, x, y);
     if edge {
-        rgb([63.0, 70.0, 72.0], k)
-    } else if (10..=12).contains(&y) {
+        rgb([54.0, 60.0, 66.0], k)
+    } else if (12..=14).contains(&y) {
         if (x + y).rem_euclid(4) < 2 {
-            rgb(stripe, k)
+            rgb([222.0, 174.0, 42.0], k)
         } else {
-            rgb([74.0, 72.0, 67.0], k)
+            rgb([36.0, 38.0, 42.0], k)
         }
-    } else if (x == 2 || x == 13) && (y == 2 || y == 7) {
-        rgb([112.0, 121.0, 123.0], 1.0)
+    } else if (9..=11).contains(&y) {
+        rgb(stripe, k)
+    } else if (2..=9).contains(&x) && (2..=7).contains(&y) && y % 2 == 0 {
+        rgb([34.0, 38.0, 44.0], 1.0)
+    } else if (11..=13).contains(&x) && (3..=5).contains(&y) {
+        if x == 12 && y == 4 {
+            rgb([224.0, 118.0, 44.0], 1.0)
+        } else {
+            rgb([178.0, 138.0, 68.0], k)
+        }
+    } else if (x == 1 || x == 14) && (y == 1 || y == 8) {
+        rgb([182.0, 146.0, 78.0], 1.0)
     } else {
-        rgb([196.0, 201.0, 190.0], k)
+        rgb([142.0, 150.0, 156.0], k)
     }
 }
 
-/// Machine top: a vent grille.
+/// Drill-rig roof deck: bolted steel plate with a circular recessed fan intake well and protective crossbars.
 pub(super) fn miner_top(x: i32, y: i32) -> [u8; 4] {
     let edge = x == 0 || y == 0 || x == 15 || y == 15;
-    let slot = (3..=12).contains(&x) && (3..=12).contains(&y) && y % 3 == 1;
+    let dx = x as f64 - 7.5;
+    let dy = y as f64 - 7.5;
+    let r2 = dx * dx + dy * dy;
     let k = 0.88 + 0.12 * n(48, x, y);
     if edge {
-        rgb([63.0, 70.0, 72.0], k)
-    } else if slot {
-        rgb([20.0, 22.0, 26.0], 1.0)
+        rgb([54.0, 60.0, 66.0], k)
+    } else if r2 < 3.0 {
+        rgb([178.0, 140.0, 72.0], k)
+    } else if r2 < 28.0 {
+        if x == 7 || x == 8 || y == 7 || y == 8 {
+            rgb([116.0, 124.0, 132.0], k)
+        } else {
+            rgb([26.0, 30.0, 36.0], k)
+        }
+    } else if (x == 2 || x == 13) && (y == 2 || y == 13) {
+        rgb([182.0, 146.0, 78.0], 1.0)
     } else {
-        rgb([190.0, 196.0, 186.0], k)
+        rgb([138.0, 146.0, 152.0], k)
     }
 }
 
-/// Polished drill steel with a diagonal thread.
+/// Hardened rotary drill steel with high-contrast helical fluting and a warm carbide cutting lip.
 pub(super) fn drill(x: i32, y: i32) -> [u8; 4] {
     let k = 0.92 + 0.08 * n(49, x, y);
-    if (x + y).rem_euclid(4) == 0 {
-        rgb([104.0, 108.0, 116.0], k)
-    } else {
-        rgb([180.0, 184.0, 192.0], k)
+    match (x + y).rem_euclid(4) {
+        0 => rgb([46.0, 50.0, 58.0], k),
+        1 => rgb([188.0, 148.0, 78.0], k),
+        2 => rgb([210.0, 214.0, 222.0], k),
+        _ => rgb([138.0, 144.0, 154.0], k),
     }
 }
 
@@ -138,6 +159,11 @@ pub(super) fn smelter(x: i32, y: i32, side: bool) -> [u8; 4] {
     } else if y == 2 || y == 13 {
         let rivet = x % 4 == 1;
         return if rivet { rgb([196.0, 152.0, 74.0], 1.0) } else { rgb([52.0, 60.0, 74.0], 0.9 + 0.1 * n(57, x, y)) };
+    } else if (5..=10).contains(&x) && (5..=10).contains(&y) {
+        if x == 5 || x == 10 || y == 5 || y == 10 || x == 7 {
+            return rgb([46.0, 52.0, 62.0], 1.0);
+        }
+        return rgb([242.0, 126.0, 34.0], 0.92 + 0.12 * n(58, x, y));
     }
     let row = y / 4;
     let shift = if row % 2 == 0 { 0 } else { 4 };
@@ -174,19 +200,21 @@ pub(super) fn wire(x: i32, y: i32) -> [u8; 4] {
     }
 }
 
-/// Ivory press housing with a dark inspection window (sides) or a steel press plate (top).
+/// Clean satin-ivory press casing with a subtle cyan upper trim band and dark kick plate (sides) or brushed steel
+/// T-slot deck inside an ivory rim (top).
 pub(super) fn constructor(x: i32, y: i32, side: bool) -> [u8; 4] {
     let edge = x == 0 || y == 0 || x == 15 || y == 15;
-    let k = 0.88 + 0.12 * n(62, x, y);
+    let k = 0.92 + 0.08 * n(62, x, y);
     if edge {
-        rgb([62.0, 72.0, 73.0], k)
-    } else if side && (4..=11).contains(&x) && (3..=8).contains(&y) {
-        let glint = x - y == 1 || x - y == 2;
-        rgb(if glint { [120.0, 150.0, 156.0] } else { [26.0, 34.0, 38.0] }, 1.0)
+        rgb([54.0, 64.0, 76.0], k)
+    } else if side && y == 2 {
+        rgb([68.0, 192.0, 202.0], k)
+    } else if side && (12..=14).contains(&y) {
+        rgb(if y == 13 && (3..=12).contains(&x) { [38.0, 44.0, 54.0] } else { [66.0, 76.0, 90.0] }, k)
     } else if !side && (3..=12).contains(&x) && (3..=12).contains(&y) {
-        rgb([150.0, 156.0, 166.0], 0.85 + 0.15 * n(63, x, y / 3))
+        rgb(if y % 3 == 1 { [54.0, 62.0, 74.0] } else { [120.0, 130.0, 144.0] }, k)
     } else {
-        rgb([200.0, 207.0, 196.0], k)
+        rgb([198.0, 206.0, 214.0], k)
     }
 }
 

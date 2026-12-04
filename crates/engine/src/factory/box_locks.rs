@@ -44,7 +44,7 @@ impl Factory {
     /// there is neither).
     pub fn box_store(&mut self, pos: IVec3, item: ItemId, n: u32) -> u32 {
         match self.at.get(&pos) {
-            Some(&Slot::Storage(i)) => self.storages[i as usize].buf.add(item, n),
+            Some(&Slot::Storage(i)) => self.storages[i as usize].receive(item, n),
             _ => self.car_slots_mut(pos).map_or(n, |b| add_to_slots(b, item, n)),
         }
     }

@@ -105,30 +105,50 @@ def _band(f, tier, y=82):
 
 
 def miner_side(tier=0):
+    """Heavy industrial drill-rig housing: louvered motor bay, hydraulic pressure gauge, tier band and safety chevrons."""
     f = Face(15 + tier, STEEL, 7)
-    f.rect((16, 16, 112, 74), STEEL, 0.55, -1.0, 5)
-    f.slots((26, 26, 102, 64), 4, False, DARK)
-    f.bolts(((14, 14), (113, 14), (14, 113), (113, 113)), 3)
-    _band(f, tier)
-    f.hazard((8, 104, 120, 114), TIERS[tier], DARK, 18, 0.7)
+    # Recessed armored motor panel with louvered cooling intake on the left and a brass hydraulic gauge on the right.
+    f.rect((12, 12, 116, 75), STEEL, 0.50, 1.0, 4)
+    f.rect((18, 18, 78, 68), DARK, 0.28, -1.0, 3)
+    f.slots((22, 22, 74, 64), 5, False, STEEL, None, 0.42)
+    # Brass-rimmed hydraulic pressure gauge with dark dial face and ember indicator needle.
+    f.disc((97, 43), 15, BRONZE, 0.60, 1.0, 3)
+    f.disc((97, 43), 11, DARK, 0.22, -1.0, 2)
+    f.bar((97, 43), (104, 36), 3, EMBER, 0.78, 0.9)
+    f.disc((97, 43), 3, GOLD, 0.72, 1.0, 1)
+    f.bolts(((14, 14), (113, 14), (14, 72), (113, 72)), 3, BRONZE)
+    _band(f, tier, y=79)
+    f.hazard((8, 101, 120, 117), GOLD, DARK, 18, 0.82)
     return f.rgba()
 
 
 def miner_top():
+    """Drill-rig roof deck: bolted heavy steel plate with a circular recessed cooling-fan well and protective guard."""
     f = Face(16, STEEL, 7)
-    f.rect((16, 16, 112, 112), DARK, 0.3, -1.0, 5)
-    f.slots((24, 24, 104, 104), 8, False, STEEL, None, 0.28)
-    f.fan((64, 64), 26, 6, STEEL, DARK, 0.3)
-    f.bolts()
+    f.rect((12, 12, 116, 116), STEEL, 0.44, -1.0, 4)
+    # Raised circular steel shroud rim surrounding a dark recessed fan intake well.
+    f.disc((64, 64), 48, STEEL, 0.56, 1.0, 4)
+    f.disc((64, 64), 41, DARK, 0.18, -1.0, 4)
+    f.fan((64, 64), 34, 6, STEEL, DARK, 0.34)
+    # Protective guard bars across the fan well and heavy bronze corner bolts.
+    f.bar((24, 64), (104, 64), 4, STEEL, 0.58, 0.0)
+    f.bar((64, 24), (64, 104), 4, STEEL, 0.58, 0.0)
+    f.disc((64, 64), 10, BRONZE, 0.62, 1.0, 2)
+    f.bolts(((16, 16), (111, 16), (16, 111), (111, 111)), 4, BRONZE)
     return f.rgba()
 
 
 def drill():
-    """Polished drill steel with a helical thread; wraps."""
+    """Hardened rotary drill steel with bold high-contrast helical fluting and carbide cutting lips; wraps."""
     X, Y = coords()
     phase = ((XS + YS) % 32) / 32.0
-    v = 0.42 + 0.34 * np.sin(phase * 2 * np.pi) + (vnoise(X * 16, Y * 16, 16, 3) - 0.5) * 0.1
-    img = paint(STEEL, np.where(phase < 0.06, 0.0, v), 0.25)
+    grain = (vnoise(X * 16, Y * 16, 16, 3) - 0.5) * 0.08
+    # Sharp cutting land (0.24..1.0) separated by a deep oil-shadowed flute (0.0..0.24) so rotation reads clearly.
+    land = np.where(phase < 0.24, 0.14 + 0.14 * (phase / 0.24), 0.44 + 0.40 * np.sin((phase - 0.24) / 0.76 * np.pi))
+    img = paint(STEEL, np.clip(land + grain, 0.06, 0.92), 0.22)
+    # Warm carbide-bronze cutting edge along the leading flute lip.
+    lip = (phase >= 0.24) & (phase < 0.33)
+    img = np.where(lip[..., None], paint(BRONZE, np.clip(0.68 + grain, 0.4, 0.88), 0.18), img)
     return rgba(img)
 
 
@@ -199,28 +219,35 @@ def box_top():
     return f.rgba()
 
 
+IVORY_LAB = ramp(["#343c4c", "#626d80", "#95a0b2", "#c4ccd8", "#e2e7f0", "#f4f7fc"])
+
+
 def constructor_side():
+    """Clean satin-ivory industrial press housing: stretch-safe horizontal enamel panel with a crisp cyan trim band,
+    recessed dark-steel lower kick plate, and bronze corner bolts (no circular elements that distort on beams/posts)."""
     f = Face(29, STEEL, 7)
-    f.window((18, 16, 110, 74), AETHER, 0.7)
-    f.bar((30, 66), (60, 34), 7, STEEL, 0.6)
-    f.bar((60, 34), (92, 56), 6, STEEL, 0.55)
-    f.disc((60, 34), 6, BRONZE, 0.6, 1.0, 3)
-    f.screen((18, 82, 70, 110), AETHER, 0.8, "wave")
-    f.slots((78, 82, 110, 110), 3, False, DARK)
-    f.bolts()
+    # Recessed satin-ivory enameled body panel inside the gunmetal structural rim.
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.68, 1.0, 4, grain=0.08)
+    # Crisp horizontal aether-cyan accent band below the upper rim (subtle glow, calm industrial identity).
+    f.stripe((12, 20, 116, 28), AETHER, glow=0.22)
+    # Clean raised enamel access plate and recessed dark-steel lower vent skirt.
+    f.rect((16, 35, 112, 84), IVORY_LAB, 0.73, 1.0, 3, grain=0.06)
+    f.rect((16, 90, 112, 110), STEEL, 0.34, -1.0, 3)
+    f.slots((24, 94, 104, 106), 2, False, DARK)
+    f.bolts(((13, 13), (114, 13), (13, 114), (114, 114)), 2, BRONZE)
     return f.rgba()
 
 
 def constructor_top():
+    """Clean machined press crown & bed deck: satin-ivory perimeter collar framing a brushed-steel T-slot plate."""
     f = Face(30, STEEL, 7)
-    f.rect((18, 18, 110, 110), STEEL, 0.5, -1.0, 5)
-    f.rect((34, 34, 94, 94), DARK, 0.3, -1.0, 4)
-    f.port((64, 64), 22, AETHER, 0.7)
-    f.bolts()
+    f.rect((8, 8, 120, 120), IVORY_LAB, 0.66, 1.0, 4, grain=0.08)
+    f.rect((18, 18, 110, 110), STEEL, 0.46, -1.0, 4)
+    # Neat horizontal T-slot grooves across the machined steel plate (stretch-safe, no central circle).
+    for y in range(28, 104, 16):
+        f.rect((24, y, 104, y + 5), DARK, 0.26, -1.0, 2)
+    f.bolts(((13, 13), (114, 13), (13, 114), (114, 114)), 2, BRONZE)
     return f.rgba()
-
-
-IVORY_LAB = ramp(["#343c4c", "#626d80", "#95a0b2", "#c4ccd8", "#e2e7f0", "#f4f7fc"])
 
 
 def lab_side():

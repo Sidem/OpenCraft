@@ -62,6 +62,10 @@ pub enum Look {
     BlastFurnace,
     /// A research center's counter-rotating gyroscopic analysis rings and glowing holographic prism (`furnace_view.rs`).
     ResearchCenter,
+    /// A smelter's roaring firebox, spinning air blower, molten metal pour, and cast ingot (`furnace_view.rs`).
+    Smelter,
+    /// A constructor's reciprocating hydraulic ram, clamping jaws, live workpiece, and impact sparks (`press_view.rs`).
+    Constructor,
 }
 
 #[derive(Clone, Copy)]
@@ -295,6 +299,14 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::ResearchCenter => {
                 super::furnace_view::draw_center(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Smelter => {
+                super::furnace_view::draw_smelter(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Constructor => {
+                super::press_view::draw_constructor(p, out, centre, yaw, time);
                 continue;
             }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],

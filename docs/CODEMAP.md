@@ -53,7 +53,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `lab.rs`. `sites.rs` + `sites/` (terraforming, survey, tunnels). `footprint/`: multi-block machines; `port_marks.rs` (port stubs); `preview.rs` (`place_preview`: a scratch factory for ghost models).
 - `process/`: every inputs-to-outputs machine is one `Processor` driven by a `ProcessSpec` row (`specs.rs`; `basic.rs` the first
   rows); `mod.rs`, `work.rs`, `state.rs`, `extra.rs`, `kinds.rs`, `status.rs`, `view.rs`, `model.rs` + `parts.rs`, `display.rs`
-  (`Look::Product`), `assembly_view.rs` (`Look::Work`), `furnace_view.rs` (`Look::ArcFurnace`, `Look::BlastFurnace`), `port_mouth.rs` (port openings), `shape.rs` (cells and ports: ask it, not the spec), `intake.rs`,
+  (`Look::Product`), `assembly_view.rs` (`Look::Work`), `furnace_view.rs` (smelter/furnace/center fx), `press_view.rs` (press fx), `port_mouth.rs`, `shape.rs` (cells & ports), `intake.rs`,
   `legacy.rs`, `facts.rs`. Machines with logic of their own: `steam.rs` (+ `steam_view.rs`), `solar.rs`, `diesel.rs`, `hydro.rs` (+ `hydro/view.rs`, `Look::WaterWheel`),
   `nuclear.rs`, `rectenna.rs`, `ground.rs`, `pump.rs` (+ `pump/view.rs`, `Look::Jack`), `refinery.rs`, `gas.rs`, `washer.rs`, `recycler.rs`,
   `center.rs`, `ailab.rs`, `datacenter.rs`, `tower.rs`, `optimizer.rs`, `hub.rs`, `fab.rs`, `launch.rs` (+ `rocket.rs`),

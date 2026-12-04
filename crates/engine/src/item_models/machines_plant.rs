@@ -143,24 +143,23 @@ const FORESTER: [Part; 19] = [
     turned([0.296, 0.03, 0.418], [0.04, 0.07, 0.05], 0.51, tex::MAT_GUNMETAL),
 ];
 
-/// A robot arm on a workbench, its gripper over the plate it is making.
-const CONSTRUCTOR: [Part; 10] = [
-    faced([0.0, -0.45, 0.0], [0.7, 0.1, 0.5], tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE),
-    part([0.2, -0.34, 0.0], [0.18, 0.12, 0.18], tex::STEEL),
-    cylinder([-0.22, -0.34, 0.0], 0.24, 0.12, tex::MOTOR),
-    lean([-0.184, 0.018, 0.0], [0.1, 0.6, 0.1], -FRAC_PI_2, 0.12, tex::MAT_AETHER),
-    Part {
-        center: [-0.148, 0.316, 0.0],
-        size: [0.16, 0.16, 0.14],
-        yaw: 0.0,
-        tex: [tex::MOTOR; 3],
-        form: Form::Round(Axis::Z, 1.0),
-    },
-    lean([0.026, 0.268, 0.0], [0.09, 0.361, 0.09], -FRAC_PI_2, -1.302, tex::MAT_AETHER),
-    part([0.2, 0.07, 0.0], [0.07, 0.3, 0.07], tex::MAT_AETHER),
-    part([0.2, -0.11, 0.0], [0.12, 0.07, 0.12], tex::MOTOR),
-    part([0.2, -0.19, -0.05], [0.025, 0.1, 0.025], tex::STEEL),
-    part([0.2, -0.19, 0.05], [0.025, 0.1, 0.025], tex::STEEL),
+/// A clean 2-post open-portal hydraulic stamping press matching `CONSTRUCTOR_PARTS`: satin-ivory portal frame over a
+/// straight through-belt and steel anvil die, descending hydraulic ram with brass platen, and green status beacon.
+const CONSTRUCTOR: [Part; 14] = [
+    faced([0.0, -0.42, 0.0], [0.92, 0.16, 0.92], tex::FRAME, tex::stripe(0)),
+    faced([0.0, -0.28, 0.0], [0.84, 0.12, 0.84], tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE),
+    faced([0.0, -0.20, 0.0], [0.38, 0.04, 0.88], tex::MAT_RUBBER, tex::FRAME),
+    part([0.0, -0.198, 0.0], [0.38, 0.042, 0.32], tex::STEEL),
+    part([0.0, -0.155, 0.0], [0.20, 0.045, 0.20], tex::IRON_PLATE),
+    faced([-0.34, 0.02, 0.0], [0.15, 0.48, 0.28], tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE),
+    cylinder([0.0, 0.15, 0.0], 0.11, 0.22, tex::STEEL),
+    part([0.0, 0.02, 0.0], [0.34, 0.06, 0.24], tex::STEEL),
+    part([0.0, -0.022, 0.0], [0.28, 0.024, 0.20], tex::MAT_BRASS),
+    faced([0.34, 0.02, 0.0], [0.15, 0.48, 0.28], tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE),
+    faced([0.0, 0.31, 0.0], [0.86, 0.10, 0.34], tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE),
+    cylinder([0.0, 0.40, 0.0], 0.22, 0.08, tex::MAT_GUNMETAL),
+    cylinder([0.0, 0.455, 0.0], 0.16, 0.03, tex::MAT_BRASS),
+    frustum([0.34, 0.42, 0.0], 0.09, 0.09, 0.85, tex::LAMP_GREEN),
 ];
 
 /// A centrifugal pump: its motor driving the blue volute, water in through the front flange and out of the top.

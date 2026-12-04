@@ -55,9 +55,8 @@ pub fn detail(r: f32) -> (usize, f32) {
     (sides, (std::f32::consts::TAU * r).round().max(1.0))
 }
 
-/// What every vertex of one node shares: its cell (chunk-local), light, shade and textures.
+/// What every vertex of one node shares: its light, shade and textures.
 pub struct Ring {
-    pub cell: [i32; 3],
     pub light: u8,
     pub occlusion: u32,
     pub side_layer: u16,
@@ -74,7 +73,30 @@ impl Ring {
         if len < 1e-4 {
             return;
         }
-        let (a, axis, e1, e2) = basis(d.map(|v| v / len));
+        self.strip_axis(p0, r0, p1, r1, d.map(|v| v / len), sides, tiles, out);
+    }
+
+    /// Bark from `p0` (radius `r0`) to `p1` (radius `r1`) using explicit unit direction `dir` for the ring basis, so
+    /// collinear stretches (such as a trunk end and its tapered crown) share their meeting ring bit-for-bit.
+    #[inline(never)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn strip_axis(
+        &self,
+        p0: [f32; 3],
+        r0: f32,
+        p1: [f32; 3],
+        r1: f32,
+        dir: [f32; 3],
+        sides: usize,
+        tiles: f32,
+        out: &mut Shaped,
+    ) {
+        let d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+        let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        if len < 1e-4 {
+            return;
+        }
+        let (a, axis, e1, e2) = basis(dir);
         // Low to high along the axis, so the quads face out.
         let (lo, hi) = if dot(axis, d) > 0.0 { ((p0, r0), (p1, r1)) } else { ((p1, r1), (p0, r0)) };
         let slope = (lo.1 - hi.1) / len;
@@ -85,9 +107,9 @@ impl Ring {
             for (i, slot) in ring[e].iter_mut().take(sides + 1).enumerate() {
                 let (c, s) = TURN[(i * step) % MAX_SIDES];
                 let radial: [f32; 3] = std::array::from_fn(|j| e1[j] * c + e2[j] * s);
-                let pos = std::array::from_fn(|j| p[j] + radial[j] * r);
+                let delta = radial.map(|v| v * r);
                 let normal = std::array::from_fn(|j| radial[j] * k + axis[j] * slope * k);
-                *slot = self.vert(pos, normal, tiles * i as f32 / sides as f32, KIND_SIDE + a as u32);
+                *slot = self.vert(p, delta, normal, tiles * i as f32 / sides as f32, KIND_SIDE + a as u32);
             }
         }
         let [low, high] = &ring;
@@ -96,8 +118,9 @@ impl Ring {
         }
     }
 
-    /// Bark from `p_join` (radius `r_join`, ring perpendicular to the stretch so a neighbour across a chunk border
-    /// meets it bit-for-bit) to `p_mid` (radius `r_mid`, ring lying on the miter plane perpendicular to `miter_axis`).
+    /// Bark from `p_join` (radius `r_join`, `join_sides`-sided ring perpendicular to the stretch so a neighbour across
+    /// a chunk border meets it bit-for-bit) to `p_mid` (radius `r_mid`, `mid_sides`-sided ring on the canonical miter
+    /// plane perpendicular to `miter_axis`, so both halves meeting at `p_mid` share the exact same vertices).
     #[inline(never)]
     #[allow(clippy::too_many_arguments)]
     pub fn strip_miter(
@@ -107,7 +130,8 @@ impl Ring {
         p_mid: [f32; 3],
         r_mid: f32,
         miter_axis: [f32; 3],
-        sides: usize,
+        join_sides: usize,
+        mid_sides: usize,
         tiles: f32,
         out: &mut Shaped,
     ) {
@@ -117,37 +141,50 @@ impl Ring {
             return;
         }
         let (a, axis, e1, e2) = basis(d.map(|v| v / len));
-        let mut ma = unit(miter_axis);
-        if dot(ma, axis) < 0.0 {
-            ma = ma.map(|v| -v);
-        }
-        // Parallel-transport (e1, e2) onto the miter plane so bark quads never twist across the bend.
-        let proj = dot(e1, ma);
-        let me1 = unit([e1[0] - ma[0] * proj, e1[1] - ma[1] * proj, e1[2] - ma[2] * proj]);
-        let me2 = cross(ma, me1);
-        let forward = dot(axis, d) > 0.0;
-        let ends = if forward {
-            [(p_join, r_join, axis, e1, e2), (p_mid, r_mid, ma, me1, me2)]
-        } else {
-            [(p_mid, r_mid, ma, me1, me2), (p_join, r_join, axis, e1, e2)]
-        };
-        let slope = (ends[0].1 - ends[1].1) / len;
-        let k = 1.0 / (1.0 + slope * slope).sqrt();
-        let step = MAX_SIDES / sides;
-        let mut ring = [[[0u32; 3]; MAX_SIDES + 1]; 2];
-        for (e, (p, r, ax, u1, u2)) in ends.into_iter().enumerate() {
-            for (i, slot) in ring[e].iter_mut().take(sides + 1).enumerate() {
-                let (c, s) = TURN[(i * step) % MAX_SIDES];
-                let radial: [f32; 3] = std::array::from_fn(|j| u1[j] * c + u2[j] * s);
-                let pos = std::array::from_fn(|j| p[j] + radial[j] * r);
-                let normal = std::array::from_fn(|j| radial[j] * k + ax[j] * slope * k);
-                *slot = self.vert(pos, normal, tiles * i as f32 / sides as f32, KIND_SIDE + a as u32);
+        let (_, ma_canon, me1, me2) = basis(unit(miter_axis));
+        // Match the miter ring's winding to `axis`, and align its start index to `e1` so bark quads never twist.
+        let same_sense = dot(ma_canon, axis) >= 0.0;
+        let ma = if same_sense { ma_canon } else { ma_canon.map(|v| -v) };
+        let mid_step = MAX_SIDES / mid_sides;
+        let mut best_k = 0usize;
+        let mut best_dot = f32::NEG_INFINITY;
+        for k in 0..mid_sides {
+            let (c, s) = TURN[(k * mid_step) % MAX_SIDES];
+            let rad = [me1[0] * c + me2[0] * s, me1[1] * c + me2[1] * s, me1[2] * c + me2[2] * s];
+            let dp = dot(e1, rad);
+            if dp > best_dot {
+                best_dot = dp;
+                best_k = k;
             }
         }
-        let [low, high] = &ring;
-        for i in 0..sides {
-            out.packed(false, [low[i], low[i + 1], high[i + 1], high[i]], self.side_layer);
+        let forward = dot(axis, d) > 0.0;
+        let slope = if forward { (r_join - r_mid) / len } else { (r_mid - r_join) / len };
+        let k_slope = 1.0 / (1.0 + slope * slope).sqrt();
+        let join_step = MAX_SIDES / join_sides;
+        let mut join_ring = [[0u32; 3]; MAX_SIDES + 1];
+        for (i, slot) in join_ring.iter_mut().take(join_sides + 1).enumerate() {
+            let (c, s) = TURN[(i * join_step) % MAX_SIDES];
+            let radial: [f32; 3] = std::array::from_fn(|j| e1[j] * c + e2[j] * s);
+            let delta = radial.map(|v| v * r_join);
+            let normal = std::array::from_fn(|j| radial[j] * k_slope + axis[j] * slope * k_slope);
+            *slot = self.vert(p_join, delta, normal, tiles * i as f32 / join_sides as f32, KIND_SIDE + a as u32);
         }
+        let mut mid_ring = [[0u32; 3]; MAX_SIDES + 1];
+        for (i, slot) in mid_ring.iter_mut().take(mid_sides + 1).enumerate() {
+            let idx =
+                if same_sense { (best_k + i) % mid_sides } else { (best_k + mid_sides - (i % mid_sides)) % mid_sides };
+            let (c, s) = TURN[(idx * mid_step) % MAX_SIDES];
+            let radial: [f32; 3] = std::array::from_fn(|j| me1[j] * c + me2[j] * s);
+            let delta = radial.map(|v| v * r_mid);
+            let normal = std::array::from_fn(|j| radial[j] * k_slope + ma[j] * slope * k_slope);
+            *slot = self.vert(p_mid, delta, normal, tiles * i as f32 / mid_sides as f32, KIND_SIDE + a as u32);
+        }
+        let (low, n_lo, high, n_hi) = if forward {
+            (&join_ring, join_sides, &mid_ring, mid_sides)
+        } else {
+            (&mid_ring, mid_sides, &join_ring, join_sides)
+        };
+        stitch(low, n_lo, high, n_hi, self.side_layer, out);
     }
 
     /// A flat cut at `p` facing `facing` (a unit vector), `r` blocks across: end grain.
@@ -159,19 +196,36 @@ impl Ring {
         let mut fan = [[0u32; 3]; MAX_SIDES + 1];
         for (i, slot) in fan.iter_mut().take(sides).enumerate() {
             let (c, s) = TURN[(i * step) % MAX_SIDES];
-            let pos = std::array::from_fn(|j| p[j] + (e1[j] * c + e2[j] * s) * r);
-            *slot = self.vert(pos, facing, 0.0, KIND_END + a as u32);
+            let delta = std::array::from_fn(|j| (e1[j] * c + e2[j] * s) * r);
+            *slot = self.vert(p, delta, facing, 0.0, KIND_END + a as u32);
         }
-        fan[sides] = self.vert(p, facing, 0.0, KIND_END + a as u32);
+        fan[sides] = self.vert(p, [0.0; 3], facing, 0.0, KIND_END + a as u32);
         for i in (0..sides).step_by(2) {
             let [c, r0, r1, r2] = [fan[sides], fan[i], fan[i + 1], fan[(i + 2) % sides]];
             out.packed(false, if outward { [c, r0, r1, r2] } else { [c, r2, r1, r0] }, self.end_layer);
         }
     }
 
-    fn vert(&self, pos: [f32; 3], normal: [f32; 3], u: f32, kind: u32) -> [u32; 3] {
-        let off = std::array::from_fn(|j| pos[j] - self.cell[j] as f32);
-        pack(&Vert { cell: self.cell, off, normal, u, kind, occlusion: self.occlusion, light: self.light, layer: 0 })
+    fn vert(&self, p: [f32; 3], delta: [f32; 3], normal: [f32; 3], u: f32, kind: u32) -> [u32; 3] {
+        let cell = p.map(|v| v.floor() as i32);
+        let off = std::array::from_fn(|j| (p[j] - cell[j] as f32) + delta[j]);
+        pack(&Vert { cell, off, normal, u, kind, occlusion: self.occlusion, light: self.light, layer: 0 })
+    }
+}
+
+/// Connects two closed rings of `n_lo` and `n_hi` vertices watertightly (degenerate-quad triangles when side counts
+/// differ, regular quads when equal).
+fn stitch(low: &[[u32; 3]], n_lo: usize, high: &[[u32; 3]], n_hi: usize, layer: u16, out: &mut Shaped) {
+    if n_lo >= n_hi {
+        for i in 0..n_lo {
+            let (j0, j1) = (i * n_hi / n_lo, (i + 1) * n_hi / n_lo);
+            out.packed(false, [low[i], low[i + 1], high[j1], high[j0]], layer);
+        }
+    } else {
+        for j in 0..n_hi {
+            let (i0, i1) = (j * n_lo / n_hi, (j + 1) * n_lo / n_hi);
+            out.packed(false, [low[i0], low[i1], high[j + 1], high[j]], layer);
+        }
     }
 }
 

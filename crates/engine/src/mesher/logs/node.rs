@@ -59,7 +59,7 @@ pub fn radii(b: BlockId) -> (f32, f32) {
         BIRCH_LOG => (0.09, 0.3),
         SNAG_LOG => (0.12, 0.35),
         BAMBOO => (0.13, 0.13),
-        PALM_LOG => (0.22, 0.34),
+        PALM_LOG => (0.25, 0.35),
         EUCALYPTUS_LOG => (0.09, 0.36),
         CHERRY_LOG | ACACIA_LOG => (0.09, 0.38),
         PINE_LOG => (0.08, 0.36),

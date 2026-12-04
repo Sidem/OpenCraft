@@ -9,7 +9,7 @@
 //! item. Later items live in submodules by kind (`stock`, `components`, `wear`, `craft`, `space`, `power`) with the shape
 //! helpers in `shapes`; a new item gets a const there and a row in its module's `parts`.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_6, PI};
+use std::f32::consts::{FRAC_PI_6, PI};
 
 use crate::block::{tex, COAL_MINER, MINER, MINER_MK2};
 pub use crate::factory::{Axis, Form};
@@ -165,52 +165,64 @@ const fn cog() -> [Part; 15] {
     parts[14] = shapes::cylinder([0.0, 0.088, 0.0], 0.09, 0.05, tex::FRAME);
     parts
 }
-/// A miner for the icon and loose items, drill down like `factory/miner_model.rs` (the working rig, with its cage
-/// and a turning auger): a plate and four posts round a screw auger under the tier's band and the motor housing,
-/// with a fan and a lamp on top. Back to front for the icon: the far post, the auger, the near posts, the housing.
-const fn miner(side: u16, tier: u8) -> [Part; 18] {
+/// A miner for the icon and loose items, drill down like `factory/miner_model.rs` (the working rotary drill rig):
+/// open borehole collar & corner footings, four derrick posts with twin hydraulic cylinders, cylindrical auger shaft
+/// and downward-tapered conical rock bit under a brass chuck yoke, armored motor housing with tier band, circular
+/// cooling fan shroud and raised cylindrical status beacon. Back to front for the icon (`+x, +z` viewer).
+const fn miner(side: u16, tier: u8) -> [Part; 22] {
     let frame = tex::FRAME;
-    let mut p = [const { part([0.0; 3], [0.0; 3], tex::FRAME) }; 18];
-    p[0] = part([0.0, -0.46, 0.0], [0.9, 0.08, 0.9], frame);
-    p[1] = part([-0.38, -0.21, -0.38], [0.1, 0.5, 0.1], frame);
-    p[2] = part([0.0, -0.2, 0.0], [0.1, 0.5, 0.1], tex::DRILL);
-    let mut k = 0;
-    while k < 6 {
-        p[3 + k] = turned([0.0, -0.38 + 0.07 * k as f32, 0.0], [0.36, 0.07, 0.08], 0.7 * k as f32, tex::DRILL);
-        k += 1;
-    }
-    p[9] = part([0.38, -0.21, -0.38], [0.1, 0.5, 0.1], frame);
-    p[10] = part([-0.38, -0.21, 0.38], [0.1, 0.5, 0.1], frame);
-    p[11] = part([0.38, -0.21, 0.38], [0.1, 0.5, 0.1], frame);
-    p[12] = Part {
-        center: [0.0, 0.29, 0.0],
-        size: [0.8, 0.38, 0.8],
-        yaw: 0.0,
-        tex: [tex::MINER_TOP, side, frame],
-        form: Form::Box,
-    };
-    p[13] = Part {
-        center: [0.0, 0.07, 0.0],
-        size: [0.86, 0.06, 0.86],
+    let gunmetal = tex::MAT_GUNMETAL;
+    let mut p = [const { part([0.0; 3], [0.0; 3], tex::FRAME) }; 22];
+    // Open base: circular borehole casing collar & four corner footings.
+    p[0] = shapes::cylinder([0.0, -0.465, 0.0], 0.48, 0.07, gunmetal);
+    p[1] = part([-0.38, -0.46, -0.38], [0.22, 0.08, 0.22], frame);
+    p[2] = part([-0.38, -0.14, -0.38], [0.10, 0.56, 0.10], frame);
+    p[3] = shapes::cylinder([-0.34, -0.02, 0.0], 0.11, 0.30, gunmetal);
+    // Rotary drill: cylindrical fluted shaft, downward-tapered conical rock bit, auger flights & brass chuck yoke.
+    p[4] = shapes::cylinder([0.0, -0.18, 0.0], 0.13, 0.56, tex::DRILL);
+    p[5] = shapes::frustum([0.0, -0.36, 0.0], 0.14, 0.22, 1.9, tex::DRILL);
+    p[6] = turned([0.0, -0.22, 0.0], [0.30, 0.035, 0.045], 0.4, tex::DRILL);
+    p[7] = turned([0.0, -0.14, 0.0], [0.27, 0.035, 0.045], 1.25, tex::DRILL);
+    p[8] = part([0.0, -0.06, 0.0], [0.70, 0.07, 0.14], gunmetal);
+    p[9] = shapes::cylinder([0.0, -0.07, 0.0], 0.24, 0.11, tex::MAT_BRASS);
+    // Near derrick columns, footings and right hydraulic cylinder.
+    p[10] = part([0.38, -0.46, -0.38], [0.22, 0.08, 0.22], frame);
+    p[11] = part([0.38, -0.14, -0.38], [0.10, 0.56, 0.10], frame);
+    p[12] = shapes::cylinder([0.34, -0.02, 0.0], 0.11, 0.30, gunmetal);
+    p[13] = part([-0.38, -0.46, 0.38], [0.22, 0.08, 0.22], frame);
+    p[14] = part([-0.38, -0.14, 0.38], [0.10, 0.56, 0.10], frame);
+    p[15] = part([0.38, -0.46, 0.38], [0.22, 0.08, 0.22], frame);
+    p[16] = part([0.38, -0.14, 0.38], [0.10, 0.56, 0.10], frame);
+    // Tier collar, armored motor housing, circular cooling fan shroud + rotor and cylindrical status beacon.
+    p[17] = Part {
+        center: [0.0, 0.165, 0.0],
+        size: [0.84, 0.05, 0.84],
         yaw: 0.0,
         tex: [frame, tex::stripe(tier), frame],
         form: Form::Box,
     };
-    p[14] = part([0.0, 0.49, 0.0], [0.1, 0.04, 0.1], tex::DRILL);
-    p[15] = turned([0.0, 0.492, 0.0], [0.36, 0.03, 0.06], 0.5, tex::DRILL);
-    p[16] = turned([0.0, 0.496, 0.0], [0.36, 0.03, 0.06], 0.5 + FRAC_PI_2, tex::DRILL);
-    p[17] = part([0.27, 0.49, 0.27], [0.12, 0.03, 0.12], tex::LAMP_GREEN);
+    p[18] = Part {
+        center: [0.0, 0.325, 0.0],
+        size: [0.76, 0.27, 0.76],
+        yaw: 0.0,
+        tex: [tex::MINER_TOP, side, frame],
+        form: Form::Box,
+    };
+    p[19] = shapes::cylinder([0.0, 0.478, 0.0], 0.46, 0.036, gunmetal);
+    p[20] = shapes::cylinder([0.0, 0.486, 0.0], 0.11, 0.044, tex::MAT_BRASS);
+    p[21] = shapes::frustum([0.28, 0.490, 0.28], 0.11, 0.055, 0.85, tex::LAMP_GREEN);
     p
 }
-const MINER_BODY_1: [Part; 18] = miner(tex::MINER_SIDE, 0);
-const MINER_BODY_2: [Part; 18] = miner(tex::MINER_MK2_SIDE, 1);
-const MINER_BODY_3: [Part; 18] = miner(tex::MINER_MK3_SIDE, 2);
-const MINER_BODY_4: [Part; 18] = miner(tex::MINER_MK4_SIDE, 3);
-const MINER_BODY_5: [Part; 18] = miner(tex::MINER_MK5_SIDE, 4);
-/// The coal miner: a smelter-sided housing under a soot band instead of a tier's stripe.
-const COAL_MINER_BODY: [Part; 18] = {
+const MINER_BODY_1: [Part; 22] = miner(tex::MINER_SIDE, 0);
+const MINER_BODY_2: [Part; 22] = miner(tex::MINER_MK2_SIDE, 1);
+const MINER_BODY_3: [Part; 22] = miner(tex::MINER_MK3_SIDE, 2);
+const MINER_BODY_4: [Part; 22] = miner(tex::MINER_MK4_SIDE, 3);
+const MINER_BODY_5: [Part; 22] = miner(tex::MINER_MK5_SIDE, 4);
+/// The coal miner: a smelter-sided firebox housing under a cast-iron collar with a soot smokestack.
+const COAL_MINER_BODY: [Part; 22] = {
     let mut p = miner(tex::SMELTER_SIDE, 0);
-    p[13].tex = [tex::FRAME, tex::SOOT, tex::FRAME];
+    p[17].tex = [tex::FRAME, tex::SOOT, tex::FRAME];
+    p[21] = shapes::cylinder([-0.24, 0.485, -0.24], 0.16, 0.06, tex::SOOT);
     p
 };
 const RED_FLASK: [Part; 4] = [

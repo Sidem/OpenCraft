@@ -138,3 +138,50 @@ fn both_players_see_the_same_label_in_co_op() {
     assert_eq!(host.sim.factory.box_label(pos), Some(1), "the client's pick reached the host");
     assert_eq!(client.box_label(pos.x, pos.y, pos.z), 1);
 }
+
+#[test]
+fn an_emptied_box_keeps_showing_its_last_item_for_at_least_three_seconds() {
+    use crate::factory::INSTANCE_FLOATS;
+    let mut sim = Sim::new(7, 2);
+    let box_pos = IVec3::new(4, 200, 4);
+    let out_belt = IVec3::new(5, 200, 4);
+    sim.factory.add_storage(box_pos);
+    sim.factory.add_belt(out_belt, 1); // +X away from the box
+    sim.step();
+
+    let box_shown = |sim: &Sim| sim.factory.storages[0].shown_item();
+    assert_eq!(box_shown(&sim), None, "a brand-new empty box shows nothing");
+
+    // Pass-through: put 1 stone in; on the very next tick the box immediately feeds it onto the outgoing belt.
+    assert_eq!(sim.factory.box_store(box_pos, STONE.into(), 1), 0);
+    sim.step();
+    assert_eq!(sim.factory.storages[0].buf.total(), 0, "the box immediately pushed its item out");
+    assert_eq!(box_shown(&sim), Some(STONE.into()), "still shows stone right after emptying");
+
+    // Dynamic model draws the lid display while empty during the 3-second holdover.
+    let mut dyn_out = Vec::new();
+    sim.factory.storages[0].write_dynamic(&mut dyn_out, Vec3::new(0.0, 0.0, -3.0));
+    assert!(dyn_out.len() >= 2 * INSTANCE_FLOATS, "lid display is rendered during holdover");
+
+    // Holdover persists for at least 3 full seconds (HOLD_TICKS = 180 ticks) with zero flicker.
+    for t in 1..=HOLD_TICKS {
+        sim.step();
+        assert_eq!(box_shown(&sim), Some(STONE.into()), "flickered off early at tick {t}");
+    }
+    // Clears right after the 3-second holdover expires.
+    sim.step();
+    assert_eq!(box_shown(&sim), None, "cleared after 3 seconds empty");
+
+    // A different item arriving during holdover replaces the display immediately without changing saved state bytes.
+    assert_eq!(sim.factory.box_store(box_pos, STONE.into(), 1), 0);
+    sim.step();
+    assert_eq!(box_shown(&sim), Some(STONE.into()));
+    let mut w_hold = ByteWriter::default();
+    sim.factory.storages[0].write_state(&mut w_hold);
+    let mut w_fresh = ByteWriter::default();
+    Storage::new(box_pos).write_state(&mut w_fresh);
+    assert_eq!(w_hold.bytes, w_fresh.bytes, "holdover is transient presentation state, not saved bytes");
+
+    assert_eq!(sim.factory.box_store(box_pos, DIRT.into(), 1), 0);
+    assert_eq!(box_shown(&sim), Some(DIRT.into()), "new item immediately replaces held display");
+}

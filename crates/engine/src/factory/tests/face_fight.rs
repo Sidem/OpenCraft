@@ -273,3 +273,127 @@ fn port_openings_draw_no_faces_that_fight() {
     }
     assert!(checked >= 80, "only {checked} machine facings had openings");
 }
+
+/// Electric miners (Mk1–Mk5) and coal miners in all 6 drill orientations, stopped, running, and output-full:
+/// no coplanar face-fighting, no fake-round boxes, real tapered conical drill bit, visible rising ore chunks when
+/// running, and glowing firebox on burning coal miners.
+#[test]
+fn miners_draw_no_faces_that_fight_and_animate_visibly() {
+    use crate::block::{tex, COAL_MINER, IRON_ORE, MINER};
+    use crate::factory::render::fake_round;
+    use crate::factory::MinerStatus;
+    let iron_tex = crate::item::def(IRON_ORE.into()).unwrap().tex[0] as f32;
+    for (block, tier) in [(MINER, 0u8), (MINER, 4u8), (COAL_MINER, 0u8)] {
+        for drill in 0..6u8 {
+            let (mut world, mut f) = (World::new(1, 2), Factory { by_hand: true, ..Factory::default() });
+            let pos = IVec3::new(0, 64, 0);
+            f.place(&mut world, block, pos, 0, pos + FACES[drill as usize], tier);
+            f.miners[0].ore = IRON_ORE.into();
+            for (status, rate, time) in [
+                (MinerStatus::NoPower, 0.0, 0.0),
+                (MinerStatus::Running, 1.0, 0.0),
+                (MinerStatus::Running, 1.0, 0.35),
+                (MinerStatus::OutputFull, 0.0, 0.0),
+            ] {
+                f.miners[0].status = status;
+                f.miners[0].draw_rate = rate;
+                let mut out = Vec::new();
+                f.write_instances(&mut out, Vec3::new(0.5, 66.0, 0.5), time, 40.0);
+                if let Some((a, b)) = face_fight(&out) {
+                    let at = |i: usize| &out[i * INSTANCE_FLOATS..i * INSTANCE_FLOATS + 7];
+                    panic!("miner {block} t{tier} d{drill} {status:?} t={time}: {:?} and {:?} fight", at(a), at(b));
+                }
+                assert_eq!(fake_round(&out), None, "miner {block} t{tier} d{drill} {status:?} fakes a round body");
+                let has_cone = out
+                    .chunks_exact(INSTANCE_FLOATS)
+                    .any(|r| (r[MODE] as u32 & ROUND != 0) && r[TAPER] < 0.5 && r[8] == tex::DRILL as f32);
+                assert!(has_cone, "miner {block} d{drill} missing tapered conical drill bit");
+                let ore_parts = out.chunks_exact(INSTANCE_FLOATS).filter(|r| r[8] == iron_tex).count();
+                if status == MinerStatus::Running {
+                    assert!(ore_parts >= 7, "running miner should show rising ore chunks and chips, got {ore_parts}");
+                } else if status == MinerStatus::OutputFull {
+                    assert!(ore_parts >= 3, "full miner should show backed-up ore chunks, got {ore_parts}");
+                } else {
+                    assert_eq!(ore_parts, 0, "stopped miner should not show active ore chunks");
+                }
+                if block == COAL_MINER {
+                    let has_flame = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::PLUME_FLAME as f32);
+                    assert_eq!(has_flame, status == MinerStatus::Running, "coal miner firebox flame matches running");
+                }
+            }
+        }
+    }
+}
+
+/// Smelters (burner Mk1 and electric Mk3) and Constructors (Mk1) in all 4 facings, idle, working across
+/// cycle phases, and output-full: zero face-fighting, zero fake-round boxes, live flames/molten pour on smelters,
+/// and plunging hydraulic ram + impact sparks + input/output workpiece on constructors.
+#[test]
+fn smelters_and_constructors_draw_no_faces_that_fight_and_animate_visibly() {
+    use crate::block::{tex, CONSTRUCTOR, IRON_ORE, SMELTER};
+    use crate::factory::process::Status;
+    use crate::factory::render::fake_round;
+    use crate::item::{IRON_INGOT, IRON_PLATE};
+    use crate::recipes::{Category, MACHINE_RECIPES};
+
+    let smelt_iron = MACHINE_RECIPES
+        .iter()
+        .position(|r| r.category == Category::Smelting && r.main().0 == IRON_INGOT)
+        .expect("iron smelting recipe") as u16;
+    let press_plate = MACHINE_RECIPES
+        .iter()
+        .position(|r| r.category == Category::Pressing && r.main().0 == IRON_PLATE)
+        .expect("iron plate pressing recipe") as u16;
+
+    for (block, tier, recipe) in
+        [(SMELTER, 0u8, smelt_iron), (SMELTER, 2u8, smelt_iron), (CONSTRUCTOR, 0u8, press_plate)]
+    {
+        for facing in 0..4u8 {
+            let (mut world, mut f) = (World::new(1, 2), Factory { by_hand: true, ..Factory::default() });
+            let pos = IVec3::new(0, 64, 0);
+            f.place(&mut world, block, pos, facing, pos - IVec3::new(0, 1, 0), tier);
+            for (status, progress_share, time) in [
+                (Status::NoInput, 0.0, 0.0),
+                (Status::Working, 0.15, 0.25),
+                (Status::Working, 0.42, 0.76),
+                (Status::Working, 0.78, 1.35),
+                (Status::OutputFull, 0.0, 0.0),
+            ] {
+                let p = &mut f.processors[0];
+                p.status = status;
+                p.recipe = Some(recipe);
+                p.batch = (status == Status::Working).then_some(recipe);
+                p.speed = 1000;
+                let total_ticks = crate::factory::ticks(MACHINE_RECIPES[recipe as usize].seconds);
+                p.progress = (f64::from(total_ticks) * 1000.0 * progress_share) as u32;
+                p.out.slots[0] = if status == Status::OutputFull {
+                    crate::inventory::Stack { item: if block == SMELTER { IRON_INGOT } else { IRON_PLATE }, count: 1 }
+                } else {
+                    crate::inventory::Stack::default()
+                };
+                if block == SMELTER {
+                    p.input.slots[0] = crate::inventory::Stack { item: IRON_ORE.into(), count: 1 };
+                }
+                let mut out = Vec::new();
+                f.write_instances(&mut out, Vec3::new(0.5, 66.0, 0.5), time, 40.0);
+                if let Some((a, b)) = face_fight(&out) {
+                    let at = |i: usize| &out[i * INSTANCE_FLOATS..i * INSTANCE_FLOATS + 7];
+                    panic!("block {block} t{tier} f{facing} {status:?} t={time}: {:?} and {:?} fight", at(a), at(b));
+                }
+                assert_eq!(fake_round(&out), None, "block {block} t{tier} f{facing} {status:?} fakes a round body");
+                if block == SMELTER && status == Status::Working {
+                    let has_flame = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::PLUME_FLAME as f32);
+                    assert!(has_flame, "working smelter should draw dancing hearth flames");
+                    if tier >= 2 {
+                        let has_coil = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::COPPER_INGOT as f32);
+                        assert!(has_coil, "electric smelter should draw copper induction coils");
+                    }
+                }
+                if block == CONSTRUCTOR && status == Status::Working && (progress_share - 0.42).abs() < 0.01 {
+                    let has_flash = out.chunks_exact(INSTANCE_FLOATS).any(|r| r[8] == tex::LAMP_BLUE as f32);
+                    assert!(has_flash, "working constructor should flash forming arc on impact");
+                }
+            }
+        }
+    }
+}

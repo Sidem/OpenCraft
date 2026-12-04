@@ -566,3 +566,77 @@ fn every_tree_species_grows_without_cut_log_caps() {
         }
     }
 }
+
+#[test]
+fn palm_trunks_have_no_open_seams_above_ground_and_meet_across_chunk_borders() {
+    use crate::block::{PALM_LOG, SAND};
+    use crate::math::IVec3;
+    use crate::worldgen::{grow, height_of};
+    const PALM: usize = 5;
+    let ground_y = fixed(4.0);
+    for seed in 1u32..=30 {
+        let mut c = Chunk::uniform(AIR);
+        for y in 0..=3 {
+            for z in 0..32 {
+                for x in 0..32 {
+                    c.set(x, y, z, SAND);
+                }
+            }
+        }
+        let h = height_of(PALM, seed.wrapping_mul(0x9E37_79B1));
+        grow(PALM, IVec3::new(16, 3, 16), h, seed, |p, b, _| {
+            if (0..32).contains(&p.x) && (0..32).contains(&p.z) && (0..32).contains(&p.y) {
+                c.set(p.x as usize, p.y as usize, p.z as usize, b);
+            }
+        });
+        let air = Chunk::uniform(AIR);
+        let mut refs = [&air; 27];
+        refs[neighbor_index(0, 0, 0)] = &c;
+        let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+        let trunk: Vec<_> = quads(&m).into_iter().take(m.shaped_opaque as usize).collect();
+        assert!(!trunk.is_empty(), "palm seed {seed} emitted no trunk quads");
+        assert!(trunk.iter().all(|q| q.1 < 4), "palm seed {seed} has a flat cut end cap");
+        let mut edges: HashMap<([u32; 3], [u32; 3]), i32> = HashMap::new();
+        for (q, _) in &trunk {
+            for i in 0..4 {
+                let (a, b) = (q[i], q[(i + 1) % 4]);
+                if a != b && !(a[1] == ground_y && b[1] == ground_y) {
+                    *edges.entry((a, b)).or_default() += 1;
+                    *edges.entry((b, a)).or_default() -= 1;
+                }
+            }
+        }
+        let open_edges: Vec<_> = edges.into_iter().filter(|&(_, n)| n != 0).collect();
+        assert_eq!(
+            open_edges.len(),
+            0,
+            "palm seed {seed} (h={h}) has {} open seam edges above ground; sample: {:?}",
+            open_edges.len(),
+            &open_edges[..open_edges.len().min(6)]
+        );
+    }
+
+    // A leaning palm trunk crossing the x = 32 chunk border combines into one closed watertight surface across both chunks.
+    let stem = [(31, 4), (31, 5), (31, 6), (31, 7), (32, 8), (32, 9), (33, 10)];
+    let chunks = two_chunks(|x, y, z| if z == 8 && stem.contains(&(x, y)) { PALM_LOG } else { AIR });
+    let air = Chunk::uniform(AIR);
+    let mut combined = Vec::new();
+    for cx in 0..2 {
+        let mut refs = [&air; 27];
+        refs[neighbor_index(0, 0, 0)] = &chunks[cx];
+        if cx == 0 {
+            refs[neighbor_index(1, 0, 0)] = &chunks[1];
+        } else {
+            refs[neighbor_index(-1, 0, 0)] = &chunks[0];
+        }
+        let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+        for (mut q, k) in quads(&m).into_iter().take(m.shaped_opaque as usize) {
+            for p in &mut q {
+                p[0] += cx as u32 * 3200;
+            }
+            combined.push((q, k));
+        }
+    }
+    assert!(!combined.is_empty());
+    assert!(closed(&combined), "leaning palm trunk has an open seam across the chunk border");
+}

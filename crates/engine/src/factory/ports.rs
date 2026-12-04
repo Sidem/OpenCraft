@@ -198,7 +198,7 @@ impl Factory {
     pub fn store_in_boxes(&mut self, boxes: &[IVec3], mut stack: Stack) -> Stack {
         for &pos in boxes {
             let Some(&Slot::Storage(i)) = self.at.get(&pos) else { continue };
-            stack.count = self.storages[i as usize].buf.add(stack.item, stack.count);
+            stack.count = self.storages[i as usize].receive(stack.item, stack.count);
             if stack.count == 0 {
                 return Stack::default();
             }

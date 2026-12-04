@@ -404,12 +404,15 @@ impl Machine for Miner {
             MinerStatus::Off => tex::FRAME,
         };
         let running = self.status == MinerStatus::Running && self.draw_rate > 0.01;
+        let ore_tex = crate::item::def(self.ore).map_or([tex::STONE; 3], |d| d.tex);
         let look = Look {
             drill: self.drill,
             side: self.stats().side,
             tier: self.tier,
             lamp,
+            ore_tex,
             running,
+            output_full: self.status == MinerStatus::OutputFull,
             is_coal: self.is_coal(),
         };
         miner_model::write(out, rel, &look, time);
