@@ -52,6 +52,8 @@ export class QualityPanel {
       h('p', 'comfort-help', 'Soft sunbeams streaming through trees and buildings (needs Sun shadows).'),
       this.choices('Volumetric clouds', ['Off', 'On'], () => Number(store.settings.volClouds), (i) => store.choose('volClouds', i === 1)),
       h('p', 'comfort-help', '3D clouds shaped by the world weather grid so approaching fronts show on the horizon.'),
+      this.choices('Filmic lighting', ['Off', 'On'], () => Number(store.settings.linearLight), (i) => store.choose('linearLight', i === 1)),
+      h('p', 'comfort-help', 'Physically linear light with sRGB textures and filmic highlight roll-off. Applies the next time you load the game.'),
       this.choices('Automatic', ['Off', 'On'], () => Number(store.settings.auto), (i) => store.set('auto', i === 1)),
       h('p', 'comfort-help', 'Turns off glow and shadows, then lowers the sharpness, when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
       button('secondary-btn', 'Reset to defaults', () => store.reset()),

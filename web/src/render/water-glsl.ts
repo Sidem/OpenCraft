@@ -38,7 +38,11 @@ in vec2 v_ground;
 in vec2 v_open;
 const vec2 FLOW_DIR[8] = vec2[8](vec2(1, 0), vec2(0.7071, 0.7071), vec2(0, 1), vec2(-0.7071, 0.7071), vec2(-1, 0),
                                  vec2(-0.7071, -0.7071), vec2(0, -1), vec2(0.7071, -0.7071));
+#ifdef LINEAR
+const vec3 FOAM = vec3(0.71, 0.93, 0.95);
+#else
 const vec3 FOAM = vec3(0.86, 0.97, 0.98);
+#endif
 float waterHash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -157,7 +161,11 @@ export const WATER_FRAG = /* glsl */ `
     vec3 bed = texture(u_sceneColor, bedUv).rgb;
     // Beer-Lambert depth absorption: shallow turquoise -> deep teal-blue
     vec3 absorb = exp(-bedThick * vec3(0.36, 0.14, 0.075));
+#ifdef LINEAR
+    vec3 deepTint = c.rgb * vec3(0.20, 0.50, 0.76) * v_light * tint;
+#else
     vec3 deepTint = c.rgb * vec3(0.45, 0.72, 0.88) * v_light * tint;
+#endif
     col = mix(deepTint, bed * mix(vec3(1.0), c.rgb * 1.35, 0.22), absorb);
     // Screen-space reflections on water pixels only (falls back smoothly to sky gradient)
     if (kind < 2u && mirror > 0.03) {

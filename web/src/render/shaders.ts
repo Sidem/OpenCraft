@@ -40,12 +40,23 @@ vec3 applyFog(vec3 col, vec3 rel) {
 // `u_lightMix` (shadow-glsl.ts): the sky's ambient share and the sun's, which shadows change; unset (zero) it falls back
 // to the shares before shadows. Lamps and the cave floor are scaled back up by `LAMP_KEEP`, so a weaker sky never dims them.
 const LAMP_COLOUR = /* glsl */ `
+#ifdef LINEAR
+const vec3 BLOCK_LIGHT = vec3(1.55, 0.88, 0.36);
+const float CAVE_FLOOR = 0.008;
+#else
 const vec3 BLOCK_LIGHT = vec3(1.1, 0.88, 0.6);
 const float CAVE_FLOOR = 0.05;
+#endif
 uniform highp vec3 u_lightMix;
+#ifdef LINEAR
+#define AMBIENT (u_lightMix.x > 0.0 ? u_lightMix.x : 0.64)
+#define DIRECT (u_lightMix.x > 0.0 ? u_lightMix.y : 0.44)
+#define LAMP_KEEP (0.64 / AMBIENT)
+#else
 #define AMBIENT (u_lightMix.x > 0.0 ? u_lightMix.x : 0.8)
 #define DIRECT (u_lightMix.x > 0.0 ? u_lightMix.y : 0.34)
 #define LAMP_KEEP (0.8 / AMBIENT)
+#endif
 `;
 
 // The lights players hold (engine held_light.rs; render/held-light.ts fills the uniform): a torch in a hand lights what
@@ -78,9 +89,16 @@ ${LAMP_COLOUR}
 uniform vec3 u_sunDir; // towards the sun by day, the moon by night (render/sky.ts)
 uniform vec3 u_direct; // that light's colour and strength
 // log2(0.8) = -0.321928095, log2(0.84) = -0.251538767: single-instruction exp2 instead of pow().
+#ifdef LINEAR
+#define SKY_DECAY -0.58
+#define LAMP_DECAY -0.45
+#else
+#define SKY_DECAY -0.321928095
+#define LAMP_DECAY -0.251538767
+#endif
 vec3 lightTint(uint light, vec3 skyLight) {
-  float sky = exp2((15.0 - float(light & 15u)) * -0.321928095);
-  float lamp = exp2((15.0 - float(light >> 4u)) * -0.251538767) * step(1.0, float(light >> 4u));
+  float sky = exp2((15.0 - float(light & 15u)) * SKY_DECAY);
+  float lamp = exp2((15.0 - float(light >> 4u)) * LAMP_DECAY) * step(1.0, float(light >> 4u));
   return max(sky * skyLight, lamp * BLOCK_LIGHT * LAMP_KEEP) + CAVE_FLOOR * LAMP_KEEP;
 }
 // Without shadow maps the sky light stands in for shade (squared, so the sun fades fast under cover); with them it only
@@ -132,10 +150,15 @@ ${WATER_VERT_DECL}
 #endif
 
 // Faces +X, -X, +Y, -Y, +Z, -Z, then a plant's two diagonal quads (lit mostly from above).
+#ifdef LINEAR
+const float FACE_SHADE[8] = float[8](0.55, 0.55, 1.0, 0.31, 0.76, 0.76, 0.83, 0.83);
+const float AO_CURVE[4] = float[4](0.25, 0.46, 0.72, 1.0);
+#else
 const float FACE_SHADE[8] = float[8](0.72, 0.72, 1.0, 0.52, 0.86, 0.86, 0.9, 0.9);
+const float AO_CURVE[4] = float[4](0.40, 0.60, 0.80, 1.0);
+#endif
 const vec3 FACE_NORMAL[8] = vec3[8](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1),
                                     vec3(0, 0, -1), vec3(0, 0.7, 0), vec3(0, 0.7, 0));
-const float AO_CURVE[4] = float[4](0.40, 0.60, 0.80, 1.0);
 // Stained-glass sky tints matching light/rgb.rs SKY_TINT_IDX (0 clear, 1..13 chromatic hues).
 const vec3 SKY_TINT[16] = vec3[16](
   vec3(1.00, 1.00, 1.00), vec3(1.00, 0.36, 0.32), vec3(0.38, 0.94, 0.42), vec3(1.00, 0.90, 0.34),
@@ -145,14 +168,25 @@ const vec3 SKY_TINT[16] = vec3[16](
 );
 ${LIGHT}
 vec3 lightTintRgb(uvec4 l4, vec3 skyLight) {
-  float sky = exp2((15.0 - float(l4.x & 15u)) * -0.321928095);
+  float sky = exp2((15.0 - float(l4.x & 15u)) * SKY_DECAY);
   uint bl = l4.x >> 4u;
-  float lamp = exp2((15.0 - float(bl)) * -0.251538767) * step(1.0, float(bl));
+  float lamp = exp2((15.0 - float(bl)) * LAMP_DECAY) * step(1.0, float(bl));
   vec3 skyCol = sky * skyLight;
   uint st = l4.w >> 4u;
-  if (st > 0u) skyCol *= SKY_TINT[st];
+  if (st > 0u) {
+    vec3 stc = SKY_TINT[st];
+#ifdef LINEAR
+    stc = stc * stc;
+#endif
+    skyCol *= stc;
+  }
   uint r = l4.z & 15u, g = l4.z >> 4u, b = l4.w & 15u;
+#ifdef LINEAR
+  vec3 rgb = vec3(float(r), float(g), float(b)) / 15.0;
+  vec3 lampCol = (r | g | b) == 0u ? BLOCK_LIGHT : (rgb * rgb) * 1.55;
+#else
   vec3 lampCol = (r | g | b) == 0u ? BLOCK_LIGHT : vec3(float(r), float(g), float(b)) * (1.1 / 15.0);
+#endif
   return max(skyCol, lamp * lampCol * LAMP_KEEP) + CAVE_FLOOR * LAMP_KEEP;
 }
 // UVs come from the position, so merged quads tile their texture (wrap = REPEAT).
@@ -389,7 +423,11 @@ ${WATER_FRAG}
 #endif
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
+#ifdef LINEAR
+  vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.25 + c.rgb * c.rgb * 0.65, glow);
+#else
   vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
+#endif
 #ifdef BOXES
   shown = mix(shown, v_beacon.rgb, v_beacon.a);
 #endif

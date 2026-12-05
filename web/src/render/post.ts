@@ -82,8 +82,11 @@ export class PostPass {
   get sceneTex(): WebGLTexture | null { return this.targets?.scene.tex ?? null; }
   get drawFbo(): WebGLFramebuffer | null { return this.targets?.drawFbo ?? null; }
 
-  /** Resolves the scene, blooms it if `glow`, and draws it onto the canvas. Returns the draw calls made. */
-  end(glow: boolean): number {
+  /** True when the GPU supports 16-bit float targets (needed for HDR glow and GFX-LINEAR). */
+  get hasFloat(): boolean { return this.hdr === this.gl.RGBA16F; }
+
+  /** Resolves the scene, blooms it if `glow`, and draws it onto the canvas. `linear`: GFX-LINEAR filmic + sRGB encode. */
+  end(glow: boolean, linear = false): number {
     const gl = this.gl, t = this.targets!;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.drawFbo);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.scene.fbo);
@@ -99,7 +102,7 @@ export class PostPass {
       let src = t.scene;
       t.levels.forEach((dst, i) => {
         this.pass(this.down, dst, src);
-        gl.uniform1f(this.down.u.u_threshold, i === 0 ? LOOK.threshold : 0);
+        gl.uniform1f(this.down.u.u_threshold, i === 0 ? (linear ? 0.95 : LOOK.threshold) : 0);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         src = dst;
         calls++;
@@ -123,7 +126,13 @@ export class PostPass {
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(this.composite.u.u_scene, SCENE_UNIT);
     gl.uniform1i(this.composite.u.u_bloom, BLOOM_UNIT);
-    gl.uniform4f(this.composite.u.u_post, glow ? LOOK.bloom : 0, glow ? LOOK.knee : 1, glow ? LOOK.grade : 0, 1);
+    gl.uniform4f(
+      this.composite.u.u_post,
+      glow ? (linear ? 0.42 : LOOK.bloom) : 0,
+      glow ? LOOK.knee : 1,
+      glow || linear ? LOOK.grade : 0,
+      linear ? 2 : 1,
+    );
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
     gl.depthMask(true);

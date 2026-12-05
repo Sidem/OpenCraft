@@ -238,8 +238,8 @@ export class GrassPass {
   private pollEye: [number, number, number] = [1e9, 1e9, 1e9];
   private polled = -1e9;
 
-  constructor(private readonly gl: WebGL2RenderingContext) {
-    this.prog = createProgram(gl, VERT, FRAG, []);
+  constructor(private readonly gl: WebGL2RenderingContext, linear = false) {
+    this.prog = createProgram(gl, VERT, FRAG, linear ? ['LINEAR'] : []);
     this.u = uniforms(gl, this.prog, NAMES);
     this.vao = gl.createVertexArray()!;
     const vbo = gl.createBuffer()!;

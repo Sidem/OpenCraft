@@ -90,7 +90,7 @@ export class ShadowPass {
 
   /** Once a frame, before the scene: draws the cascades that need it and sets the shared sun light. `on` is the setting;
    *  `eye` is the camera's world position. Returns the draw calls made. */
-  update(on: boolean, eye: Vec3, sky: Sky, fog: Fog, look: TerrainLook, beltScroll: readonly [number, number, number, number]): number {
+  update(on: boolean, eye: Vec3, sky: Sky, fog: Fog, look: TerrainLook, beltScroll: readonly [number, number, number, number], linear = false): number {
     const want = on ? SIZE : 1;
     if (want !== this.size) {
       this.gl.deleteTexture(this.tex);
@@ -101,7 +101,7 @@ export class ShadowPass {
     const texels = REACH.map((r) => (2 * r) / SIZE);
     if (!cast) {
       for (const c of this.cascades) c.dirty = true;
-      setSunLight(on, false, this.sample, 1 / SIZE, texels);
+      setSunLight(on, false, this.sample, 1 / SIZE, texels, linear);
       return 0;
     }
     const light = sky.lightDir, sway = look.wind[2] > 0 && (this.frame++ & 1) === 0;
@@ -117,7 +117,7 @@ export class ShadowPass {
     });
     this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, null);
     this.cascades.forEach((c, i) => samplingMatrix(this.sample, i * 16, c, eye, BIAS / (AWAY[i] + TOWARD[i])));
-    setSunLight(on, true, this.sample, 1 / SIZE, texels);
+    setSunLight(on, true, this.sample, 1 / SIZE, texels, linear);
     return calls;
   }
 

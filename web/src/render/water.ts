@@ -45,8 +45,11 @@ export class WaterPass {
   private readonly prog: WebGLProgram;
   private readonly u;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly batch: MultiDrawBatch) {
-    this.prog = createProgram(gl, S.chunkVert, S.litFrag, batch.ext ? ['WATER', 'MULTI_DRAW'] : ['WATER']);
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly batch: MultiDrawBatch, linear = false) {
+    const defs = ['WATER'];
+    if (batch.ext) defs.push('MULTI_DRAW');
+    if (linear) defs.push('LINEAR');
+    this.prog = createProgram(gl, S.chunkVert, S.litFrag, defs);
     this.u = uniforms(gl, this.prog, [
       'u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_time', 'u_sunDir', 'u_direct', 'u_held',
       'u_waterLayer', 'u_wind', 'u_skyZenith', 'u_skyHorizon',

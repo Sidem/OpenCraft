@@ -68,7 +68,7 @@ export class VolCloudsPass {
   /** Draws volumetric clouds at half resolution on sky pixels and composites at the far plane onto `targetFbo`. */
   draw(sky: Sky, look: SkyLook, yaw: number, pitch: number, fovY: number, aspect: number,
     eye: readonly [number, number, number], days: number, cloudTex: WebGLTexture,
-    depthTex: WebGLTexture, w: number, h: number, targetFbo: WebGLFramebuffer): number {
+    depthTex: WebGLTexture, w: number, h: number, targetFbo: WebGLFramebuffer, linear = false): number {
     const gl = this.gl;
     const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1);
     if (hw !== this.w || hh !== this.h) {
@@ -82,7 +82,7 @@ export class VolCloudsPass {
     const f: [number, number, number] = [sy * cp, sp, -cy * cp];
     const s: [number, number, number] = [cy, 0, sy];
     const up: [number, number, number] = [s[1] * f[2] - s[2] * f[1], s[2] * f[0] - s[0] * f[2], s[0] * f[1] - s[1] * f[0]];
-    const colours = cloudColours(sky, look);
+    const colours = cloudColours(sky, look, linear);
 
     gl.bindVertexArray(this.vao);
     gl.disable(gl.DEPTH_TEST);

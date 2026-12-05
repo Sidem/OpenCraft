@@ -50,11 +50,13 @@ export interface QualitySettings {
   shafts: boolean;
   /** Volumetric 3D clouds driven by the atmosphere's spatial cloud field (render/sky/vol-clouds.ts, GFX-CLOUDS). */
   volClouds: boolean;
+  /** Linear-light shading with hardware sRGB textures and Khronos PBR Neutral filmic curve (GFX-LINEAR; applies on reload). */
+  linearLight: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -75,6 +77,7 @@ function load(): QualitySettings {
     if (typeof rec.waterDetail === 'boolean') s.waterDetail = rec.waterDetail;
     if (typeof rec.shafts === 'boolean') s.shafts = rec.shafts;
     if (typeof rec.volClouds === 'boolean') s.volClouds = rec.volClouds;
+    if (typeof rec.linearLight === 'boolean') s.linearLight = rec.linearLight;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

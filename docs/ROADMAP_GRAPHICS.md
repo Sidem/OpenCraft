@@ -93,8 +93,10 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   zero extra flood on outdoor chunks without coloured LEDs or stained glass) and stained glass filtering both block
   light and direct sky columns; cube vertex light attribute grows by 2 bytes (`uvec4` 16 B/quad). RTX 3060
   `factory.ocworld` 1904×985 noon: `terrain` 0.70 ms (0.00 ms GPU overhead; frame 3.71 ms with all passes on).
-- [ ] **GFX-LINEAR** Linear light with sRGB textures and a filmic curve; the light constants re-tuned. Ask the user to
-  judge screenshots before it ships.
+- [x] **GFX-LINEAR** Linear light with hardware `SRGB8_ALPHA8` textures (`render/linear.ts`, `post-glsl.ts` Khronos
+  PBR Neutral filmic tone curve + sRGB encode, re-tuned `SHADOWED_LIGHT_LIN`, `FACE_SHADE`, `AO_CURVE`, `BLOCK_LIGHT`
+  and `skyAt` linear conversion). Setting **Filmic lighting** (applies on reload; off keeps display-space `RGBA8`
+  unchanged). GPU overhead ~0.00 ms at equal clock; before/after screenshots captured for user review before push.
 - [ ] **GFX-FAR** Distant terrain past the render distance as coarse meshes, so mountains show on the horizon.
 - [ ] **GFX-VOXEL** Experimental: a 3D occupancy texture near the camera for traced shadows and AO beyond the cascades.
 - WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on WebGL2.

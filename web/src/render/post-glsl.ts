@@ -50,23 +50,53 @@ void main() {
 }
 `;
 
-/** Scene plus bloom, a grade (cool shade, warm light), a shoulder that rolls highlights off above the knee, and a
- *  dither so the sky's gradients don't band in 8 bits. */
+/** Scene plus bloom, a grade (cool shade, warm light), a shoulder (or Khronos PBR Neutral filmic curve + sRGB encode
+ *  when `u_post.w > 1.5`, GFX-LINEAR), and a 1/255 dither so sky gradients never band in 8 bits. */
 export const COMPOSITE_FRAG = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_scene;
 uniform sampler2D u_bloom;
-uniform vec4 u_post; // bloom strength, the shoulder's knee (1: none), the grade's strength, 1 to dither
+uniform vec4 u_post; // bloom strength, shoulder knee (1: none), grade strength, 1 display dither / 2 linear filmic+sRGB
 in vec2 v_uv;
 out vec4 o_color;
+
+vec3 pbrNeutral(vec3 color) {
+  const float startCompression = 0.76;
+  const float desaturation = 0.15;
+  float x = min(color.r, min(color.g, color.b));
+  float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  color -= offset;
+  float peak = max(color.r, max(color.g, color.b));
+  if (peak < startCompression) return color;
+  const float d = 1.0 - startCompression;
+  float newPeak = 1.0 - d * d / (peak + d - startCompression);
+  color *= newPeak / peak;
+  float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+  return mix(color, vec3(newPeak), g);
+}
+
+vec3 linToSrgb(vec3 c) {
+  vec3 lo = c * 12.92;
+  vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+  return mix(lo, hi, step(vec3(0.0031308), c));
+}
+
 void main() {
   vec3 c = texture(u_scene, v_uv).rgb + texture(u_bloom, v_uv).rgb * u_post.x;
-  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c *= mix(vec3(1.0), mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.06, 0.7, l)), u_post.z);
   c = max(c, 0.0);
-  float m = max(c.r, max(c.g, c.b)), k = u_post.y;
-  if (m > k && k < 1.0) c *= (k + (1.0 - k) * (1.0 - exp(-(m - k) / (1.0 - k)))) / m;
+  if (u_post.w > 1.5) {
+    // Linear light (GFX-LINEAR): subtle cool-shadow/warm-light grade, Khronos PBR Neutral filmic curve, then sRGB encode.
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c *= mix(vec3(1.0), mix(vec3(0.92, 0.97, 1.08), vec3(1.05, 1.0, 0.93), smoothstep(0.04, 0.65, l)), u_post.z);
+    c = linToSrgb(clamp(pbrNeutral(c), 0.0, 1.0));
+  } else {
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c *= mix(vec3(1.0), mix(vec3(0.95, 0.985, 1.06), vec3(1.035, 1.0, 0.95), smoothstep(0.06, 0.7, l)), u_post.z);
+    float m = max(c.r, max(c.g, c.b)), k = u_post.y;
+    if (m > k && k < 1.0) c *= (k + (1.0 - k) * (1.0 - exp(-(m - k) / (1.0 - k)))) / m;
+    c = min(c, 1.0);
+  }
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  o_color = vec4(min(c, 1.0) + n * u_post.w / 255.0, 1.0);
+  o_color = vec4(c + n * step(0.5, u_post.w) / 255.0, 1.0);
 }
 `;

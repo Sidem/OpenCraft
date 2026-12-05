@@ -68,8 +68,8 @@ export class BoxPipeline {
   private readonly visibleStatic: StaticRegion[] = [];
   private packScratch = new Float32Array(0);
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number) {
-    this.prog = createProgram(gl, boxVert, S.litFrag, ['CUTOUT', 'BOXES']);
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number, linear = false) {
+    this.prog = createProgram(gl, boxVert, S.litFrag, linear ? ['CUTOUT', 'BOXES', 'LINEAR'] : ['CUTOUT', 'BOXES']);
     this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_ghost', 'u_xray', ...SUN_UNIFORMS] as const);
     const cubeCorners = boxCorners();
     this.cubeVerts = gl.createBuffer()!;

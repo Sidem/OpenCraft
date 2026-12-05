@@ -14,6 +14,7 @@
 // (weather and red dusk off) nothing changes: the sky is byte-identical to the one before step S2.
 
 import { createProgram, uniforms } from './gl';
+import { rgbToLin } from './linear';
 import type { SkyFrame } from './sky/astro';
 import { CLOUD_GLSL, CLOUD_UNIT, createCloudTexture, windOf } from './sky/clouds';
 import type { SkySettings } from './sky/settings';
@@ -120,7 +121,7 @@ function weathered(s: Sky, look: SkyLook): Sky {
 }
 
 /** Colours of a cloud's lit and shaded sides: white by day, golden or red low sun (strongly red with the dusk on), blue-grey moonlit, grey when gloomy. */
-export function cloudColours(s: Sky, look: SkyLook): { lit: Rgb; dark: Rgb } {
+export function cloudColours(s: Sky, look: SkyLook, linear = false): { lit: Rgb; dark: Rgb } {
   const h = s.sun[1];
   let lit = mix(mix([0.14, 0.17, 0.28], [1, 0.8, 0.6], s.day), [1.05, 1.05, 1.05], smoothstep(0.05, 0.4, h) * s.day);
   // Shaded sides: a light blue-grey under fair-weather cloud by day, darker at night.
@@ -133,7 +134,8 @@ export function cloudColours(s: Sky, look: SkyLook): { lit: Rgb; dark: Rgb } {
     dark = mix(dark, [0.5, 0.24, 0.32], glow * 0.7);
   }
   const g = look.gloom;
-  return { lit: grey(lit, 0.75 * g, 1 - 0.35 * g), dark: grey(dark, 0.75 * g, 1 - 0.4 * g) };
+  const out = { lit: grey(lit, 0.75 * g, 1 - 0.35 * g), dark: grey(dark, 0.75 * g, 1 - 0.4 * g) };
+  return linear ? { lit: rgbToLin(out.lit), dark: rgbToLin(out.dark) } : out;
 }
 
 /** The time of day as a clock, e.g. "14:05". */
@@ -153,8 +155,8 @@ export class SkyPass {
   private readonly stars: StarsPass;
   private cloudTexture: WebGLTexture | null = null; // made when clouds are first wanted
 
-  constructor(private readonly gl: WebGL2RenderingContext) {
-    this.prog = createProgram(gl, skyVert, skyFrag);
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly linear = false) {
+    this.prog = createProgram(gl, skyVert, skyFrag, linear ? ['LINEAR'] : []);
     this.u = uniforms(gl, this.prog, [
       'u_forward', 'u_right', 'u_up', 'u_sun', 'u_zenith', 'u_horizon', 'u_day', 'u_sats', 'u_satCount',
       'u_quality', 'u_eq', 'u_moon', 'u_moonR', 'u_moonU', 'u_moonL', 'u_milky', 'u_mwLod',
@@ -202,7 +204,7 @@ export class SkyPass {
       gl.uniform1f(u.u_dusk, look.dusk ? duskGlow(sky.sun[1]) * (1 - look.gloom) : 0);
       if (clouds > 0) {
         cloud = { cover: look.cover, wind: windOf(view.days) };
-        const c = cloudColours(sky, look);
+        const c = cloudColours(sky, look, this.linear);
         const sl = Math.hypot(sky.sun[0], sky.sun[2]) || 1;
         gl.uniform3f(u.u_cloud, cloud.cover, cloud.wind, clouds === 2 ? 1 : 0);
         gl.uniform3f(u.u_cloudLit, ...c.lit);
@@ -285,9 +287,15 @@ void main() {
   float s = dot(dir, u_sun);
   // Sun: a crisp disc in a bright glow and a wide warm halo; it fades as it sets.
   float up = smoothstep(-0.1, 0.05, u_sun.y);
+#ifdef LINEAR
+  col += vec3(1.0, 0.68, 0.32) * pow(max(s, 0.0), 48.0) * 0.28 * up;
+  col += vec3(1.0, 0.88, 0.62) * (pow(max(s, 0.0), 6.0) * 0.12 + pow(max(s, 0.0), 400.0) * 0.65) * up * u_day;
+  col = mix(col, vec3(2.2, 2.0, 1.6), smoothstep(0.9987, 0.9991, s) * up);
+#else
   col += vec3(1.0, 0.85, 0.6) * pow(max(s, 0.0), 48.0) * 0.35 * up;
   col += vec3(1.0, 0.95, 0.82) * (pow(max(s, 0.0), 6.0) * 0.16 + pow(max(s, 0.0), 400.0) * 0.5) * up * u_day;
   col = mix(col, vec3(1.0, 0.98, 0.9), smoothstep(0.9987, 0.9991, s) * up);
+#endif
   float night = 1.0 - u_day;
   if (u_quality == 0) {
     // The classic night: a full moon opposite the sun and hashed stars.
@@ -324,8 +332,13 @@ void main() {
   if (u_dusk > 0.0) {
     vec2 around = normalize(dir.xz + 1e-5), toSun = normalize(u_sun.xz + 1e-5);
     float az = dot(around, toSun), low = exp(-max(dir.y, 0.0) * 5.0);
+#ifdef LINEAR
+    col += vec3(1.0, 0.10, 0.02) * u_dusk * (pow(max(az, 0.0), 4.0) * 0.45 + pow(max(az, 0.0), 1.5) * 0.08) * low;
+    col += vec3(0.22, 0.04, 0.10) * u_dusk * pow(max(-az, 0.0), 2.0) * 0.12 * exp(-max(dir.y, 0.0) * 3.0);
+#else
     col += vec3(1.0, 0.3, 0.1) * u_dusk * (pow(max(az, 0.0), 4.0) * 0.55 + pow(max(az, 0.0), 1.5) * 0.12) * low;
     col += vec3(0.5, 0.2, 0.35) * u_dusk * pow(max(-az, 0.0), 2.0) * 0.12 * exp(-max(dir.y, 0.0) * 3.0);
+#endif
   }
   // Clouds: one flat layer from the noise picture, lit from the sun's side when the setting is Full. Satellites sit above it.
   float hidden = 0.0;

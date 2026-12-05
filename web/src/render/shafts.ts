@@ -39,7 +39,7 @@ export class ShaftsPass {
 
   /** Renders light shafts additively onto `targetFbo` (`w` × `h`). Returns draw calls made (0 or 4). */
   apply(depthTex: WebGLTexture, view: Float32Array, proj: Float32Array, sky: Sky, gloom: number,
-    w: number, h: number, targetFbo: WebGLFramebuffer): number {
+    w: number, h: number, targetFbo: WebGLFramebuffer, linear = false): number {
     const peak = Math.max(sky.direct[0], sky.direct[1], sky.direct[2]);
     if (peak < MIN_DIRECT || sky.lightDir[1] < -0.02) return 0;
     const gl = this.gl;
@@ -108,7 +108,8 @@ export class ShaftsPass {
     gl.bindTexture(gl.TEXTURE_2D, this.a!.tex);
     gl.uniform1i(this.applyProg.u.u_src, SHAFT_UNIT);
     const warmR = 1 + 0.22 * lowSun, warmG = 0.96 + 0.04 * lowSun, warmB = 0.86 - 0.16 * lowSun;
-    gl.uniform3f(this.applyProg.u.u_color, sky.direct[0] * warmR, sky.direct[1] * warmG, sky.direct[2] * warmB);
+    const sc = linear ? 0.52 : 1.0;
+    gl.uniform3f(this.applyProg.u.u_color, sky.direct[0] * warmR * sc, sky.direct[1] * warmG * sc, sky.direct[2] * warmB * sc);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.activeTexture(gl.TEXTURE0);

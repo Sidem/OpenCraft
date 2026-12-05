@@ -17,6 +17,7 @@ import type { FrameInfo, RenderStats, WaterConstants } from './frame';
 import { shapedVert } from './shaped';
 import { PrecipPass } from './precip';
 import { setHeldLights } from './held-light';
+import { linearPalette, linearSky } from './linear';
 import { frustumPlanes, multiply, perspective, viewRotation } from './mat4';
 import { Falling } from './falling';
 import { Overlays } from './outlines';
@@ -90,6 +91,8 @@ export class Renderer {
   private windVec: [number, number, number, number] = [1, 0, 0.2, 0];
   /** Whether the canvas antialiases by itself; it doesn't when Glow was on at load, as the scene then has its own target. */
   private readonly nativeAA: boolean;
+  /** True when linear-light shading with hardware sRGB textures and PBR Neutral tone mapping is active (GFX-LINEAR). */
+  private readonly linearOn: boolean;
   private smoothEdges: boolean;
   private glow: boolean;
   private shadowsOn = false;
@@ -98,8 +101,8 @@ export class Renderer {
   private shaftsOn = false;
   private volCloudsOn = false;
 
-  constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false) {
-    this.nativeAA = antialias && !glow;
+  constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false, linearLight = false) {
+    this.nativeAA = antialias && !glow && !linearLight;
     this.smoothEdges = antialias;
     this.glow = glow;
     const gl = canvas.getContext('webgl2', {
@@ -114,9 +117,12 @@ export class Renderer {
     this.gpu = new GpuTimer(gl);
     this.chunks = new ChunkMeshes(gl);
     this.batch = new MultiDrawBatch(gl);
+    this.post = new PostPass(gl);
+    this.linearOn = linearLight && this.post.hasFloat;
     const md = !!this.batch.ext;
+    const lin = this.linearOn ? ['LINEAR'] : [];
 
-    const pass = (vert: string, defines: string[]) => terrainProgram(gl, vert, S.litFrag, defines, md);
+    const pass = (vert: string, defines: string[]) => terrainProgram(gl, vert, S.litFrag, [...defines, ...lin], md);
     this.opaque = pass(S.chunkVert, []);
     this.cutout = pass(S.chunkVert, ['CUTOUT']);
     this.translucent = pass(S.chunkVert, ['TRANSLUCENT']);
@@ -124,18 +130,17 @@ export class Renderer {
     this.shapedCutout = pass(shapedVert, ['SHAPED', 'CUTOUT']);
     this.shapedTranslucent = pass(shapedVert, ['SHAPED', 'TRANSLUCENT']);
 
-    this.boxes = new BoxPipeline(gl, instanceFloats);
+    this.boxes = new BoxPipeline(gl, instanceFloats, this.linearOn);
     this.halos = new HaloPipeline(gl);
     this.smoke = new SmokePipeline(gl);
     this.fire = new FirePipeline(gl);
-    this.sky = new SkyPass(gl);
+    this.sky = new SkyPass(gl, this.linearOn);
     this.volClouds = new VolCloudsPass(gl);
-    this.water = new WaterPass(gl, this.batch);
+    this.water = new WaterPass(gl, this.batch, this.linearOn);
     this.precip = new PrecipPass(gl);
-    this.grass = new GrassPass(gl);
+    this.grass = new GrassPass(gl, this.linearOn);
     this.overlays = new Overlays(gl);
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
-    this.post = new PostPass(gl);
     this.ssao = new SsaoPass(gl);
     this.shafts = new ShaftsPass(gl);
     this.falling = new Falling(gl, this.chunks.quadIndex, (quads) => this.chunks.ensureQuadCapacity(quads));
@@ -182,7 +187,7 @@ export class Renderer {
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return tex;
     };
-    this.texture = upload(gl.RGBA8, gl.RGBA, pixels, size, layers);
+    this.texture = upload(this.linearOn ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, pixels, size, layers);
     this.texSize = size;
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     if (aniso) {
@@ -213,7 +218,8 @@ export class Renderer {
 
   /** Uploads the 17-entry RGB surface paint palette (`game.colour_palette()`, 51 floats) to every terrain pass. */
   setColourPalette(palette: Float32Array): void {
-    this.each(this.programs(), (u) => this.gl.uniform3fv(u.u_colourPalette, palette));
+    const data = this.linearOn ? linearPalette(palette) : palette;
+    this.each(this.programs(), (u) => this.gl.uniform3fv(u.u_colourPalette, data));
   }
 
   /** Uploads the 2-bit seasonal layer role mask (`game.season_layers()`, 128 words = 32 uvec4s) to every terrain pass,
@@ -272,7 +278,8 @@ export class Renderer {
     const gl = this.gl, t = this.gpu;
     this.resize();
     const look = this.weather.look(this.skySettings, f.weather, performance.now()); // undefined: the plain sky
-    const sky = skyAt(f.time, look);
+    const skyRaw = skyAt(f.time, look);
+    const sky = this.linearOn ? linearSky(skyRaw) : skyRaw;
     const now = performance.now(), drawn = look ? this.weather.ease.value : undefined;
     const wdt = this.windNow > 0 ? Math.min((now - this.windNow) / 1000, 0.1) : 1 / 60;
     this.windNow = now;
@@ -303,11 +310,11 @@ export class Renderer {
     setHeldLights(f.held);
 
     t.mark('shadows');
-    let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll), quads = 0;
+    let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll, this.linearOn), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
     const wantVolClouds = this.volCloudsOn && !f.underwater && !!look && look.clouds > 0;
-    const post = this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || (this.smoothEdges && !this.nativeAA);
-    if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow);
+    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || (this.smoothEdges && !this.nativeAA);
+    if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow || this.linearOn);
     else {
       this.post.release();
       this.ssao.release();
@@ -377,7 +384,7 @@ export class Renderer {
         t.mark('clouds');
         if (!depthResolved) { this.post.resolveOpaque(false); depthResolved = true; }
         drawCalls += this.volClouds.draw(sky, look, f.yaw, f.pitch, this.fovY, this.canvas.width / this.canvas.height,
-          f.eye, f.days, this.sky.ensureCloudTexture(), this.post.depthTex, this.canvas.width, this.canvas.height, this.post.drawFbo);
+          f.eye, f.days, this.sky.ensureCloudTexture(), this.post.depthTex, this.canvas.width, this.canvas.height, this.post.drawFbo, this.linearOn);
       } else if (!wantVolClouds) {
         this.volClouds.release();
       }
@@ -395,7 +402,7 @@ export class Renderer {
     if (wantShafts && this.post.depthTex && this.post.drawFbo) {
       t.mark('shafts');
       if (!depthResolved) this.post.resolveOpaque(false);
-      drawCalls += this.shafts.apply(this.post.depthTex, this.view, this.proj, sky, look?.gloom ?? 0, this.canvas.width, this.canvas.height, this.post.drawFbo);
+      drawCalls += this.shafts.apply(this.post.depthTex, this.view, this.proj, sky, look?.gloom ?? 0, this.canvas.width, this.canvas.height, this.post.drawFbo, this.linearOn);
     } else if (!wantShafts) {
       this.shafts.release();
     }
@@ -425,7 +432,7 @@ export class Renderer {
     gl.bindVertexArray(null);
     if (post) {
       t.mark('post');
-      drawCalls += this.post.end(this.glow);
+      drawCalls += this.post.end(this.glow, this.linearOn);
     }
     t.endFrame();
 

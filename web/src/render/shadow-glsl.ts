@@ -15,6 +15,9 @@ export const SUN_UNIFORMS = ['u_lightMix', 'u_shadowMap', 'u_shadowMat', 'u_shad
 /** Light shares without shadows (the look before GFX-SHADOW) and with them: a weaker sky, a stronger sun. */
 export const PLAIN_LIGHT = [0.8, 0.34, 0] as const;
 export const SHADOWED_LIGHT = [0.6, 0.62, 1] as const;
+/** Re-tuned ambient and direct shares for linear-light shading (GFX-LINEAR). */
+export const PLAIN_LIGHT_LIN = [0.68, 0.44, 0] as const;
+export const SHADOWED_LIGHT_LIN = [0.44, 1.06, 1] as const;
 
 export const SHADOW_GLSL = /* glsl */ `
 uniform highp sampler2DArrayShadow u_shadowMap;
@@ -96,8 +99,10 @@ const state = {
 /** Called by shadows.ts once a frame. `on`: the setting (the light shares follow it, so dusk never jumps); `cast`: the
  *  cascades are read this frame (not while the light is at the horizon); then their matrices (depth bias included) and
  *  texel sizes in blocks. */
-export function setSunLight(on: boolean, cast: boolean, mats: Float32Array, uvTexel: number, texels: ArrayLike<number>): void {
-  state.mix.set(on ? SHADOWED_LIGHT : PLAIN_LIGHT);
+export function setSunLight(on: boolean, cast: boolean, mats: Float32Array, uvTexel: number, texels: ArrayLike<number>, linear = false): void {
+  const plain = linear ? PLAIN_LIGHT_LIN : PLAIN_LIGHT;
+  const shadowed = linear ? SHADOWED_LIGHT_LIN : SHADOWED_LIGHT;
+  state.mix.set(on ? shadowed : plain);
   state.mats.set(mats);
   state.shadow.set([on && cast ? 1 : 0, uvTexel, 0, 0]);
   state.texels.set(texels);
