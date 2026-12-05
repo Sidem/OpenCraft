@@ -9,8 +9,12 @@ import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { MultiDrawBatch, packOrigin, type QuadSlot } from './quad-pool';
 import * as S from './shaders';
+import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import type { WaterConstants } from './frame';
 import type { Sky } from './sky';
+
+const SCENE_UNIT = 6;
+const DEPTH_UNIT = 8;
 
 type Rgb = [number, number, number];
 
@@ -46,6 +50,7 @@ export class WaterPass {
     this.u = uniforms(gl, this.prog, [
       'u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_time', 'u_sunDir', 'u_direct', 'u_held',
       'u_waterLayer', 'u_wind', 'u_skyZenith', 'u_skyHorizon',
+      'u_sceneColor', 'u_sceneDepth', 'u_waterFx', 'u_waterProj', 'u_waterViewProj', ...SUN_UNIFORMS,
     ] as const);
   }
 
@@ -54,7 +59,8 @@ export class WaterPass {
 
   /** Draws the liquid quads of `vis` (sorted front to back); returns [draw calls, quads]. */
   draw(vis: readonly WaterMesh[], viewProj: Float32Array, eye: Rgb, sky: Sky, fog: { color: Rgb; range: [number, number] },
-    wind: readonly [number, number, number, number]): [number, number] {
+    wind: readonly [number, number, number, number],
+    fx?: { color: WebGLTexture; depth: WebGLTexture; proj: Float32Array; w: number; h: number }): [number, number] {
     const gl = this.gl, u = this.u, c = this.constants;
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(u.u_viewProj, false, viewProj);
@@ -69,7 +75,22 @@ export class WaterPass {
     gl.uniform3f(u.u_skyHorizon, ...sky.horizon);
     gl.uniform2f(u.u_fog, ...fog.range);
     uploadHeldLights(gl, u.u_held);
+    uploadSunLight(gl, u);
     gl.uniform1f(u.u_time, (performance.now() / 1000) % 1000);
+    if (fx) {
+      gl.activeTexture(gl.TEXTURE0 + SCENE_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, fx.color);
+      gl.activeTexture(gl.TEXTURE0 + DEPTH_UNIT);
+      gl.bindTexture(gl.TEXTURE_2D, fx.depth);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(u.u_sceneColor, SCENE_UNIT);
+      gl.uniform1i(u.u_sceneDepth, DEPTH_UNIT);
+      gl.uniform4f(u.u_waterFx, 1, 0, 1 / fx.w, 1 / fx.h);
+      gl.uniform4f(u.u_waterProj, 1 / fx.proj[0], 1 / fx.proj[5], fx.proj[10], fx.proj[14]);
+      gl.uniformMatrix4fv(u.u_waterViewProj, false, viewProj);
+    } else {
+      gl.uniform4f(u.u_waterFx, 0, 0, 0, 0);
+    }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);

@@ -46,6 +46,8 @@ export class QualityPanel {
       h('p', 'comfort-help', 'Lamps, embers and the sun on water glow softly, and bright light rolls off instead of clipping.'),
       this.choices('Ambient occlusion', ['Off', 'On'], () => Number(store.settings.ssao), (i) => store.choose('ssao', i === 1)),
       h('p', 'comfort-help', 'Soft contact shading where machines, items and blocks meet.'),
+      this.choices('Water reflections', ['Off', 'On'], () => Number(store.settings.waterDetail), (i) => store.choose('waterDetail', i === 1)),
+      h('p', 'comfort-help', 'Soft shorelines, underwater refraction and reflections on open water.'),
       this.choices('Automatic', ['Off', 'On'], () => Number(store.settings.auto), (i) => store.set('auto', i === 1)),
       h('p', 'comfort-help', 'Turns off glow and shadows, then lowers the sharpness, when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
       button('secondary-btn', 'Reset to defaults', () => store.reset()),
@@ -112,6 +114,7 @@ export class QualityPanel {
     renderer.setGlow(store.settings.glow);
     renderer.setShadows(store.settings.shadows);
     renderer.setSsao(store.settings.ssao);
+    renderer.setWaterDetail(store.settings.waterDetail);
     renderer.setSmoothEdges(store.settings.antialias);
     renderer.setViewRadius(store.settings.radius);
     renderer.setGrassQuality(store.settings.grass);

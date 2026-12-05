@@ -75,8 +75,10 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   multiplicative composite onto opaque geometry before sky/water/glow so machines, belts and items sit grounded. Setting
   **Ambient occlusion** (in `LADDER`). RTX 3060 `factory.ocworld` 1904×985: `ssao` ~0.25–0.35 ms (0.61 ms before moving
   V-blur to half-res).
-- [ ] **GFX-WATER2** Depth-aware water: soft shorelines, colour by depth, refraction; screen-space reflections on
-  water pixels only; no sun glint in shadow (the water pass doesn't read the cascades yet).
+- [x] **GFX-WATER2** Depth-aware water (`water-glsl.ts`, `water.ts`, `post.ts` `resolveOpaque(true)`): soft shorelines
+  with bank foam, Beer-Lambert depth absorption, depth-safe screen-space refraction, 16-step SSR on water pixels only
+  (falling back to sky Fresnel), and shadow-masked sun glint (`sunShadow`). Setting **Water reflections** (in `LADDER`).
+  RTX 3060 `factory.ocworld` 1904×985 noon: `water` 0.29 ms (frame 3.24 ms).
 - [ ] **GFX-SHAFTS** Light shafts through the shadow map at half resolution (forests at dawn, dusty factories).
 - [ ] **GFX-CLOUDS** Volumetric clouds drawn from the atmosphere's cloud field (`weather/air.rs` via a texture), so
   fronts are seen coming; replaces the flat layer at high settings.

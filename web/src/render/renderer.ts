@@ -90,6 +90,7 @@ export class Renderer {
   private glow: boolean;
   private shadowsOn = false;
   private ssaoOn = false;
+  private waterDetail = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false) {
     this.nativeAA = antialias && !glow;
@@ -145,6 +146,8 @@ export class Renderer {
   setShadows(on: boolean): void { this.shadowsOn = on; }
   /** Half-resolution depth ambient occlusion (ssao.ts, GFX-SSAO). */
   setSsao(on: boolean): void { this.ssaoOn = on; }
+  /** Depth-aware water shorelines, refraction and SSR (water.ts, GFX-WATER2). */
+  setWaterDetail(on: boolean): void { this.waterDetail = on; }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
   /** Refreshes the instanced grass cell buffer before zero-copy wasm memory views are created for this frame. */
@@ -287,7 +290,7 @@ export class Renderer {
 
     t.mark('shadows');
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll), quads = 0;
-    const post = this.glow || this.ssaoOn || (this.smoothEdges && !this.nativeAA);
+    const post = this.glow || this.ssaoOn || this.waterDetail || (this.smoothEdges && !this.nativeAA);
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow);
     else {
       this.post.release();
@@ -352,7 +355,12 @@ export class Renderer {
       drawCalls++;
     }
     t.mark('water');
-    const [waterCalls, waterQuads] = this.water.draw(vis, this.viewProj, f.eye, sky, fog, wv);
+    let waterFx: { color: WebGLTexture; depth: WebGLTexture; proj: Float32Array; w: number; h: number } | undefined;
+    if (this.waterDetail && this.post.sceneTex && this.post.depthTex && vis.some((m) => m.liquid > 0)) {
+      this.post.resolveOpaque(true);
+      waterFx = { color: this.post.sceneTex, depth: this.post.depthTex, proj: this.proj, w: this.canvas.width, h: this.canvas.height };
+    }
+    const [waterCalls, waterQuads] = this.water.draw(vis, this.viewProj, f.eye, sky, fog, wv, waterFx);
     drawCalls += waterCalls;
     quads += waterQuads;
     if (vis.some((m) => m.translucent > 0 || (m.shaped?.translucent ?? 0) > 0)) {
