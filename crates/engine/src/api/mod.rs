@@ -48,6 +48,7 @@ mod telescope;
 mod towns;
 mod trains;
 mod view;
+mod voxel_occ;
 pub(crate) mod weather;
 mod weather_map;
 mod xray;

@@ -56,6 +56,8 @@ export class QualityPanel {
       h('p', 'comfort-help', 'Physically linear light with sRGB textures and filmic highlight roll-off. Applies the next time you load the game.'),
       this.choices('Distant horizon', ['Off', 'On'], () => Number(store.settings.farTerrain), (i) => store.choose('farTerrain', i === 1)),
       h('p', 'comfort-help', 'Coarse distant terrain past the render distance so mountain ranges show on the horizon.'),
+      this.choices('Voxel tracing', ['Off', 'On'], () => Number(store.settings.voxelTrace), (i) => store.choose('voxelTrace', i === 1)),
+      h('p', 'comfort-help', 'Experimental: 3D occupancy tracing near you for long-range overhang occlusion and voxel contact shadows.'),
       this.choices('Automatic', ['Off', 'On'], () => Number(store.settings.auto), (i) => store.set('auto', i === 1)),
       h('p', 'comfort-help', 'Turns off glow and shadows, then lowers the sharpness, when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
       button('secondary-btn', 'Reset to defaults', () => store.reset()),
@@ -126,6 +128,7 @@ export class QualityPanel {
     renderer.setShafts(store.settings.shafts);
     renderer.setVolClouds(store.settings.volClouds);
     renderer.setFarTerrain(store.settings.farTerrain);
+    renderer.setVoxelTrace(store.settings.voxelTrace);
     renderer.setSmoothEdges(store.settings.antialias);
     renderer.setViewRadius(store.settings.radius);
     renderer.setGrassQuality(store.settings.grass);

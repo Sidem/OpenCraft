@@ -55,11 +55,13 @@ export interface QualitySettings {
   linearLight: boolean;
   /** Coarse distant terrain rings past render distance so mountains show on the horizon (render/far-terrain.ts, GFX-FAR). */
   farTerrain: boolean;
+  /** Experimental 3D voxel occupancy tracing for macro AO and contact shadows (render/voxel-rt.ts, GFX-VOXEL). */
+  voxelTrace: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -82,6 +84,7 @@ function load(): QualitySettings {
     if (typeof rec.volClouds === 'boolean') s.volClouds = rec.volClouds;
     if (typeof rec.linearLight === 'boolean') s.linearLight = rec.linearLight;
     if (typeof rec.farTerrain === 'boolean') s.farTerrain = rec.farTerrain;
+    if (typeof rec.voxelTrace === 'boolean') s.voxelTrace = rec.voxelTrace;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

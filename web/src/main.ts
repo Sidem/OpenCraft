@@ -372,6 +372,7 @@ async function main(): Promise<void> {
   renderer.precip.roofSource = () => game.rain_roof(); // where rain stops (roofs, caves)
   renderer.grass.cellSource = () => game.grass_cells(); // nearby lit turf for lush 3D grass blades
   renderer.farTerrain.meshSource = (cx, cz, inner) => game.far_terrain_mesh(cx, cz, inner); // coarse distant horizon (GFX-FAR)
+  renderer.voxelRt.occSource = (ox, oy, oz) => game.voxel_occupancy(ox, oy, oz); // experimental 3D occupancy volume (GFX-VOXEL)
   const readWeather = () => {
     const raw = game.weather_here();
     const rad = ((raw[10] ?? 270) * Math.PI) / 180;

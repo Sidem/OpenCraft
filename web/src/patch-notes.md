@@ -4,12 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
-## 2026-12-05 · v0.20.0 · Sun shadows, glow and water that reflects the sky
+## 2026-12-05 · v0.20.0 · Sun shadows, glow, volumetric sky and reflections
 - The sun and the moon cast shadows now. Trees, machines, belts and players throw them, they turn with the time of day, and leaf shadows sway in the wind.
-- Bright light glows, like the sun on water or a torch at night.
-- Water reflects the sky above it, so a lake at dawn takes the dawn's colours.
-- Settings has switches for **Sun shadows** and **Glow**. If the game runs slowly, **Automatic** quality turns those off first and only then lowers the sharpness.
-- Forests and ground cover draw faster: distant trees use lighter foliage, hidden winter leaves and covered grass tufts are skipped, and wind sway runs only nearby.
+- Bright light glows, like the sun on water or a torch at night, and **Filmic lighting** renders light in linear space with soft highlight roll-off.
+- Water now has soft shorelines, depth colour, underwater refraction, screen-space reflections and shadow-masked sun glint.
+- Soft contact **Ambient occlusion** grounds machines, belts and items, and **Light shafts** stream through trees and hills at dawn and dusk.
+- **Volumetric clouds** follow the world's real weather grid so approaching fronts show on the horizon, and **Distant horizon** draws far mountain ranges past the render distance.
+- Coloured LEDs and stained glass tint the light around them and cast coloured pools of sunlight indoors.
+- Settings has switches for every new effect (plus experimental **Voxel tracing** for long-range overhang occlusion). If the game runs slowly, **Automatic** quality turns effects off first and only then lowers the sharpness.
+- Forests, ground cover and chunk drawing run faster: distant trees use lighter foliage, hidden winter leaves and covered grass tufts are skipped, wind sway runs only nearby, and chunk draws are batched with multi-draw.
 - Belts, power belts, lifts, underpasses, routers, poles and cables can be built in water and keep the water around them. Pipes, pumps, outlets and water wheels go in too. Other machines show a red box underwater instead.
 - The Forester's crane, bunk and patch show the wood it really cuts, not always oak. Saplings can be planted on any kind of grass.
 - A long belt line could leave a gap where a stack ran out partway. Now it carries on with the next stack.

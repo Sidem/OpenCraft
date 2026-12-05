@@ -34,6 +34,7 @@ import { DEFAULTS as SKY_DEFAULTS, type SkySettings } from './sky/settings';
 import { VolCloudsPass } from './sky/vol-clouds';
 import { WeatherSky } from './sky/weather';
 import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
+import { VoxelTracePass } from './voxel-rt';
 import { fogFor, WaterPass } from './water';
 
 export type { FrameInfo, RenderStats } from './frame';
@@ -86,6 +87,7 @@ export class Renderer {
   readonly precip: PrecipPass; // rain, snow and the ground's wet or snowy look (precip.ts)
   readonly grass: GrassPass; // lush seasonal 3D grass blades around the camera (grass.ts)
   readonly farTerrain: FarTerrainPass; // coarse distant terrain past render distance (far-terrain.ts, GFX-FAR)
+  readonly voxelRt: VoxelTracePass; // experimental 3D occupancy tracing (voxel-rt.ts, GFX-VOXEL)
   private grassQuality: 0 | 1 | 2 = 2;
   private windMotion = true;
   private scale = 1;
@@ -103,6 +105,7 @@ export class Renderer {
   private shaftsOn = false;
   private volCloudsOn = false;
   private farTerrainOn = false;
+  private voxelTraceOn = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false, linearLight = false) {
     this.nativeAA = antialias && !glow && !linearLight;
@@ -143,6 +146,7 @@ export class Renderer {
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl, this.linearOn);
     this.farTerrain = new FarTerrainPass(gl, this.linearOn);
+    this.voxelRt = new VoxelTracePass(gl);
     this.overlays = new Overlays(gl);
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.ssao = new SsaoPass(gl);
@@ -173,12 +177,15 @@ export class Renderer {
   setCloudField(rg: Uint8Array, period: number): void { this.volClouds.setField(rg, period); }
   /** Coarse distant terrain past render distance (far-terrain.ts, GFX-FAR). */
   setFarTerrain(on: boolean): void { this.farTerrainOn = on; }
+  /** Experimental 3D voxel occupancy tracing (voxel-rt.ts, GFX-VOXEL). */
+  setVoxelTrace(on: boolean): void { this.voxelTraceOn = on; }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
-  /** Refreshes the instanced grass cell buffer and distant horizon ring before zero-copy wasm memory views are created. */
+  /** Refreshes the instanced grass cell buffer, distant horizon ring and 3D occupancy volume before zero-copy views. */
   pollGrass(eye: [number, number, number], now: number): void {
     this.grass.poll(eye, this.grassQuality, now);
     this.farTerrain.poll(eye, this.viewRadius, this.farTerrainOn);
+    this.voxelRt.poll(eye, this.voxelTraceOn);
   }
   /** Water's constants from the engine: its texture layer (liquid vertices don't carry one) and ice's (water.ts). */
   setWater(c: WaterConstants): void { this.water.constants = c; }
@@ -244,11 +251,13 @@ export class Renderer {
     shapedFar?: Uint32Array): void {
     this.chunks.upsert(x, y, z, verts, opaque, cutout, liquid, translucent, shaped, shapedOpaque, shapedCutout, shapedTranslucent, shapedFar);
     this.shadows.touch(x, y, z);
+    this.voxelRt.touch(x, y, z);
   }
 
   removeChunk(x: number, y: number, z: number): void {
     this.chunks.remove(x, y, z);
     this.shadows.touch(x, y, z);
+    this.voxelRt.touch(x, y, z);
   }
 
   /** Creates or replaces one cached static box chunk (`static_boxes/`). */
@@ -325,13 +334,14 @@ export class Renderer {
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll, this.linearOn), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
     const wantVolClouds = this.volCloudsOn && !f.underwater && !!look && look.clouds > 0;
-    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || (this.smoothEdges && !this.nativeAA);
+    const post = this.linearOn || this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || this.voxelTraceOn || (this.smoothEdges && !this.nativeAA);
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow || this.linearOn);
     else {
       this.post.release();
       this.ssao.release();
       this.shafts.release();
       this.volClouds.release();
+      this.voxelRt.release();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -386,6 +396,13 @@ export class Renderer {
       drawCalls += this.ssao.apply(this.post.depthTex, this.proj, this.canvas.width, this.canvas.height, this.post.drawFbo);
     } else if (!this.ssaoOn) {
       this.ssao.release();
+    }
+    if (this.voxelTraceOn && this.post.depthTex && this.post.drawFbo) {
+      t.mark('voxel');
+      if (!depthResolved) { this.post.resolveOpaque(false); depthResolved = true; }
+      drawCalls += this.voxelRt.apply(this.post.depthTex, this.view, this.proj, f.eye, sky, this.shadowsOn, this.canvas.width, this.canvas.height, this.post.drawFbo);
+    } else if (!this.voxelTraceOn) {
+      this.voxelRt.release();
     }
     if (this.farTerrainOn && !f.underwater) {
       t.mark('far');

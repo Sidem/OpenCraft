@@ -102,5 +102,9 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   `biome_at`, rebuilt only on 64-block camera steps (zero standing work), drawn in 1 call with extended aerial horizon
   fog so mountain ranges show on the horizon. Setting **Distant horizon** (in `LADDER`). RTX 3060 `factory.ocworld`
   1904×985: `far` 0.01 ms (frame 3.78 ms).
-- [ ] **GFX-VOXEL** Experimental: a 3D occupancy texture near the camera for traced shadows and AO beyond the cascades.
+- [x] **GFX-VOXEL** Experimental 3D voxel occupancy tracing (`api/voxel_occ.rs`, `render/voxel-rt.ts`): camera-centred
+  128×64×128 `R8` 3D occupancy texture packed from loaded chunks only on 16-block camera steps or nearby chunk edits
+  (zero standing work); half-res 4-ray macro overhang AO + 22-step voxel contact sun shadows with separable depth-aware
+  bilateral blur. Setting **Voxel tracing** (off by default, experimental). RTX 3060 `factory.ocworld` 1904×985:
+  `voxel` 0.39 ms (all passes combined 4.33 ms).
 - WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on WebGL2.
