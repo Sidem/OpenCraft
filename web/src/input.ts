@@ -3,6 +3,8 @@
 // while playing in first person with pointer lock active. To add a key: a variant, a line in the
 // keydown handler, and its handling in main.ts's action loop.
 
+import { WheelSteps } from './wheel-steps';
+
 export type Action =
   | { kind: 'slot'; slot: number }
   | { kind: 'scroll'; delta: number }
@@ -23,7 +25,8 @@ export type Action =
   | { kind: 'drone' }
   | { kind: 'take-item' }
   | { kind: 'scan-target' }
-  | { kind: 'blueprint-mark' }
+  | { kind: 'blueprint-mark'; exact: boolean }
+  | { kind: 'blueprint-undo' }
   | { kind: 'blueprints' }
   | { kind: 'hint' }
   | { kind: 'flare' }
@@ -54,6 +57,7 @@ export class Input {
   private lookX = 0;
   private lookY = 0;
   private actions: Action[] = [];
+  private readonly wheel = new WheelSteps();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     document.addEventListener('pointerlockchange', () => {
@@ -86,7 +90,8 @@ export class Input {
       (e) => {
         if (!this.locked) return;
         e.preventDefault();
-        if (e.deltaY !== 0) this.actions.push({ kind: 'scroll', delta: Math.sign(e.deltaY) });
+        const delta = this.wheel.step(e.deltaY, e.deltaMode, e.timeStamp);
+        if (delta !== 0) this.actions.push({ kind: 'scroll', delta });
       },
       { passive: false },
     );
@@ -157,8 +162,10 @@ export class Input {
       if (down) this.unlock();
       return;
     }
-    // Ctrl is crouch, so browser shortcuts stay off while playing (Ctrl+W can't be blocked: main.ts asks).
-    if (e.ctrlKey || e.metaKey) e.preventDefault();
+    // Ctrl is crouch, so browser shortcuts stay off while playing (Ctrl+W can't be blocked: main.ts asks). Copy and
+    // paste stay on: they carry blueprints as text (plan-keys.ts).
+    const clipboard = e.code === 'KeyC' || e.code === 'KeyV';
+    if ((e.ctrlKey || e.metaKey) && !clipboard) e.preventDefault();
     if (down) this.keys.add(e.code);
     else this.keys.delete(e.code);
     if (down && !e.repeat) {
@@ -167,7 +174,7 @@ export class Input {
       else if (e.code === 'KeyF') this.actions.push({ kind: e.shiftKey ? 'flare' : 'fly' });
       else if (e.code === 'KeyQ') this.actions.push({ kind: 'drop' });
       else if (e.code === 'KeyJ') this.actions.push({ kind: 'swap-hands' });
-      else if (e.code === 'KeyV') this.actions.push({ kind: 'pipette' });
+      else if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey) this.actions.push({ kind: 'pipette' });
       else if (e.code === 'KeyK') this.actions.push({ kind: 'mute' });
       else if (e.code === 'KeyM') this.actions.push({ kind: 'world-map' });
       else if (e.code === 'KeyO') this.actions.push({ kind: 'sound-lab' });
@@ -177,7 +184,7 @@ export class Input {
       else if (e.code === 'KeyY') this.actions.push({ kind: e.shiftKey ? 'fetch' : 'drone' });
       else if (e.code === 'KeyI') this.actions.push({ kind: 'take-item' });
       else if (e.code === 'KeyU') this.actions.push({ kind: 'scan-target' });
-      else if (e.code === 'KeyZ') this.actions.push({ kind: 'blueprint-mark' });
+      else if (e.code === 'KeyZ') this.actions.push(e.ctrlKey ? { kind: 'blueprint-undo' } : { kind: 'blueprint-mark', exact: e.shiftKey });
       else if (e.code === 'KeyL') this.actions.push({ kind: 'blueprints' });
       else if (e.code === 'KeyT') this.actions.push({ kind: e.shiftKey ? 'codex' : 'research' });
       else if (e.code === 'KeyP') this.actions.push({ kind: 'analytics' });

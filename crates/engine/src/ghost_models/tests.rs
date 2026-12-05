@@ -54,14 +54,8 @@ fn the_set_follows_the_ghosts() {
 
 #[test]
 fn a_blueprint_stamp_shows_its_machines_where_it_would_stand_and_follows_the_aim() {
-    let bp = Blueprint {
-        name: "Line".into(),
-        size: IVec3::new(5, 1, 1),
-        entries: vec![
-            Entry { off: IVec3::new(0, 0, 0), block: block::SMELTER, facing: 1, tier: 0 },
-            Entry { off: IVec3::new(4, 0, 0), block: block::SMELTER, facing: 1, tier: 0 },
-        ],
-    };
+    let smelter = |x| Entry { off: IVec3::new(x, 0, 0), block: block::SMELTER, facing: 1, tier: 0, setup: vec![] };
+    let bp = Blueprint::new("Line".into(), IVec3::new(5, 1, 1), vec![smelter(0), smelter(4)]);
     let mut m = GhostModels::default();
     let none = Ghosts::default();
     let at = |x| Some(((0, 0, IVec3::new(x, 40, 4), 1), &bp));

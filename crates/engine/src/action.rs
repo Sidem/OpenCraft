@@ -9,7 +9,7 @@
 //! `action/codec.rs` (co-op sends actions to every peer).
 
 use crate::block::BlockId;
-use crate::factory::Job;
+use crate::factory::{Job, Setup};
 use crate::helpers::drone::DroneOrder;
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
@@ -190,6 +190,16 @@ pub enum Action {
         block: BlockId,
         facing: u8,
         tier: u8,
+    },
+    /// Adds how the ghost anchored at `pos` is to be set up once built (`factory::Setup`: recipe, wires, shape); sent
+    /// after its `PlantGhost`.
+    SetGhost {
+        pos: IVec3,
+        setup: Setup,
+    },
+    /// Whether ghosts are built with exactly the Mk they name, or with any (the closest first).
+    ExactPlans {
+        on: bool,
     },
     /// Marks the block (or machine) at `pos` for tear-down: a ghost of air that drones break (`drones/`).
     MarkRemoval {

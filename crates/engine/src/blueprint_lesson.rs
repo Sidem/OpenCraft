@@ -53,14 +53,16 @@ impl Game {
             && self.low_power_lesson().is_none()
             && self.recipe_lesson().is_none()
             && self.upgrade_lesson().is_none();
-        self.need.blueprint.filter(|_| free && self.ghost_mode && self.library.list.is_empty())
+        // While Z holds the box the card waits: letting go copies, which ends the lesson.
+        let busy = self.library.sizing.is_some();
+        self.need.blueprint.filter(|_| free && !busy && self.ghost_mode && self.library.list.is_empty())
     }
 
     fn blueprint_stage(&self) -> Stage {
         let lib = &self.library;
         match (lib.selection, lib.corner) {
             (Some(_), _) => Stage::Copy,
-            (None, Some(c)) => Stage::Far(c),
+            (None, Some(c)) => Stage::Far(c.cell),
             (None, None) => Stage::First,
         }
     }

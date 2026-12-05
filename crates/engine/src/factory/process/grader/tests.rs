@@ -136,11 +136,12 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     run_until_ready(&mut g);
     g.setup_grader_demo();
     let mut v3 = g.save();
-    // Lifters (save 100) and milestones (save 102) sit at the end of the core: drop both for the save-92 layout.
+    // Lifters (save 100), milestones (save 102) and the ghosts' setups (save 104) end the core: drop them for save 92.
     {
         let mut tail_w = ByteWriter::default();
         g.sim.lifters.write_state(&mut tail_w);
         g.sim.milestones.write_state(&mut tail_w);
+        g.sim.ghosts.write_setups(&mut tail_w);
         let mut core_w = ByteWriter::default();
         g.sim.write_state(&mut core_w);
         let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");

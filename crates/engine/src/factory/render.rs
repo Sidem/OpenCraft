@@ -239,8 +239,8 @@ pub fn push_shape(
     }
 }
 
-/// Copies the round bodies among `boxes` into `round` (cleared first); the host draws `boxes` as boxes, skipping
-/// these, and `round` with its cylinder mesh.
+/// Copies the round bodies among `boxes` into `round` (cleared first), as the host gets them (`box_pack/`).
+#[cfg(test)]
 pub fn split_round(boxes: &[f32], round: &mut Vec<f32>) {
     round.clear();
     for rec in boxes.chunks_exact(INSTANCE_FLOATS) {

@@ -38,7 +38,8 @@ use crate::Game;
 /// 101 = `TownDrone::shape` follows `TownDrone::load` (older saves default to `shape::FULL`).
 /// 102 = speedrunning milestone timestamps (`milestones/`) end the core (older saves start empty).
 /// 103 = Power Belt (`Shape::Power`, block 289): belt shape byte accepts index 7 (older saves have shapes 0..=6).
-pub const SAVE_VERSION: u32 = 103;
+/// 104 = how the ghosts are to be set up (`factory/setup.rs`) ends the core (older saves have none).
+pub const SAVE_VERSION: u32 = 104;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

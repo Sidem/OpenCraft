@@ -5,6 +5,7 @@ mod bench_megabase;
 mod bench_orbit;
 pub(in crate::factory) mod face_fight;
 mod fake_round;
+pub(crate) mod goods;
 mod lift_ways;
 mod tier_names;
 

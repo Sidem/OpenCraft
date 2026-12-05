@@ -6,10 +6,10 @@
 //! still found); the stamp preview has only the models and its green box.
 //!
 //! Each set is a scratch `Factory` (`place_preview`: the machines' own `Machine::model`, never ticked) rebuilt only
-//! when its source changes: the world's ghosts compared with the list it was built from, the stamp by its key (held
-//! blueprint, turns, origin, library version). A frame then costs what drawing those machines costs, within
-//! [`DRAW_RANGE`]. Invariants: at most [`crate::ghosts::MAX_GHOSTS`] planted and [`MAX_STAMP`] previewed; a tear-down
-//! mark (air) has no model. To change the look: the tint is `GHOST` in `web/src/render/boxes.ts`.
+//! when its source changes: the planted ghosts when they do, the stamp with the blueprint, its turns and the
+//! library's version (it stands at the origin and is drawn where the crosshair puts it, so aiming rebuilds nothing). A
+//! frame then costs what drawing those machines costs, within [`DRAW_RANGE`]. A tear-down mark (air) has no model.
+//! To change the look: the tint is `GHOST` in `web/src/render/boxes.ts`.
 
 use crate::block::{self, BlockId, Render};
 use crate::blueprint::Blueprint;
@@ -17,9 +17,6 @@ use crate::factory::{push_box, Factory};
 use crate::ghost_mode::DRAW_RANGE;
 use crate::ghosts::{Ghost, Ghosts};
 use crate::math::{IVec3, Vec3};
-
-/// Machines of a blueprint in hand shown at most.
-pub(crate) const MAX_STAMP: usize = 300;
 
 /// What a stamp preview was built from: the blueprint's index in the library, its quarter turns, where it would stand
 /// (the cell its lowest corner takes) and the library's version (a rename or edit rebuilds it).
@@ -37,7 +34,7 @@ pub(crate) struct GhostModels {
     planted: Set,
     planted_of: Ghosts,
     stamp: Set,
-    stamp_of: Option<StampKey>,
+    stamp_of: Option<(usize, u8, u32)>,
 }
 
 impl GhostModels {
@@ -55,15 +52,13 @@ impl GhostModels {
             self.planted_of = planted.clone();
         }
         self.planted.write(eye, time, out);
-        let key = stamp.map(|s| s.0);
+        let Some(((held, turns, at, version), bp)) = stamp else { return };
+        let key = Some((held, turns, version));
         if self.stamp_of != key {
-            self.stamp =
-                stamp.map_or_else(Set::default, |(k, bp)| Set::of(bp.ghosts_at(k.2, k.1).into_iter().take(MAX_STAMP)));
+            self.stamp = Set::of(bp.ghosts_at(IVec3::ZERO, turns).into_iter());
             self.stamp_of = key;
         }
-        if key.is_some() {
-            self.stamp.write(eye, time, out);
-        }
+        self.stamp.write(eye - at.as_vec3(), time, out);
     }
 }
 

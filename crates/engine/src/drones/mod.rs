@@ -235,8 +235,7 @@ impl Sim {
         if g.block == AIR {
             self.break_into_boxes(d.port, g.pos);
             self.ghosts.remove_at(g.pos);
-        } else if self.put_block(CREDIT, g.pos, g.item(), g.facing, g.pos - IVec3::new(0, 1, 0)) {
-            self.ghosts.built(g.pos, g.block);
+        } else if self.raise_ghost(CREDIT, &g, d.load.item) {
             d.load = Stack::default();
         }
     }
@@ -335,14 +334,12 @@ impl Sim {
                     .cells()
                     .into_iter()
                     .all(|c| crate::factory::cell_free_for(g.block, self.world.block_anywhere_or_generate(c)));
-                let item = g.item();
-                let Some(from) = boxes.iter().copied().find(|&b| self.factory.box_count(b, item) > 0).filter(|_| free)
-                else {
-                    continue;
-                };
-                Some(from)
+                let has = |item: &ItemId| boxes.iter().copied().find(|&b| self.factory.box_count(b, *item) > 0);
+                let found = self.ghosts.items_for(g).into_iter().find_map(|i| has(&i).map(|b| (i, b)));
+                let Some(found) = found.filter(|_| free) else { continue };
+                Some(found)
             };
-            let item = if from.is_some() { g.item() } else { ItemId::NONE };
+            let (item, from) = from.map_or((ItemId::NONE, None), |(item, b)| (item, Some(b)));
             best = Some((dist2, Job { pos: g.pos, item, from }));
         }
         for pos in stale {

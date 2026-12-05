@@ -1,8 +1,11 @@
 use super::*;
 use crate::action::Action;
 use crate::block::{ASSEMBLER, BELT, STORAGE};
+use crate::bytes::{ByteReader, ByteWriter};
 use crate::factory::footprint;
-use crate::sim::PlayerId;
+use crate::ghosts::Ghosts;
+use crate::item::ItemId;
+use crate::sim::{PlayerId, Sim};
 
 const P: PlayerId = PlayerId(0);
 
@@ -10,7 +13,7 @@ fn spot() -> IVec3 {
     IVec3::new(500, 200, -500)
 }
 
-fn build(sim: &mut Sim, block: BlockId, pos: IVec3, facing: u8) {
+pub(super) fn build(sim: &mut Sim, block: BlockId, pos: IVec3, facing: u8) {
     sim.apply(P, Action::Give { item: block.into(), count: 1 });
     let slot = sim.player(P).unwrap().inventory.slots.iter().position(|s| s.item == ItemId::block(block)).unwrap();
     sim.apply(P, Action::PlaceBlock { pos, slot: slot as u8, facing, against: pos - IVec3::new(0, 1, 0) });
@@ -33,17 +36,19 @@ fn whole_box(sim: &Sim) -> Blueprint {
 
 #[test]
 fn copy_takes_machine_anchors_with_facing() {
-    let sim = factory();
+    let mut sim = factory();
     let bp = whole_box(&sim);
     let blocks: Vec<BlockId> = bp.entries.iter().map(|e| e.block).collect();
     assert_eq!(blocks, vec![BELT, BELT, STORAGE, ASSEMBLER], "one entry per machine, not per cell");
-    assert_eq!(bp.entries[0].off, IVec3::new(0, 0, 8));
+    let cells: Vec<IVec3> = bp.ghosts_at(IVec3::ZERO, 0).iter().flat_map(|g| g.cells()).collect();
+    assert_eq!(bounds(cells.into_iter()), Some((IVec3::ZERO, bp.size - IVec3::new(1, 1, 1))), "the box is trimmed");
     assert_eq!((bp.entries[0].facing, bp.entries[3].facing), (1, 1));
-    assert_eq!(bp.needs().len(), 3);
+    assert_eq!(bp.needs(true).len(), 3);
     let empty = Blueprint::copy(&sim, spot() + IVec3::new(0, 20, 0), spot() + IVec3::new(2, 22, 2), String::new());
-    assert_eq!(empty, Err("No machines in that box"));
-    let huge = Blueprint::copy(&sim, spot(), spot() + IVec3::new(MAX_SPAN, 0, 0), String::new());
-    assert_eq!(huge, Err("That box is too big to copy"));
+    assert_eq!(empty, Err("Nothing to copy there"));
+    build(&mut sim, BELT, spot() + IVec3::new(MAX_SPAN, 0, 0), 1);
+    let wide = Blueprint::copy(&sim, spot(), spot() + IVec3::new(MAX_SPAN, 0, 0), String::new());
+    assert_eq!(wide, Err("That is too wide for one blueprint"));
 }
 
 #[test]
@@ -54,7 +59,7 @@ fn the_plan_shows_every_piece_from_above() {
     let pieces: Vec<&[i32]> = plan[3..].chunks_exact(PLAN_FIELDS).collect();
     assert_eq!(pieces.len(), bp.entries.len(), "one piece per entry");
     let of = |item: ItemId| pieces.iter().filter(|p| p[5] == i32::from(item.0)).count() as u32;
-    for (item, n) in bp.needs() {
+    for (item, n) in bp.needs(true) {
         assert_eq!(of(item), n, "the plan holds what building it needs");
     }
     let belts: Vec<&&[i32]> = pieces.iter().filter(|p| p[5] == i32::from(ItemId::block(BELT).0)).collect();
@@ -86,7 +91,8 @@ fn a_turned_multi_block_machine_covers_the_turned_cells() {
     let bp = whole_box(&sim);
     let anchor = spot() + IVec3::new(4, 0, 0);
     let fp = footprint::of(ASSEMBLER).unwrap();
-    let rel: Vec<IVec3> = fp.cells(anchor, 1).iter().map(|&c| c - (spot() - IVec3::new(0, 0, 8))).collect();
+    let lo = anchor - bp.entries[3].off;
+    let rel: Vec<IVec3> = fp.cells(anchor, 1).iter().map(|&c| c - lo).collect();
     let origin = IVec3::new(100, 50, 100);
     let ghost = bp.ghosts_at(origin, 1).into_iter().find(|g| g.block == ASSEMBLER).unwrap();
     let mut got: Vec<IVec3> = ghost.cells().iter().map(|&c| c - origin).collect();
@@ -106,8 +112,9 @@ fn stamping_plants_ghosts_and_building_clears_them() {
         sim.apply(P, Action::PlantGhost { pos: g.pos, block: g.block, facing: g.facing, tier: g.tier });
     }
     assert_eq!(sim.ghosts.len(), 4);
-    assert_eq!(sim.ghosts.covering(origin + IVec3::new(0, 0, 8)).map(|g| g.block), Some(BELT));
-    build(&mut sim, BELT, origin + IVec3::new(0, 0, 8), 0);
+    let belt = origin + bp.entries[0].off;
+    assert_eq!(sim.ghosts.covering(belt).map(|g| g.block), Some(BELT));
+    build(&mut sim, BELT, belt, 0);
     assert_eq!(sim.ghosts.len(), 3, "the belt's ghost is built");
 }
 
@@ -121,7 +128,7 @@ fn a_bent_belt_is_copied_turned_and_built_bent() {
     let bp = whole_box(&sim);
     assert_eq!(bp.entries[0].facing, belt_facing(1, BEND_LEFT));
     assert_eq!(bp.turned(1).1[0].facing, belt_facing(2, BEND_LEFT), "a turn keeps the bend");
-    assert_eq!(import(&export(std::slice::from_ref(&bp))), Some(vec![bp.clone()]));
+    assert_eq!(Blueprint::from_text(&bp.to_text()), Ok(bp.clone()));
     let origin = IVec3::new(520, 200, -520);
     let planned = bp.ghosts_at(origin, 3)[0];
     sim.apply(P, Action::PlantGhost { pos: planned.pos, block: BELT, facing: planned.facing, tier: 0 });
@@ -134,20 +141,29 @@ fn a_bent_belt_is_copied_turned_and_built_bent() {
     assert_eq!(sim.factory.placed_as(ghost.pos).map(|p| p.0), Some(belt_facing(0, BEND_LEFT)), "built as the ghost");
 }
 
+/// What a world stored before 0.19 (`WorldMeta.blueprints`): one blueprint, a belt running east and a smelter.
 #[test]
-fn bytes_round_trip_and_damage_is_refused() {
-    let bp = whole_box(&factory());
-    let bytes = export(&[bp.clone(), Blueprint { name: "Second".into(), ..bp.clone() }]);
-    let back = import(&bytes).unwrap();
-    assert_eq!((back.len(), &back[0]), (2, &bp));
-    assert_eq!(back[1].name, "Second");
-    assert_eq!(import(&bytes[..bytes.len() - 1]), None, "short");
+fn the_blueprints_of_older_worlds_are_taken_over() {
+    let mut w = ByteWriter::default();
+    w.u8(1);
+    w.count(1);
+    w.count(4);
+    w.bytes.extend_from_slice(b"Line");
+    w.ivec3(IVec3::new(4, 1, 1));
+    w.count(2);
+    for (x, block, facing) in [(0, BELT, 1), (2, crate::block::SMELTER, 0)] {
+        w.ivec3(IVec3::new(x, 0, 0));
+        w.block(block);
+        w.u8(facing);
+        w.u8(0);
+    }
+    let list = import(&w.bytes).expect("reads");
+    assert_eq!((list.len(), list[0].name.as_str(), list[0].entries.len()), (1, "Line", 2));
+    assert_eq!(import(&w.bytes[..w.bytes.len() - 1]), None, "short");
     assert_eq!(import(&[9, 0]), None, "unknown format");
-    let mut bad = bytes.clone();
-    *bad.last_mut().unwrap() = 200; // a tier byte is fine, so damage the facing of the last entry instead
-    let n = bad.len();
-    bad[n - 2] = 9;
-    assert_eq!(import(&bad), None, "facing out of range");
+    let n = w.bytes.len();
+    w.bytes[n - 2] = 9;
+    assert_eq!(import(&w.bytes), None, "facing out of range");
 }
 
 #[test]
@@ -177,33 +193,32 @@ fn the_hands_mark_copy_and_stamp_through_the_game() {
         build(&mut g.sim, BELT, base + IVec3::new(i, 0, 0), 1);
     }
 
-    g.mark_blueprint_corner();
+    tap_z(&mut g, false);
     assert!(g.library.corner.is_none(), "marking needs ghost mode");
     g.sim.factory.research.finish("Assembly");
     g.toggle_ghost_mode();
     aim(&mut g, base);
-    g.mark_blueprint_corner();
-    aim(&mut g, base + IVec3::new(2, 1, 0));
-    g.mark_blueprint_corner();
-    assert!(g.library.selection.is_some());
-    assert!(g.blueprint_label().unwrap().starts_with("Box selected"));
-    g.copy_blueprint();
-    assert_eq!((g.library.list.len(), g.library.held, g.library.selection), (1, Some(0), None));
+    tap_z(&mut g, false);
+    aim(&mut g, base + IVec3::new(2, 0, 0));
+    g.update_plans();
+    assert_eq!(g.blueprint_label().unwrap(), "3 pieces · 3 × 1 × 1", "counted before the second Z");
+    tap_z(&mut g, false);
+    assert_eq!((g.library.list.len(), g.library.held, g.library.corner), (1, Some(0), None), "copied into the hand");
     assert_eq!(g.library.list[0].entries.len(), 3);
 
     aim(&mut g, base + IVec3::new(10, 0, 10)); // stamps against the face above this block
     g.using = true;
     g.update_ghosts();
+    g.update_plans();
     g.run_ticks(1);
     assert_eq!(g.sim.ghosts.len(), 3);
     assert!(g.sim.ghosts.covering(base + IVec3::new(10, 1, 10)).is_some());
-    let label = g.blueprint_label().unwrap();
-    assert!(label.contains("Missing 3 Conveyor Belt"), "{label}");
+    assert!(g.blueprint_label().unwrap().ends_with("3 planned"));
     // The tick re-aims at whatever the eye sees (open sky, on this terrain): aim again for the preview boxes.
     aim(&mut g, base + IVec3::new(10, 0, 10));
     assert!(!g.blueprint_boxes().is_empty());
 
-    g.mark_blueprint_corner();
+    tap_z(&mut g, false);
     assert_eq!(g.library.held, None, "Z puts it away");
 }
 
@@ -239,7 +254,7 @@ fn a_third_copy_of_a_machine_offers_a_blueprint_once() {
 
     // A world with a blueprint already knows the tool.
     g.library.selection = None;
-    g.library.list.push(Blueprint { name: "Line".into(), size: IVec3::new(1, 1, 1), entries: Vec::new() });
+    g.library.list.push(Blueprint::new("Line".into(), IVec3::new(1, 1, 1), Vec::new()));
     for i in 0..3 {
         place(&mut g, CONSTRUCTOR, IVec3::new(4 * i, 0, 6));
     }
@@ -286,7 +301,7 @@ fn ghost_mode_and_the_prompt_wait_for_assembly() {
     assert_eq!((g.repeat_prompt(), g.library.selection), (String::new(), None), "no prompt, no box");
     let why = g.toggle_ghost_mode();
     assert!(!g.ghost_mode && why.contains("Assembly"), "{why}");
-    g.library.list.push(Blueprint { name: "Line".into(), size: IVec3::new(1, 1, 1), entries: Vec::new() });
+    g.library.list.push(Blueprint::new("Line".into(), IVec3::new(1, 1, 1), Vec::new()));
     g.blueprint_hold(0);
     assert!(!g.ghost_mode && g.library.held.is_none(), "holding a blueprint is locked too");
     g.sim.factory.research.finish("Assembly");
@@ -296,7 +311,13 @@ fn ghost_mode_and_the_prompt_wait_for_assembly() {
     assert!(!g.ghost_mode, "leaving is never locked");
 }
 
-fn aim_at(g: &mut crate::Game, block: IVec3) {
+/// Z pressed and let go.
+pub(super) fn tap_z(g: &mut crate::Game, exact: bool) {
+    g.mark_blueprint_corner(exact);
+    g.hold_box(false);
+}
+
+pub(super) fn aim_at(g: &mut crate::Game, block: IVec3) {
     g.target = Some(crate::raycast::RayHit { block, normal: IVec3::new(0, 1, 0), id: 0 });
 }
 
@@ -312,12 +333,10 @@ fn following_the_prompt_word_for_word_copies_a_blueprint() {
     let (mut g, base) = prompted_game();
     g.toggle_ghost_mode();
     aim_at(&mut g, base);
-    g.mark_blueprint_corner();
-    assert!(g.blueprint_label().unwrap().starts_with("Marking a box"), "{:?}", g.blueprint_label());
-    aim_at(&mut g, base + IVec3::new(8, 1, 0));
-    g.mark_blueprint_corner();
-    g.copy_blueprint();
-    assert_eq!(g.library.list.len(), 1, "Z, Z, Enter copies");
+    tap_z(&mut g, false);
+    aim_at(&mut g, base + IVec3::new(8, 0, 0));
+    tap_z(&mut g, false);
+    assert_eq!(g.library.list.len(), 1, "Z, Z copies");
     assert_eq!(g.library.list[0].entries.len(), 3, "the new box holds all three smelters, not the preset one");
 }
 
@@ -327,48 +346,39 @@ fn leaving_ghost_mode_forgets_a_half_marked_box() {
     g.library.selection = None; // no preset box: the first Z marks a corner
     g.toggle_ghost_mode();
     aim_at(&mut g, base + IVec3::new(20, 0, 20));
-    g.mark_blueprint_corner();
+    tap_z(&mut g, false);
     assert!(g.library.corner.is_some());
     g.toggle_ghost_mode();
     assert_eq!((g.library.corner, g.library.selection), (None, None), "B forgets the corner and the box");
     g.toggle_ghost_mode();
     assert_eq!(g.blueprint_label(), None, "nothing is half done");
     aim_at(&mut g, base);
-    g.mark_blueprint_corner();
-    aim_at(&mut g, base + IVec3::new(4, 1, 0));
-    g.mark_blueprint_corner();
-    g.copy_blueprint();
+    tap_z(&mut g, false);
+    aim_at(&mut g, base + IVec3::new(4, 0, 0));
+    tap_z(&mut g, false);
     assert_eq!(g.library.list[0].entries.len(), 2, "the box is the two new corners, not a stale one");
 }
 
 #[test]
-fn the_label_always_says_what_z_does_next() {
+fn the_label_says_what_is_marked() {
     let (mut g, base) = prompted_game();
     g.toggle_ghost_mode();
-    let says = |g: &crate::Game, what: &str| {
-        let label = g.ghost_label();
-        assert!(label.contains(what), "{what:?} missing from {label:?}");
-    };
-    says(&g, "Z=New box"); // the preset box
+    assert!(g.ghost_label().starts_with("Copy this group?"), "the preset box: {}", g.ghost_label());
     aim_at(&mut g, base);
-    g.mark_blueprint_corner();
-    says(&g, "Z=2nd corner");
-    aim_at(&mut g, base + IVec3::new(4, 1, 0));
-    g.mark_blueprint_corner();
-    says(&g, "Z=New box");
+    tap_z(&mut g, false);
+    aim_at(&mut g, base + IVec3::new(4, 0, 0));
+    g.update_plans();
+    assert!(g.ghost_label().starts_with("2 pieces · 5 × "), "{}", g.ghost_label());
     g.target = None;
-    g.mark_blueprint_corner(); // Z at the sky clears the box
-    assert_eq!(g.library.selection, None);
-    // Nothing marked: the keys are the controls card's (`ghost_stage` 0), the label says only what the plan needs.
-    assert_eq!((g.ghost_stage_now(), g.ghost_label().contains("Z=")), (0, false));
-    for corner in [base, base + IVec3::new(4, 1, 0)] {
+    tap_z(&mut g, false); // Z at the sky clears it
+    assert_eq!((g.library.corner, g.library.selection), (None, None));
+    assert_eq!((g.ghost_stage_now(), g.blueprint_label()), (0, None), "nothing marked");
+    for corner in [base, base + IVec3::new(4, 0, 0)] {
         aim_at(&mut g, corner);
-        g.mark_blueprint_corner();
+        tap_z(&mut g, false);
     }
-    g.copy_blueprint();
-    says(&g, "Z=Put away");
+    assert!(g.ghost_label().starts_with("Smelter ×2"), "named by what it is: {}", g.ghost_label());
 }
-
 #[test]
 fn the_blueprint_prompt_ends_by_itself() {
     use crate::block::GENERATOR;
@@ -387,23 +397,106 @@ fn the_blueprint_prompt_ends_by_itself() {
 
 #[test]
 fn the_controls_panel_stage_follows_the_keys() {
-    // 0 nothing marked, 1 one corner, 2 a box selected, 3 a blueprint in hand (`web/src/ui/ghost-panel.ts`).
+    // 0 nothing marked, 1 one corner, 2 a box preset, 3 a blueprint in hand (`web/src/ui/ghost-panel.ts`).
     let (mut g, base) = prompted_game();
+    assert_eq!(g.ghost_stage_now(), 2);
     g.library.selection = None;
     assert_eq!(g.ghost_stage_now(), 0);
     g.toggle_ghost_mode();
     aim_at(&mut g, base);
-    g.mark_blueprint_corner();
+    tap_z(&mut g, false);
     assert_eq!(g.ghost_stage_now(), 1);
-    aim_at(&mut g, base + IVec3::new(8, 1, 0));
-    g.mark_blueprint_corner();
-    assert_eq!(g.ghost_stage_now(), 2);
-    g.copy_blueprint();
+    aim_at(&mut g, base + IVec3::new(8, 0, 0));
+    tap_z(&mut g, false);
     assert_eq!(g.ghost_stage_now(), 3);
-    g.mark_blueprint_corner(); // Z puts it away
+    tap_z(&mut g, false); // Z puts it away
     assert_eq!(g.ghost_stage_now(), 0);
 }
 
+#[test]
+fn two_corners_on_the_floor_take_what_stands_between_them() {
+    use crate::block::{CONCRETE, POLE, SMELTER};
+    let mut g = crate::Game::new(2024, 3);
+    crate::tests::run_until_ready(&mut g);
+    g.sim.factory.research.finish("Assembly");
+    let floor = g.body().eye().floor() + IVec3::new(3, 3, 3);
+    for x in 0..8 {
+        for z in 0..5 {
+            g.sim.world.set_block_anywhere(floor + IVec3::new(x, 0, z), CONCRETE);
+        }
+    }
+    let up = |x, y, z| floor + IVec3::new(x, y, z);
+    build(&mut g.sim, SMELTER, up(2, 1, 2), 1);
+    build(&mut g.sim, BELT, up(3, 1, 2), 1);
+    build(&mut g.sim, CONCRETE, up(5, 1, 2), 0);
+    build(&mut g.sim, POLE, up(5, 2, 2), 0);
+    build(&mut g.sim, BELT, up(2, 4, 2), 1); // one empty layer up: still part of the group
+    g.toggle_ghost_mode();
+    let copy = |g: &mut crate::Game, exact| {
+        aim_at(g, up(0, 0, 0));
+        tap_z(g, exact);
+        aim_at(g, up(7, 0, 4));
+        tap_z(g, exact);
+        let bp = g.library.held.map(|i| g.library.list[i].clone()).expect("copied");
+        g.library.held = None;
+        bp
+    };
+    let bp = copy(&mut g, false);
+    assert_eq!((bp.entries.len(), bp.size), (5, IVec3::new(4, 4, 1)), "no floor, and trimmed to the pieces");
+    let floor_only = copy(&mut g, true);
+    assert_eq!(floor_only.entries.len(), 40, "Shift takes the aimed blocks themselves and nothing above");
+    assert_eq!(copy(&mut g, false), bp);
+    assert_eq!(g.library.list.len(), 2, "the same copy again is the same blueprint");
+}
+
+#[test]
+fn a_stamp_plants_what_fits_and_is_taken_back_with_one_key() {
+    let (mut g, base) = prompted_game();
+    g.toggle_ghost_mode();
+    for corner in [base, base + IVec3::new(8, 0, 0)] {
+        aim_at(&mut g, corner);
+        tap_z(&mut g, false);
+    }
+    let stamp = |g: &mut crate::Game, at: IVec3| {
+        aim_at(g, at - IVec3::new(0, 1, 0));
+        g.using = true;
+        g.update_ghosts();
+        g.update_plans();
+        g.run_ticks(1);
+    };
+    stamp(&mut g, base + IVec3::new(4, 0, 0));
+    assert!(g.ghost_label().ends_with("Already built here"), "{}", g.ghost_label());
+    // Three smelters 4 apart, one cell of rock in the way of the middle one.
+    let spot = base + IVec3::new(4, 0, 9);
+    g.sim.world.set_block_anywhere(spot, crate::block::STONE);
+    stamp(&mut g, spot);
+    assert!(g.ghost_label().ends_with("2 planned, 1 blocked"), "{}", g.ghost_label());
+    assert_eq!(g.sim.ghosts.len(), 2, "the note tells the truth");
+    assert_eq!(g.stamp_blocks(&g.library.list[0].ghosts_at(base + IVec3::new(0, 0, 9), 0)), vec![spot]);
+    // One of the two is built before the undo: it stays.
+    let first = base + IVec3::new(0, 0, 9);
+    build(&mut g.sim, crate::block::SMELTER, first, 0);
+    assert_eq!(g.undo_stamp(), "1 taken back");
+    g.run_ticks(1);
+    assert_eq!(g.sim.ghosts.len(), 0);
+    assert_eq!(g.sim.world.block_anywhere(first), Some(crate::block::SMELTER));
+    assert_eq!(g.undo_stamp(), "Nothing to undo");
+}
+
+#[test]
+fn unnamed_copies_are_kept_until_newer_ones_push_them_out() {
+    let mut lib = Library::default();
+    let one = |x: i32, name: &str| {
+        let e = Entry { off: IVec3::new(x, 0, 0), block: BELT, facing: 0, tier: 0, setup: Vec::new() };
+        Blueprint::new(name.into(), IVec3::new(x + 1, 1, 1), vec![e])
+    };
+    lib.keep(one(40, "Mine")).unwrap();
+    for x in 0..20 {
+        lib.keep(one(x, "")).unwrap();
+    }
+    assert_eq!((lib.list.len(), lib.list[0].name.as_str()), (13, "Mine"), "twelve recent ones and the named one");
+    assert_eq!(lib.list[12].size.x, 20, "the newest is kept");
+}
 #[test]
 fn blueprints_keep_belt_lift_tiers_and_normalize_legacy_blocks() {
     use crate::block::{FAST_BELT, LIFT, MINER, MINER_MK2, UNDERPASS_IN, UNDERPASS_OUT};
@@ -430,7 +523,7 @@ fn blueprints_keep_belt_lift_tiers_and_normalize_legacy_blocks() {
     let bp = Blueprint::copy(&sim, base, base + IVec3::new(3, 0, 0), "Tiered".into()).expect("copy");
     let got: Vec<(BlockId, u8)> = bp.entries.iter().map(|e| (e.block, e.tier)).collect();
     assert_eq!(got, [(LIFT, 2), (BELT, 3), (MINER, 2), (UNDERPASS_IN, 1)]);
-    let needs = bp.needs();
+    let needs = bp.needs(true);
     for item in [LIFT_MK3, BELT_MK4, MINER_MK3, UNDERPASS_MK2] {
         assert!(needs.contains(&(item, 1)), "blueprint needs {item:?}: {needs:?}");
     }

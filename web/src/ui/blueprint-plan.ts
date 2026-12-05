@@ -30,7 +30,7 @@ export interface PlanLayout {
 /** Room left around the box, in pixels. */
 const PAD = 4;
 /** A cell is never drawn bigger than this, so a tiny blueprint does not look like a giant one. */
-const MAX_CELL = 18;
+const MAX_CELL = 24;
 
 /** Fits the plan's box, seen from above (x right, z down), into `pw` × `ph` pixels. */
 export function layoutPlan(plan: ArrayLike<number>, fields: number, pw: number, ph: number): PlanLayout {

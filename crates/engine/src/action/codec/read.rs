@@ -3,7 +3,7 @@
 
 use super::super::Action;
 use crate::bytes::ByteReader;
-use crate::factory::Job;
+use crate::factory::{Job, Setup};
 use crate::helpers::drone::{DroneOrder, Job as DroneJob};
 
 impl Action {
@@ -134,6 +134,8 @@ impl Action {
             97 => Action::ParkLifter { pos: r.ivec3()?, facing: r.u8()? },
             98 => Action::LiftBox { box_pos: r.ivec3()?, from: r.ivec3()? },
             99 => Action::DropBox { target: r.ivec3()?, from: r.ivec3()? },
+            100 => Action::SetGhost { pos: r.ivec3()?, setup: Setup::read(r)? },
+            101 => Action::ExactPlans { on: r.bool()? },
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

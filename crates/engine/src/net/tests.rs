@@ -634,3 +634,43 @@ fn coop_host_upgrades_deposits_and_client_follows_and_resyncs() {
     assert_eq!(old_client.worldgen_layers(), host.worldgen_layers());
     assert_eq!(old_client.sim.state_hash(), host.sim.state_hash());
 }
+
+#[test]
+fn a_big_blueprint_planned_by_a_client_and_built_by_the_host_keeps_everyone_equal() {
+    use crate::factory::Setup;
+    let (mut host, mut client) = ready_pair();
+    for t in 0..200 {
+        if t == 0 {
+            host.act(Action::Give { item: block::STORAGE.into(), count: 60 });
+            client.act(Action::ExactPlans { on: true });
+        }
+        step_pair(&mut host, &mut client, 1);
+    }
+    // 40 × 1 × 40 boxes in the air above the player, each with a label to set: 3200 actions.
+    let pieces = (0..1600).map(|i| crate::blueprint::Entry {
+        off: IVec3::new(i % 40, 0, i / 40),
+        block: block::STORAGE,
+        facing: 0,
+        tier: 0,
+        setup: vec![Setup::Label(2)],
+    });
+    let bp = crate::blueprint::Blueprint::new("Roof".into(), IVec3::new(40, 1, 40), pieces.collect());
+    let at = client.body().pos.floor() + IVec3::new(-20, 14, -20);
+    for e in &bp.entries {
+        client.library.stamps.queue.push((e.ghost_at(at), e.clone()));
+    }
+    for _ in 0..400 {
+        client.flow_stamps();
+        step_pair(&mut host, &mut client, 1);
+    }
+    let planned = host.sim.ghosts.len();
+    let left_out = |g: &crate::ghosts::Ghost| host.sim.ghosts.at(g.pos, g.block).is_none();
+    let left_out: Vec<_> = bp.entries.iter().map(|e| e.ghost_at(at)).filter(left_out).collect();
+    assert!(left_out.iter().all(|g| !host.sim.ghost_fits(g)), "only the hillside and the trees are left out");
+    assert!(planned > 1400 && host.sim.ghosts.exact, "{planned} planned for everyone");
+    host.hold_build(true);
+    for _ in 0..500 {
+        step_pair(&mut host, &mut client, 1);
+    }
+    assert_eq!(planned - host.sim.ghosts.len(), 60, "every box the host carries is built");
+}

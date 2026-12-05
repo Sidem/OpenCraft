@@ -33,6 +33,8 @@ pub struct Packed {
     pub round: Vec<u32>,
     pub ghost: Vec<u32>,
     pub ghost_round: Vec<u32>,
+    pub red: Vec<u32>,
+    pub red_round: Vec<u32>,
     pub marks: Vec<u32>,
     pub marks_round: Vec<u32>,
     pub xray: Vec<u32>,
@@ -47,6 +49,7 @@ impl Game {
         let p = &mut self.packed;
         pack_split(&self.instances, &mut p.boxes, &mut p.round);
         pack_split(&self.ghosts.boxes, &mut p.ghost, &mut p.ghost_round);
+        pack_split(&self.ghosts.red, &mut p.red, &mut p.red_round);
         pack_split(&self.ghosts.marks, &mut p.marks, &mut p.marks_round);
         pack_split(&self.xray.boxes, &mut p.xray, &mut p.xray_round);
     }

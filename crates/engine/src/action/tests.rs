@@ -647,6 +647,8 @@ fn samples() -> Vec<Action> {
         Action::ParkLifter { pos, facing: 2 },
         Action::LiftBox { box_pos: pos, from: IVec3::new(0, 70, 0) },
         Action::DropBox { target: pos, from: IVec3::new(0, 70, 0) },
+        Action::SetGhost { pos, setup: crate::factory::Setup::Recipe(7) },
+        Action::ExactPlans { on: true },
     ]
 }
 

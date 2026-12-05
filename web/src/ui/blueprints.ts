@@ -1,21 +1,22 @@
-// Blueprint library (L): the player's copied machine layouts. Each blueprint is a card: a picture of it from
-// above (blueprint-plan.ts), its name (click to rename), what it holds as item chips (red where you carry too
-// few to build it), a Hold button (takes it in hand: ghost mode on, the use button stamps its ghosts) and
-// Delete. Copying is done in the world (ghost mode, B: Z marks a box, Enter copies it); everything is read from
-// the engine (`blueprint_*`), and the engine's bytes are kept with the world's record by save/session.ts. The
-// dialog frame reuses the machine panel's styles (machine.css).
+// Blueprint library (L): every blueprint the player has copied or been sent, in all their worlds, as picture cards
+// (blueprint-card.ts) with the newest used first. One click takes a blueprint in hand. Search, folders, copy and paste as
+// text (blueprint-filter.ts; Ctrl+C copies the card under the mouse, Ctrl+V adds what was copied), and the world's
+// switch between any Mk and the exact one. A deleted blueprint can be taken back from the bar below. The engine holds
+// the list while playing; what it looks like between sessions and the player's notes on it are the store's
+// (save/blueprint-store.ts). The frame is the dialogs' (base.css).
 
-import './machine.css';
 import './blueprints.css';
+import { blueprintRows, type BlueprintLibrary, type BlueprintRow } from '../save/blueprint-store';
 import type { Game } from '../wasm/engine.js';
-import { drawPlan } from './blueprint-plan';
+import { BlueprintCards, type CardActions } from './blueprint-card';
+import { shareText, shown, type Found } from './blueprint-filter';
 import { button, h } from './dom';
+import { keyLabels } from './keyboard-layout';
 
-/** The picture's size in CSS pixels: wider than tall, as most layouts are lines. */
-const PLAN_PX: [number, number] = [144, 96];
-/** Item chips shown on a card before "+N more". */
-const MAX_CHIPS = 6;
-const CHIP_ICON_PX = 20;
+type Entry = Found & BlueprintRow;
+
+/** Milliseconds the bar below stays. */
+const SAY_MS = 8000;
 
 export class BlueprintPanel {
   /** Called after the screen closes. `resume` is true when play should continue. */
@@ -23,46 +24,62 @@ export class BlueprintPanel {
 
   private readonly backdrop = h('div', 'mp-backdrop hidden');
   private readonly dialog = h('div', 'mp bp');
-  private readonly list = h('div', 'bp-list');
+  private readonly search = h('input', 'bp-search');
+  private readonly mk = h('div', 'bp-mk');
+  private readonly tabs = h('div', 'bp-tabs');
+  private readonly grid = h('div', 'bp-grid');
   /** What research still locks ghost mode and blueprints behind (hidden once researched). */
-  private readonly lock = h('p', 'bp-help bp-missing hidden');
+  private readonly lock = h('p', 'bp-lock hidden');
+  private readonly bar = h('div', 'bp-bar hidden');
+  private readonly cards: BlueprintCards;
+  private all: Entry[] = [];
+  private made = new Map<string, HTMLElement>();
+  private folder = '';
+  /** Blueprints waiting for the name of their new folder. */
+  private naming: string[] | null = null;
+  private barTimer = 0;
+  /** The card under the mouse, which Ctrl+C copies. */
+  private hovered: Entry | null = null;
 
   constructor(
     private readonly game: Game,
-    private readonly icon: (item: number) => HTMLCanvasElement,
+    private readonly library: BlueprintLibrary,
+    icon: (item: number) => HTMLCanvasElement,
   ) {
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
+    this.dialog.setAttribute('aria-label', 'Blueprints');
     this.dialog.tabIndex = -1;
-    const head = h('div', 'mp-head');
+    this.search.type = 'search';
+    this.search.placeholder = 'Search';
+    this.search.addEventListener('input', () => this.draw());
+    const paste = button('secondary-btn', 'Paste', () => void this.pasteClipboard());
+    paste.title = 'Add blueprints from copied text (Ctrl + V)';
     const close = button('close-btn', '×', () => this.close(true));
     close.setAttribute('aria-label', 'Close');
-    head.append(h('h2', '', 'Blueprints'), h('span', 'mp-keys', 'L, E or click outside to return'), close);
-    const help = h(
-      'p',
-      'bp-help',
-      'Copy a layout: press B for ghost mode, aim at one corner and press Z, aim at the opposite corner and press Z, ' +
-        'then Enter. Machines, belts and poles are copied, not the ground and not recipes or filters. Hold a ' +
-        'blueprint, then right-click to stamp it as ghosts (R turns it); build over the ghosts to make them real.',
-    );
+    const head = h('div', 'mp-head');
+    head.append(h('h2', '', 'Blueprints'), this.search, this.mk, paste, close);
     const body = h('div', 'mp-body');
-    body.append(this.lock, help, this.list);
-    this.dialog.append(head, body);
+    body.append(this.lock, this.tabs, this.grid);
+    this.cards = new BlueprintCards(game, icon, body);
+    this.dialog.append(head, body, this.bar);
     this.backdrop.append(this.dialog);
     this.backdrop.addEventListener('pointerdown', (e) => {
       if (e.target === this.backdrop) this.close(true);
     });
     this.backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('keydown', (e) => {
-      if (!this.isOpen || e.repeat) return;
+    window.addEventListener('keydown', (e) => this.key(e));
+    window.addEventListener('paste', (e) => {
+      const text = e.clipboardData?.getData('text') ?? '';
       const typing = e.target instanceof HTMLInputElement;
-      if (!typing && (e.code === 'KeyL' || e.code === 'KeyE')) {
-        e.preventDefault();
-        this.close(true);
-      } else if (e.key === 'Escape') {
-        e.preventDefault();
-        this.close(false);
-      }
+      if (this.isOpen && (!typing || text.length > 60) && this.add(text)) e.preventDefault();
+    });
+    window.addEventListener('copy', (e) => {
+      const b = this.hovered;
+      if (!this.isOpen || !b || e.target instanceof HTMLInputElement) return;
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', this.text([b]));
+      this.say(`${b.title}: copied as text`);
     });
     document.body.append(this.backdrop);
   }
@@ -73,80 +90,250 @@ export class BlueprintPanel {
 
   open(): void {
     this.backdrop.classList.remove('hidden');
-    this.render();
+    this.bar.classList.add('hidden');
+    this.search.value = '';
+    this.refresh();
     this.dialog.focus();
   }
 
   close(resume: boolean): void {
     if (!this.isOpen) return;
+    this.naming = null;
     this.backdrop.classList.add('hidden');
     this.onClose(resume);
   }
 
-  private render(): void {
-    const rows = this.game.blueprint_list();
-    const held = this.game.blueprint_held();
-    const locked = this.game.ghost_mode_lock();
-    this.lock.textContent = locked ? `${locked}: until then you can't copy or hold blueprints.` : '';
-    this.lock.classList.toggle('hidden', !locked);
-    this.list.replaceChildren();
-    if (!rows) {
-      this.list.append(h('p', 'bp-empty', 'No blueprints yet.'));
-      return;
+  private key(e: KeyboardEvent): void {
+    if (!this.isOpen || e.repeat) return;
+    const typing = e.target instanceof HTMLInputElement;
+    if (!typing && (e.code === 'KeyL' || e.code === 'KeyE')) {
+      e.preventDefault();
+      this.close(true);
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      this.close(false);
+    } else if (e.key === 'Enter' && e.target === this.search) {
+      const [first] = this.found();
+      if (first) this.take(first);
+    } else if (e.ctrlKey && e.code === 'KeyF') {
+      e.preventDefault();
+      this.search.focus();
     }
-    const fields = this.game.blueprint_plan_fields();
-    rows.split('\n').forEach((row, i) => {
-      const [name, count] = row.split('\t');
-      const input = h('input', 'bp-name');
-      input.value = name;
-      input.maxLength = 32;
-      input.setAttribute('aria-label', 'Blueprint name');
-      input.addEventListener('change', () => this.game.blueprint_rename(i, input.value));
-      const hold = button('secondary-btn', i === held ? 'In hand' : 'Hold', () => {
-        this.game.blueprint_hold(i);
-        this.close(true);
+  }
+
+  /** Reads the list again, after anything in it changed. */
+  private refresh(): void {
+    const g = this.game;
+    this.made.clear();
+    this.hovered = null;
+    this.all = blueprintRows(g).map((row) => {
+      const needs = g.blueprint_needs(row.at);
+      const contents = Array.from({ length: needs.length / 3 }, (_, k) => g.item_name(needs[3 * k])).join(' ');
+      return { ...row, ...this.library.note(row.id), contents };
+    });
+    const folders = this.library.folders();
+    if (!folders.includes(this.folder)) this.folder = '';
+    const locked = g.ghost_mode_lock();
+    this.lock.textContent = locked ? `${locked}: until then blueprints can only be looked at.` : '';
+    this.lock.classList.toggle('hidden', !locked);
+    this.drawMk(g.plans_exact());
+    this.drawTabs(folders);
+    this.draw();
+  }
+
+  private drawMk(exact: boolean): void {
+    const choice = (on: boolean, text: string, tip: string) => {
+      const b = button(`secondary-btn${exact === on ? ' active' : ''}`, text, () => {
+        this.game.set_plans_exact(on);
+        this.drawMk(on);
       });
-      const del = button('secondary-btn', 'Delete', () => {
-        this.game.blueprint_delete(i);
-        this.render();
+      b.title = tip;
+      b.setAttribute('aria-pressed', String(exact === on));
+      return b;
+    };
+    this.mk.replaceChildren(
+      choice(false, 'Any Mk', 'Plans take whatever Mk you have, the closest first'),
+      choice(true, 'Exact Mk', 'Plans take only the Mk they were copied with'),
+    );
+  }
+
+  private drawTabs(folders: string[]): void {
+    const tab = (folder: string, text: string) => {
+      const n = folder ? this.all.filter((b) => b.folder === folder).length : this.all.length;
+      const b = button(`bp-tab${folder === this.folder ? ' active' : ''}`, text, () => {
+        this.folder = folder;
+        this.drawTabs(folders);
+        this.draw();
       });
-      const plan = h('canvas', 'bp-plan');
-      plan.setAttribute('role', 'img');
-      plan.setAttribute('aria-label', `${name} seen from above`);
-      drawPlan(plan, this.game.blueprint_plan(i), fields, PLAN_PX, this.icon);
-      const head = h('div', 'bp-head');
-      head.append(input, h('span', 'bp-count', `${count} ${count === '1' ? 'piece' : 'pieces'}`));
-      const info = h('div', 'bp-info');
-      info.append(head, ...this.contents(i));
-      const actions = h('div', 'bp-actions');
-      actions.append(hold, del);
-      const card = h('div', 'bp-row');
-      card.append(plan, info, actions);
-      this.list.append(card);
+      b.append(h('span', 'bp-more', String(n)));
+      if (folder) {
+        b.title = 'Double-click to rename';
+        b.addEventListener('dblclick', () => {
+          this.naming = this.all.filter((e) => e.folder === folder).map((e) => e.id);
+          this.drawTabs(folders.filter((f) => f !== folder));
+        });
+      }
+      return b;
+    };
+    this.tabs.replaceChildren(tab('', 'All'), ...folders.map((f) => tab(f, f)));
+    if (this.naming) this.tabs.append(this.folderName());
+    const share = button('bp-tab bp-share', 'Copy these', () => {
+      const found = this.found();
+      void this.copy(found).then((done) => this.say(done ? `${found.length} copied as text` : 'The browser refused to copy'));
+    });
+    share.title = 'Copy every blueprint shown as one text, to share or keep';
+    if (this.all.length > 1) this.tabs.append(share);
+  }
+
+  /** The name of a new folder (or a new name), typed where its tab will be. */
+  private folderName(): HTMLElement {
+    const input = h('input', 'bp-search bp-new');
+    input.placeholder = 'Folder name';
+    input.maxLength = 24;
+    const done = (keep: boolean) => {
+      const ids = this.naming;
+      this.naming = null;
+      const name = input.value.trim();
+      if (keep && name && ids) ids.forEach((id) => this.move(id, name));
+      if (ids) this.refresh();
+    };
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== 'Escape') return;
+      e.stopPropagation();
+      done(e.key === 'Enter');
+    });
+    input.addEventListener('blur', () => done(true));
+    queueMicrotask(() => input.focus());
+    return input;
+  }
+
+  private found(): Entry[] {
+    return shown(this.all, this.folder, this.search.value);
+  }
+
+  private draw(): void {
+    const found = this.found();
+    this.grid.replaceChildren(...found.map((b) => this.card(b)));
+    if (found.length) return;
+    this.grid.append(this.all.length ? h('p', 'bp-empty', 'Nothing found') : this.firstSteps());
+  }
+
+  private card(b: Entry): HTMLElement {
+    const old = this.made.get(b.id);
+    if (old) return old;
+    const g = this.game;
+    const actions: CardActions = {
+      take: () => this.take(b),
+      rename: (name) => {
+        g.blueprint_rename(b.at, name);
+        this.refresh();
+      },
+      copy: () => this.copy([b]),
+      move: (folder) => {
+        if (folder === null) this.naming = [b.id];
+        else this.move(b.id, folder);
+        this.refresh();
+      },
+      remove: () => this.remove(b),
+    };
+    const card = this.cards.make({ ...b, folders: this.library.folders(), held: g.blueprint_held() === b.at }, actions);
+    card.addEventListener('pointerenter', () => (this.hovered = b));
+    card.addEventListener('pointerleave', () => this.hovered === b && (this.hovered = null));
+    this.made.set(b.id, card);
+    return card;
+  }
+
+  private take(b: Entry): void {
+    this.library.setNote(b.id, { used: Date.now() });
+    this.game.blueprint_hold(b.at);
+    if (this.game.blueprint_held() === b.at) this.close(true);
+  }
+
+  /** Into `folder`, which also names a recent copy, so that newer ones do not push it out. */
+  private move(id: string, folder: string): void {
+    const row = blueprintRows(this.game).find((r) => r.id === id);
+    if (row && !row.named && folder) this.game.blueprint_rename(row.at, row.title);
+    this.library.setNote(id, { folder });
+  }
+
+  private remove(b: Entry): void {
+    const code = this.game.blueprint_code(b.at);
+    const note = this.library.note(b.id);
+    this.game.blueprint_delete(b.at);
+    this.refresh();
+    this.say(`Deleted ${b.title}`, () => {
+      this.game.blueprint_paste(code, false);
+      this.library.setNote(b.id, note);
+      this.bar.classList.add('hidden');
+      this.refresh();
     });
   }
 
-  /** Blueprint `i`'s items as chips, then what you are short of to build it all. */
-  private contents(i: number): HTMLElement[] {
-    const needs = this.game.blueprint_needs(i);
-    const chips = h('div', 'bp-items');
-    const short: string[] = [];
-    for (let k = 0; k < needs.length; k += 3) {
-      const [item, count, carried] = [needs[k], needs[k + 1], needs[k + 2]];
-      const name = this.game.item_name(item);
-      if (carried < count) short.push(`${count - carried} ${name}`);
-      if (k / 3 >= MAX_CHIPS) continue;
-      const icon = h('canvas', 'bp-icon');
-      icon.width = icon.height = CHIP_ICON_PX;
-      icon.getContext('2d')!.drawImage(this.icon(item), 0, 0, CHIP_ICON_PX, CHIP_ICON_PX);
-      const chip = h('span', carried < count ? 'bp-item bp-short' : 'bp-item');
-      chip.title = carried < count ? `${name}: you carry ${carried} of ${count}` : `${name}: you carry enough`;
-      chip.append(icon, `${count} ${name}`);
-      chips.append(chip);
-    }
-    const kinds = needs.length / 3;
-    if (kinds > MAX_CHIPS) chips.append(h('span', 'bp-more', `+${kinds - MAX_CHIPS} more`));
-    const status = short.length ? `Missing ${short.join(', ')}` : 'You carry everything it needs';
-    return [chips, h('p', short.length ? 'bp-status bp-missing' : 'bp-status', status)];
+  private text(list: Entry[]): string {
+    return shareText(list.map((b) => ({ title: b.title, pieces: b.pieces, code: this.game.blueprint_code(b.at) })));
   }
+
+  private async copy(list: Entry[]): Promise<boolean> {
+    const text = this.text(list);
+    return navigator.clipboard?.writeText(text).then(() => true, () => copyOld(text, this.dialog)) ?? copyOld(text, this.dialog);
+  }
+
+  private async pasteClipboard(): Promise<void> {
+    const text = await navigator.clipboard?.readText?.().catch(() => null);
+    if (typeof text === 'string') this.add(text);
+    else this.say('Press Ctrl + V to paste');
+  }
+
+  /** Adds the blueprints in `text` to the folder shown. False when there are none. */
+  private add(text: string): boolean {
+    const g = this.game;
+    const before = new Set(this.all.map((b) => b.id));
+    const at = g.blueprint_paste(text, true);
+    if (!/^\d+$/.test(at)) {
+      this.say(at);
+      return false;
+    }
+    const rows = blueprintRows(g);
+    const added = rows.filter((r) => !before.has(r.id));
+    const here = added.length ? added : [rows[Number(at)]];
+    for (const r of here) this.library.setNote(r.id, { used: Date.now(), folder: this.folder || this.library.note(r.id).folder });
+    this.search.value = '';
+    this.refresh();
+    for (const r of here) this.made.get(r.id)?.classList.add('fresh');
+    this.made.get(here[0].id)?.scrollIntoView({ block: 'nearest' });
+    this.say(added.length ? `${added.length === 1 ? added[0].title : added.length} added` : 'You have that one already');
+    return true;
+  }
+
+  /** The bar below: what happened, and a way back. */
+  private say(text: string, undo?: () => void): void {
+    this.bar.replaceChildren(h('span', '', text));
+    if (undo) this.bar.append(button('secondary-btn', 'Undo', undo));
+    this.bar.classList.remove('hidden');
+    clearTimeout(this.barTimer);
+    this.barTimer = window.setTimeout(() => this.bar.classList.add('hidden'), SAY_MS);
+  }
+
+  /** An empty library shows how to fill it, in keys. */
+  private firstSteps(): HTMLElement {
+    const el = h('div', 'bp-first');
+    const steps: [string, string][] = [['KeyB', 'Ghost mode'], ['KeyZ', 'Hold on a machine'], ['', 'Plan it anywhere'], ['KeyX', 'Hold to build']];
+    for (const [code, text] of steps) {
+      const step = h('span', 'bp-step');
+      step.append(h('span', 'ghost-cap', code ? keyLabels.label(code) : 'Right mouse'), text);
+      el.append(step);
+    }
+    return el;
+  }
+}
+
+/** Copying where the clipboard API is refused (the game in a frame of another site). */
+function copyOld(text: string, parent: HTMLElement): boolean {
+  const area = h('textarea', 'bp-copy');
+  area.value = text;
+  parent.append(area);
+  area.select();
+  const done = document.execCommand('copy');
+  area.remove();
+  return done;
 }

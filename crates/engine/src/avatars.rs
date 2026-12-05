@@ -85,12 +85,14 @@ impl Game {
         let (hands, reach) = ([right, inv.offhand.item], held_light::reach_of(inv));
         let outfit = worn::Outfit { hands, worn: inv.worn };
         let focus = self.avatar_focus() - eye;
-        // The first-person hand: not from behind or above, nor while looking through the telescope or operating a lifter.
+        // The first-person hand: not from behind or above, nor while looking through the telescope, operating a lifter
+        // or planning a blueprint (it would hide what it is planned on).
         let view_hand = self.show_hand
             && self.third_person.feet.is_none()
             && !self.strategy.active()
             && !self.scope_active()
-            && !self.operating_lifter();
+            && !self.operating_lifter()
+            && !(self.ghost_mode && self.library.held.is_some());
         let a = &mut self.avatars;
         a.labels.clear();
         a.lights.clear();

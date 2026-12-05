@@ -129,6 +129,18 @@ impl Factory {
         }
     }
 
+    /// A pole built from a plan takes in power: unless its planned wires already bring some, it joins the nearest powered
+    /// pole as a pole placed by hand does.
+    pub fn join_grid(&mut self, pos: IVec3) {
+        let Some(&Slot::Pole(i)) = self.at.get(&pos) else { return };
+        if self.dirty {
+            self.relink();
+        }
+        if !self.grid_has_source(self.power.pole_grid[i as usize]) {
+            self.hook_new_pole(pos, self.tier_at(pos));
+        }
+    }
+
     fn grid_has_source(&self, grid: u32) -> bool {
         let on = |p: &Option<u32>| p.is_some_and(|p| self.power.pole_grid[p as usize] == grid);
         let sun_or_steam = |m: &Processor| {

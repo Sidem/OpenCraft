@@ -40,6 +40,20 @@ impl Factory {
         }
     }
 
+    /// Makes slot `slot` of the box at `pos` keep `stack`, empty as it may be (a box built from a plan).
+    pub fn keep_in_slot(&mut self, pos: IVec3, slot: usize, stack: Stack) {
+        let Some(&Slot::Storage(i)) = self.at.get(&pos) else { return };
+        let s = &mut self.storages[i as usize];
+        let (n, held) = (s.buf.slots.len(), s.buf.slots.get(slot).copied().unwrap_or_default());
+        if s.tier < LOCK_FROM_TIER || slot >= n || !held.is_empty() && held.item != stack.item {
+            return;
+        }
+        if s.buf.locks.is_empty() {
+            s.buf.locks = vec![Stack::default(); n];
+        }
+        s.buf.locks[slot] = stack;
+    }
+
     /// Adds `n` of `item` to the box or wagon at `pos` as a click stores it; returns what didn't fit (all of it where
     /// there is neither).
     pub fn box_store(&mut self, pos: IVec3, item: ItemId, n: u32) -> u32 {

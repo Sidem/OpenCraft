@@ -257,9 +257,21 @@ impl Game {
         self.packed.marks_round.len() / PACKED_WORDS
     }
 
-    /// Whether the held machine's ghost stands where something is in the way (the host tints it red).
-    pub fn ghost_blocked(&self) -> bool {
-        self.ghosts.blocked
+    /// The see-through boxes drawn red: something is in their way. Their round bodies follow.
+    pub fn red_ptr(&self) -> usize {
+        self.packed.red.as_ptr() as usize
+    }
+
+    pub fn red_count(&self) -> usize {
+        self.packed.red.len() / PACKED_WORDS
+    }
+
+    pub fn red_round_ptr(&self) -> usize {
+        self.packed.red_round.as_ptr() as usize
+    }
+
+    pub fn red_round_count(&self) -> usize {
+        self.packed.red_round.len() / PACKED_WORDS
     }
 
     /// Byte offset of this frame's name-tag anchors, one per other player in range: `label_count()`

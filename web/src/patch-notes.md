@@ -4,6 +4,22 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-05 · v0.19.1 · Scroll wheel hotbar fix
+- Scrolling while holding **Shift** to sprint now always switches hotbar slots instead of getting stuck cycling a building block's shape or the Paint Sprayer's colour. Use **Shift+R** to cycle block shapes and paint colours.
+
+## 2026-12-05 · v0.19.0 · Ghost mode and blueprints
+- Blueprints copy everything now. Before, a copy was only the machines, so every recipe, filter and box label had to be set again and all the wires drawn by hand. Those come along now, also building blocks with their shape and paint, and the copy runs like the original does.
+- Hold **Z** on a machine to copy its whole line. It spreads along the belts and pipes for as long as you hold it, and takes the power poles with it. Marking a box with two corners still works, also on the floor.
+- Hold **X** to build everything planned around you, as far as your parts go. If a ghost can't go up, X says why.
+- A card shows which parts your plans need and what's missing, and **Y** gets them. Your drone fetches what is in storage, what can be crafted by hand gets crafted, and for the rest the card names the machine that makes it. **Shift+Y** switches it to raw materials.
+- The Mk doesn't matter anymore. Plans are built with the closest Mk you carry, or only the exact one if you switch that on in the library.
+- The library (**L**) is the same in all your worlds, with folders and a search.
+- Blueprints can be shared as text: copy one, send it to a friend, and they paste it into their library. Even a few hundred pieces fit in one Discord message.
+- Pieces that are in the way of something show up red and are left out, the rest is still planned.
+- **Ctrl+Z** takes back the last blueprint you planned, and if you marked a wrong corner it clears that first.
+- Marking a box was hard when the thing to copy is partly in the air or underground, since a corner has to be a block you can aim at. Now you can hold **Z** at the second corner, look up, down or at a side and roll the wheel to grow or shrink the box on that side. Letting go copies it.
+- **Ctrl+C** copies the blueprint in your hand as text, so you can keep it in a text file or send it, and **Ctrl+V** takes one back in hand. In the library, Ctrl+C copies the one under the mouse.
+- Scrolling on a touchpad flew through the hotbar, since every tiny scroll step picked the next slot. Now small steps add up first, so a swipe moves a slot or two, and one click of a mouse wheel is still one slot.
 ## 2026-12-02 · v0.18.25 · Power Belts & Belt Lifts Mk1–Mk4
 - **Power Belts (Mk1–Mk4).** A new powered conveyor unlocked with **Mechanics** (Green science) that carries items like a regular belt while letting a single power pole tap into its copper insulator post to bridge power grids losslessly across any contiguous belt network — including underpasses, lifts, drops, splitters, filters and mergers. Craftable with extra Copper Wire and upgradable from Mk1 to Mk4 with kits or the Upgrader.
 - **Belt Lifts Mk2–Mk4 keep their tier.** Breaking an upgraded Belt Lift now drops its true `Belt Lift Mk2`–`Mk4` item instead of Mk1 (and fixes the same drop/blueprint loss for legacy `Fast Belt` and `Miner Mk2` upgraded past Mk2). Belt Lifts Mk2–Mk4 can now be crafted directly, refit in the Upgrader, picked with Pipette (`V`), preserved in blueprints, and identified at a glance by tier studs along their spines.

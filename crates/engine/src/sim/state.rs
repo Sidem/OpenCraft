@@ -74,6 +74,7 @@ impl Sim {
         self.atmosphere.write_state(w);
         self.lifters.write_state(w);
         self.milestones.write_state(w);
+        self.ghosts.write_setups(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -166,6 +167,9 @@ impl Sim {
         }
         self.lifters = if r.version >= 100 { crate::lifters::Lifters::read_state(r)? } else { Default::default() };
         self.milestones = if r.version >= 102 { Milestones::read_state(r)? } else { Milestones::default() };
+        if r.version >= 104 {
+            self.ghosts.read_setups(r)?;
+        }
         Some(())
     }
 }

@@ -10,7 +10,6 @@
 
 use crate::action::Action;
 use crate::block;
-use crate::item;
 use crate::math::IVec3;
 use crate::research::{Feature, Unlock, TECHS};
 use crate::Game;
@@ -25,8 +24,6 @@ const MAX_DRAWN: usize = 600;
 const GHOST_CYAN: i32 = 0x4cc9f0;
 /// Tear-down mark outline colour (red).
 const MARK_RED: i32 = 0xff4d4d;
-/// Needs listed in the HUD label.
-const LABEL_NEEDS: usize = 3;
 
 impl Game {
     /// Why ghost mode cannot be turned on yet ("" once its tech is researched).
@@ -46,6 +43,12 @@ impl Game {
         } else {
             self.inventory().reach()
         }
+    }
+
+    /// Every frame: what the hands keep doing by themselves.
+    pub(crate) fn update_plans(&mut self) {
+        self.watch_marking();
+        self.flow_stamps();
     }
 
     /// One use-button press in ghost mode: remove the ghost in the aimed cell, else plant the held block's.
@@ -113,7 +116,8 @@ impl Game {
         out
     }
 
-    /// The plan line the HUD shows in ghost mode: a title, then how to use it and what the ghosts need.
+    /// The plan line the HUD shows in ghost mode. The keys are the controls panel's (`web/src/ui/ghost-panel.ts`), what
+    /// the ghosts need the plan card's (`web/src/ui/plan-card.ts`).
     pub(crate) fn ghost_label(&self) -> String {
         if let Some(label) = self.blueprint_label() {
             return label;
@@ -125,25 +129,12 @@ impl Game {
             Some(b) => format!("Ghost mode · {}", block::def(b).name),
             None => "Ghost mode · hold a block or machine".to_string(),
         };
-        // The keys are the controls panel's (`web/src/ui/ghost-panel.ts`); the label keeps what the plan needs.
-        let mut lines = Vec::new();
-        let needs = self.sim.ghosts.needs();
         let marks = self.sim.ghosts.iter().filter(|g| g.block == block::AIR).count();
-        if marks > 0 {
-            lines.push(format!("{marks} marked for tear-down"));
+        match (marks, self.sim.ghosts.len() - marks) {
+            (0, 0) => title,
+            (0, n) => format!("{title}\n{n} planned"),
+            (m, n) => format!("{title}\n{n} planned, {m} to tear down"),
         }
-        if needs.is_empty() && marks == 0 {
-            lines.push("No ghosts yet".to_string());
-        } else if !needs.is_empty() {
-            let list: Vec<String> = needs
-                .iter()
-                .take(LABEL_NEEDS)
-                .map(|&(it, n)| format!("{n} {} (have {})", item::name(it), inv.count(it)))
-                .collect();
-            let more = if needs.len() > LABEL_NEEDS { ", ..." } else { "" };
-            lines.push(format!("{} ghosts need {}{more}", self.sim.ghosts.len() - marks, list.join(", ")));
-        }
-        format!("{title}\n{}", lines.join("\n"))
     }
 
     /// The amber box of the cell a single block would be planted in (multi-block machines have their own).

@@ -26,12 +26,12 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `action.rs`: the `Action` enum. `action/`: `apply.rs` (one arm each), `clicks.rs`, `blocks.rs`, `docks.rs`, `multiblock.rs`,
   `codec.rs` + `codec/read.rs` (bytes; tags append only).
 - `bytes.rs`: canonical encoding (a block id is one byte below 255, else 255 and a `u16`). `save.rs`: the file, `SAVE_VERSION`. `join.rs`: const-table joins. `math.rs`: vectors, hashes, `Rng`.
-- `doors.rs`, `deposits.rs` (pools, tiers, `HAND_YIELD`), `daytime.rs` (clock and calendar: seasons, day length, growth by season), `weather/` (the atmosphere, core state saved since 92: `air.rs` a wrapping grid of temperature, vapour, cloud, pressure and wind stepped every 10 in-game minutes; `physics.rs` saturation, dew point, noise; `reading.rs` a station's reading at a place; `climate.rs` the ground's temperature and damp; `forecast.rs` the air run ahead on a copy; `ice.rs` 1-layer freeze thresholds and world/inventory melt half-life maths), `crafting.rs`, `take_apart.rs`, `perks.rs`, `mode.rs`, `tools.rs` (tool classes, retired tools).
+- `doors.rs`, `deposits.rs` (pools, tiers, `HAND_YIELD`), `daytime.rs` (clock and calendar: seasons, day length, growth by season), `weather/` (the atmosphere, core state saved since 92: `air.rs` a wrapping grid of temperature, vapour, cloud, pressure and wind stepped every 10 in-game minutes; `physics.rs` saturation, dew point, noise; `reading.rs` a station's reading at a place; `climate.rs` the ground's temperature and damp; `forecast.rs` the air run ahead on a copy; `ice.rs` 1-layer freeze thresholds and world/inventory melt half-life maths), `crafting.rs` (`crafting/planner.rs` one order, `parts.rs` what a whole list takes), `take_apart.rs`, `perks.rs`, `mode.rs`, `tools.rs` (tool classes, retired tools).
 - `inventory.rs` + `inventory/stacks.rs` + `inventory/kinds.rs`; `equipment.rs` (worn gear, packs, upgrades); `tool_belt/` (the worn Tool Belt: speeds, crouch reach, the hand's head, migration); `offhand.rs`; `left_hand.rs` (what G does with the left hand's scanner, core drill, telescope or line hook; the drill's forecast); `line_hook.rs` (the Line Hook's pull, hold and wire ride, through `Player::pull`).
 - `research.rs`; `research/`: `techs.rs` (`TECHS`), `ids.rs`, `rings.rs` (rings, wedges, thresholds, red deeds), `red_green.rs`, `blue.rs`, `violet.rs`, `gold_sky.rs`, `later.rs` (techs added since, at the open end), `migrate.rs` (save < 86 migration), `queue.rs`, `bonus.rs`.
 - `codex/`: world-wide obtained-items bitset (save 83), `data.rs` (periodic table forms/facts), `achievements.rs`. `milestones/`: speedrunning milestone ticks (save 102).
-- `ghosts.rs` (planned blocks). `drones/` (construction drones, `earthworks.rs`, `cargo/`). `lifters/` (Pallet Jack & Electric Forklift: move full storage boxes intact, save 100; `ops.rs`, `model.rs`).
-- `helpers/`: jetpack, hover pack, `drone/` (personal drone, `trip.rs`). `blueprint/mod.rs` (data, bytes; `plan.rs` the view from above).
+- `ghosts.rs` (planned blocks; `ghosts/build.rs` builds one, set up as planned). `drones/` (construction drones, `earthworks.rs`, `cargo/`). `lifters/` (Pallet Jack & Electric Forklift: move full storage boxes intact, save 100; `ops.rs`, `model.rs`).
+- `helpers/`: jetpack, hover pack, `drone/` (personal drone, `trip.rs`). `blueprint/mod.rs` (data; `capture.rs` reads the world, `code.rs` a blueprint as text, `plan.rs` its title, needs and view from above, `old.rs` the format before 0.19).
 - `signs/` (note signs; `view.rs` draws boards). `led/` (LED lamp colours, `SetLed`; `view.rs` the tint box). `street/` (street lamps: placing and breaking a 1Ã—1Ã—4 column of blocks, no state; `model.rs` the model, `view.rs` draws it from the head). `satellites.rs`, `pods.rs`, `opening.rs` (+ `opening/miners.rs`).
 - `settlements/`: towns. `orders.rs`, `run.rs`, `palettes.rs`, `plans.rs`, `roofs.rs`, `plots.rs`, `build.rs`, `state.rs`, `perks/` (+ `harbour/`).
 - `elevator/`: the space elevator, phase 1 (M14A): sections as orders, the climbers' draw (`mod.rs`); the tether and placement hint (`view.rs`).
@@ -44,7 +44,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `tier_mark.rs` (Mk studs).
 - Logistics: `belt.rs` (`BELT_TIERS`), `provenance.rs`, `belt_items.rs`, `belt_shape.rs`, `belt_power/` (Power Belts), `belt_model.rs`,
   `belt_curve.rs`, `underpass.rs`, `belt_chain.rs`, `router.rs` (splitter, filter, merger) + `router_model.rs` + `filter_rules.rs`, `storage.rs` +
-  `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `ports.rs` (drone pads), `stock.rs`.
+  `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `joined.rs` (what a machine is joined to), `ports.rs` (drone pads), `stock.rs`.
 - Extraction: `miner.rs` (+ `miner_model.rs`, `miner_burner.rs`), `forecast.rs` (deposit depletion forecast), `quarry.rs` + `quarry/`, `pipes.rs` (+ `pipe_model.rs`), `pumping.rs`.
 - Power: `power.rs`, `pole.rs` + `pole_mount.rs` + `pole_tower.rs` + `pole_hang.rs` (where wires hang: insulators), `wiring.rs`, `cable.rs`, `generator.rs`, `power_mix.rs`,
   `grid_colour.rs`. Data and light: `fibre.rs`, `laser.rs`. Logic: `sensor.rs`.
@@ -61,7 +61,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `forester.rs` + `forester/` (`patch.rs`, `work.rs`, `fell.rs`, `view.rs`, `crane.rs`, `scene.rs`; `Look::Crane`), `grader/` (`mod.rs`, `work.rs`, `view.rs`; `Look::Grader`), `thumper.rs` (`Look::Thumper`), `kiln.rs` (`GLASS_KILN`), `weather_station.rs` (what a station measures: `Factory::weather_covers`).
 - Readouts and views: `describe.rs`, `panel.rs`, `facts.rs`, `efficiency.rs`, `beat.rs` (nearby machine families for the factory instrument), `render.rs` (instances; `push_round`, `push_cone`,
   `push_framed`; `plume.rs`, `capsule.rs`; `render/fake_round.rs` and `tests/face_fight.rs` are checks), `static_view.rs` (chunk index and static/dynamic split), `hitbox.rs`, `smoke.rs`,
-  `placed.rs` (what blueprints copy).
+  `placed.rs` and `setup.rs` (what blueprints copy: how a machine stands, how it is set up).
 
 ### Content tables (data; append ids, never renumber)
 - `block/`: `mod.rs` (ids), `defs.rs` (`DEFS` rows), `make.rs`, `tables.rs` (`TABLE_LEN`), `tex.rs` + `tex/later.rs`, `turn.rs`; id ranges in
@@ -103,8 +103,8 @@ local player's hands, presentation, then the **deterministic core**, which never
   `strategy.rs` + `strategy/navigation.rs`, `item_select.rs`.
 - `belt_line.rs` + `belt_line/` (`path.rs`, `preview.rs`, `route.rs`), `upgrade_aim.rs`, `belt_bend.rs`, `shape_hands.rs` (slab/stair/roof shape mode & ghost preview), `colour_hands.rs` (Paint Sprayer hands & eyedropper), `pipette.rs` (Middle-click/V block & ghost picker), `place_refusal.rs`.
 - Previews and hands: `quarry_preview.rs`, `quarry_view.rs` (the quarry console's bird's-eye view), `forester_preview.rs`, `footprint_preview.rs`, `port_view.rs` + `port_view/`,
-  `town_preview.rs`, `ghost_mode.rs` + `ghost_models.rs` (ghosts and blueprint stamps as see-through models), `ghost_build.rs` (X: build the aimed ghost from the pack), `power_tools.rs` + `power_tools/`, `rail_tools.rs`, `rail_snap.rs`, `train_tools.rs`,
-  `dock_tools.rs`, `cargo_tools.rs`, `site_hands.rs`, `helper_hands.rs`, `drone_hands.rs`, `lifter_hands.rs`, `blueprint/hands.rs`, `blueprint/repeat.rs`.
+  `town_preview.rs`, `ghost_mode.rs` + `ghost_models.rs` (ghosts and blueprint stamps as see-through models), `ghost_build.rs` (X: build the aimed ghost, held: all in reach), `plan_parts.rs` (what the plans take; Y gets it), `power_tools.rs` + `power_tools/`, `rail_tools.rs`, `rail_snap.rs`, `train_tools.rs`,
+  `dock_tools.rs`, `cargo_tools.rs`, `site_hands.rs`, `helper_hands.rs`, `drone_hands.rs`, `lifter_hands.rs`, `blueprint/hands.rs` (marking and copying), `blueprint/line.rs` (copying a line), `blueprint/sizing.rs` (resizing a box before copying), `blueprint/stamp.rs` (planting), `blueprint/repeat.rs`.
 - Lessons: `stall_lesson.rs`, `need_lesson.rs`, `recipe_lesson.rs` (no recipe chosen), `upgrade_lesson.rs` (a bottleneck and kits in the pack), `blueprint_lesson.rs` (the walk-through after the blueprint prompt), `planner_lesson.rs` (a planner in the pack, no site yet), `map_lesson.rs` (far from spawn, the map never opened), `first_steps.rs` + `first_steps/`.
 - Tools: `prospect.rs`, `seismic/` (`mod.rs`, `scan.rs`, `volume.rs`: 2D MRI slice + 48Â³ 3D volume query), `survey.rs` + `survey/orbit.rs`, `telescope.rs` + `telescope/` (`ground.rs`, `beacons.rs`), `bladerang.rs` (the throw's flight, cuts and carried items), `rope_hands.rs` (right-click hangs rope: `action/rope.rs`, block `block/rope.rs`), `flame_hands.rs`, `flares.rs` + `api/flares.rs` (co-op flare columns, presentation only; relayed as `net/protocol.ts` `flare`, raised by `web/src/flare.ts`).
 
@@ -132,7 +132,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 
 ## Web host: `web/src` (TypeScript + WebGL2, thin platform layer)
 
-- `main.ts`: bootstrap, frame loop. `flare.ts` (Shift+F raises a flare, alone or through co-op), `pause.ts`, `input.ts` (keys, mouse, one-shot `Action`s), `controls/view.ts`, `base.css`,
+- `main.ts`: bootstrap, frame loop. `flare.ts` (Shift+F raises a flare, alone or through co-op), `plan-keys.ts` (ghost mode's keys), `pause.ts`, `input.ts` (keys, mouse, one-shot `Action`s; `wheel-steps.ts` turns wheel and touchpad scrolling into steps), `controls/view.ts`, `base.css`,
   `patch-notes.md`.
 - `render/`: `renderer.ts` (+ `frame.ts`), `chunk-meshes.ts`, `terrain.ts` (chunk passes), `shadows.ts` + `shadow-glsl.ts`,
   `post.ts` + `post-glsl.ts` (glow), `gpu-timer.ts`, `mesh-events.ts`, `shaped.ts`, `falling.ts`, `geometry.ts`, `shaders.ts`, `boxes.ts` +
@@ -142,9 +142,9 @@ local player's hands, presentation, then the **deterministic core**, which never
   `ambience-levels.ts` + `ambience-mix.ts` + `synth-ambience.ts`, `factory-beat.ts` + `beat-score.ts` (shared-beat factory groove), `surroundings.ts`, `music.ts` + `music-director.ts` +
   `music-pieces.ts` (one row a piece) + `music/`.
 - `net/`: `session.ts`, `host.ts`, `client.ts`, `protocol.ts`, `build-id.ts`, `coop.ts`, `transport.ts`, `webrtc.ts`, `broadcast.ts`, `signal.ts`, `ticker.ts`.
-- `save/`: `store.ts` (IndexedDB), `session.ts`, `export.ts`, `leave-guard.ts` (drawn by `ui/leave-prompt.ts`; `ui/no-storage.ts` fills Worlds without storage); `comfort/settings.ts`. `console/`: `commands.ts`, `host.ts`.
+- `save/`: `store.ts` (IndexedDB), `session.ts`, `export.ts`, `blueprint-store.ts` (the blueprint library, one for all worlds), `leave-guard.ts` (drawn by `ui/leave-prompt.ts`; `ui/no-storage.ts` fills Worlds without storage); `comfort/settings.ts`. `console/`: `commands.ts`, `host.ts`.
 - `ui/`: one component per `<name>.ts` + `<name>.css`; `dom.ts` builds elements.
-  - HUD: `hud.ts` (+ `hud-columns.css`, `target-card.ts`, `target-card.css`, `target-controls.ts`; `itemIcon` via `icon-paint.ts`, `icon-geometry.ts`, `icon-marks.ts`: tier chip and left-hand corner; `icon-check.ts`: the 32 px tier-pair check, `opencraft.iconCheck()`), `icon-sprite.ts`, `hints.ts`, `todo.ts` (pinned shopping list),
+  - HUD: `hud.ts` (+ `hud-columns.css`, `target-card.ts`, `target-card.css`, `target-controls.ts`; `itemIcon` via `icon-paint.ts`, `icon-geometry.ts`, `icon-marks.ts`: tier chip and left-hand corner; `icon-check.ts`: the 32 px tier-pair check, `opencraft.iconCheck()`), `icon-sprite.ts`, `hints.ts`, `todo.ts` (pinned shopping list), `plan-card.ts` (what the plans take),
     `key-prompt.ts`, `ghost-panel.ts` (ghost mode's controls card), `xray-badge.ts` (the goggles' icon and rim; keeps the on/off choice), `led-panel.ts` (an LED lamp's brightness and colour), `prospect.ts`, `nametags.ts`, `scope.ts`, `vignette.ts`, `minimap.ts`, `compass.ts`, `season-chip.ts`, `weather-chip.ts` and `calendar.ts` (Shift+N; icons and rings in `seasons.ts`; weather row `forecast.ts`), `craftqueue.ts`.
   - Inventory and building: `inventory.ts` (+ `gear-figure.ts`: the equipment band, two rows of slots either side of the robot), `pager.ts`, `slot-controls.ts`, `crafting.ts` (+ `craft-nav.css`), `craft-family.ts`,
     `craft-tiers.ts`, `craft-card.ts`, `craft-info.ts`, `item-guide.ts`, `take-apart.ts`, `offhand.ts`, `held-name.ts`,
@@ -160,8 +160,8 @@ local player's hands, presentation, then the **deterministic core**, which never
   - Menu: `menu.ts` (+ `menu-pages.css`), `settings-tabs.ts`, `home.ts` (+ `home.css`, `home-text.ts`, `greetings.ts`, `tip-text.ts`),
     `controls.ts` (+ `controls.css`; `control-bindings.ts` mirrors `input.ts`, guarded by a test; `keyboard-view.ts`,
     `keyboard-geometry.ts`, `keyboard-layout.ts`), `worlds.ts`, `world-upgrade.ts` (+ `world-upgrade-text.ts`: deposits-layer upgrade card & notice), `coop.ts`, `players.ts`, `patch-notes.ts` (+ `inline-text.ts`),
-    `comfort.ts`, `sky.ts`, `tier-palette.ts` (the colour-blind tier colours' choice and store), `desktop-only.ts`, `perf-report.ts` (+ `perf-text.ts`), `quality.ts`, `speedrun-model.ts`, `speedrun-overlay.ts`, `speedrun-panel.ts`, `blueprints.ts` (+
-    `blueprint-plan.ts`), `console.ts` (command line and co-op chat; `chat-feed.ts`).
+    `comfort.ts`, `sky.ts`, `tier-palette.ts` (the colour-blind tier colours' choice and store), `desktop-only.ts`, `perf-report.ts` (+ `perf-text.ts`), `quality.ts`, `speedrun-model.ts`, `speedrun-overlay.ts`, `speedrun-panel.ts`, `blueprints.ts` (the library; +
+    `blueprint-card.ts`, `blueprint-filter.ts`, `blueprint-plan.ts`), `console.ts` (command line and co-op chat; `chat-feed.ts`).
   - Sound: `sound-panel.ts`, `music-player.ts`, `master-volume.ts`, `volume-control.ts`, `knob.ts`, `sound-lab.ts` + `sound-lab-footer.ts` (key O only).
 - `wasm/`: generated by `npm run build:wasm` (gitignored); `engine.d.ts` is the API reference.
 - Pure logic tests: `web/test/*.test.mjs` (`node --test`).

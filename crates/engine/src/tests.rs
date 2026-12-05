@@ -930,6 +930,7 @@ fn a_left_click_cancels_a_belt_line() {
 
 mod building_gallery;
 #[cfg(test)]
+mod copy_proof;
 mod ejector;
 mod fire_spikes;
 #[cfg(test)]
@@ -938,6 +939,7 @@ mod frame_bench;
 mod ice;
 mod machine_panels;
 mod machine_upgrade;
+mod plan_bench;
 mod time_console;
 mod town_review;
 mod train_aim;

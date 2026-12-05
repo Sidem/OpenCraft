@@ -13,16 +13,14 @@ use crate::factory::{self, footprint, Kind};
 use crate::math::{IVec3, Vec3};
 use crate::Game;
 
-/// This frame's see-through box instances (`factory::INSTANCE_FLOATS` each), the port marks (solid, drawn after the
-/// ghost so they show through it, though not through the world), each with its round bodies copied out as for the
-/// world's boxes, and whether the ghost is in the way of something (the host tints it red).
+/// This frame's see-through box instances (`factory::INSTANCE_FLOATS` each): blue ones, red ones (a held machine's ghost
+/// with something in its way, the cells in the way of a blueprint), and the port marks (solid, drawn after the ghost so
+/// they show through it, though not through the world).
 #[derive(Default)]
 pub(crate) struct Ghosts {
     pub boxes: Vec<f32>,
-    pub round: Vec<f32>,
+    pub red: Vec<f32>,
     pub marks: Vec<f32>,
-    pub marks_round: Vec<f32>,
-    pub blocked: bool,
     /// The planted ghosts and the blueprint stamp as models, written into `boxes` (`ghost_models.rs`).
     pub models: crate::ghost_models::GhostModels,
 }
@@ -57,36 +55,39 @@ impl Game {
         let free = |c: IVec3| world.get_block(c).is_some_and(block::replaceable);
         let lib = &self.library;
         let stamp = self.stamp_key().and_then(|key| Some((key, lib.list.get(key.0)?)));
-        let Ghosts { boxes, round, marks, marks_round, blocked, models } = &mut self.ghosts;
+        let in_the_way = stamp.map_or_else(Vec::new, |(key, bp)| self.stamp_blocks(&bp.ghosts_at(key.2, key.1)));
+        let Ghosts { boxes, red, marks, models } = &mut self.ghosts;
         boxes.clear();
+        red.clear();
         marks.clear();
-        *blocked = false;
         if belt {
             self.sim.factory.write_port_marks(eye, time, free, marks, boxes);
         }
         if let Some((block, anchor, dir, cells)) = ghost {
-            *blocked = cells.iter().any(|c| c.1);
-            port_marks::draw_ghost(block, anchor, dir, eye, time, free, marks, boxes);
+            let out = if cells.iter().any(|c| c.1) { &mut *red } else { &mut *boxes };
+            port_marks::draw_ghost(block, anchor, dir, eye, time, free, marks, out);
         } else if let Some((pos, facing, arms, is_blocked)) = outlet_ghost {
-            *blocked = is_blocked;
             let rel = pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
-            factory::preview_outlet(boxes, rel, facing, arms, time);
+            factory::preview_outlet(if is_blocked { &mut *red } else { &mut *boxes }, rel, facing, arms, time);
         } else if let Some((block, pos, s, is_blocked, corner)) = shape_ghost {
-            *blocked = is_blocked;
+            let out = if is_blocked { &mut *red } else { &mut *boxes };
             let f = block::def(block).faces;
             let tex = [f[2], f[0], f[3]];
             for b in crate::shape::boxes_for(pos, s, corner).slice() {
                 let c = b.center() - eye;
                 let sz = [(b.max.x - b.min.x) as f32, (b.max.y - b.min.y) as f32, (b.max.z - b.min.z) as f32];
-                factory::push_box(boxes, c, 0.0, sz, 0.0, tex, false);
+                factory::push_box(out, c, 0.0, sz, 0.0, tex, false);
             }
         } else if let Some(is_blocked) = lifter_blocked {
-            *blocked = is_blocked;
-            boxes.extend_from_slice(&lifter_boxes);
+            if is_blocked { &mut *red } else { &mut *boxes }.extend_from_slice(&lifter_boxes);
         }
         models.write(&self.sim.ghosts, stamp, eye, time, boxes);
-        factory::split_round(boxes, round);
-        factory::split_round(marks, marks_round);
+        // A little proud of the cell, so the block in the way wears it.
+        let f = block::def(block::CONCRETE).faces;
+        for cell in in_the_way {
+            let at = cell.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+            factory::push_box(red, at, 0.0, [1.02, 1.02, 1.02], 0.0, [f[2], f[0], f[3]], false);
+        }
     }
 
     /// Built machines' open ports at a glance: a floor pad at each (`Factory::write_port_pads`), into the world's boxes

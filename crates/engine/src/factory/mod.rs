@@ -30,6 +30,7 @@ mod forecast;
 mod generator;
 pub mod grid_colour;
 mod hitbox;
+mod joined;
 mod lab;
 mod laser;
 mod links;
@@ -61,6 +62,7 @@ mod rotate;
 mod router;
 mod router_model;
 mod sensor;
+mod setup;
 mod sites;
 pub(crate) mod smoke;
 mod state;
@@ -154,11 +156,14 @@ pub use rail::{
     dir_of, fit as fit_track, is_dock, rail_faults, rail_node_stands, write_node, write_track, yaw_of, Curve, DockFit,
     Fault, Fit, SplitWhy, Track, MAX_LINKS, MAX_SPAN,
 };
+#[cfg(test)]
+pub use render::split_round;
 pub use render::{
     copy_near, is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed,
-    push_round, push_shape, shape_of, split_round, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
+    push_round, push_shape, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
 };
 pub use sensor::RULES as SENSOR_RULES;
+pub use setup::Setup;
 pub use sites::{cut_takes, survey_site, survey_tunnel, touches_water, Job, Site, SiteSurvey, Sites, Tunnel, SECTIONS};
 pub(crate) use static_view::{bin_boxes, ChunkIndex, ChunkMembers};
 pub use trains::{car_at, car_box, CarAim, Spot, DROP_ALL, MAX_CARS};

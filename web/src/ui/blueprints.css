@@ -1,107 +1,186 @@
-/* Blueprint library (blueprints.ts): the frame is the machine panel's (machine.css). */
+/* Blueprint library (blueprints.ts, blueprint-card.ts): the frame is the dialogs' (base.css), key caps are the ghost
+   panel's (ghost-panel.css). */
 
 .bp {
-  width: min(680px, 100%);
+  width: min(1000px, 100%);
+  height: min(760px, 100%);
 }
 
-.bp-help {
-  margin: 0 0 14px;
+.bp .mp-head {
+  align-items: center;
+  gap: 8px 10px;
+  padding-right: 60px;
+}
+
+.bp .mp-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bp-search {
+  width: 190px;
+  margin-left: auto;
+  padding: 7px 11px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: 600 13px var(--font);
+}
+
+.bp-search:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+/* Any Mk or the exact one: two buttons joined. */
+.bp-mk {
+  display: flex;
+}
+
+.bp-mk .secondary-btn:first-child {
+  border-radius: 8px 0 0 8px;
+}
+
+.bp-mk .secondary-btn:last-child {
+  margin-left: -1px;
+  border-radius: 0 8px 8px 0;
+}
+
+.bp-lock {
+  margin: 0 0 12px;
+  color: #ff9b8f;
   font-size: 13px;
-  line-height: 1.5;
+}
+
+.bp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.bp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font: 600 13px var(--font);
+  cursor: pointer;
+}
+
+.bp-tab:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bp-tab.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.bp-share {
+  margin-left: auto;
   color: var(--muted);
 }
 
-.bp-empty {
+.bp-new {
+  width: 130px;
   margin: 0;
-  color: var(--muted);
+  border-radius: 999px;
 }
 
-/* A card: the picture, then name, items and status, then the buttons. */
-.bp-row {
+.bp-more {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bp-grid {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(212px, 1fr));
   gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--panel-border);
+}
+
+.bp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--panel-border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.bp-card.held {
+  border-color: #4cc9f0;
+}
+
+.bp-card.fresh {
+  animation: bp-fresh 1.6s ease-out;
+}
+
+@keyframes bp-fresh {
+  from {
+    border-color: #4ade80;
+    box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.5);
+  }
+}
+
+/* The picture is the button. */
+.bp-take {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  overflow: hidden;
+  transition: background 0.12s, transform 0.12s;
+}
+
+.bp-take:hover {
+  background: rgba(76, 201, 240, 0.22);
+  transform: scale(1.02);
 }
 
 .bp-plan {
   display: block;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.25);
+  max-width: 100%;
 }
 
-.bp-info {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.bp-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.bp-items {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
-}
-
-.bp-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px 2px 3px;
-  font-size: 12px;
+.bp-count {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.bp-item.bp-short {
-  color: #ff9b8f;
-  background: rgba(255, 90, 70, 0.14);
-}
-
-.bp-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.bp-more {
-  align-self: center;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.bp-status {
-  margin: 0;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.bp-status.bp-missing {
-  color: #ff9b8f;
-}
-
-.bp-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 700 12px var(--font);
 }
 
 .bp-name {
-  flex: 1;
   min-width: 0;
-  padding: 6px 8px;
-  font: inherit;
-  color: inherit;
-  background: transparent;
+  padding: 4px 6px;
   border: 1px solid transparent;
   border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 700 14px var(--font);
+  text-overflow: ellipsis;
+}
+
+.bp-name::placeholder {
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .bp-name:hover,
@@ -111,8 +190,133 @@
   outline: none;
 }
 
-.bp-count {
+.bp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.bp-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  min-width: 0;
+}
+
+.bp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   font-size: 12px;
+  font-weight: 600;
+}
+
+.bp-item.lack {
+  color: #ff9b8f;
+}
+
+.bp-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.bp-tools {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.bp-tool {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
   color: var(--muted);
-  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bp-tool:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.bp-tool.on {
+  color: var(--accent);
+}
+
+.bp-tool.done {
+  background: rgba(74, 222, 128, 0.3);
+  color: #4ade80;
+}
+
+.bp-tool.failed {
+  color: #ff9b8f;
+}
+
+.bp-glyph {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* The plain list lies over the folder picture. */
+.bp-folders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.bp-folders option {
+  background: #14161d;
+  color: var(--text);
+}
+
+.bp-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.bp-first {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 26px;
+  padding: 70px 0;
+}
+
+.bp-step {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bp-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--panel-border);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bp-copy {
+  position: absolute;
+  opacity: 0;
 }

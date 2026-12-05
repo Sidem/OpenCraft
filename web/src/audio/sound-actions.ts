@@ -6,7 +6,7 @@
 import type { ActionName } from './settings';
 
 /** Engine event kinds, in order (crates/engine/src/sound.rs). */
-export const EVENT_ACTIONS: readonly ActionName[] = ['dig', 'break', 'place', 'step', 'land', 'pickup', 'drop', 'splash', 'powerdown', 'powerup', 'launch', 'podup', 'poddown', 'denied', 'flame'];
+export const EVENT_ACTIONS: readonly ActionName[] = ['dig', 'break', 'place', 'step', 'land', 'pickup', 'drop', 'splash', 'powerdown', 'powerup', 'launch', 'podup', 'poddown', 'denied', 'flame', 'achieve'];
 
 export interface ActionBase {
   /** Mix level before the Volume dials. */
