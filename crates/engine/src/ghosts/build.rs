@@ -115,3 +115,6 @@ impl Sim {
         g.cells().into_iter().all(|c| block::replaceable(self.world.block_anywhere_or_generate(c)))
     }
 }
+
+#[cfg(test)]
+mod tests;

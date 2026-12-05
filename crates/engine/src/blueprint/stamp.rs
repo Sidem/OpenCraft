@@ -35,7 +35,7 @@ pub(crate) enum Spot {
 #[derive(Default)]
 pub struct Stamps {
     /// Pieces on their way out, the next last.
-    queue: Vec<(Ghost, Entry)>,
+    pub(crate) queue: Vec<(Ghost, Entry)>,
     /// The anchors and blocks each stamp added, the newest last.
     done: Vec<Vec<(IVec3, BlockId)>>,
 }
