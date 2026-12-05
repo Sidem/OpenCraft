@@ -43,9 +43,11 @@ const BUILD: Row = {
   tip: 'Build the ghost you aim at. Hold to build everything within 16 blocks, as far as your pack goes',
 };
 
+const LIBRARY: Row = { icons: [{ key: 'KeyL' }], word: 'Library', tip: 'Every blueprint you have copied or been sent' };
+
 /** By `ghost_stage`. */
 const ROWS: Row[][] = [
-  [...PLAN, BUILD, { icons: [Z], word: 'Copy', tip: 'Aim at one corner of what you want to copy and press Z, then at the opposite corner (twice on one machine copies just that)' }],
+  [...PLAN, BUILD, { icons: [Z], word: 'Copy', tip: 'Aim at one corner of what you want to copy and press Z, then at the opposite corner (twice on one machine copies just that)' }, LIBRARY],
   [
     { icons: [Z], word: 'Copy to here', tip: 'Copy everything in the gold box: recipes, filters and wires included. Aim at the sky to cancel' },
     { icons: [SHIFT, Z], word: 'Only these blocks', tip: 'Copy just the blocks between the two you aimed at, also a floor, and nothing above' },

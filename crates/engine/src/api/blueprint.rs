@@ -52,9 +52,10 @@ impl Game {
         self.library.list.get(i as usize).map_or_else(String::new, |b| b.to_text())
     }
 
-    /// Adds every blueprint in `text`. Returns the first one's place in the list, or what is wrong with it in words.
-    pub fn blueprint_paste(&mut self, text: &str) -> String {
-        self.library.paste(text).map_or_else(Into::into, |i| i.to_string())
+    /// Adds every blueprint in `text` (`wanted`: the player pasted it, so it is kept for good). Returns the first one's
+    /// place in the list, or what is wrong with it in words.
+    pub fn blueprint_paste(&mut self, text: &str, wanted: bool) -> String {
+        self.library.paste(text, wanted).map_or_else(Into::into, |i| i.to_string())
     }
 
     /// Blueprint `i` seen from above for the library's picture: its box size (x, y, z), then
@@ -67,11 +68,12 @@ impl Game {
         blueprint::PLAN_FIELDS as u32
     }
 
-    /// What building blueprint `i` takes, most needed first: `[item, count, carried]` per item.
+    /// What building blueprint `i` takes, most needed first: `[item, count, carried]` per item (any
+    /// Mk counts, unless plans are exact).
     pub fn blueprint_needs(&self, i: u32) -> Vec<u32> {
         let Some(bp) = self.library.list.get(i as usize) else { return Vec::new() };
-        let inv = self.inventory();
-        bp.needs(self.sim.ghosts.exact).iter().flat_map(|&(it, n)| [u32::from(it.0), n, inv.count(it)]).collect()
+        let carried = |it| self.carried_for(it);
+        bp.needs(self.sim.ghosts.exact).iter().flat_map(|&(it, n)| [u32::from(it.0), n, carried(it)]).collect()
     }
 
     /// The blueprint in hand, or -1.

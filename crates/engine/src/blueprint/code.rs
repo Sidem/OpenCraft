@@ -1,5 +1,6 @@
-//! A blueprint as text players can paste to each other: [`PREFIX`], then base64url of the bytes below and a checksum.
-//! The browser stores the library in the same form (`web/src/save/blueprint-store.ts`), so there is one format.
+//! A blueprint as text players can paste to each other: [`PREFIX`], then base64 of the bytes below and a
+//! checksum. It has no `_`, `*` or `~`: chats take those for formatting, and a copy then lacks them. The browser stores
+//! the library in the same form (`web/src/save/blueprint-store.ts`), so there is one format.
 //!
 //! Bytes: version, name, box size, then every *kind* of piece (block, tier, facing, setups) with where its pieces stand
 //! as runs of equal steps, so a line of belts is a few bytes; then the wires as pairs of piece numbers. All counts are
@@ -20,7 +21,7 @@ pub const PREFIX: &str = "OCBP1.";
 const VERSION: u8 = 1;
 /// Setups one kind of piece can carry.
 const MAX_SETUPS: usize = 64;
-const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+const DIGITS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 /// What is wrong with a pasted text, worded for the player.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

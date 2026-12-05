@@ -188,7 +188,7 @@ async function main(): Promise<void> {
   research.onCodex = () => (research.close(false), codex.open());
   const analytics = new AnalyticsPanel(game, (id) => hud.itemIcon(id));
   const hints = new Hints(game, renderer, () => sound.preview('powerup', 0));
-  const blueprints = new BlueprintPanel(game, (id) => hud.itemIcon(id));
+  const blueprints = new BlueprintPanel(game, library, (id) => hud.itemIcon(id));
   const sites = new SitePanel(game), drone = new DronePanel(game, (id) => hud.itemIcon(id));
   const craftQueue = new CraftQueueView(game, (id) => hud.itemIcon(id));
   const prospect = new ProspectPanel(game);

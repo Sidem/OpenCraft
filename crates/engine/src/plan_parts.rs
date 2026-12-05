@@ -70,6 +70,11 @@ impl Game {
         }
     }
 
+    /// How many of what does for `item` the pack holds.
+    pub(crate) fn carried_for(&self, item: ItemId) -> u32 {
+        self.alike(item).iter().map(|&i| self.inventory().count(i)).sum()
+    }
+
     /// What to make for `item` in a plan, best first: the researched ones that do, but none that would only upgrade a
     /// lower Mk the pack holds (it counts already).
     fn makeable(&self, item: ItemId) -> Vec<ItemId> {

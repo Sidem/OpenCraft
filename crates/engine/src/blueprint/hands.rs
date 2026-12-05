@@ -12,7 +12,7 @@
 //! players stuck when the same key cleared a box they could not see was there.
 
 use super::code::{Bad, PREFIX};
-use super::{bounds, Blueprint, Library, MAX_BLUEPRINTS, MAX_SPAN};
+use super::{bounds, clean_name, Blueprint, Library, MAX_BLUEPRINTS, MAX_SPAN};
 use crate::math::{IVec3, Vec3};
 use crate::{sound, Game};
 
@@ -194,9 +194,13 @@ impl Library {
         self.note_until = now + NOTE_TICKS;
     }
 
-    /// Adds `bp` (the same layout again is the one already here) and says where it is in the list.
+    /// Adds `bp` (the same layout again is the one already here, named if it was not) and says where it is in the list.
     pub fn keep(&mut self, bp: Blueprint) -> Result<usize, &'static str> {
         if let Some(i) = self.list.iter().position(|b| b.id == bp.id) {
+            if self.list[i].name.is_empty() && !bp.name.is_empty() {
+                self.list[i].name = bp.name;
+                self.version += 1;
+            }
             return Ok(i);
         }
         let mut recent = self.list.iter().filter(|b| b.name.is_empty()).count();
@@ -214,11 +218,16 @@ impl Library {
     }
 
     /// Adds every blueprint in `text` (pasted, with whatever stands around them) and says where the first one is in the
-    /// list, or what is wrong in words for the player.
-    pub fn paste(&mut self, text: &str) -> Result<usize, &'static str> {
+    /// list, or what is wrong in words for the player. `wanted`: the player asked for them, so an unnamed one gets a name
+    /// and is kept.
+    pub fn paste(&mut self, text: &str, wanted: bool) -> Result<usize, &'static str> {
         let mut first = Err(Bad::NotOne.words());
         for (at, _) in text.match_indices(PREFIX) {
-            let one = Blueprint::from_text(&text[at..]).map_err(Bad::words).and_then(|bp| self.keep(bp));
+            let mut one = Blueprint::from_text(&text[at..]).map_err(Bad::words);
+            if let Some(bp) = one.as_mut().ok().filter(|bp| wanted && bp.name.is_empty()) {
+                bp.name = clean_name(&bp.title());
+            }
+            let one = one.and_then(|bp| self.keep(bp));
             first = first.or(one);
         }
         first

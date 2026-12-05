@@ -64,7 +64,7 @@ export class BlueprintLibrary {
     // The least used first: the engine lets go of unnamed copies in this order.
     records.sort((a, b) => (a[1].used ?? 0) - (b[1].used ?? 0));
     for (const [id, r] of records) this.notes.set(id, { folder: r.folder ?? '', used: r.used ?? 0 });
-    if (records.length) this.game.blueprint_paste(records.map((r) => r[1].code).join('\n'));
+    if (records.length) this.game.blueprint_paste(records.map((r) => r[1].code).join('\n'), false);
     for (const row of blueprintRows(this.game)) if (this.notes.has(row.id)) this.stored.set(row.id, nameOf(row));
     // Before 0.19 each world kept its own: they join the library, and the worlds let go of them once it is stored.
     const old = (await this.store.list()).filter((w) => w.blueprints);
@@ -75,6 +75,13 @@ export class BlueprintLibrary {
 
   note(id: string): Note {
     return this.notes.get(id) ?? { folder: '', used: 0 };
+  }
+
+  /** The folders blueprints are in, by name. */
+  folders(): string[] {
+    const here = new Set(blueprintRows(this.game).map((row) => this.note(row.id).folder));
+    here.delete('');
+    return [...here].sort((a, b) => a.localeCompare(b));
   }
 
   /** Changes the player's notes on a blueprint. */

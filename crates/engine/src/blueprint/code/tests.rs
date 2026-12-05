@@ -39,8 +39,16 @@ fn text_reads_back_whatever_stands_around_it() {
     }
     let mut lib = super::super::Library::default();
     let other = Blueprint::new(String::new(), IVec3::new(1, 1, 1), vec![entry(0, 0, 0, STORAGE, vec![])]);
-    assert_eq!(lib.paste(&format!("{text} and {}", other.to_text())), Ok(0));
+    let both = format!("{text} and {}", other.to_text());
+    assert_eq!(lib.paste(&both, false), Ok(0));
     assert_eq!(lib.list.len(), 2, "both are taken");
+    assert!(lib.list[1].name.is_empty());
+    assert_eq!(lib.paste(&both, true), Ok(0));
+    assert_eq!(
+        (lib.list.len(), lib.list[1].name.as_str()),
+        (2, "Storage Box ×1"),
+        "what is asked for is kept under a name"
+    );
 }
 
 #[test]
