@@ -85,7 +85,7 @@ export class BlueprintCards {
       b.classList.add(done ? 'done' : 'failed');
       setTimeout(() => b.classList.remove('done', 'failed'), 1200);
     });
-    copy.title = 'Copy as text, to share';
+    copy.title = 'Copy as text, to share or keep in a file (Ctrl + C)';
     copy.append(glyph(COPY));
     const bin = button('bp-tool', '', () => act.remove());
     bin.title = 'Delete';

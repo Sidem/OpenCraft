@@ -209,9 +209,10 @@ impl Game {
         self.act(Action::SelectSlot { slot: slot.min(u8::MAX as u32) as u8 });
     }
 
-    /// The wheel, one notch: zooms the telescope while one is up (`telescope.rs`), else changes the slot.
+    /// The wheel, one notch: zooms the telescope while one is up (`telescope.rs`), resizes a box while Z holds one
+    /// (`blueprint/sizing.rs`), else changes the slot.
     pub fn scroll_slot(&mut self, delta: i32) {
-        if !self.scope_wheel(delta) {
+        if !self.scope_wheel(delta) && !self.resize_box(delta) {
             self.act(Action::ScrollSlot { delta: delta.signum() as i8 });
         }
     }

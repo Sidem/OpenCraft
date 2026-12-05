@@ -158,8 +158,10 @@ export class Input {
       if (down) this.unlock();
       return;
     }
-    // Ctrl is crouch, so browser shortcuts stay off while playing (Ctrl+W can't be blocked: main.ts asks).
-    if (e.ctrlKey || e.metaKey) e.preventDefault();
+    // Ctrl is crouch, so browser shortcuts stay off while playing (Ctrl+W can't be blocked: main.ts asks). Copy and
+    // paste stay on: they carry blueprints as text (plan-keys.ts).
+    const clipboard = e.code === 'KeyC' || e.code === 'KeyV';
+    if ((e.ctrlKey || e.metaKey) && !clipboard) e.preventDefault();
     if (down) this.keys.add(e.code);
     else this.keys.delete(e.code);
     if (down && !e.repeat) {
@@ -168,7 +170,7 @@ export class Input {
       else if (e.code === 'KeyF') this.actions.push({ kind: e.shiftKey ? 'flare' : 'fly' });
       else if (e.code === 'KeyQ') this.actions.push({ kind: 'drop' });
       else if (e.code === 'KeyJ') this.actions.push({ kind: 'swap-hands' });
-      else if (e.code === 'KeyV') this.actions.push({ kind: 'pipette' });
+      else if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey) this.actions.push({ kind: 'pipette' });
       else if (e.code === 'KeyK') this.actions.push({ kind: 'mute' });
       else if (e.code === 'KeyM') this.actions.push({ kind: 'world-map' });
       else if (e.code === 'KeyO') this.actions.push({ kind: 'sound-lab' });

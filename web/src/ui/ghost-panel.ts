@@ -2,7 +2,7 @@
 // keys that work right now, as key caps and one or two words each (with the player's own keyboard layout:
 // keyboard-layout.ts). B, the way out, is always the first row. The rows follow the blueprint keys' state
 // (`ghost_stage`: 0 nothing marked, 1 one corner marked, 2 a box selected, 3 a blueprint in hand, 4 a line being
-// taken), so the panel always says what the next Z does. To add a control: a row in `ROWS` (and the key in `input.ts`).
+// taken, 5 a box held to resize), so the panel always says what the next Z does. To add a control: a row in `ROWS` (and the key in `input.ts`).
 
 import './ghost-panel.css';
 import type { Game } from '../wasm/engine.js';
@@ -10,7 +10,7 @@ import { h } from './dom';
 import { keyLabels } from './keyboard-layout';
 
 /** A mouse button, or a key place (`KeyboardEvent.code`), printed with the player's layout. */
-type Icon = { mouse: 'left' | 'right' } | { key: string };
+type Icon = { mouse: 'left' | 'right' | 'wheel' } | { key: string };
 
 interface Row {
   icons: Icon[];
@@ -21,6 +21,7 @@ interface Row {
 
 const RIGHT: Icon = { mouse: 'right' };
 const LEFT: Icon = { mouse: 'left' };
+const WHEEL: Icon = { mouse: 'wheel' };
 const Z: Icon = { key: 'KeyZ' };
 const R: Icon = { key: 'KeyR' };
 const ENTER: Icon = { key: 'Enter' };
@@ -56,6 +57,7 @@ const ROWS: Row[][] = [
   ],
   [
     { icons: [Z], word: 'Copy to here', tip: 'Copy everything in the gold box: recipes, filters and wires included. Aim at the sky to cancel' },
+    { icons: [Z, WHEEL], word: 'Hold: resize', tip: 'Hold Z here instead: the box stays, and the wheel grows or shrinks the side you look toward (also up into the air and down into the ground). Let go to copy' },
     { icons: [SHIFT, Z], word: 'Only these blocks', tip: 'Copy just the blocks between the two you aimed at, also a floor, and nothing above' },
   ],
   [
@@ -70,6 +72,10 @@ const ROWS: Row[][] = [
     { icons: [Z], word: 'Put away', tip: 'Put the blueprint away' },
   ],
   [{ icons: [Z], word: 'Let go: copy', tip: 'Copies everything in gold, wires and recipes included' }],
+  [
+    { icons: [WHEEL], word: 'Grow / shrink', tip: 'Forward pushes the white side out, back pulls it in. Look up, down or to a side to pick the side' },
+    { icons: [Z], word: 'Let go: copy', tip: 'Copies everything in the gold box, wires and recipes included' },
+  ],
 ];
 
 export class GhostPanel {

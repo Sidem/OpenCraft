@@ -1,7 +1,8 @@
 //! Blueprints: a copied arrangement of machines and building blocks that can be stamped down again as ghosts
 //! (`ghosts.rs`). The data lives here; `capture.rs` reads it off the world, `code.rs` is its text (what players share and
 //! the browser stores), `old.rs` reads the notes worlds kept before 0.19. The player's hands: `hands.rs` (marking a box and
-//! copying), `line.rs` (a whole line with one key), `stamp.rs` (planting the one in hand, undo). The wasm methods the panels call are `api/blueprint.rs`.
+//! copying), `sizing.rs` (resizing it first), `line.rs` (a whole line with one key), `stamp.rs` (planting the one in hand,
+//! undo). The wasm methods the panels call are `api/blueprint.rs`.
 //!
 //! Blueprints are the player's own notes: not core state, not in the world save, one library for all worlds. The host
 //! keeps each one's text (`web/src/save/blueprint-store.ts`).
@@ -19,6 +20,7 @@ mod line;
 mod old;
 mod plan;
 mod repeat;
+mod sizing;
 pub(crate) mod stamp;
 
 pub use old::import;
@@ -70,6 +72,8 @@ pub struct Library {
     /// The first corner marked, and the selected box (lowest and highest cell) once there is one.
     pub corner: Option<hands::Corner>,
     pub selection: Option<(IVec3, IVec3)>,
+    /// Z is down at the second corner: the selection is copied when it is let go, the wheel resizes it (`sizing.rs`).
+    pub(crate) sizing: bool,
     /// What the last mark, copy or stamp did, for the label, and the tick it goes (`say`).
     pub note: String,
     pub(crate) note_until: u64,

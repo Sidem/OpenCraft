@@ -1,8 +1,9 @@
 // Blueprint library (L): every blueprint the player has copied or been sent, in all their worlds, as picture cards
 // (blueprint-card.ts) with the newest used first. One click takes a blueprint in hand. Search, folders, copy and paste as
-// text (blueprint-filter.ts), and the world's switch between any Mk and the exact one. A deleted blueprint can be taken
-// back from the bar below. The engine holds the list while playing; what it looks like between sessions and the player's
-// notes on it are the store's (save/blueprint-store.ts). The frame is the dialogs' (base.css).
+// text (blueprint-filter.ts; Ctrl+C copies the card under the mouse, Ctrl+V adds what was copied), and the world's
+// switch between any Mk and the exact one. A deleted blueprint can be taken back from the bar below. The engine holds
+// the list while playing; what it looks like between sessions and the player's notes on it are the store's
+// (save/blueprint-store.ts). The frame is the dialogs' (base.css).
 
 import './blueprints.css';
 import { blueprintRows, type BlueprintLibrary, type BlueprintRow } from '../save/blueprint-store';
@@ -37,6 +38,8 @@ export class BlueprintPanel {
   /** Blueprints waiting for the name of their new folder. */
   private naming: string[] | null = null;
   private barTimer = 0;
+  /** The card under the mouse, which Ctrl+C copies. */
+  private hovered: Entry | null = null;
 
   constructor(
     private readonly game: Game,
@@ -70,6 +73,13 @@ export class BlueprintPanel {
       const text = e.clipboardData?.getData('text') ?? '';
       const typing = e.target instanceof HTMLInputElement;
       if (this.isOpen && (!typing || text.length > 60) && this.add(text)) e.preventDefault();
+    });
+    window.addEventListener('copy', (e) => {
+      const b = this.hovered;
+      if (!this.isOpen || !b || e.target instanceof HTMLInputElement) return;
+      e.preventDefault();
+      e.clipboardData?.setData('text/plain', this.text([b]));
+      this.say(`${b.title}: copied as text`);
     });
     document.body.append(this.backdrop);
   }
@@ -115,6 +125,7 @@ export class BlueprintPanel {
   private refresh(): void {
     const g = this.game;
     this.made.clear();
+    this.hovered = null;
     this.all = blueprintRows(g).map((row) => {
       const needs = g.blueprint_needs(row.at);
       const contents = Array.from({ length: needs.length / 3 }, (_, k) => g.item_name(needs[3 * k])).join(' ');
@@ -226,6 +237,8 @@ export class BlueprintPanel {
       remove: () => this.remove(b),
     };
     const card = this.cards.make({ ...b, folders: this.library.folders(), held: g.blueprint_held() === b.at }, actions);
+    card.addEventListener('pointerenter', () => (this.hovered = b));
+    card.addEventListener('pointerleave', () => this.hovered === b && (this.hovered = null));
     this.made.set(b.id, card);
     return card;
   }
@@ -256,8 +269,12 @@ export class BlueprintPanel {
     });
   }
 
+  private text(list: Entry[]): string {
+    return shareText(list.map((b) => ({ title: b.title, pieces: b.pieces, code: this.game.blueprint_code(b.at) })));
+  }
+
   private async copy(list: Entry[]): Promise<boolean> {
-    const text = shareText(list.map((b) => ({ title: b.title, pieces: b.pieces, code: this.game.blueprint_code(b.at) })));
+    const text = this.text(list);
     return navigator.clipboard?.writeText(text).then(() => true, () => copyOld(text, this.dialog)) ?? copyOld(text, this.dialog);
   }
 

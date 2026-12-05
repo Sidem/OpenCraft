@@ -193,16 +193,16 @@ fn the_hands_mark_copy_and_stamp_through_the_game() {
         build(&mut g.sim, BELT, base + IVec3::new(i, 0, 0), 1);
     }
 
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert!(g.library.corner.is_none(), "marking needs ghost mode");
     g.sim.factory.research.finish("Assembly");
     g.toggle_ghost_mode();
     aim(&mut g, base);
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     aim(&mut g, base + IVec3::new(2, 0, 0));
     g.update_plans();
-    assert_eq!(g.blueprint_label().unwrap(), "3 pieces", "counted before the second Z");
-    g.mark_blueprint_corner(false);
+    assert_eq!(g.blueprint_label().unwrap(), "3 pieces · 3 × 1 × 1", "counted before the second Z");
+    tap_z(&mut g, false);
     assert_eq!((g.library.list.len(), g.library.held, g.library.corner), (1, Some(0), None), "copied into the hand");
     assert_eq!(g.library.list[0].entries.len(), 3);
 
@@ -218,7 +218,7 @@ fn the_hands_mark_copy_and_stamp_through_the_game() {
     aim(&mut g, base + IVec3::new(10, 0, 10));
     assert!(!g.blueprint_boxes().is_empty());
 
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert_eq!(g.library.held, None, "Z puts it away");
 }
 
@@ -311,6 +311,12 @@ fn ghost_mode_and_the_prompt_wait_for_assembly() {
     assert!(!g.ghost_mode, "leaving is never locked");
 }
 
+/// Z pressed and let go.
+pub(super) fn tap_z(g: &mut crate::Game, exact: bool) {
+    g.mark_blueprint_corner(exact);
+    g.hold_box(false);
+}
+
 pub(super) fn aim_at(g: &mut crate::Game, block: IVec3) {
     g.target = Some(crate::raycast::RayHit { block, normal: IVec3::new(0, 1, 0), id: 0 });
 }
@@ -327,9 +333,9 @@ fn following_the_prompt_word_for_word_copies_a_blueprint() {
     let (mut g, base) = prompted_game();
     g.toggle_ghost_mode();
     aim_at(&mut g, base);
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     aim_at(&mut g, base + IVec3::new(8, 0, 0));
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert_eq!(g.library.list.len(), 1, "Z, Z copies");
     assert_eq!(g.library.list[0].entries.len(), 3, "the new box holds all three smelters, not the preset one");
 }
@@ -340,16 +346,16 @@ fn leaving_ghost_mode_forgets_a_half_marked_box() {
     g.library.selection = None; // no preset box: the first Z marks a corner
     g.toggle_ghost_mode();
     aim_at(&mut g, base + IVec3::new(20, 0, 20));
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert!(g.library.corner.is_some());
     g.toggle_ghost_mode();
     assert_eq!((g.library.corner, g.library.selection), (None, None), "B forgets the corner and the box");
     g.toggle_ghost_mode();
     assert_eq!(g.blueprint_label(), None, "nothing is half done");
     aim_at(&mut g, base);
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     aim_at(&mut g, base + IVec3::new(4, 0, 0));
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert_eq!(g.library.list[0].entries.len(), 2, "the box is the two new corners, not a stale one");
 }
 
@@ -359,17 +365,17 @@ fn the_label_says_what_is_marked() {
     g.toggle_ghost_mode();
     assert!(g.ghost_label().starts_with("Copy this group?"), "the preset box: {}", g.ghost_label());
     aim_at(&mut g, base);
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     aim_at(&mut g, base + IVec3::new(4, 0, 0));
     g.update_plans();
-    assert_eq!(g.ghost_label(), "2 pieces");
+    assert!(g.ghost_label().starts_with("2 pieces · 5 × "), "{}", g.ghost_label());
     g.target = None;
-    g.mark_blueprint_corner(false); // Z at the sky clears it
+    tap_z(&mut g, false); // Z at the sky clears it
     assert_eq!((g.library.corner, g.library.selection), (None, None));
     assert_eq!((g.ghost_stage_now(), g.blueprint_label()), (0, None), "nothing marked");
     for corner in [base, base + IVec3::new(4, 0, 0)] {
         aim_at(&mut g, corner);
-        g.mark_blueprint_corner(false);
+        tap_z(&mut g, false);
     }
     assert!(g.ghost_label().starts_with("Smelter ×2"), "named by what it is: {}", g.ghost_label());
 }
@@ -398,12 +404,12 @@ fn the_controls_panel_stage_follows_the_keys() {
     assert_eq!(g.ghost_stage_now(), 0);
     g.toggle_ghost_mode();
     aim_at(&mut g, base);
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert_eq!(g.ghost_stage_now(), 1);
     aim_at(&mut g, base + IVec3::new(8, 0, 0));
-    g.mark_blueprint_corner(false);
+    tap_z(&mut g, false);
     assert_eq!(g.ghost_stage_now(), 3);
-    g.mark_blueprint_corner(false); // Z puts it away
+    tap_z(&mut g, false); // Z puts it away
     assert_eq!(g.ghost_stage_now(), 0);
 }
 
@@ -428,9 +434,9 @@ fn two_corners_on_the_floor_take_what_stands_between_them() {
     g.toggle_ghost_mode();
     let copy = |g: &mut crate::Game, exact| {
         aim_at(g, up(0, 0, 0));
-        g.mark_blueprint_corner(exact);
+        tap_z(g, exact);
         aim_at(g, up(7, 0, 4));
-        g.mark_blueprint_corner(exact);
+        tap_z(g, exact);
         let bp = g.library.held.map(|i| g.library.list[i].clone()).expect("copied");
         g.library.held = None;
         bp
@@ -449,7 +455,7 @@ fn a_stamp_plants_what_fits_and_is_taken_back_with_one_key() {
     g.toggle_ghost_mode();
     for corner in [base, base + IVec3::new(8, 0, 0)] {
         aim_at(&mut g, corner);
-        g.mark_blueprint_corner(false);
+        tap_z(&mut g, false);
     }
     let stamp = |g: &mut crate::Game, at: IVec3| {
         aim_at(g, at - IVec3::new(0, 1, 0));

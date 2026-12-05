@@ -2,13 +2,14 @@
 //! the opposite corner copies what stands between them into the hand. The box is what is meant, not what was clicked: a
 //! corner aimed at the floor is the cell standing on it, and the box grows up over what stands in it ([`GAP`]). Shift+Z
 //! takes the aimed block itself and no growth (to copy a floor, or one storey). Enter copies a box the blueprint prompt
-//! preset (`repeat.rs`). Held on a machine, Z copies its line instead (`line.rs`). Planting the copy is `stamp.rs`;
-//! outlines are appended to `placement_box` (`api/hud.rs`).
+//! preset (`repeat.rs`). Held on a machine, Z copies its line instead (`line.rs`); the second Z copies once let go, and
+//! held, the wheel resizes the box first (`sizing.rs`). Planting the copy is `stamp.rs`; outlines are appended to
+//! `placement_box` (`api/hud.rs`).
 //!
 //! Copies arrive unnamed: the library shows them by what they are (`plan.rs` `title`) and keeps the newest [`RECENT`];
 //! naming one keeps it for good.
 //!
-//! Invariant: two Z presses aimed at blocks always copy a box, whatever was marked before (a preset box is replaced by
+//! Invariant: two Z presses aimed at blocks always copy a box (once let go), whatever was marked before (a preset box is replaced by
 //! the new first corner; Z at nothing clears it), and leaving ghost mode forgets a half-marked box. Play-tests found
 //! players stuck when the same key cleared a box they could not see was there.
 
@@ -79,18 +80,23 @@ impl Game {
         if self.sim.tick > self.library.note_until {
             self.library.note.clear();
         }
-        let Some(ends) = self.library.corner.and_then(|a| Some((a, self.aimed_corner(a.exact)?))) else {
-            self.library.marked = Marked::default();
-            return;
+        let ends = self.library.corner.and_then(|a| Some((a, self.aimed_corner(a.exact)?)));
+        let (now, was) = (self.sim.tick, &self.library.marked);
+        let fresh = now < was.until;
+        let (lo, hi) = match (ends, self.library.selection.filter(|_| self.library.sizing)) {
+            (Some(ends), _) if fresh && was.of == Some(ends) => return,
+            (Some(ends), _) => self.box_of(ends.0, ends.1),
+            // The box Z holds, counted again as the wheel resizes it.
+            (None, Some(span)) if fresh && was.of.is_none() && (was.lo, was.hi) == span => return,
+            (None, Some(span)) => span,
+            (None, None) => {
+                self.library.marked = Marked::default();
+                return;
+            }
         };
-        let now = self.sim.tick;
-        if self.library.marked.of == Some(ends) && now < self.library.marked.until {
-            return;
-        }
-        let (lo, hi) = self.box_of(ends.0, ends.1);
         let wide = (hi.x - lo.x).max(hi.z - lo.z).max(hi.y - lo.y) >= MAX_SPAN;
         let pieces = if wide { 0 } else { self.sim.pieces_in(lo, hi).len() };
-        self.library.marked = Marked { of: Some(ends), until: now + RECOUNT, lo, hi, pieces };
+        self.library.marked = Marked { of: ends, until: now + RECOUNT, lo, hi, pieces };
     }
 
     /// Z: mark a corner, or copy the box to the other one; at nothing, drop what is marked; with a blueprint in hand, put
@@ -108,7 +114,7 @@ impl Game {
         match (lib.corner.take(), aimed) {
             (Some(a), Some(b)) => {
                 let (lo, hi) = self.box_of(a, b);
-                self.copy_box(lo, hi);
+                self.hold_corners(lo, hi);
             }
             (None, Some(b)) => {
                 lib.selection = None;
@@ -124,7 +130,7 @@ impl Game {
     /// Leaving ghost mode: forget a half-marked or preset box, so the next Z starts afresh.
     pub(crate) fn forget_blueprint_box(&mut self) {
         let lib = &mut self.library;
-        (lib.corner, lib.selection) = (None, None);
+        (lib.corner, lib.selection, lib.sizing) = (None, None, false);
         lib.note.clear();
     }
 
@@ -135,7 +141,7 @@ impl Game {
         }
     }
 
-    fn copy_box(&mut self, lo: IVec3, hi: IVec3) {
+    pub(super) fn copy_box(&mut self, lo: IVec3, hi: IVec3) {
         self.take_copy(Blueprint::copy(&self.sim, lo, hi, String::new()));
     }
 
@@ -158,7 +164,7 @@ impl Game {
         let span = match (lib.selection, lib.corner, lib.marked.of) {
             _ if !self.ghost_mode => return Vec::new(),
             _ if lib.line.taken > 0 => return lib.line.boxes(),
-            (Some(span), _, _) => span,
+            (Some(span), _, _) => return self.selected_boxes(span),
             (_, Some(_), Some(_)) => (lib.marked.lo, lib.marked.hi),
             (_, Some(a), _) => (a.cell, a.cell),
             _ => return self.stamp_box(),
@@ -168,11 +174,12 @@ impl Game {
     }
 
     /// What the next Z or Enter does, for the host's controls panel (`web/src/ui/ghost-panel.ts`): 0 nothing marked, 1
-    /// one corner marked, 2 a box preset, 3 a blueprint in hand, 4 a line being taken.
+    /// one corner marked, 2 a box preset, 3 a blueprint in hand, 4 a line being taken, 5 a box held to resize.
     pub(crate) fn ghost_stage_now(&self) -> u8 {
         let lib = &self.library;
         match (lib.held.is_some(), lib.selection.is_some(), lib.corner.is_some()) {
             _ if lib.line.taken > 0 => 4,
+            _ if lib.sizing => 5,
             (true, _, _) => 3,
             (_, true, _) => 2,
             (_, _, true) => 1,
@@ -184,14 +191,16 @@ impl Game {
     /// otherwise. What it needs is the plan card's (`web/src/ui/plan-card.ts`).
     pub(crate) fn blueprint_label(&self) -> Option<String> {
         let lib = &self.library;
+        let m = &lib.marked;
+        let size = m.hi - m.lo + IVec3::new(1, 1, 1);
+        let counted = format!("{} pieces · {} × {} × {}", m.pieces, size.x, size.y, size.z);
         let title = match (lib.held.and_then(|i| lib.list.get(i)), lib.selection, lib.corner) {
             _ if lib.line.taken > 0 => format!("{} pieces", lib.line.taken),
+            _ if lib.sizing => counted,
             (Some(bp), _, _) => bp.title(),
             (_, Some(_), _) => "Copy this group?".into(),
-            (_, _, Some(_)) => match lib.marked.pieces {
-                0 => "Aim at the opposite corner".into(),
-                n => format!("{n} pieces"),
-            },
+            (_, _, Some(_)) if m.pieces == 0 => "Aim at the opposite corner".into(),
+            (_, _, Some(_)) => counted,
             _ if !lib.note.is_empty() => "Ghost mode".into(),
             _ => return None,
         };
@@ -249,7 +258,7 @@ impl Library {
     pub fn hold(&mut self, i: usize) {
         self.held = (i < self.list.len()).then_some(i);
         self.turns = 0;
-        (self.corner, self.selection) = (None, None);
+        (self.corner, self.selection, self.sizing) = (None, None, false);
         self.note.clear();
     }
 

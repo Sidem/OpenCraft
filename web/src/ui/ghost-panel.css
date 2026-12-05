@@ -96,3 +96,17 @@
 .ghost-mouse.lit-right i.right {
   background: var(--accent);
 }
+
+/* The wheel between the buttons. */
+.ghost-mouse.lit-wheel::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 4px;
+  height: 7px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: var(--accent);
+  border: 1px solid #1b1e25;
+}

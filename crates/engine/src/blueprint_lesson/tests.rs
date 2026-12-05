@@ -77,11 +77,13 @@ fn the_stage_follows_the_keys_corner_by_corner() {
     assert_eq!(kinds(&g), vec![PROMPT_CORNER as f32; 2], "Z over both corners of the suggested box");
     aim_at(&mut g, base);
     g.mark_blueprint_corner(false);
+    g.set_marking(false); // let go
     assert!(g.lesson_text().starts_with("Blueprint: now aim"), "{}", g.lesson_text());
     let far = g.lesson_marker();
     assert_eq!((far.len(), far[3]), (4, PROMPT_CORNER as f32), "only the far corner is asked for");
     aim_at(&mut g, base + IVec3::new(8, 0, 0));
     g.mark_blueprint_corner(false);
+    g.set_marking(false); // let go
     g.skip_time(2.0);
     assert!(taught(&g), "the second Z copies: learned");
 }
@@ -93,6 +95,7 @@ fn the_far_prompt_sits_over_the_corner_away_from_the_marked_one() {
     let both = g.lesson_marker();
     aim_at(&mut g, base);
     g.mark_blueprint_corner(false);
+    g.set_marking(false); // let go
     let far = g.lesson_marker();
     let (a, b) = (&both[..3], &both[4..7]);
     // The marked corner is the one near the first smelter (the suggested box's lowest corner).
