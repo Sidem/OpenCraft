@@ -136,6 +136,7 @@ impl Sim {
         self.signs = if r.version >= 63 { Signs::read_state(r)? } else { Signs::default() };
         self.felling = if r.version >= 73 { Felling::read_state(r)? } else { Felling::default() };
         self.leds = if r.version >= 79 { Leds::read_state(r)? } else { Leds::default() };
+        self.world.sync_led_colours(self.leds.iter());
         if r.version >= 80 {
             self.factory.read_manual_off(r)?;
         }

@@ -96,7 +96,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `worldgen/mod.rs`: heights, caves, `generate`, generator versions (pinned by `released_versions_never_change`). `layers.rs` (`Layers`: ground, water, cover, deposits), `column.rs`,
   `biome.rs`, `landform.rs`, `caves.rs`, `water.rs`, `rivers.rs` + `rivers/`, `shore.rs`, `springs.rs` (v15 highland springs), `trees.rs` (up to version 11),
   `grow/` (version 12: `kinds.rs`, `shapes.rs`, `place.rs`), `geology.rs` + `strata.rs` + `ore.rs`, `gas.rs` (v13 gas fields), `clay.rs` (v14 clay and kaolin), `bearing.rs`, `ruins.rs`, `logbook.rs`.
-- `noise.rs`, `light.rs` (sky and block light while meshing; render cache only).
+- `noise.rs`, `light.rs` + `light/rgb.rs` (sky & RGB block light while meshing; render cache only).
 
 ### Local player: hands, tools and previews (presentation; act only by queuing actions)
 - `interaction.rs` + `interaction/aim.rs` (+ `interaction/chop.rs`, `interaction/hold.rs`: one press mines one kind), `player.rs`, `physics.rs`, `up.rs` (up and gravity at a position), `raycast.rs`, `hitbox.rs`, `camera.rs`,

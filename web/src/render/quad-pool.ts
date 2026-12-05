@@ -85,7 +85,7 @@ interface CubePage {
   free: FreeSpan[];
 }
 
-/** Shared GPU pool for cube chunks: parallel `vertVbo` (16 B/quad) and `attrVbo` (8 B/quad) bound to one VAO per page. */
+/** Shared GPU pool for cube chunks: parallel `vertVbo` (16 B/quad) and `attrVbo` (16 B/quad, GFX-RGB) bound to one VAO per page. */
 export class CubePool extends PagedPool<CubePage> {
   constructor(private readonly gl: WebGL2RenderingContext, private readonly quadIndex: WebGLBuffer) {
     super();
@@ -96,7 +96,7 @@ export class CubePool extends PagedPool<CubePage> {
     gl.bindBuffer(gl.ARRAY_BUFFER, p.vertVbo);
     gl.bufferSubData(gl.ARRAY_BUFFER, slot.start * 16, verts.subarray(0, totalQuads * 4));
     gl.bindBuffer(gl.ARRAY_BUFFER, p.attrVbo);
-    gl.bufferSubData(gl.ARRAY_BUFFER, slot.start * 8, new Uint8Array(verts.buffer, verts.byteOffset + totalQuads * 16, totalQuads * 8));
+    gl.bufferSubData(gl.ARRAY_BUFFER, slot.start * 16, verts.subarray(totalQuads * 4, totalQuads * 8));
   }
 
   protected createPage(): CubePage {
@@ -110,9 +110,9 @@ export class CubePool extends PagedPool<CubePage> {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribIPointer(0, 1, gl.UNSIGNED_INT, 4, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, attrVbo);
-    gl.bufferData(gl.ARRAY_BUFFER, PAGE_QUADS * 8, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, PAGE_QUADS * 16, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribIPointer(1, 2, gl.UNSIGNED_BYTE, 2, 0);
+    gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_BYTE, 4, 0);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIndex);
     gl.bindVertexArray(null);
     return { vao, vertVbo, attrVbo, free: [] };

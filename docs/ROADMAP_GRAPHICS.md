@@ -88,8 +88,11 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   standing work), half-res 20-step Beer-powder ray march skipping terrain pixels via depth, far-plane `LEQUAL` composite
   keeping crisp silhouettes; replaces flat clouds when on. Setting **Volumetric clouds** (in `LADDER`). RTX 3060
   `factory.ocworld` 1904×985 sky view: `clouds` 0.21 ms.
-- [ ] **GFX-RGB** Coloured block light: `light.rs` floods three channels, LEDs and stained glass tint the world (mesher
-  cost only; vertex light grows by two bytes).
+- [x] **GFX-RGB** Coloured block light and stained-glass sky tinting (`light/rgb.rs`, `light.rs`, `mesher/quad.rs`,
+  `quad-pool.ts`, `shaders.ts`): 3-channel RGB light flood for custom-coloured LEDs (overlapping hues mix per channel,
+  zero extra flood on outdoor chunks without coloured LEDs or stained glass) and stained glass filtering both block
+  light and direct sky columns; cube vertex light attribute grows by 2 bytes (`uvec4` 16 B/quad). RTX 3060
+  `factory.ocworld` 1904×985 noon: `terrain` 0.70 ms (0.00 ms GPU overhead; frame 3.71 ms with all passes on).
 - [ ] **GFX-LINEAR** Linear light with sRGB textures and a filmic curve; the light constants re-tuned. Ask the user to
   judge screenshots before it ships.
 - [ ] **GFX-FAR** Distant terrain past the render distance as coarse meshes, so mountains show on the horizon.

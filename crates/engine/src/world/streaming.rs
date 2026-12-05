@@ -224,12 +224,19 @@ impl World {
             self.mesher.mesh(&refs, &[], None)
         } else {
             let Some((above, count)) = chunks_above(&self.chunks, &self.air, p) else { return false };
-            self.lighting.light(&refs, &std::array::from_fn(|i| &above[i][..count]));
+            let origin = IVec3::new(p.x << CHUNK_SHIFT, p.y << CHUNK_SHIFT, p.z << CHUNK_SHIFT);
+            self.lighting.light_with_leds(
+                &refs,
+                &std::array::from_fn(|i| &above[i][..count]),
+                origin,
+                &self.led_colours,
+            );
             let biomes = self.generator.biomes(p.x, p.z);
             let cleared = self.cleared.rows(p.x, p.z);
             let (x0, z0) = (p.x << CHUNK_SHIFT, p.z << CHUNK_SHIFT);
             let cover = Cover { x0, z0, biomes: &biomes, cleared };
-            self.mesher.mesh(&refs, &self.lighting.pad, Some(&cover))
+            let rgb: &[u16] = if self.lighting.has_rgb { &self.lighting.pad_rgb } else { &[] };
+            self.mesher.mesh_rgb(&refs, &self.lighting.pad, rgb, Some(&cover))
         };
         self.dirty.remove(&p);
         if lit {

@@ -224,7 +224,6 @@ mod tints;
 pub use tints::{BLUE_CONCRETE, TINT_COUNT};
 /// Stained glass in sixteen hues, ids 239–254 (`glass.rs`).
 mod glass;
-#[cfg(test)]
 pub use glass::is_stained_glass;
 pub use glass::{is_glass, STAINED_GLASS_COUNT, STAINED_GLASS_FIRST};
 /// Natural gas deposit and machines, ids 255–260 (`gas.rs`).

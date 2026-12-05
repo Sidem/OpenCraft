@@ -52,7 +52,9 @@ pub use cover::{bears_cover, Cover};
 use face_layer::face_layer;
 pub use foliage::{pack_foliage, pack_ground, season_layers};
 pub use quad::MeshOutput;
-use quad::{corner, emit_quad, grow, CORNER_BITS, KEY_CUTOUT, KEY_FLAG, KEY_LAYER, KEY_LIQUID, KEY_TRANSLUCENT};
+use quad::{
+    corner, corner_rgb, emit_quad, grow, CORNER_BITS, KEY_CUTOUT, KEY_FLAG, KEY_LAYER, KEY_LIQUID, KEY_TRANSLUCENT,
+};
 pub use tree_grid::REACH as TREE_REACH;
 pub use water::height as water_height;
 
@@ -92,7 +94,7 @@ pub struct Mesher {
     has_paint: bool,
     /// The centre chunk's bare turf faces (`Chunk::bares`, `sim/sod.rs`), sorted by cell; usually empty.
     centre_bare: Vec<(u16, u8)>,
-    mask: Vec<(u64, u8)>,
+    mask: Vec<(u64, u8, u64)>,
     /// Per padded (y, z) row, a bit per padded x: cells that may show a face, cells that hide one, and the faces
     /// that may show in the direction being meshed (`faces.rs`).
     cand: Vec<u64>,
@@ -102,10 +104,10 @@ pub struct Mesher {
     cutout: Vec<u32>,
     liquid: Vec<u32>,
     translucent: Vec<u32>,
-    opaque_light: Vec<u8>,
-    cutout_light: Vec<u8>,
-    liquid_light: Vec<u8>,
-    translucent_light: Vec<u8>,
+    opaque_light: Vec<u32>,
+    cutout_light: Vec<u32>,
+    liquid_light: Vec<u32>,
+    translucent_light: Vec<u32>,
     shaped: shaped::Shaped,
     trees: tree_grid::TreeGrid,
     /// The world block at the chunk's lowest corner: leaf cards scatter by world cell.
@@ -137,7 +139,7 @@ impl Mesher {
             centre_paint: vec![0; N * N * N],
             has_paint: false,
             centre_bare: Vec::new(),
-            mask: vec![(0, 0); N * N],
+            mask: vec![(0, 0, 0); N * N],
             cand: vec![0; P2],
             hide: vec![0; P2],
             vis: vec![0; P2],
@@ -163,6 +165,11 @@ impl Mesher {
     /// Meshes the centre chunk of a 3×3×3 neighbourhood (see [`neighbor_index`]), lit by `light`
     /// (`PAD_VOLUME` bytes in the padded layout, from `light.rs`; unread when [`Self::is_trivially_empty`]).
     pub fn mesh(&mut self, n: &[&Chunk; 27], light: &[u8], cover: Option<&Cover>) -> MeshOutput {
+        self.mesh_rgb(n, light, &[], cover)
+    }
+
+    /// Meshes the centre chunk with optional per-cell RGB block light and stained-glass sky tint (`light_rgb`, GFX-RGB).
+    pub fn mesh_rgb(&mut self, n: &[&Chunk; 27], light: &[u8], light_rgb: &[u16], cover: Option<&Cover>) -> MeshOutput {
         self.opaque.clear();
         self.cutout.clear();
         self.liquid.clear();
@@ -176,9 +183,9 @@ impl Mesher {
             self.fill_padded(n);
             self.fill_rows();
             for face in 0..6 {
-                self.mesh_face(face, light);
+                self.mesh_face(face, light, light_rgb);
             }
-            self.mesh_plants(light);
+            self.mesh_plants(light, light_rgb);
             if let Some(cover) = cover {
                 self.mesh_cover(n, light, cover);
             }
@@ -198,15 +205,13 @@ impl Mesher {
             }
         }
         let count = self.opaque.len() + self.cutout.len() + self.liquid.len() + self.translucent.len();
-        let mut verts = Vec::with_capacity(count + count.div_ceil(2));
+        let mut verts = Vec::with_capacity(count * 2);
         for v in [&self.opaque, &self.cutout, &self.liquid, &self.translucent] {
             verts.extend_from_slice(v);
         }
-        let mut bytes = Vec::with_capacity(count * 2);
         for l in [&self.opaque_light, &self.cutout_light, &self.liquid_light, &self.translucent_light] {
-            bytes.extend_from_slice(l);
+            verts.extend_from_slice(l);
         }
-        verts.extend(bytes.chunks(4).map(|c| c.iter().rev().fold(0u32, |w, &b| (w << 8) | u32::from(b))));
         let quads = |v: &Vec<u32>| (v.len() / 4) as u32;
         let shaped_quads = |v: &Vec<u32>| (v.len() / 12) as u32;
         let mut shaped =

@@ -100,6 +100,8 @@ pub struct World {
     generated: Vec<(IVec3, Chunk)>,
     /// The light-giving blocks of each meshed chunk that holds any (`glows.rs`; render cache).
     glows: FxHashMap<IVec3, Vec<(IVec3, BlockId)>>,
+    /// Render-cache mirror of custom LED colours (`led/mod.rs`) for coloured RGB light flooding (GFX-RGB).
+    led_colours: FxHashMap<IVec3, u32>,
     /// Liquid edits not yet passed on to the meshes, and the frame clock they wait on (`settle.rs`).
     settling: settle::Settling,
     pub events: VecDeque<Event>,
@@ -138,8 +140,46 @@ impl World {
             floor: Chunk::uniform(STONE),
             generated: Vec::new(),
             glows: FxHashMap::default(),
+            led_colours: FxHashMap::default(),
             settling: settle::Settling::default(),
             events: VecDeque::new(),
+        }
+    }
+
+    /// Updates one LED's render-cache colour and marks loaded chunks in its light radius dirty (GFX-RGB).
+    pub fn set_led_colour(&mut self, pos: IVec3, rgb: Option<u32>) {
+        let changed = match rgb {
+            Some(c) => self.led_colours.insert(pos, c) != Some(c),
+            None => self.led_colours.remove(&pos).is_some(),
+        };
+        if changed {
+            self.dirty_in_radius(pos, crate::light::MARGIN as i32);
+        }
+    }
+
+    /// Replaces the render-cache LED colour mirror after loading a save or snapshot (GFX-RGB).
+    pub fn sync_led_colours<'a>(&mut self, entries: impl Iterator<Item = (IVec3, u32)>) {
+        self.led_colours.clear();
+        self.led_colours.extend(entries);
+    }
+
+    fn dirty_in_radius(&mut self, pos: IVec3, radius: i32) {
+        let lo = chunk_of(pos - IVec3::new(radius, radius, radius));
+        let hi = chunk_of(pos + IVec3::new(radius, radius, radius));
+        let mut any = false;
+        for cz in lo.z..=hi.z {
+            for cy in lo.y.max(0)..=hi.y.min(WORLD_HEIGHT_CHUNKS - 1) {
+                for cx in lo.x..=hi.x {
+                    let c = IVec3::new(cx, cy, cz);
+                    if self.chunks.contains_key(&c) {
+                        self.dirty.insert(c);
+                        any = true;
+                    }
+                }
+            }
+        }
+        if any {
+            self.mesh_queue_stale = true;
         }
     }
 

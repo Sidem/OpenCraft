@@ -9,7 +9,7 @@ use crate::block::{FACE_TEX, PLANT};
 
 impl Mesher {
     /// Two diagonal quads per plant block (faces 6 and 7), each in both windings, unshaded by AO.
-    pub(super) fn mesh_plants(&mut self, light: &[u8]) {
+    pub(super) fn mesh_plants(&mut self, light: &[u8], light_rgb: &[u16]) {
         for y in 0..N {
             for z in 0..N {
                 for x in 0..N {
@@ -19,19 +19,20 @@ impl Mesher {
                         continue;
                     }
                     let layer = FACE_TEX[b as usize][0] as u32;
-                    self.push_plant(x as u32, y as u32, z as u32, layer, light[p]);
+                    let rgb = if light_rgb.is_empty() { 0 } else { light_rgb[p] };
+                    self.push_plant(x as u32, y as u32, z as u32, layer, light[p], rgb);
                 }
             }
         }
     }
 
-    /// The crossed quads of a plant in chunk cell (x, y, z) drawn with texture `layer`, lit by `light`.
+    /// The crossed quads of a plant in chunk cell (x, y, z) drawn with texture `layer`, lit by `light` and `rgb`.
     /// Bottom vertices carry `ao = 2` and top vertices `ao = 3` so `chunkVert` can sway the top smoothly in wind.
-    pub(super) fn push_plant(&mut self, x: u32, y: u32, z: u32, layer: u32, light: u8) {
+    pub(super) fn push_plant(&mut self, x: u32, y: u32, z: u32, layer: u32, light: u8, rgb: u16) {
         let (lo, hi) = (layer & 0x1FF, ((layer >> 9) as u8) << 5);
+        let attr = u32::from(light) | (u32::from(hi) << 8) | (u32::from(rgb) << 16);
         for _ in 0..16 {
-            self.cutout_light.push(light);
-            self.cutout_light.push(hi);
+            self.cutout_light.push(attr);
         }
         let v = |dx: u32, dy: u32, dz: u32, face: u32| {
             let ao = if dy == 0 { 2 } else { 3 };

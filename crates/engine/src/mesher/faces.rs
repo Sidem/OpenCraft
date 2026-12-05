@@ -14,7 +14,9 @@ use crate::block::{CUTOUT, LIQUID, MESHED, OPAQUE, TRANSLUCENT};
 use crate::chunk::index;
 
 use super::shaped::{HIDES, SHAPED};
-use super::{corner, emit_quad, face_layer, grow, pidx, water, Mesher, CORNER_BITS, FACES, N, P, P2, STRIDE};
+use super::{
+    corner, corner_rgb, emit_quad, face_layer, grow, pidx, water, Mesher, CORNER_BITS, FACES, N, P, P2, STRIDE,
+};
 use super::{KEY_CUTOUT, KEY_FLAG, KEY_LAYER, KEY_LIQUID, KEY_TRANSLUCENT};
 
 /// The bits of the meshed centre cells, padded x 1..=32.
@@ -40,7 +42,7 @@ impl Mesher {
     }
 
     /// Meshes the faces of direction `face` (`FACES`), slice by slice.
-    pub(super) fn mesh_face(&mut self, face: usize, light: &[u8]) {
+    pub(super) fn mesh_face(&mut self, face: usize, light: &[u8], light_rgb: &[u16]) {
         let (d, sign, u, v) = FACES[face];
         self.visible_rows(d, sign);
         let sn = STRIDE[d] * sign;
@@ -76,6 +78,8 @@ impl Mesher {
                 let surface = liquid && !LIQUID[above] && !OPAQUE[above] && above != crate::block::ICE as usize;
                 // Corners (0,0) (1,0) (1,1) (0,1) of the face, each AO | light << 2.
                 let mut corners = 0u64;
+                let mut rgb_corners = 0u64;
+                let has_rgb = !light_rgb.is_empty();
                 for (i, (du, dv)) in [(-su, -sv), (su, -sv), (su, sv), (-su, sv)].into_iter().enumerate() {
                     let mut k = corner(pad, light, q, du, dv);
                     if liquid {
@@ -89,6 +93,9 @@ impl Mesher {
                         k = (k & 0x3FC) | (drop & 3) | (drop >> 2) << 10;
                     }
                     corners |= u64::from(k) << (i * CORNER_BITS);
+                    if has_rgb {
+                        rgb_corners |= u64::from(corner_rgb(pad, light_rgb, q, du, dv)) << (i * 16);
+                    }
                 }
                 let layer = if liquid {
                     u64::from(water::look(pad, p))
@@ -106,7 +113,7 @@ impl Mesher {
                 } else {
                     0
                 };
-                mask[(c[u] - 1) + (c[v] - 1) * N] = (key, paint);
+                mask[(c[u] - 1) + (c[v] - 1) * N] = (key, paint, rgb_corners);
                 any = true;
             };
             let s = slice + 1;

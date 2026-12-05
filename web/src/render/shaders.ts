@@ -100,7 +100,7 @@ precision highp float;
 precision highp int;
 
 layout(location = 0) in uint a_vert;
-layout(location = 1) in uvec2 a_light; // .x = sky light | block light << 4, .y = paint (0..5) | (layer >> 9) << 5
+layout(location = 1) in uvec4 a_light; // .x = sky | block<<4, .y = paint | (layer>>9)<<5, .z = r | g<<4, .w = b | skyTint<<4 (GFX-RGB)
 
 uniform mat4 u_viewProj;
 #ifdef MULTI_DRAW
@@ -136,7 +136,25 @@ const float FACE_SHADE[8] = float[8](0.72, 0.72, 1.0, 0.52, 0.86, 0.86, 0.9, 0.9
 const vec3 FACE_NORMAL[8] = vec3[8](vec3(1, 0, 0), vec3(-1, 0, 0), vec3(0, 1, 0), vec3(0, -1, 0), vec3(0, 0, 1),
                                     vec3(0, 0, -1), vec3(0, 0.7, 0), vec3(0, 0.7, 0));
 const float AO_CURVE[4] = float[4](0.40, 0.60, 0.80, 1.0);
+// Stained-glass sky tints matching light/rgb.rs SKY_TINT_IDX (0 clear, 1..13 chromatic hues).
+const vec3 SKY_TINT[16] = vec3[16](
+  vec3(1.00, 1.00, 1.00), vec3(1.00, 0.36, 0.32), vec3(0.38, 0.94, 0.42), vec3(1.00, 0.90, 0.34),
+  vec3(0.34, 0.58, 1.00), vec3(1.00, 0.60, 0.26), vec3(0.80, 0.44, 1.00), vec3(0.30, 0.92, 0.98),
+  vec3(0.72, 0.98, 0.32), vec3(1.00, 0.68, 0.78), vec3(0.58, 0.84, 1.00), vec3(0.80, 0.56, 0.38),
+  vec3(0.82, 0.26, 0.38), vec3(0.28, 0.42, 0.86), vec3(1.00, 1.00, 1.00), vec3(1.00, 1.00, 1.00)
+);
 ${LIGHT}
+vec3 lightTintRgb(uvec4 l4, vec3 skyLight) {
+  float sky = exp2((15.0 - float(l4.x & 15u)) * -0.321928095);
+  uint bl = l4.x >> 4u;
+  float lamp = exp2((15.0 - float(bl)) * -0.251538767) * step(1.0, float(bl));
+  vec3 skyCol = sky * skyLight;
+  uint st = l4.w >> 4u;
+  if (st > 0u) skyCol *= SKY_TINT[st];
+  uint r = l4.z & 15u, g = l4.z >> 4u, b = l4.w & 15u;
+  vec3 lampCol = (r | g | b) == 0u ? BLOCK_LIGHT : vec3(float(r), float(g), float(b)) * (1.1 / 15.0);
+  return max(skyCol, lamp * lampCol * LAMP_KEEP) + CAVE_FLOOR * LAMP_KEEP;
+}
 // UVs come from the position, so merged quads tile their texture (wrap = REPEAT).
 vec2 faceUv(uint face, vec3 p) {
   if (face == 0u) return vec2(-p.z, -p.y);
@@ -178,6 +196,7 @@ ${WATER_VERT}
   v_uvl = vec3(uv, float(li));
   v_light = (face >= 6u ? 0.84 : FACE_SHADE[face]) * AMBIENT * AO_CURVE[ao];
   v_sun = sunLight(FACE_NORMAL[face], light) * AO_CURVE[ao];
+  if ((a_light.w >> 4u) > 0u) v_sun *= SKY_TINT[a_light.w >> 4u];
   // How this layer may turn, and what the hash in turnUv reads; every vertex of a quad agrees.
   vec3 w = worldOrigin + p;
   float plane = face < 2u ? w.x : (face < 4u ? w.y : w.z);
@@ -201,7 +220,7 @@ ${WATER_VERT}
     p.y -= min(0.12, dot(disp, disp) * 0.35);
   }
 #endif
-  v_tint = lightTint(a_light.x, u_skyLight);
+  v_tint = lightTintRgb(a_light, u_skyLight);
   v_rel = offset + p;
   v_ground = (worldOrigin + p).xz;
   v_open = vec2(clamp(float(a_light.x & 15u) - 12.0, 0.0, 3.0) / 3.0, face == 2u ? 1.0 : 0.0);

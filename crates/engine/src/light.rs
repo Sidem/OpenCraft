@@ -20,9 +20,14 @@
 //! light in the high one. To change how a block treats light: `CLASS` below; to add a kind of light:
 //! a row in `SOURCES` (a loss of 1 or 2).
 
+use rustc_hash::FxHashMap;
+
 use crate::block::{is_tree_wood, BlockId, Render, BLOCK_COUNT, DEFS, GLASS, HOIST, LADDER, TABLE_LEN};
 use crate::chunk::{index, Chunk, HOLDS_LIGHT};
+use crate::math::IVec3;
 use crate::mesher::{neighbor_index, PAD, PAD_VOLUME};
+
+mod rgb;
 
 /// Kinds of block light (`BlockDef::light` indexes this): strength at the block, loss per block.
 pub const SOURCES: [(u8, u8); 6] = [(0, 0), (32, 1), (24, 2), (40, 2), (52, 2), (64, 2)];
@@ -118,6 +123,11 @@ pub struct Lighting {
     shaded: Vec<bool>,
     /// The result in the mesher's padded layout: sky | block << 4.
     pub pad: Vec<u8>,
+    /// Coloured block light and stained-glass sky tint (`r:4 | g:4 | b:4 | sky_tint:4`, GFX-RGB).
+    pub pad_rgb: Vec<u16>,
+    /// True when `pad_rgb` holds any non-zero RGB or stained-glass sky tint for the last lit chunk.
+    pub has_rgb: bool,
+    rgb: rgb::RgbScratch,
 }
 
 impl Default for Lighting {
@@ -135,6 +145,9 @@ impl Default for Lighting {
             floor: vec![0; MAX_W * MAX_W],
             shaded: vec![false; MAX_W * MAX_W],
             pad: vec![0; PAD_VOLUME],
+            pad_rgb: vec![0; PAD_VOLUME],
+            has_rgb: false,
+            rgb: rgb::RgbScratch::default(),
         }
     }
 }
@@ -143,6 +156,17 @@ impl Lighting {
     /// Lights the centre chunk of `n` (see `mesher::neighbor_index`) into `pad`. `above[dx + 1 +
     /// (dz + 1) * 3]` lists the chunks above the neighbourhood in that chunk column.
     pub fn light(&mut self, n: &[&Chunk; 27], above: &[&[&Chunk]; 9]) {
+        self.light_with_leds(n, above, IVec3::ZERO, &FxHashMap::default());
+    }
+
+    /// Lights the centre chunk of `n` into `pad` and `pad_rgb`, reading coloured LEDs from `leds` (GFX-RGB).
+    pub fn light_with_leds(
+        &mut self,
+        n: &[&Chunk; 27],
+        above: &[&[&Chunk]; 9],
+        origin: IVec3,
+        leds: &FxHashMap<IVec3, u32>,
+    ) {
         let m = if n.iter().any(|c| c.holds(HOLDS_LIGHT)) { MARGIN } else { SKY_MARGIN };
         if m != self.m {
             self.m = m;
@@ -159,6 +183,22 @@ impl Lighting {
         flood(&self.class, &mut self.block, &mut self.block_seeds, 1, w);
         flood(&self.class, &mut self.short, &mut self.short_seeds, 2, w);
         self.write_pad();
+        self.has_rgb = rgb::compute_rgb(
+            &mut self.rgb,
+            n,
+            above,
+            origin,
+            leds,
+            &self.class,
+            &self.sky,
+            &self.block,
+            &self.short,
+            &self.block_seeds,
+            &self.short_seeds,
+            self.m,
+            w,
+            &mut self.pad_rgb,
+        );
         for &i in &self.block_seeds {
             self.block[i as usize] = 0;
         }

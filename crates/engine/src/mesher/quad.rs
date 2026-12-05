@@ -22,9 +22,8 @@ pub(super) const KEY_TRANSLUCENT: usize = KEY_LIQUID + 1;
 pub(super) const KEY_FLAG: u64 = 1 << 63;
 
 pub struct MeshOutput {
-    /// The vertices, opaque quads first, then cutout, liquid, translucent; then their
-    /// `[light, paint | (layer >> 9) << 5]` byte pairs in the same order, packed two vertices per `u32`
-    /// (little-endian, so bytes read in order).
+    /// The vertices, opaque quads first, then cutout, liquid, translucent; then one `u32` per vertex
+    /// (`[light, paint | (layer >> 9) << 5, r | g << 4, b | sky_tint << 4]`, little-endian) in the same order.
     pub verts: Vec<u32>,
     pub opaque_quads: u32,
     pub cutout_quads: u32,
@@ -47,18 +46,23 @@ impl MeshOutput {
 
     /// The light byte of vertex `i`.
     pub fn light(&self, i: usize) -> u8 {
-        (self.verts[self.vertex_count() + i / 2] >> ((i % 2) * 16)) as u8
+        self.verts[self.vertex_count() + i] as u8
+    }
+
+    /// The packed RGB block-light and stained-glass sky tint word (`r:4 | g:4 | b:4 | sky_tint:4`) of vertex `i`.
+    pub fn light_rgb(&self, i: usize) -> u16 {
+        (self.verts[self.vertex_count() + i] >> 16) as u16
     }
 
     /// The paint palette index (`0..=16`) of vertex `i`.
     pub fn paint(&self, i: usize) -> u8 {
-        ((self.verts[self.vertex_count() + i / 2] >> ((i % 2) * 16 + 8)) as u8) & 31
+        ((self.verts[self.vertex_count() + i] >> 8) as u8) & 31
     }
 
     /// The 12-bit texture array layer (`0..=4095`) of non-liquid vertex `i`.
     pub fn layer(&self, i: usize) -> u16 {
         let lo = (self.verts[i] >> 23) as u16;
-        let hi = (((self.verts[self.vertex_count() + i / 2] >> ((i % 2) * 16 + 8)) as u8) >> 5) as u16;
+        let hi = (((self.verts[self.vertex_count() + i] >> 8) as u8) >> 5) as u16;
         lo | (hi << 9)
     }
 }
@@ -87,37 +91,72 @@ pub(super) fn corner(pad: &[BlockId], light: &[u8], q: usize, du: isize, dv: isi
     ao(o1, o2, od) | (l << 2)
 }
 
-/// How far the quad at (bu, bv) of a slice's `n` × `n` mask of (key, paint) entries merges along u, then v (only where
-/// its corners' AO and light stay the same that way), clearing the cells it covers. Returns (width, height).
-pub(super) fn grow(mask: &mut [(u64, u8)], (bu, bv): (usize, usize), n: usize) -> (usize, usize) {
+/// Averages the RGB block light and stained-glass sky tint across the open corner cells around `q` (GFX-RGB).
+#[inline]
+pub(super) fn corner_rgb(pad: &[BlockId], rgb: &[u16], q: usize, du: isize, dv: isize) -> u16 {
+    let at = |off: isize| (q as isize + off) as usize;
+    let (side1, side2, diag) = (at(du), at(dv), at(du + dv));
+    let (o1, o2, od) = (OPAQUE[pad[side1] as usize], OPAQUE[pad[side2] as usize], OPAQUE[pad[diag] as usize]);
+    let (mut sr, mut sg, mut sb, mut n) = (0u32, 0u32, 0u32, 0u32);
+    let mut tint = 0u16;
+    for (cell, open) in [(q, true), (side1, !o1), (side2, !o2), (diag, !(od || (o1 && o2)))] {
+        if open {
+            let v = rgb[cell];
+            let c = v & 0x0FFF;
+            if c != 0 {
+                sr += u32::from(c & 15);
+                sg += u32::from((c >> 4) & 15);
+                sb += u32::from((c >> 8) & 15);
+                n += 1;
+            }
+            if tint == 0 {
+                tint = v >> 12;
+            }
+        }
+    }
+    let colour = if n > 0 {
+        let r = ((sr + n / 2) / n).min(15) as u16;
+        let g = ((sg + n / 2) / n).min(15) as u16;
+        let b = ((sb + n / 2) / n).min(15) as u16;
+        r | (g << 4) | (b << 8)
+    } else {
+        0
+    };
+    colour | (tint << 12)
+}
+
+/// How far the quad at (bu, bv) of a slice's `n` × `n` mask of `(key, paint, rgb_corners)` entries merges along u, then v
+/// (only where its corners' AO, light and RGB stay the same that way), clearing the cells it covers. Returns (width, height).
+pub(super) fn grow(mask: &mut [(u64, u8, u64)], (bu, bv): (usize, usize), n: usize) -> (usize, usize) {
     let entry = mask[bu + bv * n];
     let [c00, c10, c11, c01] = corners_of(entry.0);
+    let [r00, r10, r11, r01] = [entry.2 as u16, (entry.2 >> 16) as u16, (entry.2 >> 32) as u16, (entry.2 >> 48) as u16];
     let mut w = 1;
-    if c00 == c10 && c01 == c11 {
+    if c00 == c10 && c01 == c11 && r00 == r10 && r01 == r11 {
         while bu + w < n && mask[bu + w + bv * n] == entry {
             w += 1;
         }
     }
     let mut h = 1;
-    if c00 == c01 && c10 == c11 {
+    if c00 == c01 && c10 == c11 && r00 == r01 && r10 == r11 {
         while bv + h < n && (0..w).all(|k| mask[bu + k + (bv + h) * n] == entry) {
             h += 1;
         }
     }
     for dv in 0..h {
-        mask[bu + (bv + dv) * n..bu + w + (bv + dv) * n].fill((0, 0));
+        mask[bu + (bv + dv) * n..bu + w + (bv + dv) * n].fill((0, 0, 0));
     }
     (w, h)
 }
 
 pub(super) fn emit_quad(
-    (out, lights): (&mut Vec<u32>, &mut Vec<u8>),
+    (out, lights): (&mut Vec<u32>, &mut Vec<u32>),
     face: usize,
     (d, u, v): (usize, usize, usize),
     plane: u32,
     (bu, bv): (u32, u32),
     (w, h): (u32, u32),
-    (key, paint): (u64, u8),
+    (key, paint, rgb_corners): (u64, u8, u64),
 ) {
     let layer = (key >> KEY_LAYER) as u32 & 0xFFF; // for a liquid quad: kind and direction, then its ice (`water.rs`)
     let (lo, attr) = if key & (1 << KEY_LIQUID) != 0 {
@@ -128,7 +167,7 @@ pub(super) fn emit_quad(
     let corner = corners_of(key);
     let corners = [(bu, bv), (bu + w, bv), (bu + w, bv + h), (bu, bv + h)];
     let mut vs = [0u32; 4];
-    let mut ls = [0u8; 4];
+    let mut ls = [0u32; 4];
     let mut bright = [0u32; 4];
     for i in 0..4 {
         let mut c = [0u32; 3];
@@ -138,15 +177,16 @@ pub(super) fn emit_quad(
         let (a, l) = (corner[i] & 3, (corner[i] >> 2) as u8);
         let low = lo | (corner[i] >> 10) << 5; // a liquid vertex's layer bits hold its drop's high bits
         vs[i] = c[0] | (c[1] << 6) | (c[2] << 12) | ((face as u32) << 18) | (a << 21) | (low << 23);
-        ls[i] = l;
+        let rgb = ((rgb_corners >> (i * 16)) & 0xFFFF) as u32;
+        ls[i] = u32::from(l) | (u32::from(attr) << 8) | (rgb << 16);
         bright[i] = a * 16 + u32::from((l & 15).max(l >> 4));
     }
     // Split the quad along the brighter diagonal to avoid the anisotropic AO and light seam.
     if bright[0] + bright[2] < bright[1] + bright[3] {
         out.extend_from_slice(&[vs[1], vs[2], vs[3], vs[0]]);
-        lights.extend_from_slice(&[ls[1], attr, ls[2], attr, ls[3], attr, ls[0], attr]);
+        lights.extend_from_slice(&[ls[1], ls[2], ls[3], ls[0]]);
     } else {
         out.extend_from_slice(&vs);
-        lights.extend_from_slice(&[ls[0], attr, ls[1], attr, ls[2], attr, ls[3], attr]);
+        lights.extend_from_slice(&ls);
     }
 }

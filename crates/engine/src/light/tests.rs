@@ -361,3 +361,49 @@ fn bench_light_one_chunk_by_source() {
         println!("{name}: {:.2} ms a chunk", t.elapsed().as_secs_f64() * 1e3 / 40.0);
     }
 }
+
+#[test]
+fn coloured_leds_mix_and_stained_glass_tints_block_and_sky_light() {
+    use crate::block::{LED, STAINED_GLASS_FIRST};
+    use rustc_hash::FxHashMap;
+    // Red LED at (10,10,16), Blue LED at (18,10,16), Red Stained Glass skylight at (24,18,16).
+    let world = |x: i32, y: i32, z: i32| match (x, y, z) {
+        (10, 10, 16) | (18, 10, 16) => LED,
+        (24, 18, 16) => STAINED_GLASS_FIRST, // Red Stained Glass
+        _ => ground(y, 8),
+    };
+    let make = |cx: i32, cy: i32, cz: i32| {
+        let mut blocks = vec![AIR; 32 * 32 * 32];
+        for ly in 0..32usize {
+            for lz in 0..32usize {
+                for lx in 0..32usize {
+                    blocks[index(lx, ly, lz)] = world(cx * 32 + lx as i32, cy * 32 + ly as i32, cz * 32 + lz as i32);
+                }
+            }
+        }
+        Chunk::from_blocks(blocks)
+    };
+    let chunks: Vec<Chunk> = (0..27).map(|i| make(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1)).collect();
+    let refs: [&Chunk; 27] = std::array::from_fn(|i| &chunks[i]);
+    let above: [&[&Chunk]; 9] = [&[]; 9];
+    let mut leds = FxHashMap::default();
+    leds.insert(IVec3::new(10, 10, 16), 0xFF1010);
+    leds.insert(IVec3::new(18, 10, 16), 0x1020FF);
+
+    let mut l = Lighting::default();
+    l.light_with_leds(&refs, &above, IVec3::ZERO, &leds);
+    assert!(l.has_rgb, "coloured LEDs and stained glass must activate pad_rgb");
+
+    let rgb_at = |x: usize, y: usize, z: usize| {
+        let v = l.pad_rgb[((y + 1) * PAD + z + 1) * PAD + x + 1];
+        (v & 15, (v >> 4) & 15, (v >> 8) & 15, v >> 12)
+    };
+    let (r_near, g_near, b_near, _) = rgb_at(11, 10, 16);
+    assert!(r_near >= 14 && b_near <= 2, "near Red LED should be red: ({r_near},{g_near},{b_near})");
+    let (r_mid, _, b_mid, _) = rgb_at(14, 10, 16);
+    assert!(r_mid >= 12 && b_mid >= 12, "midpoint between Red and Blue LEDs should mix magenta: ({r_mid},{b_mid})");
+    let (_, _, _, sky_tint) = rgb_at(24, 12, 16);
+    assert_eq!(sky_tint, 1, "column below Red Stained Glass should carry red sky tint");
+    let (_, _, _, clear_tint) = rgb_at(26, 12, 16);
+    assert_eq!(clear_tint, 0, "open column beside stained glass should stay untinted");
+}

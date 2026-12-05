@@ -119,9 +119,8 @@ fn untouched_chunks_mesh_as_they_always_did() {
         bytes.extend(m.shaped.iter().flat_map(|v| v.to_le_bytes()));
     }
     let cutout: u32 = meshes.iter().map(|m| m.cutout_quads).sum();
-    // 39 chunks and 0 cube-cutout quads (ground cover and leaves live in `shaped_cutout`; cube vertices now carry
-    // `[light, paint]` byte pairs for L-COLOUR per-face surface paint).
-    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 0x8134_b570_e388_47eb));
+    // 39 chunks and 0 cube-cutout quads (cube vertices carry `[light, paint/layerHi, rg, b/skyTint]` for GFX-RGB).
+    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 917_274_860_148_908_659));
 }
 
 fn drain_meshes(w: &mut World) {

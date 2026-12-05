@@ -46,6 +46,10 @@ impl Leds {
         self.list.is_empty()
     }
 
+    pub fn iter(&self) -> impl Iterator<Item = (IVec3, u32)> + '_ {
+        self.list.iter().copied()
+    }
+
     fn set(&mut self, pos: IVec3, rgb: u32) {
         let at = self.list.binary_search_by_key(&key(pos), |&(p, _)| key(p));
         match (at, rgb & RGB == DEFAULT_COLOUR) {
@@ -101,12 +105,14 @@ impl Sim {
             self.block_changed(pos, old);
         }
         self.leds.set(pos, rgb);
+        self.world.set_led_colour(pos, self.leds.picked(pos));
     }
 
     /// After the block at `pos` changed: a lamp that stopped being one forgets its colour.
     pub(crate) fn led_cell_changed(&mut self, pos: IVec3) {
         if !self.leds.is_empty() && !is_led(self.block(pos)) {
             self.leds.forget(pos);
+            self.world.set_led_colour(pos, None);
         }
     }
 }

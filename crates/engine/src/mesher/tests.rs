@@ -206,10 +206,8 @@ fn cube_and_shaped_vertices_encode_layers_above_600_with_paint() {
     for (layer, paint) in [(601u16, 0u8), (601, 5), (1024, 16), (2047, 11), (4095, 16)] {
         let mut verts = Vec::new();
         let mut lights = Vec::new();
-        emit_quad((&mut verts, &mut lights), 2, (1, 2, 0), 5, (3, 4), (1, 1), (make_key(layer), paint));
-        for pair in lights.chunks_exact(4) {
-            verts.push(u32::from_le_bytes([pair[0], pair[1], pair[2], pair[3]]));
-        }
+        emit_quad((&mut verts, &mut lights), 2, (1, 2, 0), 5, (3, 4), (1, 1), (make_key(layer), paint, 0));
+        verts.extend_from_slice(&lights);
         let m = MeshOutput {
             verts,
             opaque_quads: 1,
@@ -226,16 +224,15 @@ fn cube_and_shaped_vertices_encode_layers_above_600_with_paint() {
             assert_eq!(m.layer(i), layer, "layer round-trip failed for ({layer}, paint={paint})");
             assert_eq!(m.paint(i), paint, "paint round-trip failed for ({layer}, paint={paint})");
             assert_eq!(m.light(i), 0xA5, "light corrupted for ({layer}, paint={paint})");
+            assert_eq!(m.light_rgb(i), 0, "untinted RGB word should stay 0");
         }
     }
 
     // Plant crossed quads carry layers above 600 through the same split encoding.
     let mut mesher = Mesher::new();
-    mesher.push_plant(4, 5, 6, 650, 0x0F);
+    mesher.push_plant(4, 5, 6, 650, 0x0F, 0);
     let mut verts = mesher.cutout.clone();
-    for pair in mesher.cutout_light.chunks_exact(4) {
-        verts.push(u32::from_le_bytes([pair[0], pair[1], pair[2], pair[3]]));
-    }
+    verts.extend_from_slice(&mesher.cutout_light);
     let pm = MeshOutput {
         verts,
         opaque_quads: 0,
