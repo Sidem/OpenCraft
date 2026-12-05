@@ -22,6 +22,9 @@ table joined into `MACHINE_RECIPES` (`recipes/machine.rs`), with its category (l
 `Unlock::MachineRecipe(index)`). The content lint (`recipes/tests.rs`, `research/tests.rs`) says what is
 missing: a source, a use, a machine.
 
+**A setting players choose on a machine** (a recipe, a label, a channel). Besides its `Action` and saved state: a `Setup`
+variant in `factory/setup.rs`, or blueprints and ghosts forget it.
+
 **A tech.** A row at the bottom of `research/later.rs`, the open end of `TECHS` (saves store progress by index): name, blurb,
 prerequisites by index, packs per unit, units, seconds, what it unlocks. The research screen and the build
 menu follow. A new science pack: an item, a hand recipe and an entry in `PACKS` (labs get a slot for it).
