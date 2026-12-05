@@ -19,10 +19,12 @@ use crate::{sound, Game};
 const REACH: f64 = 16.0;
 /// Ticks X is held before it builds more than the aimed ghost.
 const HOLD: u32 = 15;
-/// Ticks between pieces at first and at full speed, and how many pieces it takes to get there.
-const SLOW: u32 = 8;
-const FAST: u32 = 2;
-const RAMP: u32 = 24;
+/// Ticks between pieces at first and at full speed, and how many pieces it takes to get there. From then on several go up
+/// at a time (one more per [`RAMP`]), which costs a big factory no more than one: its belts are linked once a tick.
+const SLOW: u32 = 7;
+const FAST: u32 = 3;
+const RAMP: u32 = 12;
+const MOST: u32 = 6;
 /// Ticks until a piece that was not built is tried again.
 const RETRY: u64 = 60;
 
@@ -85,8 +87,10 @@ impl Game {
             return;
         }
         b.wait = SLOW - (SLOW - FAST) * b.sent.min(RAMP) / RAMP;
+        let at_once = (self.builder.sent / RAMP).clamp(1, MOST);
+        let left = (0..at_once).map(|_| self.build_next()).find(|n| !matches!(n, Next::Sent));
         // Everything in reach stands: a sound says so, once.
-        if matches!(self.build_next(), Next::Done) && self.builder.sent > 1 {
+        if matches!(left, Some(Next::Done)) && self.builder.sent > 1 {
             self.builder.sent = 0;
             self.sounds.push(sound::ALL_BUILT, 0, Vec3::new(0.0, -0.4, 0.0), 1.0);
         }

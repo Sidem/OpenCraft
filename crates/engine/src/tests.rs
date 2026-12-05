@@ -939,6 +939,7 @@ mod frame_bench;
 mod ice;
 mod machine_panels;
 mod machine_upgrade;
+mod plan_bench;
 mod time_console;
 mod town_review;
 mod train_aim;

@@ -8,6 +8,9 @@
 //! at once, and a remesh of a chunk near a waiting edit passes it on first so a mesh never keeps a half-way state.
 //! To defer another kind of edit: add it to the test in `World::edit_loaded`.
 //!
+//! A plan being built puts down many pieces a second (`ghosts/build.rs`): [`World::share_meshes`] has the chunks they
+//! land in mesh with the queue, once for all of them, where a block put down by hand is meshed at once.
+//!
 //! Growth (grass greening or dying, sod growing over a face: `sim/timers.rs`, `sim/sod.rs`) goes through
 //! [`World::grow_block_anywhere`] and [`World::grow_bare_anywhere`]: the change is made at once, but a chunk it marks
 //! waits [`GROWTH_WAIT`] seconds before it is meshed, so the growth that lands in it meanwhile shares one remesh. A lawn
@@ -37,9 +40,16 @@ pub(super) struct Settling {
     waiting: FxHashMap<IVec3, Waiting>,
     /// Chunks marked by growth and not yet passed on to `dirty`, with when the first growth landed.
     grown: FxHashMap<IVec3, f64>,
+    /// Edits made now mesh with the queue (`share_meshes`).
+    share: bool,
 }
 
 impl World {
+    /// Until it is turned off again, edits wait for the mesh queue instead of being meshed at once.
+    pub fn share_meshes(&mut self, on: bool) {
+        self.settling.share = on;
+    }
+
     /// Advances the clock the waiting edits are timed by (presentation time: no core state reads it).
     pub fn advance_clock(&mut self, dt: f64) {
         self.settling.clock += dt.max(0.0);
@@ -116,7 +126,7 @@ impl World {
         for c in streaming::chunks_around(p, streaming::mesh_reach(old, b)) {
             if self.chunks.contains_key(&c) {
                 self.dirty.insert(c);
-                if remesh_now && near.contains(&c) {
+                if remesh_now && !self.settling.share && near.contains(&c) {
                     self.remesh(c);
                 }
             }

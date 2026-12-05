@@ -65,11 +65,13 @@ impl Sim {
         let wired = self.ghosts.setups_of(g.pos).any(|s| matches!(s, Setup::Wire(_)));
         let alone = if wired && matches!(g.block, POLE | LONG_POLE) { POLE_UNLINKED } else { 0 };
         let below = g.pos - IVec3::new(0, 1, 0);
-        if !self.put_block(player, g.pos, item, g.facing | alone, against.unwrap_or(below)) {
-            return false;
+        self.world.share_meshes(true);
+        let done = self.put_block(player, g.pos, item, g.facing | alone, against.unwrap_or(below));
+        if done {
+            self.ghost_built(g.pos, g.block);
         }
-        self.ghost_built(g.pos, g.block);
-        true
+        self.world.share_meshes(false);
+        done
     }
 
     /// `block` now stands on `pos`: its ghost clears and what stands there is set up as planned.
