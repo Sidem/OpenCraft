@@ -8,7 +8,7 @@
 
 use super::Entry;
 use crate::action::Action;
-use crate::block::{self, BlockId};
+use crate::block::BlockId;
 use crate::ghost_models::StampKey;
 use crate::ghosts::Ghost;
 use crate::math::IVec3;
@@ -73,8 +73,7 @@ impl Game {
 
     /// What planting `g` would meet, as far as the loaded world knows.
     pub(crate) fn spot_for(&self, g: &Ghost) -> Spot {
-        let free = |c: &IVec3| self.sim.world.get_block(*c).is_some_and(block::replaceable);
-        if g.cells().iter().all(free) {
+        if g.cells().into_iter().all(|c| self.takes(g, c)) {
             return Spot::Free;
         }
         let there = self.sim.piece_at(g.pos).is_some_and(|e| (e.block, e.facing) == (g.block, g.facing));
@@ -88,8 +87,13 @@ impl Game {
     /// The cells in the way of the stamp preview.
     pub(crate) fn stamp_blocks(&self, ghosts: &[Ghost]) -> Vec<IVec3> {
         let blocked = ghosts.iter().filter(|g| self.spot_for(g) == Spot::Blocked);
-        let solid = |c: &IVec3| !self.sim.world.get_block(*c).is_some_and(block::replaceable);
-        blocked.flat_map(|g| g.cells()).filter(solid).collect()
+        blocked.flat_map(|g| g.cells().into_iter().filter(move |&c| !self.takes(g, c))).collect()
+    }
+
+    /// Whether cell `c` takes `g`'s block, as far as the loaded world knows: the core's rule (`factory::cell_free_for`,
+    /// so a dry machine is refused underwater), which `Sim::ghost_fits` applies when the ghost is planted.
+    fn takes(&self, g: &Ghost, c: IVec3) -> bool {
+        self.sim.world.get_block(c).is_some_and(|old| crate::factory::cell_free_for(g.block, old))
     }
 
     /// The use button with a blueprint in hand: plant what fits of it. False when none is in hand.

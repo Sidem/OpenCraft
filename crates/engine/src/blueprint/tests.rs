@@ -473,6 +473,13 @@ fn a_stamp_plants_what_fits_and_is_taken_back_with_one_key() {
     assert!(g.ghost_label().ends_with("2 planned, 1 blocked"), "{}", g.ghost_label());
     assert_eq!(g.sim.ghosts.len(), 2, "the note tells the truth");
     assert_eq!(g.stamp_blocks(&g.library.list[0].ghosts_at(base + IVec3::new(0, 0, 9), 0)), vec![spot]);
+    // The preview follows the core's water rule (`factory::cell_free_for`): water stops a smelter, not a belt.
+    let wet = base + IVec3::new(0, 0, 14);
+    g.sim.world.set_block_anywhere(wet, crate::block::WATER);
+    let at_wet = |block| crate::ghosts::Ghost { pos: wet, block, facing: 0, tier: 0 };
+    assert_eq!(g.spot_for(&at_wet(crate::block::SMELTER)), crate::blueprint::stamp::Spot::Blocked);
+    assert_eq!(g.stamp_blocks(&[at_wet(crate::block::SMELTER)]), vec![wet]);
+    assert_eq!(g.spot_for(&at_wet(BELT)), crate::blueprint::stamp::Spot::Free);
     // One of the two is built before the undo: it stays.
     let first = base + IVec3::new(0, 0, 9);
     build(&mut g.sim, crate::block::SMELTER, first, 0);
