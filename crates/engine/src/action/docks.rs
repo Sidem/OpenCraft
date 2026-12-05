@@ -78,7 +78,7 @@ impl Sim {
         let world = &mut self.world;
         facing.is_multiple_of(AXIS)
             && self.factory.lay_fit(from, pos, facing) == Some(Fit::Ok)
-            && block::replaceable(world.block_anywhere_or_generate(pos))
+            && factory::cell_free_for(block::LOADING_DOCK, world.block_anywhere_or_generate(pos))
             && factory::rail_node_stands(|p| world.block_anywhere_or_generate(p), pos)
             && factory::rail_faults(&Curve::new(from, from_yaw, pos, facing), |p| world.block_anywhere_or_generate(p))
                 .is_empty()

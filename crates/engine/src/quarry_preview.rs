@@ -82,7 +82,7 @@ impl Game {
     pub(crate) fn quarry_preview(&self) -> Option<DigBox> {
         let hit = self.target.filter(|h| h.normal != IVec3::ZERO && self.holds_quarry())?;
         let pos = hit.block + hit.normal;
-        self.sim.world.get_block(pos).filter(|&b| block::replaceable(b))?;
+        self.sim.world.get_block(pos).filter(|&b| factory::cell_free_for(block::QUARRY, b))?;
         Some(DigBox::new(pos, self.placing_facing(), DEFAULT_WIDTH, DEFAULT_DEPTH))
     }
 

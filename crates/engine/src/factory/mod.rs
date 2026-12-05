@@ -188,7 +188,7 @@ pub fn face_of(v: IVec3) -> Option<u8> {
 
 #[cfg(test)]
 use table::MACHINES;
-pub use table::{machine, Kind};
+pub use table::{cell_free_for, machine, Kind};
 
 #[derive(Default)]
 pub struct Factory {

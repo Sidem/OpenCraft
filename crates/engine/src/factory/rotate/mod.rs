@@ -9,7 +9,7 @@
 //! `manual_off` aligned with any shifted anchor, and returns all edited world cells so `Sim` can notify timers/water.
 //! To forbid a new processor kind from rotating: exclude it in `processor_rotatable`.
 
-use crate::block::{self, BlockId, AIR, MACHINE_PART};
+use crate::block::{BlockId, AIR, MACHINE_PART};
 use crate::math::IVec3;
 use crate::world::World;
 
@@ -148,9 +148,9 @@ impl Factory {
     fn rotate_processor(&mut self, world: &mut World, idx: u32) -> Option<Rotated> {
         let p = &self.processors[idx as usize];
         let plan = self.rotate_plan(p.pos)?;
-        // Refuse if any newly occupied cell is blocked by terrain, another block, or another machine.
+        // Refuse if any newly occupied cell is blocked by terrain, water (for dry machines), or another machine.
         for &c in &plan.added_cells {
-            if !block::replaceable(world.block_anywhere_or_generate(c)) || self.at.contains_key(&c) {
+            if !super::cell_free_for(plan.block, world.block_anywhere_or_generate(c)) || self.at.contains_key(&c) {
                 return None;
             }
         }

@@ -4,7 +4,10 @@
 use super::*;
 use crate::action::Action;
 use crate::block::{is_leaves, is_log, AIR};
-use crate::block::{BELT, COAL_ORE, DIRT, GENERATOR, GRASS, LEAVES, LOG, POLE, SAPLING, STONE, STORAGE, WATER};
+use crate::block::{
+    BELT, COAL_ORE, DARK_SOIL, DIRT, GENERATOR, GRASS, GREEN_SOIL, LEAVES, LOG, PALE_SOIL, POLE, RUSTY_SOIL, SAPLING,
+    STONE, STORAGE, WATER,
+};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::factory::generator::GENERATOR_TIERS;
 use crate::item::{ItemId, FORESTER_MK2, FORESTER_MK3};
@@ -185,7 +188,8 @@ fn the_patch_lies_in_front_and_each_tier_holds_the_last() {
     assert_eq!(north.bounds(), (IVec3::new(-5, 0, -11), IVec3::new(5, 13, -1)), "facing north it lies to -z");
 }
 
-/// It can only be placed facing flat grass or dirt: a stone, a hole or water in its first patch stops the placing.
+/// It can only be placed facing flat grass or dirt: a stone, a hole or water in its first patch stops the placing,
+/// while stained soils count as regular grass/dirt for both placement and planting.
 #[test]
 fn placing_needs_flat_ground_in_front() {
     for (cell, block) in [(at(5, GROUND + 1, -2), STONE), (at(9, GROUND, -4), AIR), (at(3, GROUND, -5), WATER)] {
@@ -193,6 +197,21 @@ fn placing_needs_flat_ground_in_front() {
         sim.world.set_block_anywhere(cell, block);
         assert!(!put(&mut sim, FORESTER.into(), q(), EAST), "{block} at {cell:?}");
         assert!(put(&mut sim, FORESTER.into(), q(), SOUTH), "facing south the ground is flat");
+    }
+    let mut sim = bare(7);
+    let stains = [RUSTY_SOIL, DARK_SOIL, GREEN_SOIL, PALE_SOIL];
+    for (i, &soil) in stains.iter().enumerate() {
+        sim.world.set_block_anywhere(at(3 + i as i32, GROUND, 0), soil);
+    }
+    assert!(put(&mut sim, FORESTER.into(), q(), EAST), "stained soils are valid forester ground");
+    sim.apply(P, Action::Connect { pole: POLE_AT, to: q() });
+    assert_eq!(sim.factory.insert(q(), SAPLING.into(), 9), 9);
+    // Plot (3, 0) sits on RUSTY_SOIL and plot (6, 0) on PALE_SOIL: all 9 plots get planted.
+    sim.factory.insert(GEN, COAL_ORE.into(), 64);
+    until(&mut sim, 180, |s| forester(s).input.total() == 0);
+    for x in [3, 6] {
+        let b = sim.world.block_anywhere_or_generate(at(x, GROUND + 1, 0));
+        assert!(b == SAPLING || is_log(b), "plot at x={x} on stained soil was planted (got {b})");
     }
 }
 
@@ -383,16 +402,27 @@ fn each_tier_gives_a_slow_steady_supply() {
     assert!(means[1] >= 1.7 * means[0] && means[2] >= 2.4 * means[0], "{means:?}");
 }
 
-/// The head's records holding a stem `logs` long, fed `fed` of a log through.
-fn holding(logs: f64, fed: f64) -> Vec<Vec<f32>> {
+/// The head's records holding a stem of `log` `logs` long, fed `fed` of a log through.
+fn holding_log(logs: f64, fed: f64, log: BlockId) -> Vec<Vec<f32>> {
     use super::view::{Load, Pose};
     use crate::math::Vec3;
     let head = Vec3::new(3.0, 2.0, 0.0);
-    let pose =
-        Pose { head, toward: Vec3::new(1.0, 0.0, 0.0), tilt: 1.0, arms: 1.0, saw: 0.0, load: Load::Stem { logs, fed } };
+    let pose = Pose {
+        head,
+        toward: Vec3::new(1.0, 0.0, 0.0),
+        tilt: 1.0,
+        arms: 1.0,
+        saw: 0.0,
+        load: Load::Stem { logs, fed },
+        log,
+    };
     let mut out = Vec::new();
     super::crane::draw(&mut out, Vec3::ZERO, &pose, 8.0);
     out.chunks_exact(crate::factory::INSTANCE_FLOATS).map(<[f32]>::to_vec).collect()
+}
+
+fn holding(logs: f64, fed: f64) -> Vec<Vec<f32>> {
+    holding_log(logs, fed, crate::block::LOG)
 }
 
 #[test]
@@ -413,4 +443,49 @@ fn a_bucked_stem_slides_whole_with_its_bark_and_keeps_a_round_crown() {
     let leaves: Vec<_> = holding(3.0, 0.0).into_iter().filter(|r| r[9] as u16 == tex::LEAVES).collect();
     assert!(leaves.len() >= 3, "a crown");
     assert!(leaves.iter().all(|r| r[11] as u32 & crate::factory::ROUND != 0), "the crown is round, not a box");
+}
+
+#[test]
+fn felled_birch_keeps_birch_bark_and_leaves_in_crane_stump_and_bunk() {
+    use super::view::{Load, Pose};
+    use crate::block::{tex, BIRCH_LOG, SNAG_LOG};
+    use crate::math::Vec3;
+    // Birch stem and crown in the crane head use birch bark & birch leaves, never oak's.
+    let birch = holding_log(3.0, 0.0, BIRCH_LOG);
+    assert!(birch.iter().any(|r| r[9] as u16 == tex::BIRCH_SIDE && r[5] > 2.5), "birch bark on felled stem");
+    assert!(!birch.iter().any(|r| r[9] as u16 == tex::LOG_SIDE), "no oak bark on birch stem");
+    assert!(birch.iter().filter(|r| r[9] as u16 == tex::BIRCH_LEAVES).count() >= 3, "birch crown");
+    assert!(!birch.iter().any(|r| r[9] as u16 == tex::LEAVES), "no oak leaves on birch stem");
+
+    // Birch bundle in the crane head uses birch bark.
+    let bundle_pose = Pose {
+        head: Vec3::new(3.0, 2.0, 0.0),
+        toward: Vec3::new(1.0, 0.0, 0.0),
+        tilt: 1.0,
+        arms: 1.0,
+        saw: 0.0,
+        load: Load::Bundle(3),
+        log: BIRCH_LOG,
+    };
+    let mut bundle_out = Vec::new();
+    super::crane::draw(&mut bundle_out, Vec3::ZERO, &bundle_pose, 8.0);
+    let bundle: Vec<_> = bundle_out.chunks_exact(crate::factory::INSTANCE_FLOATS).collect();
+    assert_eq!(bundle.iter().filter(|r| r[9] as u16 == tex::BIRCH_SIDE).count(), 3, "three birch logs in bundle");
+
+    // Dead snag uses dead bark and has no leafy crown.
+    let snag = holding_log(3.0, 0.0, SNAG_LOG);
+    assert!(snag.iter().any(|r| r[9] as u16 == tex::DEAD_SIDE), "snag keeps dead bark");
+    assert!(!snag.iter().any(|r| r[9] as u16 == tex::LEAVES), "dead snag has no crown");
+
+    // Scene stump pile and bunk both show birch bark for a birch tree / birch output.
+    let mut p = super::super::Processor::new(IVec3::ZERO, &super::FORESTER_SPEC, 0);
+    p.out.add(crate::wood::item(1, crate::wood::Form::Log), 12);
+    let super::super::Extra::Forest(f) = &mut p.extra else { panic!("forester extra") };
+    (f.job, f.tree, f.stem, f.cut, f.log) = (super::Job::Buck, (2, 0), 4, 2, BIRCH_LOG);
+    let mut scene_out = Vec::new();
+    super::view::draw_crane(&p, &mut scene_out, Vec3::ZERO, Vec3::new(0.0, 0.16, -0.2), 0.0);
+    let birch_logs =
+        scene_out.chunks_exact(crate::factory::INSTANCE_FLOATS).filter(|r| r[9] as u16 == tex::BIRCH_SIDE).count();
+    // 1 stem in head + 2 bucked logs by stump + 1 stacked log on bunk = 4 birch-bark records.
+    assert_eq!(birch_logs, 4, "stem, stump pile, and bunk all use birch bark");
 }

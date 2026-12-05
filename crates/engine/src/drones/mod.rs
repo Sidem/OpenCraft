@@ -331,7 +331,10 @@ impl Sim {
                 }
                 None
             } else {
-                let free = g.cells().into_iter().all(|c| block::replaceable(self.world.block_anywhere_or_generate(c)));
+                let free = g
+                    .cells()
+                    .into_iter()
+                    .all(|c| crate::factory::cell_free_for(g.block, self.world.block_anywhere_or_generate(c)));
                 let item = g.item();
                 let Some(from) = boxes.iter().copied().find(|&b| self.factory.box_count(b, item) > 0).filter(|_| free)
                 else {

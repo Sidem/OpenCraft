@@ -8,7 +8,7 @@ use crate::block::tex;
 use crate::math::Vec3;
 
 use super::super::super::render::{push_framed, Framed};
-use super::view::{up, Load, Pose, YELLOW};
+use super::view::{leaf_texture, log_textures, up, Load, Pose, YELLOW};
 
 /// The main boom's and the stick's fixed section as shares of the farthest reach, and how far the stick runs on past
 /// its knuckle.
@@ -17,7 +17,6 @@ const STICK: f64 = 0.28;
 const TAIL: f64 = 0.4;
 /// The head's paint.
 const ORANGE: u16 = tex::MAT_EMBER;
-const LOGS: [u16; 3] = [tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP];
 /// A felled stem's thickness, and a bucked log's.
 const STEM: f32 = 0.62;
 const LOG: f32 = 0.5;
@@ -111,16 +110,26 @@ fn head(out: &mut Vec<f32>, f: &Frame, pose: &Pose) {
     let (pivot, dir) = ([0.4, -0.5, -0.42], f.x * -swing.cos() + f.z * swing.sin());
     let start = f.at(pivot[0], pivot[1], pivot[2]);
     beam(out, start, start + dir * 1.0, [0.03, 0.12], [tex::STEEL; 3], false);
+    let logs = log_textures(pose.log);
     match pose.load {
         Load::Empty => {}
-        Load::Stem { logs, fed } if logs > 0.0 => {
+        Load::Stem { logs: stem_len, fed } if stem_len > 0.0 => {
             // The stem slides through whole, its bark moving with it: texels at world scale, slid so they stay put
             // on the wood when a cut takes a log off its butt.
-            let top = logs - 0.35 - fed;
-            let look = Framed { taper: Some(1.0), slide: Some(-(logs * 0.5).fract() as f32) };
-            push_framed(out, f.at(0.0, top - logs * 0.5, 0.0), [f.x, f.y, f.z], [STEM, logs as f32, STEM], LOGS, look);
-            if logs - fed >= 0.5 {
-                crown(out, f, top + 0.3, 1.0);
+            let top = stem_len - 0.35 - fed;
+            let look = Framed { taper: Some(1.0), slide: Some(-(stem_len * 0.5).fract() as f32) };
+            push_framed(
+                out,
+                f.at(0.0, top - stem_len * 0.5, 0.0),
+                [f.x, f.y, f.z],
+                [STEM, stem_len as f32, STEM],
+                logs,
+                look,
+            );
+            if stem_len - fed >= 0.5 {
+                if let Some(leaf) = leaf_texture(pose.log) {
+                    crown(out, f, top + 0.3, 1.0, leaf);
+                }
             }
         }
         Load::Stem { .. } => {}
@@ -128,22 +137,22 @@ fn head(out: &mut Vec<f32>, f: &Frame, pose: &Pose) {
             for k in 0..n.min(6) {
                 let (row, layer) = (f64::from(k % 3) - 1.0, f64::from(k / 3));
                 let c = f.at(row * f64::from(LOG) * 1.05, 0.15, 0.1 + layer * f64::from(LOG));
-                beam(out, c - f.y * 0.5, c + f.y * 0.5, [LOG, LOG], LOGS, true);
+                beam(out, c - f.y * 0.5, c + f.y * 0.5, [LOG, LOG], logs, true);
             }
         }
         Load::Sapling => {
-            f.part(out, [0.0, -0.1, 0.0], [0.08, 0.5, 0.08], tex::LOG_SIDE, true);
-            crown(out, f, 0.17, 0.2);
+            f.part(out, [0.0, -0.1, 0.0], [0.08, 0.5, 0.08], logs[1], true);
+            crown(out, f, 0.17, 0.2, leaf_texture(pose.log).unwrap_or(tex::LEAVES));
         }
     }
 }
 
 /// A leafy crown round the head's y axis, `scale` times a felled tree's, centred `y` along it: an ellipsoid of three
 /// round bodies (a bowl widening up, a band, a dome), as round as the canopies in the world (`mesher/foliage.rs`).
-fn crown(out: &mut Vec<f32>, f: &Frame, y: f64, scale: f32) {
+fn crown(out: &mut Vec<f32>, f: &Frame, y: f64, scale: f32, leaf: u16) {
     // Rings of an ellipsoid 1.9 across and 1.6 high at 0.3 and 0.8 of its half-height: 1.81 and 1.14 across.
     let (w, wide, half) = (1.14 * scale, 1.81 * scale, f64::from(0.8 * scale));
-    let leaves = [tex::LEAVES; 3];
+    let leaves = [leaf; 3];
     let round = |taper| Framed { taper: Some(taper), slide: None };
     // The bowl, drawn upside down so it narrows towards its far end (a round body's taper is never over 1).
     let (flip, h) = ([f.x * -1.0, f.y * -1.0, f.z], (half * 0.5) as f32);

@@ -7,7 +7,7 @@
 //! Invariants: a dock's heading is its `dir` turned to a heading byte (`dir * 64`); a dock end holds one track.
 //! To add another rail piece: a `Pick` that `docks()`, and its block in `swap_rail_piece`'s callers.
 
-use crate::block::{replaceable, BlockId, AIR, MACHINE_PART, RAIL};
+use crate::block::{BlockId, AIR, MACHINE_PART, RAIL};
 use crate::inventory::Stack;
 use crate::math::IVec3;
 use crate::world::World;
@@ -139,7 +139,7 @@ impl Factory {
         if self.train_on(t.a, t.b) {
             return Err(SplitWhy::Train);
         }
-        if !replaceable(block(pos)) || !node_stands(&mut block, pos) {
+        if !crate::factory::cell_free_for(RAIL, block(pos)) || !node_stands(&mut block, pos) {
             return Err(SplitWhy::Spot);
         }
         let mut faults = Vec::new();

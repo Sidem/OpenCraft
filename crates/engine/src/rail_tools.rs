@@ -136,7 +136,11 @@ impl Game {
             .map(|d| pos - UP * d)
             .find(|&p| block_at(p) == AIR && rail_node_stands(block_at, p))
             .unwrap_or(pos);
-        (pos, world.get_block(pos).is_some_and(block::replaceable) && rail_node_stands(block_at, pos))
+        (
+            pos,
+            world.get_block(pos).is_some_and(|b| crate::factory::cell_free_for(block::RAIL, b))
+                && rail_node_stands(block_at, pos),
+        )
     }
 
     /// Selects the piece just sent to the core at `pos` (heading `yaw`): new track continues from it.

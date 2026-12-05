@@ -360,7 +360,7 @@ impl Game {
         let stack = inv.selected_stack();
         let placed = stack.item.places().filter(|_| !stack.is_empty())?;
         let pos = hit.block + hit.normal;
-        if !self.sim.world.get_block(pos).is_some_and(block::replaceable) {
+        if !self.sim.world.get_block(pos).is_some_and(|b| factory::cell_free_for(placed, b)) {
             return None;
         }
         // The body is the authority's to check: don't place a solid block where the player stands.

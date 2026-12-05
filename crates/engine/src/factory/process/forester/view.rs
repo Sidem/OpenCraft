@@ -3,7 +3,7 @@
 //! and its progress ([`pose`]): `crane.rs` the knuckle boom and harvester head, `scene.rs` the fence round the patch,
 //! the logs on the ground and on the bunk, and a red marker where uneven ground stops it.
 
-use crate::block::tex;
+use crate::block::{self, tex, BlockId};
 use crate::math::Vec3;
 use crate::TICK;
 
@@ -19,6 +19,51 @@ use super::{
 
 /// The carrier's paint (the grid accents' yellow, a flat solid layer).
 pub(super) const YELLOW: u16 = tex::GRID_FIRST + 4;
+/// Default oak log faces `[top, side, bottom]`, used for the patch fence and as a fallback when no species is set.
+pub(super) const OAK_LOGS: [u16; 3] = [tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP];
+
+/// Top, bark side, and bottom texture layers for a felled or placed log block (falls back to oak for non-logs).
+pub(super) fn log_textures(b: BlockId) -> [u16; 3] {
+    if !block::is_log(b) {
+        return OAK_LOGS;
+    }
+    let f = block::def(b).faces;
+    [f[2], f[0], f[3]]
+}
+
+/// Leaf texture layer for the canopy of a tree whose trunk is `log`, or `None` for dead snags.
+pub(super) fn leaf_texture(log: BlockId) -> Option<u16> {
+    let leaves = match log {
+        block::SNAG_LOG => return None,
+        block::BIRCH_LOG | block::PLACED_BIRCH_LOG => block::BIRCH_LEAVES,
+        block::PINE_LOG | block::PLACED_PINE_LOG => block::PINE_LEAVES,
+        block::PALM_LOG | block::PLACED_PALM_LOG => block::PALM_FRONDS,
+        block::CHERRY_LOG | block::PLACED_CHERRY_LOG => block::CHERRY_BLOSSOM,
+        block::BAOBAB_LOG | block::PLACED_BAOBAB_LOG => block::BAOBAB_LEAVES,
+        block::ACACIA_LOG | block::PLACED_ACACIA_LOG => block::ACACIA_LEAVES,
+        block::REDWOOD_LOG | block::PLACED_REDWOOD_LOG => block::REDWOOD_NEEDLES,
+        block::EUCALYPTUS_LOG | block::PLACED_EUCALYPTUS_LOG => block::EUCALYPTUS_LEAVES,
+        block::BAMBOO | block::PLACED_BAMBOO => block::BAMBOO_LEAVES,
+        _ => block::LEAVES,
+    };
+    Some(block::def(leaves).faces[0])
+}
+
+/// The log block matching a sapling species, so a carried sapling matches the tree it grows into.
+fn sapling_log(sapling: BlockId) -> BlockId {
+    match sapling {
+        block::BIRCH_SAPLING => block::BIRCH_LOG,
+        block::PINE_SAPLING => block::PINE_LOG,
+        block::PALM_SAPLING => block::PALM_LOG,
+        block::CHERRY_SAPLING => block::CHERRY_LOG,
+        block::BAOBAB_SAPLING => block::BAOBAB_LOG,
+        block::ACACIA_SAPLING => block::ACACIA_LOG,
+        block::REDWOOD_SAPLING => block::REDWOOD_LOG,
+        block::EUCALYPTUS_SAPLING => block::EUCALYPTUS_LOG,
+        block::BAMBOO_SHOOT => block::BAMBOO,
+        _ => block::LOG,
+    }
+}
 /// The crane's pivot on the slewing column, and the log bunk's middle, in the model's frame (front towards +z, the
 /// patch towards -z, floor at -0.5).
 const PIVOT: [f32; 3] = [0.0, 0.16, -0.2];
@@ -79,6 +124,8 @@ pub(super) struct Pose {
     /// 0 parked, 1 through the cut.
     pub saw: f64,
     pub load: Load,
+    /// Log block of the tree or sapling the head holds (`f.log` when felling/hauling, sapling's species when planting).
+    pub log: BlockId,
 }
 
 /// Draws a forester's crane, head and surroundings; `pivot` is the crane part's camera-relative centre.
@@ -157,8 +204,22 @@ fn share(p: &Processor, f: &Forest, time: f64) -> f64 {
 /// The head's pose in `f`'s job, `s` of the way through it.
 fn pose(at: &Place, s: f64) -> Pose {
     let f = at.f;
-    let mut pose =
-        Pose { head: at.hover(f.rest), toward: Vec3::ZERO, tilt: 0.0, arms: 0.0, saw: 0.0, load: Load::Empty };
+    let planting_log = || {
+        at.p.input
+            .slots
+            .iter()
+            .find_map(|slot| (!slot.is_empty()).then(|| slot.item.places()).flatten().filter(|&b| block::is_sapling(b)))
+            .map_or(block::LOG, sapling_log)
+    };
+    let mut pose = Pose {
+        head: at.hover(f.rest),
+        toward: Vec3::ZERO,
+        tilt: 0.0,
+        arms: 0.0,
+        saw: 0.0,
+        load: Load::Empty,
+        log: if matches!(f.job, Job::Fetch | Job::Plant) { planting_log() } else { f.log },
+    };
     let laid = at.grip(f.tree) + up(LAID);
     let stem = f64::from(f.stem) - f64::from(f.cut);
     match f.job {

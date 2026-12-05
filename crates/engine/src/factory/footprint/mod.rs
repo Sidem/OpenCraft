@@ -170,10 +170,10 @@ pub fn layout_dir(block: BlockId, dir: u8) -> u8 {
     }
 }
 
-/// Which of `cells` are in the way of placing a machine (anything but air or water), by the block
-/// `block_at` finds there (`None`: not loaded, so in the way).
-pub fn blocked(cells: &[IVec3], mut block_at: impl FnMut(IVec3) -> Option<BlockId>) -> Vec<bool> {
-    cells.iter().map(|&c| !block_at(c).is_some_and(block::replaceable)).collect()
+/// Which of `cells` are in the way of placing `placed` (non-replaceable blocks, or liquid for dry machines),
+/// by the block `block_at` finds there (`None`: not loaded, so in the way).
+pub fn blocked(placed: BlockId, cells: &[IVec3], mut block_at: impl FnMut(IVec3) -> Option<BlockId>) -> Vec<bool> {
+    cells.iter().map(|&c| !block_at(c).is_some_and(|b| super::cell_free_for(placed, b))).collect()
 }
 
 impl Factory {

@@ -2,7 +2,9 @@
 
 use super::*;
 use crate::action::Action;
-use crate::block::{BlockId, LEAVES, OAK_TREE_LOG, SAPLING, STONE};
+use crate::block::{
+    BlockId, DARK_SOIL, GRASS, GREEN_SOIL, LEAVES, OAK_TREE_LOG, PALE_SOIL, RUSTY_SOIL, SAPLING, STONE,
+};
 use crate::item::ItemId;
 use crate::sim::tests::SEED;
 use crate::sim::PlayerId;
@@ -95,6 +97,14 @@ fn saplings_need_soil_and_room() {
     sim.world.set_block_anywhere(at(0, SKY + 2, 0), crate::block::AIR);
     assert_eq!(run(&mut sim, 900), 1);
     assert_eq!(sim.block(at(0, SKY, 0)), OAK_TREE_LOG);
+
+    // Stained soils count as soil just like plain dirt and grass, and saplings planted on them grow.
+    for (i, soil) in [RUSTY_SOIL, DARK_SOIL, GREEN_SOIL, PALE_SOIL].into_iter().enumerate() {
+        let x = 20 + i as i32 * 8;
+        sim.world.set_block_anywhere(at(x, SKY - 1, 0), soil);
+        assert!(place(&mut sim, at(x, SKY, 0), SAPLING), "sapling on stained soil {soil}");
+    }
+    assert_eq!(run(&mut sim, 900), 4, "all four saplings on stained soils grew");
 }
 
 #[test]

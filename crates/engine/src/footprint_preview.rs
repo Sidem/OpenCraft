@@ -34,7 +34,7 @@ impl Game {
         let body = self.body().aabb();
         let in_body =
             |c: IVec3| Aabb { min: c.as_vec3(), max: c.as_vec3() + Vec3::new(1.0, 1.0, 1.0) }.intersects(&body);
-        let blocked = footprint::blocked(&cells, |c| self.sim.world.get_block(c));
+        let blocked = footprint::blocked(block, &cells, |c| self.sim.world.get_block(c));
         let marked = cells.iter().zip(blocked).map(|(&c, b)| (c, b || in_body(c))).collect();
         Some((block, anchor, dir, marked))
     }
@@ -50,8 +50,15 @@ impl Game {
         if !link.is_empty() {
             return format!("{name}\n{link}");
         }
+        let all_water = n > 0
+            && !block::waterloggable(block)
+            && cells
+                .iter()
+                .filter(|c| c.1)
+                .all(|&(c, _)| self.sim.world.get_block(c).is_some_and(|b| block::LIQUID[b as usize]));
         let blocked = match n {
             0 => String::new(),
+            _ if all_water => " · cannot place underwater (red)".to_string(),
             1 => " · 1 cell in the way (red)".to_string(),
             _ => format!(" · {n} cells in the way (red)"),
         };

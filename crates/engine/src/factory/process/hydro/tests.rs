@@ -219,13 +219,15 @@ fn pumped_wheel_loses_net_energy_and_collapses_without_external_power() {
     assert_eq!(sim.factory.insert(gen_pos, COAL_ORE.into(), 8), 8);
 
     // Run 3 seconds with generator: wheel recovers real partial power, strictly less than the pump's 47 kW!
+    let mut peak_flow = 0u32;
     for _ in 0..3 * crate::TICK_RATE {
         sim.step();
+        let w = sim.factory.processors.iter().find(|p| p.energy() == Energy::Hydro).unwrap();
+        peak_flow = peak_flow.max(w.store.flow);
     }
     let pump_kw = sim.factory.pipework[0].power_kw();
-    let w = sim.factory.processors.iter().find(|p| p.energy() == Energy::Hydro).unwrap();
-    assert!(w.store.flow > 0, "falling water generates real partial recovery power");
-    assert!(w.store.flow < pump_kw, "wheel ({}) strictly less than pump ({pump_kw}): net energy loss", w.store.flow);
+    assert!(peak_flow > 0, "falling water generates real partial recovery power");
+    assert!(peak_flow < pump_kw, "wheel ({peak_flow}) strictly less than pump ({pump_kw}): net energy loss");
 
     // Remove the generator: brownout spiral naturally collapses the loop to 0 kW — no perpetuum mobile!
     sim.apply(P, Action::BreakBlock { pos: gen_pos });

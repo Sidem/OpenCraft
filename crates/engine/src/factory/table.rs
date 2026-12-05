@@ -146,3 +146,14 @@ impl Kind {
 pub fn machine(block: BlockId) -> Option<&'static MachineDef> {
     MACHINES.iter().find(|m| m.block == block)
 }
+
+/// Whether `placed` may be built in a cell holding `old`: always requires `block::replaceable(old)` (air or liquid),
+/// and refuses liquid cells for dry machines (allowing non-machines, waterloggable logistics/power blocks, and water
+/// machines: pipes, pumps, outlets, water wheels).
+pub fn cell_free_for(placed: BlockId, old: BlockId) -> bool {
+    crate::block::replaceable(old)
+        && (!crate::block::LIQUID[old as usize]
+            || crate::block::waterloggable(placed)
+            || matches!(placed, PIPE | PUMP | OUTLET | WATER_WHEEL)
+            || machine(placed).is_none())
+}

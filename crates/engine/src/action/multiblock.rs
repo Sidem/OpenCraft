@@ -25,7 +25,7 @@ impl Sim {
     ) -> bool {
         let cells = fp.cells(pos, footprint::layout_dir(placed, facing));
         let world = &mut self.world;
-        if footprint::blocked(&cells, |c| Some(world.block_anywhere_or_generate(c))).contains(&true) {
+        if footprint::blocked(placed, &cells, |c| Some(world.block_anywhere_or_generate(c))).contains(&true) {
             return false;
         }
         // A depot founds a town, so it stands only where one fits.
@@ -42,6 +42,12 @@ impl Sim {
         for (i, &c) in cells.iter().enumerate() {
             let old = self.world.block_anywhere_or_generate(c);
             self.world.set_block_anywhere(c, if i == 0 { placed } else { MACHINE_PART });
+            if i == 0 && crate::block::waterloggable(placed) {
+                let wet = crate::block::wet_of(old);
+                if wet != 0 {
+                    self.world.set_wet_anywhere(c, wet);
+                }
+            }
             self.block_changed(c, old);
         }
         let tier = tiers::placed_by(item).map_or(0, |(_, t)| t);

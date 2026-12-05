@@ -9,7 +9,7 @@
 //! air. To tune: the constants.
 
 use super::timers::TimerKind;
-use crate::block::{is_leaves, is_log, is_sapling, AIR, DIRT, GRASS};
+use crate::block::{is_leaves, is_log, is_sapling, is_turf, AIR, DIRT};
 use crate::math::IVec3;
 use crate::sim::{Sim, SimEvent};
 use crate::worldgen::{grow_young, kind_of_sapling, WORLD_HEIGHT};
@@ -26,9 +26,10 @@ impl Sim {
         self.rng.next_f64() < SAPLING_CHANCE
     }
 
-    /// Whether a sapling can be planted at `pos`: on dirt or grass.
+    /// Whether a sapling can be planted at `pos`: on dirt, grass or stained soil.
     pub(crate) fn can_plant(&mut self, pos: IVec3) -> bool {
-        matches!(self.block(pos - IVec3::new(0, 1, 0)), DIRT | GRASS)
+        let b = self.block(pos - IVec3::new(0, 1, 0));
+        b == DIRT || is_turf(b)
     }
 
     pub(super) fn schedule_growth(&mut self, pos: IVec3) {

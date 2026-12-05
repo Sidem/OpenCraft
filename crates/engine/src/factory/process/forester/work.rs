@@ -2,7 +2,7 @@
 //! timed step adds this tick's work (`Crane::done`) and moves on when its seconds are done; a step that needs power
 //! says `NoPower` without it. The jobs' order and meaning are in the header.
 
-use crate::block::{is_log, is_sapling, sapling_of, BlockId, AIR, DIRT, GRASS};
+use crate::block::{is_log, is_sapling, is_turf, sapling_of, BlockId, AIR, DIRT};
 use crate::inventory::Stack;
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -60,10 +60,11 @@ impl Crane<'_> {
     /// Whether the column at `spot` is a plot of `patch` it can plant now: air over dirt or grass, and a sapling in hand.
     fn can_plant(&mut self, patch: Patch, spot: Spot) -> bool {
         let foot = foot(patch, spot);
+        let ground = self.block(foot - IVec3::new(0, 1, 0));
         is_plot(patch, spot)
             && self.sapling_slot().is_some()
             && self.block(foot) == AIR
-            && matches!(self.block(foot - IVec3::new(0, 1, 0)), DIRT | GRASS)
+            && (ground == DIRT || is_turf(ground))
     }
 }
 

@@ -37,6 +37,9 @@ pub fn grass_cells(world: &mut World, eye: Vec3) -> Vec<u32> {
     let max_y = (center.y + VERT).min(WORLD_HEIGHT - 2);
     let min_z = center.z - RADIUS;
     let max_z = center.z + RADIUS;
+    if min_y > max_y {
+        return vec![ox as u32, oy as u32, oz as u32]; // the camera is far above or below the world
+    }
 
     // Visit overlapping loaded chunks nearest-first so dense multi-level terrain always keeps the closest turf.
     let (cx0, cx1) = (min_x >> CHUNK_SHIFT, max_x >> CHUNK_SHIFT);

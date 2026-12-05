@@ -7,7 +7,7 @@
 //! at least `PLOT_INSET` in from the far and side edges), so a bigger patch keeps the trees a smaller one planted.
 //! To change a size: `SIZES` (a row per tier of `FORESTER_SPEC.tiers`, tested).
 
-use crate::block::{is_leaves, is_log, is_sapling, BlockId, AIR, DIRT, GRASS};
+use crate::block::{is_leaves, is_log, is_sapling, is_turf, BlockId, AIR, DIRT};
 use crate::math::IVec3;
 
 use super::super::super::DIRS;
@@ -148,5 +148,6 @@ pub fn survey(pos: IVec3, dir: u8, tier: u8, mut block: impl FnMut(IVec3) -> Blo
 fn flat(block: &mut impl FnMut(IVec3) -> BlockId, foot: IVec3) -> bool {
     let open = |b: BlockId| b == AIR || is_log(b) || is_leaves(b) || is_sapling(b);
     let up = IVec3::new(0, 1, 0);
-    matches!(block(foot - up), DIRT | GRASS) && open(block(foot)) && open(block(foot + up))
+    let ground = block(foot - up);
+    (ground == DIRT || is_turf(ground)) && open(block(foot)) && open(block(foot + up))
 }

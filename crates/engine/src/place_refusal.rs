@@ -28,19 +28,36 @@ impl Game {
         let stack = self.inventory().selected_stack();
         let placed = stack.item.places().filter(|_| !stack.is_empty() && self.held_footprint().is_none())?;
         let pos = hit.block + hit.normal;
-        (self.sim.world.get_block(pos).is_some_and(block::replaceable) && self.body_blocks(placed, pos)).then_some(pos)
+        (self.sim.world.get_block(pos).is_some_and(|b| crate::factory::cell_free_for(placed, b))
+            && self.body_blocks(placed, pos))
+        .then_some(pos)
     }
 
-    /// A red box on the cell `crowded_cell` names (the placing outline's format: `Game::placement_box`).
+    /// The liquid cell a held single-block dry machine cannot be placed into.
+    pub(crate) fn water_blocked_cell(&self) -> Option<IVec3> {
+        let hit = self.target.filter(|h| h.normal != IVec3::ZERO)?;
+        let stack = self.inventory().selected_stack();
+        let placed = stack.item.places().filter(|_| !stack.is_empty() && self.held_footprint().is_none())?;
+        let pos = hit.block + hit.normal;
+        let old = self.sim.world.get_block(pos)?;
+        (block::LIQUID[old as usize] && !crate::factory::cell_free_for(placed, old)).then_some(pos)
+    }
+
+    /// A red box on the cell `crowded_cell` or `water_blocked_cell` names (the placing outline's format).
     pub(crate) fn crowded_box(&self) -> Vec<i32> {
-        self.crowded_cell().map_or_else(Vec::new, |c| vec![c.x, c.y, c.z, c.x, c.y, c.z, BLOCKED_RED])
+        self.crowded_cell()
+            .or_else(|| self.water_blocked_cell())
+            .map_or_else(Vec::new, |c| vec![c.x, c.y, c.z, c.x, c.y, c.z, BLOCKED_RED])
     }
 
-    /// "Step aside" and why, while the body is what stops the held block ("" otherwise).
+    /// Why a held single block cannot be placed at the aimed cell ("" otherwise).
     pub(crate) fn crowded_label(&self) -> String {
-        match self.crowded_cell() {
-            Some(_) => format!("{}\nYou are standing in the way: step aside", self.held_name()),
-            None => String::new(),
+        if self.crowded_cell().is_some() {
+            format!("{}\nYou are standing in the way: step aside", self.held_name())
+        } else if self.water_blocked_cell().is_some() {
+            format!("{}\nCannot place underwater", self.held_name())
+        } else {
+            String::new()
         }
     }
 
@@ -54,7 +71,7 @@ impl Game {
         self.play(sound::DENIED, 0, at.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.8);
     }
 
-    /// Where the held block was refused: its footprint's anchor when a cell is taken, or the crowded cell.
+    /// Where the held block was refused: its footprint's anchor when a cell is taken, or the crowded/underwater cell.
     fn refused_at(&self) -> Option<IVec3> {
         if let Some(at) = self.forester_refused() {
             return Some(at);
@@ -63,7 +80,7 @@ impl Game {
             let (_, anchor, _, cells) = self.footprint_ghost()?;
             return cells.iter().any(|c| c.1).then_some(anchor);
         }
-        self.crowded_cell()
+        self.crowded_cell().or_else(|| self.water_blocked_cell())
     }
 
     /// The name of the item in hand.

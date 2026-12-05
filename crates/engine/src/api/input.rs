@@ -111,7 +111,9 @@ impl Game {
     fn rotate_block_reason(&self, pos: crate::math::IVec3) -> Option<&'static str> {
         let plan = self.sim.factory.rotate_plan(pos)?;
         for &c in &plan.added_cells {
-            if !self.sim.world.get_block(c).is_some_and(block::replaceable) || self.sim.factory.has_machine_at(c) {
+            if !self.sim.world.get_block(c).is_some_and(|b| crate::factory::cell_free_for(plan.block, b))
+                || self.sim.factory.has_machine_at(c)
+            {
                 return Some("Cannot turn: something is in the way");
             }
         }
@@ -127,11 +129,6 @@ impl Game {
     /// Paint Sprayer (`colour_hands.rs`), else cycles the shape mode when holding a shapeable building block.
     pub fn bend_target(&mut self) -> bool {
         self.bend_target_belt() || self.cycle_paint_colour(1) || self.cycle_shape_mode(1)
-    }
-
-    /// Shift+Wheel: cycles the Paint Sprayer colour or the shape placement mode.
-    pub fn cycle_shape(&mut self, delta: i32) -> bool {
-        self.cycle_paint_colour(delta) || self.cycle_shape_mode(delta)
     }
 
     /// Active Paint Sprayer status line (empty when not holding a Paint Sprayer).

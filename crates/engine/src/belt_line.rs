@@ -244,14 +244,10 @@ impl Game {
             });
             queue.extend(paid.map(|c| Build { pos: c.pos, dir: c.dir, item, slot }));
         } else {
-            let mut pools: Vec<(ItemId, std::vec::IntoIter<u8>)> = Vec::new();
+            let mut sim_inv = self.inventory().clone();
             for (c, _) in cells.iter().zip(pass::affordable(cells, self.line_budget())).filter(|p| p.1) {
                 let it = c.item(item);
-                let at = pools.iter().position(|p| p.0 == it).unwrap_or_else(|| {
-                    pools.push((it, self.belt_slots(it, cells.len()).into_iter()));
-                    pools.len() - 1
-                });
-                if let Some(slot) = pools[at].1.next() {
+                if let Some(slot) = take_simulated_slot(&mut sim_inv, it) {
                     queue.push(Build { pos: c.pos, dir: c.dir, item: it, slot });
                 }
             }
@@ -261,19 +257,6 @@ impl Game {
         self.line.ghosting = false;
         self.line.build_item = item;
         self.line.building = queue;
-    }
-
-    /// The slots `n` belts of `item` come from: the selected stack first, then the others in slot order.
-    fn belt_slots(&self, item: ItemId, n: usize) -> Vec<u8> {
-        let inv = self.inventory();
-        let mut slots = Vec::with_capacity(n);
-        for s in std::iter::once(inv.selected).chain((0..inv.capacity()).filter(|&s| s != inv.selected)) {
-            if inv.slots[s].item == item {
-                let take = (inv.slots[s].count as usize).min(n - slots.len());
-                slots.resize(slots.len() + take, s as u8);
-            }
-        }
-        slots
     }
 
     /// Drops the line being dragged (the pointer was freed, or a left click).
@@ -375,17 +358,21 @@ impl Game {
         if self.line.building.is_empty() {
             return false;
         }
+        // Simulate `consume_slot` (including hotbar auto-refill) across the batch sent this tick so a stack
+        // boundary mid-tick never sends two placements to a slot that empties on the first one.
+        let mut sim_inv = self.inventory().clone();
         for _ in 0..BUILD_PER_TICK {
             let Some(Build { pos, dir, item, slot }) = self.line.building.last().copied() else { break };
             let live_slot = if self.line.upgrading {
-                (self.inventory().count(item) > 0).then_some(slot)
-            } else {
-                let inv = self.inventory();
-                let has = |s: usize| inv.slots[s].item == item && !inv.slots[s].is_empty();
+                (sim_inv.count(item) > 0).then_some(slot)
+            } else if self.line.ghosting {
+                let has = |s: usize| sim_inv.slots[s].item == item && !sim_inv.slots[s].is_empty();
                 has(slot as usize)
                     .then_some(slot)
-                    .or_else(|| has(inv.selected).then_some(inv.selected as u8))
-                    .or_else(|| (0..inv.capacity()).find(|&s| has(s)).map(|s| s as u8))
+                    .or_else(|| has(sim_inv.selected).then_some(sim_inv.selected as u8))
+                    .or_else(|| (0..sim_inv.capacity()).find(|&s| has(s)).map(|s| s as u8))
+            } else {
+                take_simulated_slot_prefer(&mut sim_inv, item, slot as usize)
             };
             let Some(slot) = live_slot else {
                 self.line.building.clear();
@@ -403,6 +390,26 @@ impl Game {
         }
         true
     }
+}
+
+/// Picks a slot holding `item` (selected first, then slot order) and simulates `consume_slot` (with hotbar
+/// auto-refill) so multi-tick line placements target the exact slots the core will see at execution time.
+fn take_simulated_slot(inv: &mut crate::inventory::Inventory, item: ItemId) -> Option<u8> {
+    take_simulated_slot_prefer(inv, item, inv.selected)
+}
+
+/// Like [`take_simulated_slot`], preferring `preferred` first, then `inv.selected`, then any matching slot.
+fn take_simulated_slot_prefer(inv: &mut crate::inventory::Inventory, item: ItemId, preferred: usize) -> Option<u8> {
+    let has = |s: usize| s < inv.capacity() && inv.slots[s].item == item && !inv.slots[s].is_empty();
+    let slot = if has(preferred) {
+        preferred
+    } else if has(inv.selected) {
+        inv.selected
+    } else {
+        (0..inv.capacity()).find(|&s| has(s))?
+    };
+    inv.consume_slot(slot, 1)?;
+    Some(slot as u8)
 }
 
 mod pass;

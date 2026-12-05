@@ -118,19 +118,54 @@ fn kits_upgrade_belts_until_they_run_out_once_research_allows() {
 }
 
 #[test]
-fn blocks_and_machines_placed_in_water_replace_it() {
+fn solid_blocks_and_waterloggable_utilities_place_in_water_while_dry_machines_are_refused() {
+    use crate::block::{CABLE, COAL_MINER, LIFT, MINER, OUTLET, PIPE, POLE, POWER_BELT, PUMP, SMELTER, WET_SOURCE};
     let mut sim = Sim::new(7, 3);
-    let (a, b) = (IVec3::new(500, 200, -500), IVec3::new(501, 200, -500));
-    for p in [a, b] {
-        sim.world.set_block_anywhere(p, WATER);
+    let base = IVec3::new(500, 200, -500);
+    // Solid floor under the test row so poles have ground support.
+    for x in 0..16 {
+        sim.world.set_block_anywhere(base + IVec3::new(x, -1, 0), STONE);
+        sim.world.set_block_anywhere(base + IVec3::new(x, 0, 0), WATER);
     }
+
+    // Solid building block displaces water cleanly.
+    let a = base;
     sim.apply(P, Action::Give { item: STONE.into(), count: 1 });
     sim.apply(P, Action::PlaceBlock { pos: a, slot: 0, facing: 0, against: a - IVec3::new(0, 1, 0) });
-    sim.apply(P, Action::Give { item: STORAGE.into(), count: 1 });
-    sim.apply(P, Action::PlaceBlock { pos: b, slot: 0, facing: 0, against: b - IVec3::new(0, 1, 0) });
-    assert_eq!((sim.world.block_anywhere(a), sim.world.block_anywhere(b)), (Some(STONE), Some(STORAGE)));
-    assert_eq!(sim.factory.count(Kind::Storage), 1);
-    assert!(inv(&sim).slots.iter().all(|s| s.is_empty()));
+    assert_eq!(sim.world.block_anywhere(a), Some(STONE));
+    assert_eq!(sim.world.wet_anywhere(a), 0);
+
+    // Dry machines (miner, coal miner, storage, smelter) are refused in water and keep their item.
+    for (i, dry) in [STORAGE, MINER, COAL_MINER, SMELTER].into_iter().enumerate() {
+        let p = base + IVec3::new(1 + i as i32, 0, 0);
+        sim.apply(P, Action::Give { item: dry.into(), count: 1 });
+        let slot = (0..9).find(|&s| inv(&sim).slots[s].item == dry.into()).unwrap() as u8;
+        sim.apply(P, Action::PlaceBlock { pos: p, slot, facing: 0, against: p - IVec3::new(0, 1, 0) });
+        assert_eq!(sim.world.block_anywhere(p), Some(WATER), "dry machine {dry} refused underwater");
+        assert_eq!(inv(&sim).count(dry.into()), 1, "refused dry machine {dry} stays in inventory");
+    }
+    assert_eq!(sim.factory.count(Kind::Storage), 0);
+    assert_eq!(sim.factory.count(Kind::Miner), 0);
+
+    // Underwater logistics & power utilities place in water and remain waterlogged.
+    for (i, wet_ok) in [BELT, LIFT, POWER_BELT, POLE, CABLE].into_iter().enumerate() {
+        let p = base + IVec3::new(6 + i as i32, 0, 0);
+        sim.apply(P, Action::Give { item: wet_ok.into(), count: 1 });
+        let slot = (0..9).find(|&s| inv(&sim).slots[s].item == wet_ok.into()).unwrap() as u8;
+        sim.apply(P, Action::PlaceBlock { pos: p, slot, facing: 0, against: p - IVec3::new(0, 1, 0) });
+        assert_eq!(sim.world.block_anywhere(p), Some(wet_ok), "utility {wet_ok} placed underwater");
+        assert_eq!(sim.world.wet_anywhere(p), WET_SOURCE, "utility {wet_ok} is waterlogged");
+    }
+
+    // Water-handling machines (pipe, pump, outlet) place in water without waterlogging so dams/basins stay sealed.
+    for (i, hydro) in [PIPE, PUMP, OUTLET].into_iter().enumerate() {
+        let p = base + IVec3::new(11 + i as i32, 0, 0);
+        sim.apply(P, Action::Give { item: hydro.into(), count: 1 });
+        let slot = (0..9).find(|&s| inv(&sim).slots[s].item == hydro.into()).unwrap() as u8;
+        sim.apply(P, Action::PlaceBlock { pos: p, slot, facing: 0, against: p - IVec3::new(0, 1, 0) });
+        assert_eq!(sim.world.block_anywhere(p), Some(hydro), "water machine {hydro} placed underwater");
+        assert_eq!(sim.world.wet_anywhere(p), 0, "water machine {hydro} is not waterlogged");
+    }
 }
 
 #[test]

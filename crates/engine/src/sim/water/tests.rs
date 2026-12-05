@@ -568,8 +568,11 @@ fn belt_under_a_lake_stays_wet_lake_stays_level_and_items_still_move() {
         }
     }
 
+    // Place dry feeder/receiver boxes on raised air cells beside the submerged belts (dry machines are refused in water).
     let feeder = at(4, SEA_LEVEL, 5);
     let receiver = at(7, SEA_LEVEL, 5);
+    sim.world.set_block_anywhere(feeder, AIR);
+    sim.world.set_block_anywhere(receiver, AIR);
     assert!(sim.put_block(PlayerId(0), feeder, ItemId::block(STORAGE), 1, feeder - UP));
     assert!(sim.put_block(PlayerId(0), receiver, ItemId::block(STORAGE), 1, receiver - UP));
     sim.factory.stock(feeder, ItemId::block(IRON_ORE), 1);

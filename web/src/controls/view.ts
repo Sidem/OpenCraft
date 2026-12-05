@@ -1,5 +1,5 @@
 // First-person camera and hand adapter: routes movement, mouse look, both hands (G works the left: engine
-// left_hand.rs) and Shift+Wheel shape/paint cycling to the engine, and syncs field-of-view and first-person hand visibility from ComfortStore.
+// left_hand.rs) and scroll-wheel hotbar/telescope input to the engine, and syncs field-of-view and first-person hand visibility from ComfortStore.
 
 import type { ComfortStore } from '../comfort/settings';
 import type { Action, Input } from '../input';
@@ -35,7 +35,7 @@ export class ViewControls {
 
   action(a: Action): boolean {
     if (a.kind !== 'scroll') return false;
-    if (!a.shift || !this.game.cycle_shape(a.delta)) this.game.scroll_slot(a.delta);
+    this.game.scroll_slot(a.delta);
     return true;
   }
 }

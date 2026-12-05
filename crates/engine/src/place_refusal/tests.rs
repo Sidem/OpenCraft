@@ -105,3 +105,26 @@ fn a_machine_that_does_not_fit_knocks_and_one_that_does_is_placed_in_silence() {
     assert_eq!(denials(&g), 0);
     assert_eq!(g.sim.world.block_anywhere_or_generate(anchor), block::LONG_POLE, "it stands where the ghost was");
 }
+
+#[test]
+fn dry_machine_aimed_at_water_is_refused_with_label_red_box_and_knock() {
+    let (mut g, y) = on_a_floor(block::MINER, 5.5, 3.5);
+    // Flood the floor ahead so aiming down at the seabed targets a water cell.
+    for x in 1..=4 {
+        for z in 2..=5 {
+            g.sim.world.set_block_anywhere(IVec3::new(x, y + 1, z), block::WATER);
+        }
+    }
+    g.set_look(std::f64::consts::PI * 1.5, -0.9);
+    g.update(FRAME);
+    assert!(g.line_label().contains("Cannot place underwater"), "{}", g.line_label());
+    assert!(g.placement_box().contains(&BLOCKED_RED), "underwater dry machine shows red box");
+    g.sounds.clear();
+    g.set_using(true);
+    for _ in 0..5 {
+        g.update(FRAME);
+    }
+    g.run_ticks(3);
+    assert_eq!(denials(&g), 1, "denied sound played");
+    assert_eq!(g.sim.factory.count(crate::factory::Kind::Miner), 0, "miner not placed underwater");
+}

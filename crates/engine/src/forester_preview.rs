@@ -3,7 +3,7 @@
 //! it), the label says how big it is and what stands on it, and a click on uneven ground is refused with a "no". R turns
 //! it (`quarry_preview.rs`). Reads loaded chunks only; the core checks the ground again (`action/blocks.rs`).
 
-use crate::block::{self, is_log, AIR, FORESTER};
+use crate::block::{is_log, AIR, FORESTER};
 use crate::factory::{forester_survey, tiers, ForesterPatch, ForesterSurvey};
 use crate::math::IVec3;
 use crate::upgrade_aim::BLOCKED_RED;
@@ -30,7 +30,7 @@ impl Game {
             return None;
         }
         let pos = hit.block + hit.normal;
-        self.sim.world.get_block(pos).filter(|&b| block::replaceable(b))?;
+        self.sim.world.get_block(pos).filter(|&b| crate::factory::cell_free_for(FORESTER, b))?;
         let (dir, tier) = (self.placing_facing(), tiers::placed_by(stack.item).map_or(0, |(_, t)| t));
         let world = &self.sim.world;
         let ground = forester_survey(pos, dir, tier, |p| world.get_block(p).unwrap_or(AIR));

@@ -209,7 +209,7 @@ impl Sim {
         let legacy_col = crate::colour::legacy_concrete_colour(placed);
         let placed = if legacy_col.is_some() { block::CONCRETE } else { placed };
         let old = self.world.block_anywhere_or_generate(pos);
-        if !crate::block::replaceable(old) || !self.world.set_block_anywhere(pos, placed) {
+        if !factory::cell_free_for(placed, old) || !self.world.set_block_anywhere(pos, placed) {
             return false;
         }
         if block::waterloggable(placed) {

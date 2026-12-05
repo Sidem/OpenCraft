@@ -229,7 +229,8 @@ fn a_line_longer_than_the_held_stack_takes_belts_from_the_other_stacks() {
     assert_eq!(g.sim.factory.count(factory::Kind::Belt), built, "every cell the stacks pay for");
     assert_eq!(g.item_total(BELT), 14 - built as u32);
     assert_eq!(g.slot_count(20), 0, "the backpack stack refilled the held hotbar slot");
-    assert_eq!(g.slot_count(2), 14 - built as u32, "the refilled hotbar slot holds what remains");
+    assert_eq!(g.slot_count(2), 0, "the held hotbar slot drained its refilled stack first");
+    assert_eq!(g.slot_count(0), 14 - built as u32, "the other hotbar slot holds what remains");
 }
 
 /// Drags a line east along the test slab (y 201) over a box at x = 1, with the inventory as given, builds it
@@ -511,4 +512,36 @@ fn dragging_a_mk2_belt_line_down_a_cliff_uses_mk2_lifts_from_stock() {
         assert_eq!(f.tiered_at(IVec3::new(2, y, 0)), Some((block::LIFT, 1)), "Mk2 drop at y {y}");
     }
     assert_eq!(g.item_total(LIFT_MK2.0), 2);
+}
+
+#[test]
+fn a_straight_belt_line_never_drops_segments_across_hotbar_auto_refill_boundaries() {
+    // Regression: when a hotbar stack has 1 or 2 belts left (not a multiple of BUILD_PER_TICK = 3) and a
+    // backpack stack refills it mid-tick, the next 1-2 placements in the same tick must still land with zero gaps.
+    for stacks in [
+        vec![(2usize, ItemId::block(BELT), 1u32), (20, ItemId::block(BELT), 10)],
+        vec![(2, ItemId::block(BELT), 2), (20, ItemId::block(BELT), 10)],
+        vec![(2, ItemId::block(BELT), 1), (0, ItemId::block(BELT), 1), (20, ItemId::block(BELT), 10)],
+        vec![(2, ItemId::block(BELT), 1), (20, ItemId::block(BELT), 1), (21, ItemId::block(BELT), 10)],
+    ] {
+        let mut g = Game::new(2024, 3);
+        run_until_ready(&mut g);
+        belt_test_slab(&mut g);
+        stock(&mut g, &stacks, 2);
+        let (start, end) = (IVec3::new(-2, 201, 0), IVec3::new(5, 201, 0));
+        let cells = super::plan(|p| g.sim.world.get_block(p), start, end, EAST, 0).0;
+        assert_eq!(cells.len(), 8);
+        g.queue_build(&cells, false);
+        for _ in 0..30 {
+            g.update(1.0 / 60.0);
+        }
+        for x in -2..=5 {
+            assert_eq!(
+                g.sim.world.get_block(IVec3::new(x, 201, 0)),
+                Some(BELT),
+                "missing belt at x={x} for stacks {stacks:?}"
+            );
+        }
+        assert_eq!(g.sim.factory.count(factory::Kind::Belt), 8, "all 8 belts placed for {stacks:?}");
+    }
 }

@@ -194,7 +194,7 @@ impl Sim {
         let free = if factory::is_dock(block) {
             self.factory.dock_fit(pos) == factory::DockFit::Ok
         } else {
-            ghost.cells().into_iter().all(|c| block::replaceable(self.world.block_anywhere_or_generate(c)))
+            ghost.cells().into_iter().all(|c| factory::cell_free_for(block, self.world.block_anywhere_or_generate(c)))
         };
         if valid && free {
             self.ghosts.set(ghost);

@@ -223,3 +223,15 @@ fn grass_cells_finds_open_lit_turf_and_skips_cleared_bare_and_covered() {
     g.sim.world.clear_column(here.x, here.z);
     assert!(!has(&grass::grass_cells(&mut g.sim.world, eye), here), "sickle-cleared column must be excluded");
 }
+
+#[test]
+fn a_camera_far_outside_the_world_reads_empty_surroundings() {
+    let mut g = world();
+    for y in [WORLD_HEIGHT + 74, WORLD_HEIGHT + 1000, -100, -1000] {
+        let eye = Vec3::new(0.5, f64::from(y) + 0.5, 0.5);
+        assert_eq!(grass::grass_cells(&mut g.sim.world, eye).len(), 3, "only the origin, no grass, from y {y}");
+        assert_eq!(roof::roof_grid(&g.sim.world, eye).len(), 2 + roof::SIDE * roof::SIDE, "a whole grid from y {y}");
+        let r = read(&g, eye);
+        assert_eq!((r[FRESH], r[TREES], r[DIN]), (0.0, 0.0, 0.0), "nothing near to hear from y {y}");
+    }
+}
