@@ -51,7 +51,7 @@ pub const LADDER_BASE: u8 = 32;
 pub const DOOR_LOWER_BASE: u8 = 40;
 pub const DOOR_UPPER_BASE: u8 = 44;
 
-/// Player-selectable placement modes cycled with Shift+R / Shift+Wheel.
+/// Player-selectable placement modes cycled with Shift+R.
 pub const MODE_COUNT: u8 = 8;
 pub const MODE_CUBE: u8 = 0;
 pub const MODE_SLAB_HALF: u8 = 1;

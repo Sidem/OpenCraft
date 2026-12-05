@@ -1,5 +1,5 @@
 //! Local player's hands for the Paint Sprayer (`L-COLOUR`, presentation only — acts only by queuing
-//! `Action::PaintFace`): cycling pigment swatches (`Shift+R` / `Shift+Wheel`), eyedropper (`R`), instant
+//! `Action::PaintFace`): cycling pigment swatches (`Shift+R`), eyedropper (`R`), instant
 //! hold-to-spray across paintable surfaces, persistent HUD tool card, live aimed-face target reticle, and
 //! ballistic coloured paint-mist emission straight from the rendered brass nozzle (`avatars.muzzle_of`).
 
@@ -162,7 +162,7 @@ impl Game {
         };
         Some(format!(
             "Paint Sprayer · {name}\n{status}\n{}",
-            keys(&[("Hold RMB", "Spray"), ("Shift+Wheel / Shift+R", "Colour"), ("R", "Eyedropper")])
+            keys(&[("Hold RMB", "Spray"), ("Shift+R", "Colour"), ("R", "Eyedropper")])
         ))
     }
 

@@ -7,7 +7,7 @@ import { WheelSteps } from './wheel-steps';
 
 export type Action =
   | { kind: 'slot'; slot: number }
-  | { kind: 'scroll'; delta: number; shift?: boolean }
+  | { kind: 'scroll'; delta: number }
   | { kind: 'fly' }
   | { kind: 'drop' }
   | { kind: 'swap-hands' }
@@ -91,7 +91,7 @@ export class Input {
         if (!this.locked) return;
         e.preventDefault();
         const delta = this.wheel.step(e.deltaY, e.deltaMode, e.timeStamp);
-        if (delta !== 0) this.actions.push({ kind: 'scroll', delta, shift: e.shiftKey });
+        if (delta !== 0) this.actions.push({ kind: 'scroll', delta });
       },
       { passive: false },
     );

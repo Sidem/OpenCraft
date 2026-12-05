@@ -4,6 +4,9 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-05 · v0.19.1 · Scroll wheel hotbar fix
+- Scrolling while holding **Shift** to sprint now always switches hotbar slots instead of getting stuck cycling a building block's shape or the Paint Sprayer's colour. Use **Shift+R** to cycle block shapes and paint colours.
+
 ## 2026-12-05 · v0.19.0 · Ghost mode and blueprints
 - Blueprints copy everything now. Before, a copy was only the machines, so every recipe, filter and box label had to be set again and all the wires drawn by hand. Those come along now, also building blocks with their shape and paint, and the copy runs like the original does.
 - Hold **Z** on a machine to copy its whole line. It spreads along the belts and pipes for as long as you hold it, and takes the power poles with it. Marking a box with two corners still works, also on the floor.

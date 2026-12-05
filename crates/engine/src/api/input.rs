@@ -129,11 +129,6 @@ impl Game {
         self.bend_target_belt() || self.cycle_paint_colour(1) || self.cycle_shape_mode(1)
     }
 
-    /// Shift+Wheel: cycles the Paint Sprayer colour or the shape placement mode.
-    pub fn cycle_shape(&mut self, delta: i32) -> bool {
-        self.cycle_paint_colour(delta) || self.cycle_shape_mode(delta)
-    }
-
     /// Active Paint Sprayer status line (empty when not holding a Paint Sprayer).
     pub fn held_paint_info(&self) -> String {
         self.held_paint_status()

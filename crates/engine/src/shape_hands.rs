@@ -1,5 +1,5 @@
 //! Local player's hands for shaped building blocks (`L-SLAB`, presentation only — acts only by queuing
-//! `Action::PlaceShaped` or `Action::Rotate`): cycling placement shape (`Shift+R` / `Shift+Wheel`), resolving
+//! `Action::PlaceShaped` or `Action::Rotate`): cycling placement shape (`Shift+R`), resolving
 //! top/bottom/inverted/stacking from the aimed surface, drawing the live see-through ghost preview (including
 //! auto-connected stair and roof corners before clicking), exact sub-voxel aim hit boxes, and the HUD card.
 
