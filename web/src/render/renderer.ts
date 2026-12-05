@@ -20,6 +20,7 @@ import { setHeldLights } from './held-light';
 import { linearPalette, linearSky } from './linear';
 import { frustumPlanes, multiply, perspective, viewRotation } from './mat4';
 import { Falling } from './falling';
+import { FarTerrainPass } from './far-terrain';
 import { Overlays } from './outlines';
 import { PostPass } from './post';
 import { MultiDrawBatch } from './quad-pool';
@@ -84,6 +85,7 @@ export class Renderer {
   readonly weather = new WeatherSky(); // the weather as drawn (`.ease.value`); the rain and snow pass reads it
   readonly precip: PrecipPass; // rain, snow and the ground's wet or snowy look (precip.ts)
   readonly grass: GrassPass; // lush seasonal 3D grass blades around the camera (grass.ts)
+  readonly farTerrain: FarTerrainPass; // coarse distant terrain past render distance (far-terrain.ts, GFX-FAR)
   private grassQuality: 0 | 1 | 2 = 2;
   private windMotion = true;
   private scale = 1;
@@ -100,6 +102,7 @@ export class Renderer {
   private waterDetail = false;
   private shaftsOn = false;
   private volCloudsOn = false;
+  private farTerrainOn = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false, linearLight = false) {
     this.nativeAA = antialias && !glow && !linearLight;
@@ -139,6 +142,7 @@ export class Renderer {
     this.water = new WaterPass(gl, this.batch, this.linearOn);
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl, this.linearOn);
+    this.farTerrain = new FarTerrainPass(gl, this.linearOn);
     this.overlays = new Overlays(gl);
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.ssao = new SsaoPass(gl);
@@ -167,10 +171,15 @@ export class Renderer {
   setVolClouds(on: boolean): void { this.volCloudsOn = on; }
   /** Uploads the atmosphere's 32×32 RG8 cloud field when `weather/air.rs` advances. */
   setCloudField(rg: Uint8Array, period: number): void { this.volClouds.setField(rg, period); }
+  /** Coarse distant terrain past render distance (far-terrain.ts, GFX-FAR). */
+  setFarTerrain(on: boolean): void { this.farTerrainOn = on; }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
-  /** Refreshes the instanced grass cell buffer before zero-copy wasm memory views are created for this frame. */
-  pollGrass(eye: [number, number, number], now: number): void { this.grass.poll(eye, this.grassQuality, now); }
+  /** Refreshes the instanced grass cell buffer and distant horizon ring before zero-copy wasm memory views are created. */
+  pollGrass(eye: [number, number, number], now: number): void {
+    this.grass.poll(eye, this.grassQuality, now);
+    this.farTerrain.poll(eye, this.viewRadius, this.farTerrainOn);
+  }
   /** Water's constants from the engine: its texture layer (liquid vertices don't carry one) and ice's (water.ts). */
   setWater(c: WaterConstants): void { this.water.constants = c; }
 
@@ -296,9 +305,12 @@ export class Renderer {
     this.smoke.stepWind(wdt, f.wind[2], this.windMotion);
     const ground = this.precip.groundLook(drawn, this.skySettings.precip, now);
     const murk = 1 - 0.35 * (look?.gloom ?? 0); // gloom shortens the sight
-    const fog = fogFor(sky, f.underwater, [this.viewRadius * CHUNK * 0.95 * 0.55 * murk, this.viewRadius * CHUNK * 0.95 * murk]);
+    const fogRange: [number, number] = this.farTerrainOn
+      ? [this.viewRadius * CHUNK * 0.85 * murk, Math.max(this.viewRadius * CHUNK * 2.6, 1120) * murk]
+      : [this.viewRadius * CHUNK * 0.95 * 0.55 * murk, this.viewRadius * CHUNK * 0.95 * murk];
+    const fog = fogFor(sky, f.underwater, fogRange);
 
-    const far = (this.viewRadius + 3) * CHUNK * 1.8;
+    const far = Math.max((this.viewRadius + 3) * CHUNK * 1.8, this.farTerrainOn ? 1500 : 0);
     perspective(this.proj, this.fovY, this.canvas.width / this.canvas.height, 0.05, far);
     viewRotation(this.view, f.yaw, f.pitch);
     multiply(this.viewProj, this.proj, this.view);
@@ -374,6 +386,12 @@ export class Renderer {
       drawCalls += this.ssao.apply(this.post.depthTex, this.proj, this.canvas.width, this.canvas.height, this.post.drawFbo);
     } else if (!this.ssaoOn) {
       this.ssao.release();
+    }
+    if (this.farTerrainOn && !f.underwater) {
+      t.mark('far');
+      drawCalls += this.farTerrain.draw(this.viewProj, f.eye, sky, fog);
+    } else if (!this.farTerrainOn) {
+      this.farTerrain.release();
     }
     if (!f.underwater) {
       t.mark('sky');

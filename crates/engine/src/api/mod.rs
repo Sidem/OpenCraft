@@ -17,6 +17,7 @@ mod creative;
 mod debug;
 mod drone;
 mod elevator;
+mod far_terrain;
 mod felling;
 mod flares;
 mod guide;

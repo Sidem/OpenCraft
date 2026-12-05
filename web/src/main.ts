@@ -371,6 +371,7 @@ async function main(): Promise<void> {
   // The engine's weather at the camera (render/sky/weather.ts), read four times a second; the renderer eases it.
   renderer.precip.roofSource = () => game.rain_roof(); // where rain stops (roofs, caves)
   renderer.grass.cellSource = () => game.grass_cells(); // nearby lit turf for lush 3D grass blades
+  renderer.farTerrain.meshSource = (cx, cz, inner) => game.far_terrain_mesh(cx, cz, inner); // coarse distant horizon (GFX-FAR)
   const readWeather = () => {
     const raw = game.weather_here();
     const rad = ((raw[10] ?? 270) * Math.PI) / 180;

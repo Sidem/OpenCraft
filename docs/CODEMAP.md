@@ -135,7 +135,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `main.ts`: bootstrap, frame loop. `flare.ts` (Shift+F raises a flare, alone or through co-op), `plan-keys.ts` (ghost mode's keys), `pause.ts`, `input.ts` (keys, mouse, one-shot `Action`s; `wheel-steps.ts` turns wheel and touchpad scrolling into steps), `controls/view.ts`, `base.css`,
   `patch-notes.md`.
 - `render/`: `renderer.ts` (+ `frame.ts`), `chunk-meshes.ts`, `quad-pool.ts` (`WEBGL_multi_draw`), `terrain.ts` (chunk passes), `shadows.ts` + `shadow-glsl.ts`,
-  `post.ts` + `post-glsl.ts` (glow), `linear.ts`, `ssao.ts`, `shafts.ts`, `gpu-timer.ts`, `mesh-events.ts`, `shaped.ts`, `falling.ts`, `geometry.ts`, `shaders.ts`, `boxes.ts` +
+  `post.ts` + `post-glsl.ts` (glow), `linear.ts`, `ssao.ts`, `shafts.ts`, `far-terrain.ts`, `gpu-timer.ts`, `mesh-events.ts`, `shaped.ts`, `falling.ts`, `geometry.ts`, `shaders.ts`, `boxes.ts` +
   `round-mesh.ts` + `box-glsl.ts`, `water.ts` + `water-glsl.ts`, `outlines.ts`, `precip.ts`, `grass.ts`, `halos.ts`, `fire.ts`, `smoke.ts` + `smoke-glsl.ts`, `sky.ts` + `sky/` (`vol-clouds.ts`), `art-pack.ts`,
   `art/` (the pack's files), `held-light.ts`, `sign-faces.ts` + `sign-layout.ts`, `tier-paint.ts` + `tier-wire.ts` (a tier palette recolours the baked layers), `frame-stats.ts`, `gpu-probe.ts`, `quality.ts`, `auto-quality.ts`, `gl.ts`, `mat4.ts`.
 - `audio/`: `sound.ts` (master bus), `sound-actions.ts`, `synth.ts` + `synth-orbit.ts` + `synth-fire.ts` + `synth-seismic.ts` + `synth-chime.ts` (Codex unlock chimes) + `synth-beat.ts` (8 warm acoustic factory-instrument voices) + `flame-loop.ts` (continuous torch audio), `settings.ts`, `ambience.ts` +

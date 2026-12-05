@@ -13,19 +13,20 @@ export const DEFAULT_RADIUS = 8;
 /** What Auto lowers, best first (`AutoQuality` levels index it): the effects go before the sharpness, since on a slow
  *  graphics card they cost about a quarter of the frame (docs/ROADMAP_GRAPHICS.md) and are missed less. */
 export const LADDER: readonly Rung[] = [
-  { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, scale: 75 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, scale: 50 },
+  { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, farTerrain: true, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 75 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 50 },
 ];
-export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail' | 'shafts' | 'volClouds'>>;
+export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail' | 'shafts' | 'volClouds' | 'farTerrain'>>;
 
 /** The best rung that is nowhere better than `s`: lowering from there never turns something on. */
 export function levelOf(s: Rung): number {
   const i = LADDER.findIndex((r) =>
     r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows)
     && (!r.ssao || (s.ssao ?? true)) && (!r.waterDetail || (s.waterDetail ?? true))
-    && (!r.shafts || (s.shafts ?? true)) && (!r.volClouds || (s.volClouds ?? true)));
+    && (!r.shafts || (s.shafts ?? true)) && (!r.volClouds || (s.volClouds ?? true))
+    && (!r.farTerrain || (s.farTerrain ?? true)));
   return i < 0 ? LADDER.length - 1 : i;
 }
 
@@ -52,11 +53,13 @@ export interface QualitySettings {
   volClouds: boolean;
   /** Linear-light shading with hardware sRGB textures and Khronos PBR Neutral filmic curve (GFX-LINEAR; applies on reload). */
   linearLight: boolean;
+  /** Coarse distant terrain rings past render distance so mountains show on the horizon (render/far-terrain.ts, GFX-FAR). */
+  farTerrain: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -78,6 +81,7 @@ function load(): QualitySettings {
     if (typeof rec.shafts === 'boolean') s.shafts = rec.shafts;
     if (typeof rec.volClouds === 'boolean') s.volClouds = rec.volClouds;
     if (typeof rec.linearLight === 'boolean') s.linearLight = rec.linearLight;
+    if (typeof rec.farTerrain === 'boolean') s.farTerrain = rec.farTerrain;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

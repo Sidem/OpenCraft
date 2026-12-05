@@ -97,6 +97,10 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   PBR Neutral filmic tone curve + sRGB encode, re-tuned `SHADOWED_LIGHT_LIN`, `FACE_SHADE`, `AO_CURVE`, `BLOCK_LIGHT`
   and `skyAt` linear conversion). Setting **Filmic lighting** (applies on reload; off keeps display-space `RGBA8`
   unchanged). GPU overhead ~0.00 ms at equal clock; before/after screenshots captured for user review before push.
-- [ ] **GFX-FAR** Distant terrain past the render distance as coarse meshes, so mountains show on the horizon.
+- [x] **GFX-FAR** Distant coarse terrain past the render distance (`api/far_terrain.rs`, `render/far-terrain.ts`):
+  two concentric snapped rings (`step 16` out to 512 blocks, `step 32` out to 1152 blocks) from `WorldGen::height_at` /
+  `biome_at`, rebuilt only on 64-block camera steps (zero standing work), drawn in 1 call with extended aerial horizon
+  fog so mountain ranges show on the horizon. Setting **Distant horizon** (in `LADDER`). RTX 3060 `factory.ocworld`
+  1904×985: `far` 0.01 ms (frame 3.78 ms).
 - [ ] **GFX-VOXEL** Experimental: a 3D occupancy texture near the camera for traced shadows and AO beyond the cascades.
 - WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on WebGL2.
