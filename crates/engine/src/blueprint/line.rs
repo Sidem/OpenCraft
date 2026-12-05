@@ -4,15 +4,13 @@
 //!
 //! Invariant: what is taken always makes one blueprint: whatever would make it too wide or too many is left out.
 
-use super::hands::SELECT_GOLD;
+use super::hands::{FILLED, SELECT_GOLD};
 use super::{bounds, Blueprint, MAX_ENTRIES, MAX_SPAN};
 use crate::math::{IVec3, Vec3};
 use crate::{sound, Game};
 
 /// Ticks Z is held before it is no tap.
 const HOLD: u64 = 20;
-/// A box colour with this bit is filled too (`web/src/render/outlines.ts`).
-const FILLED: i32 = 0x100_0000;
 
 #[derive(Default)]
 pub struct Line {

@@ -72,8 +72,9 @@ pub struct Library {
     /// The first corner marked, and the selected box (lowest and highest cell) once there is one.
     pub corner: Option<hands::Corner>,
     pub selection: Option<(IVec3, IVec3)>,
-    /// Z is down at the second corner: the selection is copied when it is let go, the wheel resizes it (`sizing.rs`).
-    pub(crate) sizing: bool,
+    /// Z is down at the second corner, and from this tick on the box shows it can be resized (at once after a wheel step):
+    /// the selection is copied when Z is let go, the wheel resizes it (`sizing.rs`).
+    pub(crate) sizing: Option<u64>,
     /// What the last mark, copy or stamp did, for the label, and the tick it goes (`say`).
     pub note: String,
     pub(crate) note_until: u64,

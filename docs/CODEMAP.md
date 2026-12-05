@@ -132,7 +132,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 
 ## Web host: `web/src` (TypeScript + WebGL2, thin platform layer)
 
-- `main.ts`: bootstrap, frame loop. `flare.ts` (Shift+F raises a flare, alone or through co-op), `plan-keys.ts` (ghost mode's keys), `pause.ts`, `input.ts` (keys, mouse, one-shot `Action`s), `controls/view.ts`, `base.css`,
+- `main.ts`: bootstrap, frame loop. `flare.ts` (Shift+F raises a flare, alone or through co-op), `plan-keys.ts` (ghost mode's keys), `pause.ts`, `input.ts` (keys, mouse, one-shot `Action`s; `wheel-steps.ts` turns wheel and touchpad scrolling into steps), `controls/view.ts`, `base.css`,
   `patch-notes.md`.
 - `render/`: `renderer.ts` (+ `frame.ts`), `mesh-events.ts`, `shaped.ts`, `falling.ts`, `geometry.ts`, `shaders.ts`, `boxes.ts` +
   `round-mesh.ts` + `box-glsl.ts`, `water.ts` + `water-glsl.ts` (its shader parts, ice), `outlines.ts`, `precip.ts`, `grass.ts` (GPU-instanced 3D grass blades), `halos.ts`, `fire.ts` (instanced shader flames & embers), `smoke.ts` + `smoke-glsl.ts` (GPU-expanded volumetric wind-reactive smoke), `sky.ts` + `sky/`, `art-pack.ts` (128 px pack),

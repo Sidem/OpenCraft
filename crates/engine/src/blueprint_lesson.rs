@@ -54,7 +54,7 @@ impl Game {
             && self.recipe_lesson().is_none()
             && self.upgrade_lesson().is_none();
         // While Z holds the box the card waits: letting go copies, which ends the lesson.
-        let busy = self.library.sizing;
+        let busy = self.library.sizing.is_some();
         self.need.blueprint.filter(|_| free && !busy && self.ghost_mode && self.library.list.is_empty())
     }
 

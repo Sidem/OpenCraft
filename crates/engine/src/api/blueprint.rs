@@ -24,9 +24,10 @@ impl Game {
         self.hold_line(on);
     }
 
-    /// Ctrl+Z in ghost mode: take the last stamp back. Returns what happened, for the player.
+    /// Ctrl+Z in ghost mode: clear a marked corner or box, else take the last stamp back. Returns what happened, for the
+    /// player.
     pub fn blueprint_undo(&mut self) -> String {
-        self.undo_stamp()
+        self.undo_blueprint()
     }
 
     /// Enter in ghost mode: copy the preset box.

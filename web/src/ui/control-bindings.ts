@@ -79,7 +79,7 @@ export const BINDINGS: readonly Binding[] = [
   key('plan', [...CTRLS, 'KeyC'], '{ControlLeft} + {KeyC}', 'In ghost mode: copy the blueprint in hand as text, to paste into a chat or a file (in the library: the one under the mouse)'),
   key('plan', [...CTRLS, 'KeyV'], '{ControlLeft} + {KeyV}', 'Take a blueprint copied as text in hand'),
   key('plan', [...SHIFTS, 'KeyZ'], '{ShiftLeft} + {KeyZ}', 'In ghost mode: copy only the blocks between the two you aim at, also a floor'),
-  key('plan', [...CTRLS, 'KeyZ'], '{ControlLeft} + {KeyZ}', 'In ghost mode: take back the last blueprint you planned'),
+  key('plan', [...CTRLS, 'KeyZ'], '{ControlLeft} + {KeyZ}', 'In ghost mode: clear a marked corner, or take back the last blueprint you planned'),
   key('plan', ['KeyX'], '{KeyX}', 'Build the ghost you aim at, from anywhere in your pack. Hold it to build everything planned around you'),
   key('plan', ['KeyY'], '{KeyY}', 'Personal drone: fetch, put away, store, or fetch the parts and craft. In ghost mode: get the parts your plans take'),
   key('plan', [...SHIFTS, 'KeyY'], '{ShiftLeft} + {KeyY}', 'Your personal drone fetches a stack more of what you hold. In ghost mode: show the raw materials instead of parts'),

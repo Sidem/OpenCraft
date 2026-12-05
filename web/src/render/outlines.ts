@@ -142,8 +142,17 @@ function drawLineCells(
   return cells.length / 4;
 }
 
-/** A box's colour with this bit is filled too (the engine's `FILLED`). */
+/** Box colour flags (the engine's, `blueprint/hands.rs`): filled see-through, filled faintly, and flat across an axis
+ * (1 x, 2 y, 3 z in these two bits): a side of a box, drawn on the plane its coordinates give along that axis. */
 const FILLED = 0x1000000;
+const FAINT = 0x2000000;
+const FLAT_SHIFT = 26;
+
+/** A box's size in blocks along each axis (0 across a flat one). */
+function boxSize(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: number): number[] {
+  const flat = (c >> FLAT_SHIFT) & 3;
+  return [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1].map((n, axis) => (flat === axis + 1 ? 0 : n));
+}
 
 /** Fills the boxes of `drawBoxes` that ask for it, see-through and hidden by what stands in front. */
 function drawFills(
@@ -157,14 +166,14 @@ function drawFills(
   let drawn = 0;
   for (let i = 0; i + 6 < boxes.length; i += 7) {
     const [x0, y0, z0, x1, y1, z1, c] = boxes.subarray(i, i + 7);
-    if (!(c & FILLED)) continue;
+    if (!(c & (FILLED | FAINT))) continue;
     if (!drawn++) {
       beginOverlay(gl, line, cube, viewProj);
       gl.enable(gl.DEPTH_TEST);
       gl.depthMask(false);
     }
-    const [w, h, d] = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
-    gl.uniform4f(line.u.u_color, ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0.45);
+    const [w, h, d] = boxSize(x0, y0, z0, x1, y1, z1, c);
+    gl.uniform4f(line.u.u_color, ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, c & FILLED ? 0.45 : 0.14);
     gl.uniform3f(line.u.u_offset, x0 - eye[0] + w / 2, y0 - eye[1] + h / 2, z0 - eye[2] + d / 2);
     gl.uniform3f(line.u.u_scale, w, h, d);
     gl.drawArrays(gl.TRIANGLES, 0, 36);
@@ -193,7 +202,8 @@ function drawBoxes(
     if (c > 0) gl.uniform4f(line.u.u_color, ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0.95);
     else gl.uniform4f(line.u.u_color, 1, 0.68, 0.18, 0.95);
     gl.uniform3f(line.u.u_offset, x0 - eye[0], y0 - eye[1], z0 - eye[2]);
-    gl.uniform3f(line.u.u_scale, x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
+    const [w, h, d] = boxSize(x0, y0, z0, x1, y1, z1, c);
+    gl.uniform3f(line.u.u_scale, w, h, d);
     gl.drawArrays(gl.LINES, 0, 24);
   }
   endOverlay(gl);

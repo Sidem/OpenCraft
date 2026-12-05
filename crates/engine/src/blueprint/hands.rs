@@ -20,6 +20,13 @@ use crate::{sound, Game};
 
 /// Selection box outline colour (gold).
 pub(super) const SELECT_GOLD: i32 = 0xffd166;
+/// Box colour flags (`web/src/render/outlines.ts`): filled see-through; filled faintly; flat across an axis (1 x, 2 y,
+/// 3 z, shifted by [`FLAT_SHIFT`]): a side of a box rather than a box.
+pub(super) const FILLED: i32 = 0x100_0000;
+pub(super) const FAINT: i32 = 0x200_0000;
+pub(super) const FLAT_SHIFT: i32 = 26;
+/// A box being marked: gold, faintly filled so its size reads among the machines.
+pub(super) const SELECT_BOX: i32 = SELECT_GOLD | FAINT;
 /// Empty layers the growing box steps over (a machine, air, then the belt above it).
 const GAP: i32 = 1;
 /// Unnamed copies kept.
@@ -83,7 +90,7 @@ impl Game {
         let ends = self.library.corner.and_then(|a| Some((a, self.aimed_corner(a.exact)?)));
         let (now, was) = (self.sim.tick, &self.library.marked);
         let fresh = now < was.until;
-        let (lo, hi) = match (ends, self.library.selection.filter(|_| self.library.sizing)) {
+        let (lo, hi) = match (ends, self.library.selection.filter(|_| self.library.sizing.is_some())) {
             (Some(ends), _) if fresh && was.of == Some(ends) => return,
             (Some(ends), _) => self.box_of(ends.0, ends.1),
             // The box Z holds, counted again as the wheel resizes it.
@@ -130,8 +137,20 @@ impl Game {
     /// Leaving ghost mode: forget a half-marked or preset box, so the next Z starts afresh.
     pub(crate) fn forget_blueprint_box(&mut self) {
         let lib = &mut self.library;
-        (lib.corner, lib.selection, lib.sizing) = (None, None, false);
+        (lib.corner, lib.selection, lib.sizing) = (None, None, None);
         lib.note.clear();
+    }
+
+    /// Ctrl+Z: clears a marked corner or box if there is one, else takes the last stamp back (`stamp.rs`). Returns what
+    /// happened, for the player (nothing to say when the gold box just goes).
+    pub(crate) fn undo_blueprint(&mut self) -> String {
+        let lib = &self.library;
+        let marked = (lib.corner.is_some() || lib.selection.is_some()) && lib.sizing.is_none();
+        if self.ghost_mode && marked {
+            self.forget_blueprint_box();
+            return String::new();
+        }
+        self.undo_stamp()
     }
 
     /// Enter: copy the preset box and take the copy in hand.
@@ -170,7 +189,7 @@ impl Game {
             _ => return self.stamp_box(),
         };
         let (lo, hi) = span;
-        vec![lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, SELECT_GOLD]
+        vec![lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, SELECT_BOX]
     }
 
     /// What the next Z or Enter does, for the host's controls panel (`web/src/ui/ghost-panel.ts`): 0 nothing marked, 1
@@ -179,7 +198,8 @@ impl Game {
         let lib = &self.library;
         match (lib.held.is_some(), lib.selection.is_some(), lib.corner.is_some()) {
             _ if lib.line.taken > 0 => 4,
-            _ if lib.sizing => 5,
+            _ if self.sizing_shown() => 5,
+            _ if lib.sizing.is_some() => 1,
             (true, _, _) => 3,
             (_, true, _) => 2,
             (_, _, true) => 1,
@@ -196,7 +216,7 @@ impl Game {
         let counted = format!("{} pieces · {} × {} × {}", m.pieces, size.x, size.y, size.z);
         let title = match (lib.held.and_then(|i| lib.list.get(i)), lib.selection, lib.corner) {
             _ if lib.line.taken > 0 => format!("{} pieces", lib.line.taken),
-            _ if lib.sizing => counted,
+            _ if lib.sizing.is_some() => counted,
             (Some(bp), _, _) => bp.title(),
             (_, Some(_), _) => "Copy this group?".into(),
             (_, _, Some(_)) if m.pieces == 0 => "Aim at the opposite corner".into(),
@@ -258,7 +278,7 @@ impl Library {
     pub fn hold(&mut self, i: usize) {
         self.held = (i < self.list.len()).then_some(i);
         self.turns = 0;
-        (self.corner, self.selection, self.sizing) = (None, None, false);
+        (self.corner, self.selection, self.sizing) = (None, None, None);
         self.note.clear();
     }
 

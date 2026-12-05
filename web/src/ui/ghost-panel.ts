@@ -28,6 +28,9 @@ const ENTER: Icon = { key: 'Enter' };
 const SHIFT: Icon = { key: 'ShiftLeft' };
 const CTRL: Icon = { key: 'ControlLeft' };
 
+/** Clears the corner or box marked, so a wrong corner is one key away from gone. */
+const CANCEL: Row = { icons: [CTRL, Z], word: 'Cancel', tip: 'Clear the gold box (Z at the sky does too)' };
+
 /** The way out, first in every stage. */
 const EXIT: Row = { icons: [{ key: 'KeyB' }], word: 'Exit', tip: 'Leave ghost mode (your ghosts stay)' };
 
@@ -59,15 +62,18 @@ const ROWS: Row[][] = [
     { icons: [Z], word: 'Copy to here', tip: 'Copy everything in the gold box: recipes, filters and wires included. Aim at the sky to cancel' },
     { icons: [Z, WHEEL], word: 'Hold: resize', tip: 'Hold Z here instead: the box stays, and the wheel grows or shrinks the side you look toward (also up into the air and down into the ground). Let go to copy' },
     { icons: [SHIFT, Z], word: 'Only these blocks', tip: 'Copy just the blocks between the two you aimed at, also a floor, and nothing above' },
+    CANCEL,
   ],
   [
     { icons: [ENTER], word: 'Copy', tip: 'Copy what stands in the gold box' },
     { icons: [Z], word: 'Other corner', tip: 'Aim at a block and press Z to mark a different box' },
+    CANCEL,
   ],
   [
     { icons: [RIGHT], word: 'Plan it here', tip: 'Plant the blueprint as ghosts where the green box stands; red parts are in the way of something and are left out' },
     { icons: [R], word: 'Turn', tip: 'Turn the blueprint a quarter turn' },
     { icons: [CTRL, Z], word: 'Undo', tip: 'Take back the last blueprint you planned (what is built stays)' },
+    { icons: [CTRL, { key: 'KeyC' }], word: 'Copy as text', tip: 'Put the blueprint on the clipboard as text, to send or keep in a file (Ctrl+V takes it back)' },
     BUILD,
     { icons: [Z], word: 'Put away', tip: 'Put the blueprint away' },
   ],

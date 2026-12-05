@@ -3,6 +3,8 @@
 // while playing in first person with pointer lock active. To add a key: a variant, a line in the
 // keydown handler, and its handling in main.ts's action loop.
 
+import { WheelSteps } from './wheel-steps';
+
 export type Action =
   | { kind: 'slot'; slot: number }
   | { kind: 'scroll'; delta: number; shift?: boolean }
@@ -55,6 +57,7 @@ export class Input {
   private lookX = 0;
   private lookY = 0;
   private actions: Action[] = [];
+  private readonly wheel = new WheelSteps();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     document.addEventListener('pointerlockchange', () => {
@@ -87,7 +90,8 @@ export class Input {
       (e) => {
         if (!this.locked) return;
         e.preventDefault();
-        if (e.deltaY !== 0) this.actions.push({ kind: 'scroll', delta: Math.sign(e.deltaY), shift: e.shiftKey });
+        const delta = this.wheel.step(e.deltaY, e.deltaMode, e.timeStamp);
+        if (delta !== 0) this.actions.push({ kind: 'scroll', delta, shift: e.shiftKey });
       },
       { passive: false },
     );
