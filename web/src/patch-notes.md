@@ -4,6 +4,15 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-05 · v0.20.0 · Sun shadows, glow and water that reflects the sky
+- The sun and the moon cast shadows now. Trees, machines, belts and players throw them, they turn with the time of day, and leaf shadows sway in the wind.
+- Bright light glows, like the sun on water or a torch at night.
+- Water reflects the sky above it, so a lake at dawn takes the dawn's colours.
+- Settings has switches for **Sun shadows** and **Glow**. If the game runs slowly, **Automatic** quality turns those off first and only then lowers the sharpness.
+- Belts, power belts, lifts, underpasses, routers, poles and cables can be built in water and keep the water around them. Pipes, pumps, outlets and water wheels go in too. Other machines show a red box underwater instead.
+- The Forester's crane, bunk and patch show the wood it really cuts, not always oak. Saplings can be planted on any kind of grass.
+- A long belt line could leave a gap where a stack ran out partway. Now it carries on with the next stack.
+
 ## 2026-12-05 · v0.19.1 · Scroll wheel hotbar fix
 - Scrolling while holding **Shift** to sprint now always switches hotbar slots instead of getting stuck cycling a building block's shape or the Paint Sprayer's colour. Use **Shift+R** to cycle block shapes and paint colours.
 
