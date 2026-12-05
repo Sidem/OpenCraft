@@ -18,6 +18,8 @@ const SECONDS = mode === 'gpu' ? 8 : 10;
 /** Settle time before each row; `WARM=20000` waits for the renderer to hold every mesh. `PROFILE=<file>` writes a CPU profile of 'playing' only. */
 const WARM_MS = Number(process.env.WARM || 1500);
 const PROFILE = process.env.PROFILE;
+/** `GPU=1`: each row also prints the GPU milliseconds of each render pass (render/gpu-timer.ts; Chromium only). */
+const GPU = !!process.env.GPU;
 const WIDTH = 1920, HEIGHT = 1080;
 const PROGRAMS = {
   chrome: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -177,7 +179,9 @@ async function importSave() {
 }
 
 async function measure(name, rows, traces, warm = WARM_MS) {
+  if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`);
   await wait(warm);
+  if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`); // time the row only, not the settling
   const json = await run(`new Promise((done) => {
     const a = []; let last = null; const start = performance.now();
     const f = (t) => { if (last !== null) a.push(+(t - last).toFixed(2)); last = t; if (performance.now() - start < ${SECONDS * 1000}) requestAnimationFrame(f); else done(JSON.stringify(a)); };
@@ -190,6 +194,10 @@ async function measure(name, rows, traces, warm = WARM_MS) {
   rows.push(row);
   traces[name] = a.slice(0, 600);
   console.log(`${browser} ${mode}  ${name.padEnd(24)} ${String(row.frames).padStart(6)} frames  p50 ${row.p50.toFixed(1).padStart(7)}  p95 ${row.p95.toFixed(1).padStart(7)}  p99 ${row.p99.toFixed(1).padStart(7)}  max ${row.max.toFixed(1).padStart(7)} ms  >25ms ${row.over25}  >50ms ${row.over50}`);
+  if (GPU) {
+    row.gpu = JSON.parse(await run(`JSON.stringify(opencraft.renderer.gpu.report())`));
+    console.log(`  gpu ms (mean per frame):${Object.entries(row.gpu).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ') || 'nothing timed (no timer queries, or no world drawn)'}`);
+  }
 }
 
 const SCALE = (s) => `(() => {

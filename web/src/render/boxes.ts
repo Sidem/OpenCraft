@@ -7,11 +7,12 @@
 // Instance layout: 8 words (`game.instance_floats()`) packed by the engine's `box_pack`: the centre as three floats,
 // then five words of halves and bit fields that `boxVert` (box-glsl.ts) decodes.
 
-import { createProgram, uniforms } from './gl';
+import { createProgram, uniforms, type Uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { boxInFrustum } from './mat4';
 import { roundMesh } from './round-mesh';
 import { boxVert } from './box-glsl';
+import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import * as S from './shaders';
 import type { Sky } from './sky';
 
@@ -34,6 +35,8 @@ const XRAY = [0.3, 0.9, 1.0, 0.62] as const;
 interface Pass { vao: WebGLVertexArrayObject; instances: WebGLBuffer; capacity: number; count: number; indexed: boolean; }
 type Fog = { color: [number, number, number]; range: [number, number] };
 type Vec4 = readonly [number, number, number, number];
+/** A depth-only program for the static boxes (shadows.ts): `boxVert` with its own fragment shader. */
+export type BoxDepth = { prog: WebGLProgram; u: Uniforms<'u_viewProj' | 'u_offset' | 'u_beltScroll' | 'u_round' | 'u_tex'> };
 
 /** One cached 32³ chunk of static boxes, already shifted into its parent region's local coordinates. */
 interface StaticChunk {
@@ -67,7 +70,7 @@ export class BoxPipeline {
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number) {
     this.prog = createProgram(gl, boxVert, S.litFrag, ['CUTOUT', 'BOXES']);
-    this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_ghost', 'u_xray'] as const);
+    this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_ghost', 'u_xray', ...SUN_UNIFORMS] as const);
     const cubeCorners = boxCorners();
     this.cubeVerts = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeVerts);
@@ -240,13 +243,14 @@ export class BoxPipeline {
     gl.uniform3f(this.u.u_direct, ...sky.direct);
     gl.uniform2f(this.u.u_fog, ...fog.range);
     uploadHeldLights(gl, this.u.u_held);
+    uploadSunLight(gl, this.u);
   }
 
-  /** Draws all frustum-visible static box regions with zero per-frame GPU upload. */
+  /** Draws all frustum-visible static box regions with zero per-frame GPU upload; with `depth`, into a shadow cascade. */
   drawStatic(
     viewProj: Float32Array, planes: Float32Array, eye: readonly [number, number, number],
     sky: Sky, fog: { color: [number, number, number]; range: [number, number] },
-    beltScroll: readonly [number, number, number, number],
+    beltScroll: readonly [number, number, number, number], depth?: BoxDepth,
   ): number {
     if (this.dirtyRegions.size > 0) this.flushStaticRegions();
     if (this.staticRegions.size === 0) return 0;
@@ -259,20 +263,26 @@ export class BoxPipeline {
     }
     if (vis.length === 0) return 0;
     const gl = this.gl;
-    this.bindShared(viewProj, sky, fog, SOLID, beltScroll);
+    if (depth) {
+      gl.useProgram(depth.prog);
+      gl.uniformMatrix4fv(depth.u.u_viewProj, false, viewProj);
+      gl.uniform4f(depth.u.u_beltScroll, ...beltScroll);
+      gl.uniform1i(depth.u.u_tex, 0);
+    } else this.bindShared(viewProj, sky, fog, SOLID, beltScroll);
+    const u = depth ? depth.u : this.u;
     let calls = 0;
-    gl.uniform1i(this.u.u_round, 0);
+    gl.uniform1i(u.u_round, 0);
     for (const r of vis) {
       if (r.cubeCount === 0 || !r.cubeVao) continue;
-      gl.uniform3f(this.u.u_offset, r.rx * REGION - ex, -ey, r.rz * REGION - ez);
+      gl.uniform3f(u.u_offset, r.rx * REGION - ex, -ey, r.rz * REGION - ez);
       gl.bindVertexArray(r.cubeVao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.count, r.cubeCount);
       calls++;
     }
-    gl.uniform1i(this.u.u_round, 1);
+    gl.uniform1i(u.u_round, 1);
     for (const r of vis) {
       if (r.roundCount === 0 || !r.roundVao) continue;
-      gl.uniform3f(this.u.u_offset, r.rx * REGION - ex, -ey, r.rz * REGION - ez);
+      gl.uniform3f(u.u_offset, r.rx * REGION - ex, -ey, r.rz * REGION - ez);
       gl.bindVertexArray(r.roundVao);
       gl.drawElementsInstanced(gl.TRIANGLES, this.round.count, gl.UNSIGNED_SHORT, 0, r.roundCount);
       calls++;

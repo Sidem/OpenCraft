@@ -2,7 +2,8 @@
 // its surface drop, the kind of water and its flow direction instead of AO and a texture layer (engine
 // `mesher/water.rs` says how they are packed). The kind sets the look: still water shimmers slowly and glints in the
 // sun, a laminar flow streaks along its direction, rapids churn and foam, a fall streaks downwards in white; thin
-// water is clearer. To change a look: the matching branch of `WATER_FRAG`.
+// water is clearer; open water mirrors the sky more the flatter it is seen (Fresnel). To change a look: the matching
+// branch of `WATER_FRAG`.
 
 /** Vertex declarations (in place of the terrain's texture-layer outputs). */
 export const WATER_VERT_DECL = /* glsl */ `
@@ -26,6 +27,8 @@ uniform float u_time; // seconds
 uniform vec3 u_sunDir;
 uniform vec3 u_direct;
 uniform vec4 u_wind; // (dirX, dirZ, strength 0..1+, integrated phase)
+uniform vec3 u_skyZenith; // the sky overhead and at the horizon (render/sky.ts), for the reflection
+uniform vec3 u_skyHorizon;
 flat in uvec3 v_water; // kind (0 still, 1 laminar, 2 turbulent, 3 falling), direction, face
 in float v_depth;
 in vec2 v_ground;
@@ -102,10 +105,17 @@ export const WATER_FRAG = /* glsl */ `
   float glint = pow(max(dot(reflect(normalize(v_rel), n), u_sunDir), 0.0), specPow)
               * step(0.95, v_light) * clamp(v_tint.g * 1.5 - 0.2, 0.0, 1.0) * (top && kind < 2u ? shine : 0.0);
   vec3 col = c.rgb * v_light * tint + u_direct * glint * 1.6;
+  // Open water mirrors the sky, more the flatter it is seen (Schlick's Fresnel), so a lake far off reads as sky-coloured
+  // and the water at your feet as water; the ripples bend the reflection. Rapids reflect less, falls not at all.
+  vec3 view = normalize(v_rel);
+  float fresnel = 0.02 + 0.98 * pow(1.0 - clamp(-dot(view, n), 0.0, 1.0), 5.0);
+  vec3 skyCol = mix(u_skyHorizon, u_skyZenith, smoothstep(0.0, 0.6, reflect(view, n).y));
+  float mirror = fresnel * v_open.x * (top && view.y < 0.0 ? (kind < 2u ? 0.85 : 0.4) : 0.0);
+  col = mix(col, skyCol, mirror);
   col = mix(col, FOAM * (0.35 + 0.65 * v_light) * tint, foam);
   // Thin water is clearer, so the ground shows through the tail of a flow; falling water is the most solid.
   float alpha = c.a * mix(0.45, 1.0, smoothstep(0.0, 0.5, v_depth));
   alpha = max(kind == 3u ? max(alpha, 0.7) : alpha, foam * 0.9);
-  alpha = max(alpha, min(glint, 1.0));
+  alpha = max(max(alpha, min(glint, 1.0)), mirror);
   o_color = vec4(applyFog(col, v_rel), alpha);
 `;

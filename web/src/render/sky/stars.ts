@@ -134,7 +134,8 @@ out vec3 v_col;
 out float v_a;
 void main() {
   vec3 d = a_star.xyz * u_eq;
-  gl_Position = vec4(dot(d, u_right) / u_tan.x, dot(d, u_up) / u_tan.y, 0.0, dot(d, u_fwd));
+  float w = dot(d, u_fwd);
+  gl_Position = vec4(dot(d, u_right) / u_tan.x, dot(d, u_up) / u_tan.y, w, w); // at the far plane, behind the world
   float low = smoothstep(-0.02, 0.2, d.y); // stars dim and vanish into the haze at the horizon
   if (u_cloudOn == 1) low *= 1.0 - cloudAt(d, u_cloud.x, u_cloud.y) * 0.94 * smoothstep(0.0, 0.2, d.y);
   if (u_lines == 1) {

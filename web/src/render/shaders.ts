@@ -5,6 +5,7 @@
 // the pixel art stays crisp. Repetition is broken by alternates per block (the mesher) and, for natural layers,
 // by turning each block's tile in place (`turnUv`, engine `block/turn.rs`), which keeps greedy quads merged.
 // `WATER` is the translucent liquid variant (render/water.ts); its GLSL lives in water-glsl.ts.
+import { SHADOW_GLSL } from './shadow-glsl';
 import { WATER_FRAG, WATER_FRAG_DECL, WATER_VERT, WATER_VERT_DECL } from './water-glsl';
 
 export const TERRAIN_TINT_PERIOD = 256;
@@ -22,9 +23,15 @@ vec3 applyFog(vec3 col, vec3 rel) {
 }
 `;
 
+// `u_lightMix` (shadow-glsl.ts): the sky's ambient share and the sun's, which shadows change; unset (zero) it falls back
+// to the shares before shadows. Lamps and the cave floor are scaled back up by `LAMP_KEEP`, so a weaker sky never dims them.
 const LAMP_COLOUR = /* glsl */ `
 const vec3 BLOCK_LIGHT = vec3(1.1, 0.88, 0.6);
 const float CAVE_FLOOR = 0.05;
+uniform highp vec3 u_lightMix;
+#define AMBIENT (u_lightMix.x > 0.0 ? u_lightMix.x : 0.8)
+#define DIRECT (u_lightMix.x > 0.0 ? u_lightMix.y : 0.34)
+#define LAMP_KEEP (0.8 / AMBIENT)
 `;
 
 // The lights players hold (engine held_light.rs; render/held-light.ts fills the uniform): a torch in a hand lights what
@@ -42,7 +49,7 @@ vec3 heldGlow(vec3 rel) {
     float f = clamp((1.0 - length(rel - u_held[i].xyz) / w) * 1.6, 0.0, 1.0);
     g = max(g, f * f);
   }
-  return g * BLOCK_LIGHT + CAVE_FLOOR;
+  return (g * BLOCK_LIGHT + CAVE_FLOOR) * LAMP_KEEP;
 }
 `;
 
@@ -54,18 +61,19 @@ vec3 heldGlow(vec3 rel) {
 // sky reaches, so a low sun still lights the slopes facing it gold while the rest falls into shade.
 export const LIGHT = /* glsl */ `
 ${LAMP_COLOUR}
-const float AMBIENT = 0.8;
-const float DIRECT = 0.34;
 uniform vec3 u_sunDir; // towards the sun by day, the moon by night (render/sky.ts)
 uniform vec3 u_direct; // that light's colour and strength
 vec3 lightTint(uint light, vec3 skyLight) {
   float sky = pow(0.8, 15.0 - float(light & 15u));
   float lamp = pow(0.84, 15.0 - float(light >> 4u)) * step(1.0, float(light >> 4u));
-  return max(sky * skyLight, lamp * BLOCK_LIGHT) + CAVE_FLOOR;
+  return max(sky * skyLight, lamp * BLOCK_LIGHT * LAMP_KEEP) + CAVE_FLOOR * LAMP_KEEP;
 }
+// Without shadow maps the sky light stands in for shade (squared, so the sun fades fast under cover); with them it only
+// keeps the sun out of caves and deep cover, and the cascades (sunShadow in the fragment shader) cast the rest.
 vec3 sunLight(vec3 n, uint light) {
   float sky = pow(0.8, 15.0 - float(light & 15u));
-  return u_direct * (DIRECT * max(dot(n, u_sunDir), 0.0) * sky * sky);
+  float reach = u_lightMix.z > 0.5 ? smoothstep(0.0, 0.5, sky) : sky * sky;
+  return u_direct * (DIRECT * max(dot(n, u_sunDir), 0.0) * reach);
 }
 `;
 
@@ -179,6 +187,7 @@ uniform sampler2DArray u_tex;
 uniform sampler2DArray u_glow; // self-light 0..1 a texel (art pack): lit as if by itself, whatever the daylight
 ${FOG}
 ${HELD_LIGHT}
+${SHADOW_GLSL}
 in vec3 v_uvl;
 in float v_light;
 in vec3 v_sun;
@@ -321,7 +330,7 @@ ${WATER_FRAG}
   float glow = textureGrad(u_glow, uvl, dx, dy).r;
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
-  vec3 shown = mix(c.rgb * (v_light * tint + v_sun), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
+  vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
 #ifdef BOXES
   shown = mix(shown, v_beacon.rgb, v_beacon.a);
 #endif

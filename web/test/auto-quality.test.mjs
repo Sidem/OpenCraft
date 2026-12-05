@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { AutoQuality } from '../src/render/auto-quality.ts';
-import { DEFAULTS, QualityStore } from '../src/render/quality.ts';
+import { DEFAULTS, LADDER, levelOf, QualityStore } from '../src/render/quality.ts';
 
 /** `levels`: for each level, a list of frame times to cycle through. */
 function replay(levels, { start = 0, seconds = 120, script = () => 2 } = {}) {
@@ -136,6 +136,18 @@ test('the settings keep valid values and drop bad ones', () => {
   });
   withStorage({ 'opencraft.quality': 'not json' }, () => assert.deepEqual(new QualityStore().settings, DEFAULTS));
   assert.deepEqual(new QualityStore().settings, DEFAULTS, 'no storage at all');
+});
+
+test('the ladder only ever lowers, and any settings find the rung that turns nothing on', () => {
+  for (let i = 1; i < LADDER.length; i++) {
+    const a = LADDER[i - 1], b = LADDER[i];
+    assert.ok(b.scale <= a.scale && (!b.glow || a.glow) && (!b.shadows || a.shadows), `rung ${i} is no better than ${i - 1}`);
+  }
+  LADDER.forEach((r, i) => assert.equal(levelOf(r), i));
+  assert.equal(levelOf(DEFAULTS), 0);
+  assert.equal(levelOf({ glow: true, shadows: false, scale: 100 }), 1, 'shadows off: lowering must not turn them on');
+  assert.equal(levelOf({ glow: true, shadows: true, scale: 75 }), 2);
+  assert.equal(levelOf({ glow: false, shadows: false, scale: 50 }), LADDER.length - 1);
 });
 
 test('choosing a setting turns Auto off; Auto changing one does not', () => {

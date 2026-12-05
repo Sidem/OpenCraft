@@ -43,7 +43,7 @@ export class WaterPass {
     this.prog = createProgram(gl, S.chunkVert, S.litFrag, ['WATER']);
     this.u = uniforms(gl, this.prog, [
       'u_viewProj', 'u_offset', 'u_worldOrigin', 'u_tex', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_time', 'u_sunDir', 'u_direct', 'u_held',
-      'u_waterLayer', 'u_wind',
+      'u_waterLayer', 'u_wind', 'u_skyZenith', 'u_skyHorizon',
     ] as const);
   }
 
@@ -63,6 +63,8 @@ export class WaterPass {
     gl.uniform3f(u.u_skyLight, ...sky.light);
     gl.uniform3f(u.u_sunDir, ...sky.lightDir);
     gl.uniform3f(u.u_direct, ...sky.direct);
+    gl.uniform3f(u.u_skyZenith, ...sky.zenith);
+    gl.uniform3f(u.u_skyHorizon, ...sky.horizon);
     gl.uniform2f(u.u_fog, ...fog.range);
     uploadHeldLights(gl, u.u_held);
     gl.uniform1f(u.u_time, (performance.now() / 1000) % 1000);

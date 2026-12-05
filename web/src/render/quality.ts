@@ -1,13 +1,30 @@
-// Quality settings: how sharp the picture is, how far the world reaches, antialiasing, and whether the game may lower them itself
-// (auto-quality.ts). `QualityStore` keeps them in localStorage and tells subscribers (main.ts applies them, ui/quality.ts shows
-// them). Presentation only: nothing here reaches the core or a save. `?rd=` is a test setting and wins for the page, and then
-// nothing is stored. To add a setting: a field in `QualitySettings` and `DEFAULTS`, a line in `load`, a row in ui/quality.ts.
+// Quality settings: how sharp the picture is, how far the world reaches, antialiasing, the glow and sun shadows, and whether the
+// game may lower them itself (auto-quality.ts, on `LADDER`). `QualityStore` keeps them in localStorage and tells subscribers
+// (ui/quality.ts shows and applies them). Presentation only: nothing here reaches the core or a save. `?rd=` is a test setting
+// and wins for the page, and then nothing is stored. To add a setting: a field in `QualitySettings` and `DEFAULTS`, a line in
+// `load`, a row in ui/quality.ts.
 
-/** Percent of the screen's pixels drawn, best first: `AutoQuality` levels index this. */
+/** Percent of the screen's pixels drawn, best first. */
 export const SCALES = [100, 75, 50] as const;
 /** Render distances offered, in chunks. */
 export const RADII = [4, 6, 8, 12, 16] as const;
 export const DEFAULT_RADIUS = 8;
+
+/** What Auto lowers, best first (`AutoQuality` levels index it): the effects go before the sharpness, since on a slow
+ *  graphics card they cost about a quarter of the frame (docs/ROADMAP_GRAPHICS.md) and are missed less. */
+export const LADDER: readonly Rung[] = [
+  { glow: true, shadows: true, scale: 100 },
+  { glow: false, shadows: false, scale: 100 },
+  { glow: false, shadows: false, scale: 75 },
+  { glow: false, shadows: false, scale: 50 },
+];
+export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'>;
+
+/** The best rung that is nowhere better than `s`: lowering from there never turns something on. */
+export function levelOf(s: Rung): number {
+  const i = LADDER.findIndex((r) => r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows));
+  return i < 0 ? LADDER.length - 1 : i;
+}
 
 export interface QualitySettings {
   scale: number;
@@ -18,10 +35,16 @@ export interface QualitySettings {
   windMotion: boolean;
   /** Applies at the next page load: a WebGL context can't change it. */
   antialias: boolean;
+  /** A bloom around what is brighter than white, a grade and soft highlights (render/post.ts). */
+  glow: boolean;
+  /** Shadows cast by the sun and moon (render/shadows.ts). */
+  shadows: boolean;
   auto: boolean;
 }
 
-export const DEFAULTS: QualitySettings = { scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, auto: true };
+export const DEFAULTS: QualitySettings = {
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, auto: true,
+};
 
 const STORAGE_KEY = 'opencraft.quality';
 
@@ -35,6 +58,8 @@ function load(): QualitySettings {
     if (rec.grass === 0 || rec.grass === 1 || rec.grass === 2) s.grass = rec.grass;
     if (typeof rec.windMotion === 'boolean') s.windMotion = rec.windMotion;
     if (typeof rec.antialias === 'boolean') s.antialias = rec.antialias;
+    if (typeof rec.glow === 'boolean') s.glow = rec.glow;
+    if (typeof rec.shadows === 'boolean') s.shadows = rec.shadows;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.
@@ -62,6 +87,12 @@ export class QualityStore {
 
   set<K extends keyof QualitySettings>(key: K, value: QualitySettings[K]): void {
     this.settings = { ...this.settings, [key]: value };
+    this.changed();
+  }
+
+  /** Auto's change of several settings at once. */
+  setAll(values: Partial<QualitySettings>): void {
+    this.settings = { ...this.settings, ...values };
     this.changed();
   }
 

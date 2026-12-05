@@ -9,6 +9,7 @@
 import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { FOG, HELD_LIGHT, LIGHT, TERRAIN_TINT_PERIOD } from './shaders';
+import { SHADOW_GLSL, SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import type { Sky } from './sky';
 
 /** 3-blade tufts per turf block by quality setting (0 Off, 1 Low = 24 blades, 2 Full = 48 blades). */
@@ -193,6 +194,7 @@ precision highp float;
 precision highp int;
 ${FOG}
 ${HELD_LIGHT}
+${SHADOW_GLSL}
 uniform vec2 u_ground;
 in vec3 v_col;
 in float v_light;
@@ -211,14 +213,15 @@ void main() {
   float snow = smoothstep(v_field * 0.7, v_field * 0.7 + 0.3, u_ground.y) * v_open;
   c = mix(c, vec3(0.9, 0.93, 0.98), snow * (0.45 + 0.50 * v_h));
   vec3 tint = max(v_tint, heldGlow(v_rel));
-  vec3 lit = c * (v_light * tint + v_sun) + c * v_sub;
+  float shade = sunShadow(v_rel);
+  vec3 lit = c * (v_light * tint + v_sun * shade) + c * v_sub * shade;
   o_color = vec4(applyFog(lit, v_rel), 1.0);
 }
 `;
 
 const NAMES = [
   'u_viewProj', 'u_tex', 'u_cells', 'u_origin', 'u_eye', 'u_skyLight', 'u_sunDir', 'u_direct',
-  'u_fogColor', 'u_fog', 'u_held', 'u_seasonGround', 'u_ground', 'u_wind', 'u_tufts',
+  'u_fogColor', 'u_fog', 'u_held', 'u_seasonGround', 'u_ground', 'u_wind', 'u_tufts', ...SUN_UNIFORMS,
 ] as const;
 
 export class GrassPass {
@@ -300,6 +303,7 @@ export class GrassPass {
     gl.uniform4f(u.u_wind, wind[0], wind[1], wind[2], wind[3]);
     gl.uniform1i(u.u_tufts, tufts);
     uploadHeldLights(gl, u.u_held);
+    uploadSunLight(gl, u);
 
     gl.disable(gl.CULL_FACE);
     gl.bindVertexArray(this.vao);

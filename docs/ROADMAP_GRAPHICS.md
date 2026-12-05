@@ -1,0 +1,78 @@
+# Graphics: light, effects and their cost (GFX, 2026-12-05)
+
+Required reading for any GFX-* step. Presentation only: nothing here touches the core, saves or the state hash.
+
+## Why, and the rules
+
+The picture was one forward pass with no post-processing: light baked per vertex (`light.rs`, sky and block light
+0..15), a weak sun with no shadows (`shaders.ts` `AMBIENT`/`DIRECT`: the sun gave about a third of a lit face's light,
+because without shadows a strong sun would light faces that should be in shade), colours clipped at 1.0, water that
+reflects nothing, one flat cloud layer. The GPU was nearly idle on a mid-range card and near its limit on a laptop
+iGPU, so every effect is a setting, and the game turns effects off before it lowers sharpness.
+
+Rules for every step:
+
+1. **Measure before and after** on `artifacts/bench/factory.ocworld`: `GPU=1 node scripts/frame-bench.mjs <dist> chrome gpu
+   <save>` prints GPU milliseconds per pass (`render/gpu-timer.ts`, Chrome only). Note the numbers in the step's line.
+2. **Weak GPUs keep today's look.** Each effect has an off switch in Quality; `render/quality.ts` `LADDER` says what
+   Automatic turns off first. With every effect off the frame costs what it did before GFX (from the next load: Glow
+   decides how the canvas is made).
+3. **A standing scene does no work** (plan 3.2): cached shadow cascades redraw only when the sun, the camera or the
+   geometry near them moves.
+4. **The art's look survives.** Light stays in display space (the art pack was graded there); the tone curve is the
+   identity below its knee and only rolls highlights off. A linear-light pipeline is its own step, judged by the user.
+
+## Baseline (2026-12-05, RTX 3060, Chrome, factory save standing at the base)
+
+GPU ms per frame, 1904×985 / 3824×2065: whole frame 2.3 / 4.35 (about 1.65 ms of it fixed geometry cost); leaf cards
+0.85 / 1.40 (37%, 0.68 fixed); terrain 0.52 / 0.97; static machines 0.32 / 0.66; items and belts 0.22 / 0.31; sky
+0.11 / 0.48; water, grass and rain 0.14 / 0.25. CPU `render()` 0.4 ms for about 420 draw calls.
+
+Prototype costs measured in the same frame (1080p / 4K GPU ms): HDR target + resolve + composite 0.33 / 1.9; bloom
+0.13 / 0.44; SSAO at half resolution 0.13 / 0.55; shadow cascades (camera-centred, 2048²) of 48, 128 and 320 blocks
+0.33, 0.49, 1.31 (resolution independent; 44, 152 and 688 draw calls); screen-space march, 32 taps, whole screen 0.26 /
+1.14; light shafts, 32 taps, half resolution 0.39 / 0.86; voxel ray march, 48 steps, half resolution 0.74 / 2.2 (worst
+case). A laptop iGPU is roughly 6–8× slower than this card (public benchmarks, not measured here).
+
+After GFX-AUTO (same card and save, 1904×985, `GPU=1`, mean GPU ms a frame; runs vary about ±0.1 with the card's
+clock): noon 2.30 with glow and shadows off (the baseline), 2.50 with glow, 2.93 with both (shadows 0.28; 0.05 with
+Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.51, the low sun's longer span). Glow is
+0.27 against 0.10 for the plain copy a page loaded with Glow needs for its antialiasing.
+
+## Steps (in order; tick here and add a line to `docs/DEV_PLAN.md` section 6)
+
+- [x] **GFX-TIME** GPU time per pass: `render/gpu-timer.ts` (timer queries, off unless asked), `frame-bench.mjs` `GPU=1`.
+- [x] **GFX-SKY** The sky is drawn after the opaque world at the far plane, so it shades only the pixels it shows.
+- [x] **GFX-WATER1** Water reflects the sky: a Fresnel mix towards the sky's colour in the reflected direction, more
+  opaque at grazing angles. Done when a lake at noon and at dusk shows the sky's gradient.
+- [x] **GFX-POST** `render/post.ts`: the scene draws into its own target, 16-bit float with Glow (own 4× MSAA when
+  Smooth edges is on; a page loaded with Glow makes its canvas without antialiasing), a bloom from the highlights
+  (lamps, glowing texels, flames, the sun and its glint), a tone curve that rolls highlights off, and a mild grade (cool
+  shade, warm light: `docs/ART_STYLE.md` 2.1). Setting **Glow**.
+- [x] **GFX-SHADOW** `render/shadows.ts`: three camera-centred cascades in one depth array, sun by day and moon by night,
+  each spanning less along the light away from the sun than towards it (a low sun lays the span along the ground). A
+  cascade redraws when the light turns, the camera moves past a step or a chunk near it changes; the nearest also every
+  other frame while leaves sway, so with Wind motion off a standing scene draws none. Terrain, trees, leaves
+  (alpha-tested) and static machines cast; terrain, trees, boxes and grass receive; water doesn't yet. With shadows on,
+  the sun is stronger and the ambient weaker (`u_lightMix`), lamps unchanged. Setting **Sun shadows**.
+- [x] **GFX-AUTO** Automatic walks `LADDER`: glow and shadows off together (one step big enough to judge), then
+  sharpness 75% and 50%.
+- [ ] **GFX-LEAF** Leaf cards cost more than all terrain, mostly per vertex: far canopies as fewer, larger cards (mesher
+  `foliage.rs`), hidden winter cards dropped from the mesh, the wind maths only near the camera. Done when the leaf pass
+  halves on the factory save with no visible change within 64 blocks.
+- [ ] **GFX-DRAW** `WEBGL_multi_draw` for chunk passes and cascades (one call a pass). Done when CPU `render()` and the
+  shadow submit drop measurably; fall back to the loop where the extension is missing.
+- [ ] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer, so machines and items sit on the ground
+  (boxes have no AO at all today). Needs GFX-POST's depth resolve.
+- [ ] **GFX-WATER2** Depth-aware water: soft shorelines, colour by depth, refraction; screen-space reflections on
+  water pixels only; no sun glint in shadow (the water pass doesn't read the cascades yet).
+- [ ] **GFX-SHAFTS** Light shafts through the shadow map at half resolution (forests at dawn, dusty factories).
+- [ ] **GFX-CLOUDS** Volumetric clouds drawn from the atmosphere's cloud field (`weather/air.rs` via a texture), so
+  fronts are seen coming; replaces the flat layer at high settings.
+- [ ] **GFX-RGB** Coloured block light: `light.rs` floods three channels, LEDs and stained glass tint the world (mesher
+  cost only; vertex light grows by two bytes).
+- [ ] **GFX-LINEAR** Linear light with sRGB textures and a filmic curve; the light constants re-tuned. Ask the user to
+  judge screenshots before it ships.
+- [ ] **GFX-FAR** Distant terrain past the render distance as coarse meshes, so mountains show on the horizon.
+- [ ] **GFX-VOXEL** Experimental: a 3D occupancy texture near the camera for traced shadows and AO beyond the cascades.
+- WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on WebGL2.

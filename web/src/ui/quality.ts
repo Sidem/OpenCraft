@@ -6,7 +6,7 @@ import './quality.css';
 import type { Game } from '../wasm/engine.js';
 import { AutoQuality, type AutoStep } from '../render/auto-quality';
 import type { FrameTimes } from '../render/frame-stats';
-import { type QualityStore, RADII, SCALES } from '../render/quality';
+import { LADDER, levelOf, type QualityStore, RADII, type Rung, SCALES } from '../render/quality';
 import type { Renderer } from '../render/renderer';
 import { button, h } from './dom';
 
@@ -28,7 +28,7 @@ export class QualityPanel {
 
   constructor(private readonly src: QualitySources) {
     const { store } = src;
-    this.auto = new AutoQuality(SCALES.indexOf(store.settings.scale as (typeof SCALES)[number]), SCALES.length - 1);
+    this.auto = new AutoQuality(levelOf(store.settings), LADDER.length - 1);
     this.el.append(
       this.choices('Sharpness', SCALES.map((s) => `${s}%`), () => SCALES.indexOf(store.settings.scale as (typeof SCALES)[number]), (i) => store.choose('scale', SCALES[i])),
       h('p', 'comfort-help', 'Draws fewer pixels and stretches them to fit. The first thing to lower on a slow graphics card.'),
@@ -39,13 +39,17 @@ export class QualityPanel {
       this.choices('Wind motion', ['Off', 'On'], () => Number(store.settings.windMotion), (i) => store.choose('windMotion', i === 1)),
       h('p', 'comfort-help', 'Swaying tree canopies, plants, grass, water ripples and wind-slanted rain. Turn off for reduced motion.'),
       this.choices('Smooth edges', ['Off', 'On'], () => Number(store.settings.antialias), (i) => store.choose('antialias', i === 1)),
-      h('p', 'comfort-help', 'Antialiasing. A change here applies the next time you load the game.'),
+      h('p', 'comfort-help', 'Antialiasing. With Glow off, a change here applies the next time you load the game.'),
+      this.choices('Sun shadows', ['Off', 'On'], () => Number(store.settings.shadows), (i) => store.choose('shadows', i === 1)),
+      h('p', 'comfort-help', 'Trees, buildings and hills cast shadows from the sun and moon.'),
+      this.choices('Glow', ['Off', 'On'], () => Number(store.settings.glow), (i) => store.choose('glow', i === 1)),
+      h('p', 'comfort-help', 'Lamps, embers and the sun on water glow softly, and bright light rolls off instead of clipping.'),
       this.choices('Automatic', ['Off', 'On'], () => Number(store.settings.auto), (i) => store.set('auto', i === 1)),
-      h('p', 'comfort-help', 'Lowers the sharpness by itself when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
+      h('p', 'comfort-help', 'Turns off glow and shadows, then lowers the sharpness, when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
       button('secondary-btn', 'Reset to defaults', () => store.reset()),
     );
     store.subscribe(() => {
-      this.auto.level = SCALES.indexOf(store.settings.scale as (typeof SCALES)[number]);
+      this.auto.level = levelOf(store.settings);
       this.apply();
       this.sync.forEach((fn) => fn());
     });
@@ -65,10 +69,10 @@ export class QualityPanel {
       if (this.suggest(step === 'suggest-drawing')) notice('The game is still running slowly. Press Esc for a suggestion.');
       return;
     }
-    const scale = SCALES[this.auto.level];
-    store.set('scale', scale);
-    if (step === 'lower') notice(`Running slowly, so the picture is now ${scale}% sharp. You can change this in Settings.`);
-    else notice(`Picture sharpness is back to ${scale}%.`);
+    const to = LADDER[this.auto.level], what = changed(store.settings, to);
+    store.setAll(to);
+    if (step === 'lower') notice(`Running slowly, so ${what}. You can change this in Settings.`);
+    else notice(`Picture back up: ${what}.`);
   }
 
   /** Offered and never just done, because the player would see the difference. What is offered follows the measurements
@@ -103,6 +107,9 @@ export class QualityPanel {
   private apply(): void {
     const { store, game, renderer } = this.src;
     renderer.setScale(store.settings.scale / 100);
+    renderer.setGlow(store.settings.glow);
+    renderer.setShadows(store.settings.shadows);
+    renderer.setSmoothEdges(store.settings.antialias);
     renderer.setViewRadius(store.settings.radius);
     renderer.setGrassQuality(store.settings.grass);
     renderer.setWindMotion(store.settings.windMotion);
@@ -118,4 +125,12 @@ export class QualityPanel {
     row.lastElementChild!.append(...buttons);
     return row;
   }
+}
+
+/** What a step from `from` to `to` changed, as a phrase. */
+function changed(from: Rung, to: Rung): string {
+  const parts: string[] = [];
+  if (from.glow !== to.glow || from.shadows !== to.shadows) parts.push(to.glow ? 'glow and sun shadows are on' : 'glow and sun shadows are off');
+  if (from.scale !== to.scale) parts.push(`the picture is ${to.scale}% sharp`);
+  return parts.join(' and ') || 'nothing changed';
 }

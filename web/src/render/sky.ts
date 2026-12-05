@@ -175,8 +175,11 @@ export class SkyPass {
     const want = view ? view.settings.quality : 0;
     this.stars.request(want);
     const quality = !this.stars.ready ? 0 : want === 2 && !this.stars.milky ? 1 : want;
-    gl.disable(gl.DEPTH_TEST);
+    // Drawn after the opaque world at the far plane (renderer.ts): the depth test leaves only the pixels nothing covers.
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);
+    gl.disable(gl.CULL_FACE);
     gl.useProgram(this.prog);
     gl.uniform3f(u.u_forward, ...f);
     gl.uniform3f(u.u_right, s[0] * tx, s[1] * tx, s[2] * tx);
@@ -232,7 +235,7 @@ export class SkyPass {
       this.stars.draw(view.frame.rotation, { forward: f, right: s, up, tanX: tx, tanY: ty }, 1 - sky.day, view.settings.lines, view.settings.twinkle, gl.drawingBufferHeight, view.time, view.frame.moon, cloud);
     }
     gl.depthMask(true);
-    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.CULL_FACE);
   }
 
   private bindClouds(): void {
@@ -248,7 +251,7 @@ const skyVert = /* glsl */ `#version 300 es
 out vec2 v_ndc;
 void main() {
   v_ndc = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0;
-  gl_Position = vec4(v_ndc, 0.0, 1.0);
+  gl_Position = vec4(v_ndc, 1.0, 1.0); // the far plane: only where nothing was drawn
 }
 `;
 
