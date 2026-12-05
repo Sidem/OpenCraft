@@ -1,10 +1,12 @@
 //! The blueprint library for the host (`web/src/ui/blueprints.ts`): the names to list, picking one up, renaming and
-//! deleting, the keys' marking and copying, each one's text (to share, and what the host stores), and the prompt
-//! offering a blueprint when a machine is built again (`blueprint/`).
+//! deleting, the keys' marking and copying, each one's text (to share, and what the host stores), the prompt offering a
+//! blueprint when a machine is built again (`blueprint/`), and building plans and getting their parts.
 
 use wasm_bindgen::prelude::*;
 
+use crate::action::Action;
 use crate::blueprint;
+use crate::plan_parts::PART_FIELDS;
 use crate::Game;
 
 #[wasm_bindgen]
@@ -99,6 +101,50 @@ impl Game {
 
     pub fn blueprint_delete(&mut self, i: u32) {
         self.library.delete(i as usize);
+    }
+
+    /// X, told each frame: held, it builds every ghost in reach (`ghost_build.rs`).
+    pub fn set_building(&mut self, on: bool) {
+        self.hold_build(on);
+    }
+
+    /// Whether the plan card shows.
+    pub fn planning(&self) -> bool {
+        self.planning_now()
+    }
+
+    /// The plan card's rows (`plan_parts.rs`), `plan_part_fields` numbers each: item, needed, carried, in boxes the
+    /// personal drone reaches, on their way. `raw`: what the missing pieces take from the ground up.
+    pub fn plan_parts(&self, raw: bool) -> Vec<u32> {
+        self.part_rows(raw)
+    }
+
+    pub fn plan_part_fields(&self) -> u32 {
+        PART_FIELDS as u32
+    }
+
+    /// What neither boxes in reach nor hands can give now, four numbers each: item, how many, then 1 and the machine that
+    /// makes it, 2 and the tech to research, or 0 and 0 (the world has it).
+    pub fn plan_short(&self) -> Vec<u32> {
+        self.short_rows()
+    }
+
+    /// Y in ghost mode: fetch and craft the parts until there is nothing left to do, or stop.
+    pub fn plan_gather(&mut self) {
+        self.toggle_gather();
+    }
+
+    pub fn plan_gathering(&self) -> bool {
+        self.gather.on
+    }
+
+    /// Whether plans are built with exactly the Mk they name (else any Mk will do): one switch for the world.
+    pub fn plans_exact(&self) -> bool {
+        self.sim.ghosts.exact
+    }
+
+    pub fn set_plans_exact(&mut self, on: bool) {
+        self.act(Action::ExactPlans { on });
     }
 
     /// The tip offering a blueprint after the same machine was built a third time nearby (hint markup), or

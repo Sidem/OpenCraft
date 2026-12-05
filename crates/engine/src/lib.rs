@@ -104,6 +104,7 @@ mod perks;
 mod physics;
 mod pipette;
 mod place_refusal;
+mod plan_parts;
 mod planner_lesson;
 mod player;
 mod pods;
@@ -256,6 +257,9 @@ pub struct Game {
     charge_heard: bool,
     /// Whether the three above have been taken from the core yet (a loaded save may be mid-thrust).
     hands_synced: bool,
+    /// X held to build ghosts (`ghost_build.rs`), and the parts for them being got (`plan_parts.rs`).
+    builder: ghost_build::Builder,
+    gather: plan_parts::Gather,
     /// The personal drone's hands (`drone_hands.rs`) and every player's drone as drawn (`companion_view.rs`).
     drone_hands: drone_hands::DroneHands,
     companions: companion_view::Companions,
@@ -408,6 +412,8 @@ impl Game {
             charge_sent: None,
             charge_heard: false,
             hands_synced: false,
+            builder: Default::default(),
+            gather: Default::default(),
             drone_hands: Default::default(),
             companions: Default::default(),
             cargo_from: None,
@@ -486,6 +492,8 @@ impl Game {
         self.update_mining(TICK as f32);
         self.update_placing(TICK as f32);
         self.update_left_hand(TICK as f32);
+        self.update_building();
+        self.update_gather();
         self.step_blade();
         self.body_mut().gesture = u8::from(self.mining) | (u8::from(self.using) << 1);
 

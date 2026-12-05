@@ -210,7 +210,7 @@ fn ghost_mode_left_click_marks_and_unmarks_and_drones_are_drawn() {
     assert_eq!(g.sim.ghosts.covering(spot).map(|m| m.block), Some(crate::block::AIR), "marked once");
     assert!(g.ghost_boxes().ends_with(&[spot.x, spot.y, spot.z, spot.x, spot.y, spot.z, 0xff4d4d]));
     let label = g.ghost_label();
-    assert!(label.contains("1 marked for tear-down"), "{label}");
+    assert!(label.contains("1 to tear down"), "{label}");
     click(&mut g, 1);
     assert_eq!(g.sim.ghosts.len(), 0, "a second click clears the mark");
     let eye = g.body().eye();

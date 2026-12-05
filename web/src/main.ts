@@ -51,6 +51,7 @@ import { ConsolePanel } from './ui/console';
 import { consoleHost } from './console/host';
 import { Hints } from './ui/hints';
 import { wireHome } from './ui/home';
+import { PlanCard } from './ui/plan-card';
 import { ProspectPanel } from './ui/prospect';
 import { Hud } from './ui/hud';
 import { InventoryPanel } from './ui/inventory';
@@ -214,7 +215,8 @@ async function main(): Promise<void> {
   analytics.onShowOnMap = (block, at) => (analytics.close(false), worldMap.showMachines(block, at));
   const nameTags = new NameTags();
   const playerList = new PlayerList();
-  const plans = new PlanKeys(game, (text) => playerList.notice(text));
+  const planCard = new PlanCard(game, (id) => hud.itemIcon(id));
+  const plans = new PlanKeys(game, planCard, (text) => playerList.notice(text));
   const coopPanel = new CoopPanel(coop, {
     host: async () => beginCoop(await hostWorld(game, '')),
     leave: () => session?.finish() ?? Promise.resolve(),
@@ -273,6 +275,7 @@ async function main(): Promise<void> {
       // Looking through a telescope, the same mouse movement turns the picture as far as it always does.
       views.advance((MOUSE_SENSITIVITY * comfort.settings.sensitivity) / 100 / game.scope_zoom());
     }
+    plans.advance(input.held('KeyX'));
     for (const a of input.takeActions()) {
       if (views.action(a) || plans.action(a)) continue;
       if (a.kind === 'debug') hud.toggleDebug();
@@ -466,6 +469,7 @@ async function main(): Promise<void> {
     hints.update();
     void library.sync();
     todo.update();
+    planCard.update(now);
     craftQueue.update();
     prospect.update();
     minimap.update(now);

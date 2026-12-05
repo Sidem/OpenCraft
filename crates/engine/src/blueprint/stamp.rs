@@ -114,12 +114,13 @@ impl Game {
             }
             rings[((g.pos.as_vec3() - me).length() as usize).min(RINGS - 1)].push((g, e));
         }
-        self.library.note = match (planned, blocked) {
+        let note = match (planned, blocked) {
             (0, 0) => "Already built here".into(),
             (n, 0) => format!("{n} planned"),
             (0, _) => "No room here".into(),
             (n, b) => format!("{n} planned, {b} blocked"),
         };
+        self.library.say(note, self.sim.tick);
         let stamps = &mut self.library.stamps;
         stamps.queue.splice(0..0, rings.into_iter().rev().flatten());
         if !added.is_empty() {

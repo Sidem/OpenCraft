@@ -43,6 +43,8 @@ pub struct Marked {
 
 /// Ticks a count is kept.
 const RECOUNT: u64 = 60;
+/// Ticks a note stands.
+const NOTE_TICKS: u64 = 300;
 
 impl Game {
     /// The corner Z would mark now.
@@ -73,6 +75,9 @@ impl Game {
 
     /// Counts what the box being marked holds, once a frame (`Game::update`).
     pub(crate) fn watch_marking(&mut self) {
+        if self.sim.tick > self.library.note_until {
+            self.library.note.clear();
+        }
         let Some(ends) = self.library.corner.and_then(|a| Some((a, self.aimed_corner(a.exact)?))) else {
             self.library.marked = Marked::default();
             return;
@@ -132,7 +137,7 @@ impl Game {
                 self.library.hold(i);
                 self.sounds.push(sound::PICKUP, 0, Vec3::new(0.0, -0.4, 0.0), 1.0);
             }
-            Err(why) => self.library.note = why.into(),
+            Err(why) => self.library.say(why.into(), self.sim.tick),
         }
     }
 
@@ -183,6 +188,12 @@ impl Game {
 }
 
 impl Library {
+    /// Puts `note` under the label for a few seconds from tick `now`.
+    pub(super) fn say(&mut self, note: String, now: u64) {
+        self.note = note;
+        self.note_until = now + NOTE_TICKS;
+    }
+
     /// Adds `bp` (the same layout again is the one already here) and says where it is in the list.
     pub fn keep(&mut self, bp: Blueprint) -> Result<usize, &'static str> {
         if let Some(i) = self.list.iter().position(|b| b.id == bp.id) {

@@ -22,7 +22,7 @@ fn a_ghost_costs_nothing_and_leaves_the_world_alone() {
     assert_eq!(sim.ghosts.covering(spot()).map(|g| (g.block, g.facing)), Some((STORAGE, 2)));
     assert_eq!(sim.player(P).unwrap().inventory.count(STORAGE.into()), 1, "item kept");
     assert!(block::replaceable(sim.world.block_anywhere_or_generate(spot())), "world untouched");
-    assert_eq!(sim.ghosts.needs(), vec![(ItemId::block(STORAGE), 1)]);
+    assert_eq!(needs_of(&sim.ghosts.list, false), vec![(ItemId::block(STORAGE), 1)]);
 }
 
 #[test]

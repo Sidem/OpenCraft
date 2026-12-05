@@ -39,8 +39,8 @@ const PLAN: Row[] = [
 /** Works whatever is in hand, so it is shown in the stages where you are not busy marking a box. */
 const BUILD: Row = {
   icons: [{ key: 'KeyX' }],
-  word: 'Build ghost',
-  tip: 'Build the ghost you aim at now, taking its item from anywhere in your pack (selected or not)',
+  word: 'Build, hold: all',
+  tip: 'Build the ghost you aim at. Hold to build everything within 16 blocks, as far as your pack goes',
 };
 
 /** By `ghost_stage`. */

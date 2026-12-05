@@ -133,11 +133,6 @@ impl Ghosts {
         self.setups.retain(|s| s.0 != anchor);
     }
 
-    /// What building every ghost needs (`needs_of`).
-    pub fn needs(&self) -> Vec<(ItemId, u32)> {
-        needs_of(&self.list, self.exact)
-    }
-
     pub fn write_state(&self, w: &mut ByteWriter) {
         w.count(self.list.len());
         for g in &self.list {

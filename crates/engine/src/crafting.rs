@@ -23,9 +23,14 @@ use crate::item::ItemId;
 use crate::perks::{player_bonus, Stat};
 use crate::recipes::{Recipe, RECIPES};
 use crate::research::{Research, Unlock};
-use crate::settlements::{discounted, gear_cost};
+use crate::settlements::gear_cost;
 use crate::sim::{PlayerId, Sim, SimEvent};
 use crate::wood;
+
+pub mod parts;
+mod planner;
+
+use planner::Planner;
 
 /// Most crafts one order may ask for, and most orders a player may queue.
 pub const MAX_TIMES: u32 = 999;
@@ -131,7 +136,7 @@ pub fn plan(inv: &Inventory, research: &Research, half: bool, recipe: u16, times
     if times == 0 || !research.has(Unlock::Recipe(r.output)) {
         return None;
     }
-    let mut p = Planner { inv, research, half, used: Vec::new(), steps: Vec::new(), stock: None, fetched: Vec::new() };
+    let mut p = Planner::new(inv, research, half, None);
     p.craft(recipe, r, times, 0, true)?;
     Some(Plan { steps: p.steps, leaves: p.used })
 }
@@ -147,8 +152,7 @@ pub fn fetches_for(
     stock: &dyn Fn(ItemId) -> u32,
 ) -> Option<Vec<(ItemId, u32)>> {
     let r = RECIPES.get(recipe as usize).filter(|r| times > 0 && research.has(Unlock::Recipe(r.output)))?;
-    let mut p =
-        Planner { inv, research, half, used: Vec::new(), steps: Vec::new(), stock: Some(stock), fetched: Vec::new() };
+    let mut p = Planner::new(inv, research, half, Some(stock));
     p.craft(recipe, r, times, 0, true)?;
     Some(p.fetched)
 }
@@ -168,67 +172,6 @@ pub fn max_times(inv: &Inventory, research: &Research, half: bool, recipe: u16) 
         }
     }
     lo
-}
-
-struct Planner<'a> {
-    inv: &'a Inventory,
-    research: &'a Research,
-    half: bool,
-    /// What the plan takes from the inventory so far.
-    used: Vec<(ItemId, u32)>,
-    steps: Vec<Step>,
-    /// What the drone can bring, and what the plan has it fetch so far (`fetches_for`; none for a plain plan).
-    stock: Option<&'a dyn Fn(ItemId) -> u32>,
-    fetched: Vec<(ItemId, u32)>,
-}
-
-impl Planner<'_> {
-    /// Makes sure `n` of `item` will be there: from the inventory first, then from what the drone can fetch, else
-    /// crafted by hand.
-    fn need(&mut self, item: ItemId, n: u32, depth: u32) -> Option<()> {
-        let mut take = 0;
-        for like in wood::kinds(item) {
-            take += claim(&mut self.used, like, n - take, self.inv.count(like));
-        }
-        if let Some(stock) = self.stock.filter(|_| take < n) {
-            for like in wood::kinds(item) {
-                take += claim(&mut self.fetched, like, n - take, stock(like));
-            }
-        }
-        if take == n {
-            return Some(());
-        }
-        let (index, r) = RECIPES
-            .iter()
-            .enumerate()
-            .find(|(_, r)| r.output == item && self.research.has(Unlock::Recipe(r.output)))?;
-        self.craft(index as u16, r, (n - take).div_ceil(r.count), depth + 1, false)
-    }
-
-    /// Adds the crafts of `times` of `r`, after those of its inputs.
-    fn craft(&mut self, index: u16, r: &Recipe, times: u32, depth: u32, deliver: bool) -> Option<()> {
-        if depth > MAX_DEPTH {
-            return None;
-        }
-        for (item, n) in gear_cost(r, self.half) {
-            self.need(item, n.checked_mul(times)?, depth)?;
-        }
-        self.steps.push(Step { recipe: index, times, deliver, half: self.half && discounted(r.output) });
-        Some(())
-    }
-}
-
-/// Claims up to `n` of `item` from a supply of `have`, of which `claims` already holds some; how many it got.
-fn claim(claims: &mut Vec<(ItemId, u32)>, item: ItemId, n: u32, have: u32) -> u32 {
-    let taken = claims.iter_mut().find(|u| u.0 == item);
-    let take = have.saturating_sub(taken.as_ref().map_or(0, |u| u.1)).min(n);
-    if take > 0 {
-        match taken {
-            Some(u) => u.1 += take,
-            None => claims.push((item, take)),
-        }
-    }
-    take
 }
 
 fn add_to_pool(pool: &mut Vec<Stack>, item: ItemId, count: u32) {

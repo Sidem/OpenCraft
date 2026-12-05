@@ -1,4 +1,4 @@
-use super::ray_cell;
+use super::{ray_cell, HOLD};
 use crate::action::Action;
 use crate::block;
 use crate::math::{IVec3, Vec3};
@@ -69,14 +69,61 @@ fn without_the_item_nothing_is_built_and_the_player_is_told() {
 }
 
 #[test]
-fn aiming_at_nothing_says_so() {
+fn aiming_at_nothing_builds_the_nearest() {
     let mut g = ready();
     plant(&mut g, at(0, 0));
-    g.give(block::SMELTER, 1);
+    plant(&mut g, at(-4, 0));
+    g.give(block::SMELTER, 2);
     aim(&mut g, at(2, 4), at(10, 10));
-    assert!(g.build_aimed_ghost().contains("Aim at a ghost"));
+    assert_eq!(g.build_aimed_ghost(), "");
     g.run_ticks(2);
-    assert_eq!(g.inventory().count(crate::item::ItemId::block(block::SMELTER)), 1);
+    assert_eq!(g.sim.world.block_anywhere(at(0, 0)), Some(block::SMELTER));
+    assert!(g.sim.ghosts.covering(at(-4, 0)).is_some(), "one press, one ghost");
+    g.build_aimed_ghost();
+    g.run_ticks(2);
+    assert!(g.build_aimed_ghost().contains("No ghosts"));
+}
+
+#[test]
+fn held_x_builds_everything_in_reach_lowest_first_and_stops_when_the_pack_is_out() {
+    let mut g = ready();
+    let cells: Vec<IVec3> = (0..12).map(|i| at(i % 6, 0) + IVec3::new(0, i / 6, 0)).collect();
+    for &c in cells.iter().rev() {
+        g.act(Action::PlantGhost { pos: c, block: block::STONE_BRICKS, facing: 0, tier: 0 });
+    }
+    let far = at(0, 0) + IVec3::new(22, 0, 0);
+    g.act(Action::PlantGhost { pos: far, block: block::STONE_BRICKS, facing: 0, tier: 0 });
+    g.give(block::STONE_BRICKS, 10);
+    aim(&mut g, at(2, 6), at(10, 10));
+    g.hold_build(true);
+    g.run_ticks(HOLD - 2);
+    assert_eq!(g.sim.ghosts.len(), 13, "a tap is one press");
+    let stands = |g: &Game, c: IVec3| g.sim.world.block_anywhere(c) == Some(block::STONE_BRICKS);
+    while g.sim.ghosts.len() > 7 {
+        g.run_ticks(1);
+    }
+    assert!(cells[..6].iter().all(|&c| stands(&g, c)), "the lower row first");
+    g.run_ticks(200);
+    assert_eq!(cells.iter().filter(|&&c| stands(&g, c)).count(), 10, "as far as the pack goes");
+    g.give(block::STONE_BRICKS, 10);
+    g.run_ticks(200);
+    assert!(cells.iter().all(|&c| stands(&g, c)), "and on when there is more");
+    assert!(g.sim.ghosts.covering(far).is_some(), "out of reach");
+    g.hold_build(false);
+}
+
+#[test]
+fn held_x_leaves_the_cells_the_player_stands_in_until_they_step_aside() {
+    let mut g = ready();
+    g.act(Action::PlantGhost { pos: at(0, 0), block: block::STONE_BRICKS, facing: 0, tier: 0 });
+    g.give(block::STONE_BRICKS, 1);
+    aim(&mut g, at(0, 0), at(10, 10));
+    g.hold_build(true);
+    g.run_ticks(100);
+    assert!(g.sim.ghosts.covering(at(0, 0)).is_some());
+    aim(&mut g, at(4, 0), at(10, 10));
+    g.run_ticks(20);
+    assert_eq!(g.sim.world.block_anywhere(at(0, 0)), Some(block::STONE_BRICKS));
 }
 
 #[test]
@@ -88,7 +135,7 @@ fn a_ghost_behind_a_wall_is_not_the_one_aimed_at() {
     // A stone wall between the eye and the ghost, on the line of sight.
     g.fill_blocks(1, PAD_Y, 1, 3, PAD_Y + 3, 3, block::STONE);
     aim(&mut g, at(4, 5), cell);
-    assert!(g.build_aimed_ghost().contains("Aim at a ghost"), "the wall hides it");
+    assert_eq!(g.aimed_ghost(), None, "the wall hides it");
 }
 
 #[test]

@@ -24,6 +24,8 @@ pub const POD_DOWN: u8 = 12;
 pub const DENIED: u8 = 13;
 /// Flamethrower burst and fire ignition/collapse crackle (`flame_hands.rs`, `sim/fire/`).
 pub const FLAME: u8 = 14;
+/// Everything planned in reach stands (`ghost_build.rs`).
+pub const ALL_BUILT: u8 = 15;
 
 /// Floats per event: kind, sound material, camera-relative x, y, z, volume (0..1).
 pub const EVENT_FLOATS: usize = 6;

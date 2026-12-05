@@ -18,7 +18,7 @@ mod hands;
 mod old;
 mod plan;
 mod repeat;
-mod stamp;
+pub(crate) mod stamp;
 
 pub use old::import;
 pub use plan::PLAN_FIELDS;
@@ -69,8 +69,9 @@ pub struct Library {
     /// The first corner marked, and the selected box (lowest and highest cell) once there is one.
     pub corner: Option<hands::Corner>,
     pub selection: Option<(IVec3, IVec3)>,
-    /// What the last mark, copy or stamp did, for the label.
+    /// What the last mark, copy or stamp did, for the label, and the tick it goes (`say`).
     pub note: String,
+    pub(crate) note_until: u64,
     /// Changes whenever the list does, so the host knows to save and redraw.
     pub version: u32,
     /// The box being marked, and the ghosts on their way out.

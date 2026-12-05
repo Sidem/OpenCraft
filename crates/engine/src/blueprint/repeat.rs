@@ -66,7 +66,7 @@ impl Game {
         lib.repeat.suggested = Some(suggested);
         if lib.held.is_none() && lib.corner.is_none() && lib.selection.is_none() {
             lib.selection = Some(suggested);
-            lib.note = "Marked around your previous copy".into();
+            lib.say("Marked around your previous copy".into(), sim.tick);
         }
     }
 
