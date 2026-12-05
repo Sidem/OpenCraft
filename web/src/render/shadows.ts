@@ -13,6 +13,7 @@ import type { ChunkMesh, ChunkMeshes } from './chunk-meshes';
 import { CHUNK } from './chunk-meshes';
 import { createProgram, uniforms } from './gl';
 import { frustumPlanes } from './mat4';
+import type { MultiDrawBatch } from './quad-pool';
 import * as S from './shaders';
 import { shapedVert } from './shaped';
 import { CASCADES, setSunLight, SHADOW_DEPTH_FRAG, SHADOW_UNIT } from './shadow-glsl';
@@ -63,14 +64,16 @@ export class ShadowPass {
   private readonly sample = new Float32Array(16 * CASCADES);
   private frame = 0;
 
-  constructor(private readonly gl: WebGL2RenderingContext, private readonly chunks: ChunkMeshes, private readonly boxes: BoxPipeline) {
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly chunks: ChunkMeshes, private readonly boxes: BoxPipeline,
+    private readonly batch: MultiDrawBatch) {
     for (let i = 0; i < CASCADES; i++) this.fbos.push(gl.createFramebuffer()!);
     this.tex = this.allocate(1); // every lit shader declares the sampler, so a tiny one stands in while shadows are off
+    const md = !!batch.ext;
     this.programs = [
-      terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, []),
-      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'DEPTH_ONLY']),
-      terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, ['CUTOUT']),
-      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT', 'DEPTH_ONLY']),
+      terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, [], md),
+      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'DEPTH_ONLY'], md),
+      terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, ['CUTOUT'], md),
+      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT', 'DEPTH_ONLY'], md),
     ];
     const prog = createProgram(gl, boxVert, SHADOW_DEPTH_FRAG, ['CUTOUT', 'BOXES']);
     this.boxDepth = { prog, u: uniforms(gl, prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_round', 'u_tex'] as const) };
@@ -165,10 +168,14 @@ export class ShadowPass {
     gl.polygonOffset(1.5, 2);
     const at = i === 0 ? { ...look, viewProj: c.mat } : { ...look, viewProj: c.mat, wind: NO_WIND };
     const draws: Draws[] = [OPAQUE, SHAPED_OPAQUE, CUTOUT, SHAPED_CUTOUT];
+    const cubePages = this.chunks.cubePool.pages.length;
+    const shapedPages = this.chunks.shapedPool.pages.length;
     let calls = 0;
     this.programs.forEach((p, k) => {
       bindTerrain(gl, p, at);
-      calls += k === 3 ? drawLeavesCutout(gl, p, list, eye, at, (i + 1) as 1 | 2 | 3)[0] : drawChunks(gl, p, list, draws[k], eye)[0];
+      calls += k === 3
+        ? drawLeavesCutout(this.batch, p, list, eye, at, shapedPages, (i + 1) as 1 | 2 | 3)[0]
+        : drawChunks(this.batch, p, list, draws[k], eye, k === 1 ? shapedPages : cubePages)[0];
     });
     calls += this.boxes.drawStatic(c.mat, this.planes, eye, sky, fog, beltScroll, this.boxDepth);
     gl.disable(gl.POLYGON_OFFSET_FILL);

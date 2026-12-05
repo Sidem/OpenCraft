@@ -93,6 +93,9 @@ vec3 sunLight(vec3 n, uint light) {
 `;
 
 export const chunkVert = /* glsl */ `#version 300 es
+#ifdef MULTI_DRAW
+#extension GL_ANGLE_multi_draw : require
+#endif
 precision highp float;
 precision highp int;
 
@@ -100,8 +103,12 @@ layout(location = 0) in uint a_vert;
 layout(location = 1) in uvec2 a_light; // .x = sky light | block light << 4, .y = paint (0..5) | (layer >> 9) << 5
 
 uniform mat4 u_viewProj;
+#ifdef MULTI_DRAW
+uniform vec4 u_drawOffset[128]; // .xyz = chunk origin - eye, .w = packed (mx&7 | (my&7)<<3 | (mz&7)<<6)
+#else
 uniform vec3 u_offset; // chunk origin minus camera position
 uniform vec3 u_worldOrigin; // chunk origin modulo the tint's 256-block period
+#endif
 uniform vec3 u_skyLight; // daylight colour (render/sky.ts)
 
 out vec3 v_uvl;
@@ -142,6 +149,15 @@ vec2 faceUv(uint face, vec3 p) {
   return vec2(p.z, -p.y);
 }
 void main() {
+#ifdef MULTI_DRAW
+  vec4 dOff = u_drawOffset[gl_DrawID];
+  vec3 offset = dOff.xyz;
+  uint po = uint(dOff.w);
+  vec3 worldOrigin = vec3(float(po & 7u), float((po >> 3u) & 7u), float((po >> 6u) & 7u)) * 32.0;
+#else
+  vec3 offset = u_offset;
+  vec3 worldOrigin = u_worldOrigin;
+#endif
   vec3 p = vec3(float(a_vert & 63u), float((a_vert >> 6u) & 63u), float((a_vert >> 12u) & 63u));
   uint face = (a_vert >> 18u) & 7u;
   uint ao = (a_vert >> 21u) & 3u;
@@ -163,12 +179,12 @@ ${WATER_VERT}
   v_light = (face >= 6u ? 0.84 : FACE_SHADE[face]) * AMBIENT * AO_CURVE[ao];
   v_sun = sunLight(FACE_NORMAL[face], light) * AO_CURVE[ao];
   // How this layer may turn, and what the hash in turnUv reads; every vertex of a quad agrees.
-  vec3 w = u_worldOrigin + p;
+  vec3 w = worldOrigin + p;
   float plane = face < 2u ? w.x : (face < 4u ? w.y : w.z);
   uint tw = li >> 4u;
   uint how = li < 2048u ? ((u_turns[tw >> 2u][tw & 3u] >> ((li & 15u) * 2u)) & 3u) : 0u;
   v_seasonRole = li < 2048u ? ((u_seasonMask[tw >> 2u][tw & 3u] >> ((li & 15u) * 2u)) & 3u) : 0u;
-  v_turn = vec4(faceUv(face, u_worldOrigin), plane * 8.0 + float(face), float(how));
+  v_turn = vec4(faceUv(face, worldOrigin), plane * 8.0 + float(face), float(how));
   // Sway sapling tops (face >= 6, ao == 3; torches emit block light 14 in their own cell and stay rigid).
   if (face >= 6u && ao == 3u && (light >> 4u) < 14u) {
     vec2 wdir = u_wind.xy;
@@ -176,7 +192,7 @@ ${WATER_VERT}
     float gust = sin(dot(w.xz, wdir) * 0.28 - u_wind.w) * 0.65
                + sin(dot(w.xz, wdir * 0.7 + wperp * 0.7) * 0.54 - u_wind.w * 1.45) * 0.35;
     vec2 disp = (wdir * (0.18 * u_wind.z * (0.55 + 0.55 * gust)) + wperp * (0.04 * gust * u_wind.z));
-    vec3 fRel = u_offset + p;
+    vec3 fRel = offset + p;
     if (abs(fRel.y + 1.62) < 1.35) {
       float fd = length(fRel.xz);
       disp += (fRel.xz / max(fd, 0.05)) * smoothstep(0.95, 0.15, fd) * 0.26;
@@ -186,8 +202,8 @@ ${WATER_VERT}
   }
 #endif
   v_tint = lightTint(a_light.x, u_skyLight);
-  v_rel = u_offset + p;
-  v_ground = (u_worldOrigin + p).xz;
+  v_rel = offset + p;
+  v_ground = (worldOrigin + p).xz;
   v_open = vec2(clamp(float(a_light.x & 15u) - 12.0, 0.0, 3.0) / 3.0, face == 2u ? 1.0 : 0.0);
   gl_Position = u_viewProj * vec4(v_rel, 1.0);
 }

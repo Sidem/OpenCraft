@@ -5,6 +5,7 @@
 // inactive litter, bare winter crowns and distant ground cover and swap near/far canopies with zero remeshing (GFX-LEAF).
 
 import { LIGHT, TERRAIN_FIELD, TERRAIN_TINT_PERIOD } from './shaders';
+import type { QuadSlot, ShapedPool } from './quad-pool';
 
 /** Evergreen species bitmask (pine 2, palm 4, redwood 7, eucalyptus 8, bamboo 9): always cover = 1.0. */
 const EVERGREEN_MASK = (1 << 2) | (1 << 4) | (1 << 7) | (1 << 8) | (1 << 9);
@@ -18,7 +19,8 @@ const farPos = new Uint32Array(8);
 /** A chunk's shaped list on the GPU: opaque quads, partitioned cutout + far leaf slices, then translucent. */
 export interface ShapedPart {
   vao: WebGLVertexArrayObject;
-  vbo: WebGLBuffer;
+  vbo: WebGLBuffer | null; // null when backed by a `ShapedPool` page
+  slot: QuadSlot | null;
   capacity: number;
   opaque: number;
   cutout: number;
@@ -40,40 +42,51 @@ function copyQuad(dst: Uint32Array, dq: number, src: Uint32Array, sq: number): v
   for (let k = 0; k < 12; k++) dst[di + k] = src[si + k];
 }
 
-/** Uploads `words` (plus optional `farWords` far-LOD leaf cards) into `part`, partitioning cutout slices once; null when empty. */
+/** Uploads `words` (plus optional `farWords` far-LOD leaf cards) into `part` (in `pool` when provided, else standalone); null when empty. */
 export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null, quadIndex: WebGLBuffer,
   words: Uint32Array, opaque: number, cutout: number, translucent = 0,
-  farWords?: Uint32Array, seasonMask?: Uint32Array): ShapedPart | null {
+  farWords?: Uint32Array, seasonMask?: Uint32Array, pool?: ShapedPool): ShapedPart | null {
   const farCount = farWords ? (farWords.length / 12) | 0 : 0;
   const totalQuads = opaque + cutout + farCount + translucent;
   if (totalQuads === 0) {
-    if (part) deleteShaped(gl, part);
+    if (part) deleteShaped(gl, part, pool);
     return null;
   }
   if (!part) {
-    const vao = gl.createVertexArray()!;
-    const vbo = gl.createBuffer()!;
-    gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribIPointer(0, 3, gl.UNSIGNED_INT, 12, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadIndex);
-    gl.bindVertexArray(null);
+    let vao: WebGLVertexArrayObject, vbo: WebGLBuffer | null = null, slot: QuadSlot | null = null;
+    if (pool) {
+      slot = pool.alloc(totalQuads);
+      vao = pool.pages[slot.page].vao;
+    } else {
+      vao = gl.createVertexArray()!;
+      vbo = gl.createBuffer()!;
+      gl.bindVertexArray(vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+      gl.enableVertexAttribArray(0);
+      gl.vertexAttribIPointer(0, 3, gl.UNSIGNED_INT, 12, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadIndex);
+      gl.bindVertexArray(null);
+    }
     part = {
-      vao, vbo, capacity: 0, opaque: 0, cutout: 0, translucent: 0, translucentFirst: 0,
+      vao, vbo, slot, capacity: 0, opaque: 0, cutout: 0, translucent: 0, translucentFirst: 0,
       rigidFirst: 0, rigid: 0, nearFirst: 0, nearEvg: 0, nearDecidMask: 0, nearBins: new Uint32Array(9),
       coverFirst: 0, cover: 0, flowersFirst: 0, flowers: 0, litterFirst: 0, litter: 0, litterMask: 0,
       tuftsFirst: 0, tufts: 0, farFirst: 0, farEvg: 0, farDecidMask: 0, farBins: new Uint32Array(9),
     };
+  } else if (pool && part.slot && totalQuads > part.slot.cap) {
+    pool.free(part.slot);
+    part.slot = pool.alloc(totalQuads);
+    part.vao = pool.pages[part.slot.page].vao;
   }
+  const base = part.slot ? part.slot.start : 0;
   let uploadData: Uint32Array;
   if (cutout === 0 && farCount === 0) {
     uploadData = words;
-    part.rigidFirst = part.nearFirst = part.coverFirst = part.flowersFirst = part.litterFirst = part.tuftsFirst = part.farFirst = opaque;
+    part.rigidFirst = part.nearFirst = part.coverFirst = part.flowersFirst = part.litterFirst = part.tuftsFirst = part.farFirst = base + opaque;
     part.rigid = part.nearEvg = part.nearDecidMask = part.cover = part.flowers = part.litter = part.litterMask = part.tufts = part.farEvg = part.farDecidMask = 0;
     part.nearBins.fill(0);
     part.farBins.fill(0);
-    part.translucentFirst = opaque;
+    part.translucentFirst = base + opaque;
   } else {
     const need = totalQuads * 12;
     if (scratch.length < need) scratch = new Uint32Array(Math.max(need, scratch.length * 2, 4096));
@@ -123,14 +136,14 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
     part.farBins[0] = 0;
     for (let b = 0; b < 8; b++) { farPos[b] = cur; cur += farCounts[b]; part.farBins[b + 1] = cur - (pFarEvg + nFarEvg); }
 
-    part.rigidFirst = pRigid; part.rigid = nRigid;
-    part.nearFirst = pNearEvg; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
-    part.coverFirst = pCover; part.cover = nCover;
-    part.flowersFirst = pFlowers; part.flowers = nFlowers;
-    part.litterFirst = pLitter; part.litter = nLitter; part.litterMask = litterMask;
-    part.tuftsFirst = pTufts; part.tufts = nTufts;
-    part.farFirst = pFarEvg; part.farEvg = nFarEvg; part.farDecidMask = farDecidMask;
-    part.translucentFirst = cur;
+    part.rigidFirst = base + pRigid; part.rigid = nRigid;
+    part.nearFirst = base + pNearEvg; part.nearEvg = nNearEvg; part.nearDecidMask = nearDecidMask;
+    part.coverFirst = base + pCover; part.cover = nCover;
+    part.flowersFirst = base + pFlowers; part.flowers = nFlowers;
+    part.litterFirst = base + pLitter; part.litter = nLitter; part.litterMask = litterMask;
+    part.tuftsFirst = base + pTufts; part.tufts = nTufts;
+    part.farFirst = base + pFarEvg; part.farEvg = nFarEvg; part.farDecidMask = farDecidMask;
+    part.translucentFirst = base + cur;
 
     for (let q = 0; q < cutout; q++) {
       const sq = opaque + q, i = sq * 12;
@@ -163,12 +176,16 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
     uploadData = scratch.subarray(0, need);
   }
 
-  gl.bindBuffer(gl.ARRAY_BUFFER, part.vbo);
-  if (uploadData.byteLength > part.capacity) {
-    gl.bufferData(gl.ARRAY_BUFFER, uploadData, gl.STATIC_DRAW);
-    part.capacity = uploadData.byteLength;
+  if (pool && part.slot) {
+    pool.upload(part.slot, uploadData);
   } else {
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, uploadData);
+    gl.bindBuffer(gl.ARRAY_BUFFER, part.vbo);
+    if (uploadData.byteLength > part.capacity) {
+      gl.bufferData(gl.ARRAY_BUFFER, uploadData, gl.STATIC_DRAW);
+      part.capacity = uploadData.byteLength;
+    } else {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, uploadData);
+    }
   }
   part.opaque = opaque;
   part.cutout = cutout;
@@ -176,22 +193,33 @@ export function uploadShaped(gl: WebGL2RenderingContext, part: ShapedPart | null
   return part;
 }
 
-export function deleteShaped(gl: WebGL2RenderingContext, part: ShapedPart): void {
+export function deleteShaped(gl: WebGL2RenderingContext, part: ShapedPart, pool?: ShapedPool): void {
+  if (pool && part.slot) {
+    pool.free(part.slot);
+    return;
+  }
   gl.deleteVertexArray(part.vao);
-  gl.deleteBuffer(part.vbo);
+  if (part.vbo) gl.deleteBuffer(part.vbo);
 }
 
 // The outputs match chunkVert's (shaders.ts), so `litFrag` serves both; SHAPED adds a card's corner, from which the
 // fragment shader rounds a leaf card's outline. `DEPTH_ONLY` strips lighting outputs for the shadow cascades.
 export const shapedVert = /* glsl */ `#version 300 es
+#ifdef MULTI_DRAW
+#extension GL_ANGLE_multi_draw : require
+#endif
 precision highp float;
 precision highp int;
 
 layout(location = 0) in uvec3 a_vert;
 
 uniform mat4 u_viewProj;
+#ifdef MULTI_DRAW
+uniform vec4 u_drawOffset[128]; // .xyz = chunk origin - eye, .w = packed (mx&7 | (my&7)<<3 | (mz&7)<<6)
+#else
 uniform vec3 u_offset; // chunk origin minus camera position
 uniform vec3 u_worldOrigin; // chunk origin modulo the tint's period
+#endif
 uniform vec3 u_pivot; // a falling tree: the pivot in the part's local space (falling.ts)
 uniform mat3 u_turn; // and how far it has tipped; the identity for chunks
 uniform uvec4 u_seasonMask[32]; // 2 bits per layer: 0 none, 1 grass, 2 woodland, 3 flower
@@ -237,6 +265,15 @@ const float INV_WIND_D2 = 1.0 / (WIND_FAR_D2 - NEAR_D2);
 const float SPECIES_FLEX[10] = float[10](0.85, 1.15, 0.55, 1.10, 1.45, 0.70, 1.05, 0.50, 1.15, 1.35);
 
 void main() {
+#ifdef MULTI_DRAW
+  vec4 dOff = u_drawOffset[gl_DrawID];
+  vec3 offset = dOff.xyz;
+  uint po = uint(dOff.w);
+  vec3 worldOrigin = vec3(float(po & 7u), float((po >> 3u) & 7u), float((po >> 6u) & 7u)) * 32.0;
+#else
+  vec3 offset = u_offset;
+  vec3 worldOrigin = u_worldOrigin;
+#endif
   uint w0 = a_vert.x, w1 = a_vert.y, w2 = a_vert.z;
   vec3 p = vec3(float(w0 & 4095u), float((w0 >> 12u) & 4095u), float(w1 & 4095u)) / SCALE - OFFSET;
   uint kind = (w0 >> 24u) & 7u;
@@ -251,7 +288,7 @@ void main() {
   bool hidden = false;
   vec2 uv = vec2(0.0);
   v_card = vec2(-1.0);
-  vec3 rel0 = u_offset + p;
+  vec3 rel0 = offset + p;
   float dist2 = dot(rel0, rel0);
   if (kind == 0u) {
     // A leaf card: its corner, which part of the texture, and the blocks the texture spans (engine foliage.rs).
@@ -279,7 +316,7 @@ void main() {
     // Canopy wind sway only near the camera (<= 64 blocks full, smoothly faded to 0 by 80 blocks; litter stays pinned).
     if (!hidden && !isLitter && u_wind.z > 0.001 && dist2 < WIND_FAR_D2) {
       float windFade = clamp((WIND_FAR_D2 - dist2) * INV_WIND_D2, 0.0, 1.0);
-      vec3 wp = u_worldOrigin + p;
+      vec3 wp = worldOrigin + p;
       vec2 wdir = u_wind.xy;
       vec2 wperp = vec2(-wdir.y, wdir.x);
       float flex = SPECIES_FLEX[sp];
@@ -311,7 +348,7 @@ void main() {
       if (dist2 >= COVER_FAR_D2 || (u_hideTufts > 0.5 && seasonRole == 1u)) {
         hidden = true;
       } else if (seasonRole == 3u && u_seasonGround[2].y < 0.999) {
-        ivec3 fc = ivec3(floor(u_worldOrigin + p));
+        ivec3 fc = ivec3(floor(worldOrigin + p));
         uint fh = uint(fc.x * 374761393 + fc.z * 668265263 + fc.y * 1274126177);
         fh = (fh ^ (fh >> 13u)) * 1274126177u;
         if (float((fh ^ (fh >> 16u)) & 1023u) / 1024.0 >= u_seasonGround[2].y) hidden = true;
@@ -324,7 +361,7 @@ void main() {
         if (flex > 0.0005 && (u_wind.z > 0.001 || dist2 < 16.0)) {
           vec2 dispXZ = vec2(0.0);
           if (u_wind.z > 0.001) {
-            vec2 wxz = u_worldOrigin.xz + p.xz;
+            vec2 wxz = worldOrigin.xz + p.xz;
             vec2 cellXZ = floor(wxz);
             float cHash = fract(sin(dot(cellXZ, vec2(127.1, 311.7))) * 43758.5453);
             vec2 wdir = u_wind.xy;
@@ -349,7 +386,7 @@ void main() {
     }
   }
   v_uvl = vec3(uv, float(li));
-  vec3 rel = u_offset + u_pivot + u_turn * (p - u_pivot);
+  vec3 rel = offset + u_pivot + u_turn * (p - u_pivot);
 #ifndef DEPTH_ONLY
   float ao = mix(0.4, 1.0, float((w0 >> 27u) & 7u) / 7.0);
   uint light = w1 >> 24u;
@@ -366,7 +403,7 @@ void main() {
     float backLit = pow(max(dot(normalize(rel), u_sunDir), 0.0), 3.0);
     v_sun += u_direct * (backLit * smoothstep(0.04, 0.35, h) * sky * 0.28);
   }
-  vec2 groundXZ = (u_worldOrigin + p).xz;
+  vec2 groundXZ = (worldOrigin + p).xz;
   v_field = terrainField(groundXZ / 16.0, ${TERRAIN_TINT_PERIOD / 16}.0) * 0.65
           + terrainField(groundXZ / 64.0, ${TERRAIN_TINT_PERIOD / 64}.0) * 0.35;
   v_open = vec2(clamp(float(light & 15u) - 12.0, 0.0, 3.0) / 3.0, smoothstep(0.45, 0.8, n.y));

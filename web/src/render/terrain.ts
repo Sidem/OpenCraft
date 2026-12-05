@@ -1,12 +1,12 @@
 // The chunk passes: a program over chunk or shaped vertices (`terrainProgram`), this frame's uniforms for it
-// (`bindTerrain`), one pass over a list of chunks (`drawChunks`), and the LOD/seasonal-aware leaf & cover pass
-// (`drawLeavesCutout`, GFX-LEAF). The main view draws them with `litFrag`; the shadow cascades (shadows.ts) draw the
-// same vertex shaders depth-only, so leaves sway and drop with the seasons in both. To add a uniform every chunk pass
-// needs: a name in `NAMES`, a field in `TerrainLook`, a line in `bindTerrain`.
+// (`bindTerrain`), batched chunk drawing (`drawChunks`), and the LOD/seasonal-aware leaf & cover pass
+// (`drawLeavesCutout`, GFX-LEAF). When `WEBGL_multi_draw` is present (`quad-pool.ts`), each pass draws up to 128 chunks
+// per pool page in one `multiDrawElementsWEBGL` call, falling back to a plain draw loop otherwise (GFX-DRAW).
 
 import { CHUNK, type ChunkMesh } from './chunk-meshes';
 import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
+import { MultiDrawBatch, packOrigin } from './quad-pool';
 import * as S from './shaders';
 import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 
@@ -19,12 +19,13 @@ const FAR_LEAF_D2 = 66 * 66;
 const COVER_MAX_D2 = 74 * 74;
 const leafCover = new Float32Array(10);
 
-const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
+const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
   'u_direct', 'u_ground', 'u_turns', 'u_colourPalette', 'u_held', 'u_pivot', 'u_turn', 'u_seasonMask', 'u_seasonFoliage',
   'u_seasonGround', 'u_wind', 'u_hideTufts', ...SUN_UNIFORMS] as const;
 
-export function terrainProgram(gl: WebGL2RenderingContext, vert: string, frag: string, defines: string[]) {
-  const prog = createProgram(gl, vert, frag, ['TERRAIN', ...defines]);
+export function terrainProgram(gl: WebGL2RenderingContext, vert: string, frag: string, defines: string[], multiDraw = false) {
+  const defs = multiDraw ? ['TERRAIN', 'MULTI_DRAW', ...defines] : ['TERRAIN', ...defines];
+  const prog = createProgram(gl, vert, frag, defs);
   return { prog, u: uniforms(gl, prog, NAMES) };
 }
 
@@ -45,8 +46,8 @@ export interface TerrainLook {
   hideTufts: boolean;
 }
 
-/** A pass's quads in one chunk: how many, the first, and the vertex array holding them. */
-export type Draws = (m: ChunkMesh) => [number, number, WebGLVertexArrayObject | null];
+/** A pass's quads in one chunk: [quadCount, firstQuadInPage, vao, pageIndex]. */
+export type Draws = (m: ChunkMesh) => [number, number, WebGLVertexArrayObject | null, number];
 
 export function bindTerrain(gl: WebGL2RenderingContext, p: TerrainProgram, look: TerrainLook): void {
   const u = p.u;
@@ -70,23 +71,32 @@ export function bindTerrain(gl: WebGL2RenderingContext, p: TerrainProgram, look:
   gl.uniformMatrix3fv(u.u_turn, false, IDENTITY3);
 }
 
-/** Draws `draws` of each chunk in `list` (nearest first, or farthest first), camera-relative to `eye`; [calls, quads]. */
-export function drawChunks(gl: WebGL2RenderingContext, p: TerrainProgram, list: readonly ChunkMesh[], draws: Draws,
-  eye: readonly [number, number, number], backToFront = false): [number, number] {
-  const [ex, ey, ez] = eye, period = S.TERRAIN_TINT_PERIOD;
-  let calls = 0, quads = 0;
-  for (let k = 0; k < list.length; k++) {
-    const m = list[backToFront ? list.length - 1 - k : k];
-    const [n, first, vao] = draws(m);
-    if (n === 0 || !vao) continue;
-    gl.uniform3f(p.u.u_offset, m.x * CHUNK - ex, m.y * CHUNK - ey, m.z * CHUNK - ez);
-    gl.uniform3f(p.u.u_worldOrigin, (m.x * CHUNK) % period, (m.y * CHUNK) % period, (m.z * CHUNK) % period);
-    gl.bindVertexArray(vao);
-    gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, first * 24);
-    calls++;
-    quads += n;
+/** Draws `draws` of each chunk in `list` via `batch` (grouped by pool page when opaque for 1 draw/page); [calls, quads]. */
+export function drawChunks(batch: MultiDrawBatch, p: TerrainProgram, list: readonly ChunkMesh[], draws: Draws,
+  eye: readonly [number, number, number], pageCount: number, backToFront = false): [number, number] {
+  const [ex, ey, ez] = eye, period = S.TERRAIN_TINT_PERIOD, u = p.u;
+  batch.begin();
+  const emit = (m: ChunkMesh, n: number, first: number, vao: WebGLVertexArrayObject) => {
+    batch.push(vao, u.u_drawOffset, u.u_offset, u.u_worldOrigin, first, n,
+      m.x * CHUNK - ex, m.y * CHUNK - ey, m.z * CHUNK - ez,
+      (m.x * CHUNK) % period, (m.y * CHUNK) % period, (m.z * CHUNK) % period, packOrigin(m.x, m.y, m.z));
+  };
+  if (backToFront || pageCount <= 1) {
+    for (let k = 0; k < list.length; k++) {
+      const m = list[backToFront ? list.length - 1 - k : k];
+      const [n, first, vao] = draws(m);
+      if (n > 0 && vao) emit(m, n, first, vao);
+    }
+  } else {
+    for (let pg = 0; pg < pageCount; pg++) {
+      for (let k = 0; k < list.length; k++) {
+        const m = list[k];
+        const [n, first, vao, page] = draws(m);
+        if (n > 0 && vao && page === pg) emit(m, n, first, vao);
+      }
+    }
   }
-  return [calls, quads];
+  return batch.end(u.u_drawOffset);
 }
 
 /** Squared distance from `eye` to the closest point of chunk `m`'s 32³ box. */
@@ -113,13 +123,13 @@ function decidCount(mask: number, bins: Uint32Array): number {
 }
 
 /**
- * Draws the shaped cutout pass (leaf cards, ground cover, litter, rigid shaped cutouts) skipping hidden tufts, dormant
- * flowers, inactive litter, bare/shedding deciduous leaf bins and distant ground cover, and choosing near vs far canopy
- * LOD by chunk distance (GFX-LEAF). `mode`: 0 main view, 1..3 shadow cascades 0..2.
+ * Draws the shaped cutout pass via `batch` (leaf cards, ground cover, litter, rigid shaped cutouts), skipping hidden
+ * tufts, dormant flowers, inactive litter, bare/shedding deciduous bins and distant ground cover, and choosing near vs
+ * far canopy LOD by chunk distance (GFX-LEAF + GFX-DRAW). `mode`: 0 main view, 1..3 shadow cascades 0..2.
  */
-export function drawLeavesCutout(gl: WebGL2RenderingContext, p: TerrainProgram, list: readonly ChunkMesh[],
-  eye: readonly [number, number, number], look: TerrainLook, mode: 0 | 1 | 2 | 3): [number, number] {
-  const [ex, ey, ez] = eye, period = S.TERRAIN_TINT_PERIOD;
+export function drawLeavesCutout(batch: MultiDrawBatch, p: TerrainProgram, list: readonly ChunkMesh[],
+  eye: readonly [number, number, number], look: TerrainLook, pageCount: number, mode: 0 | 1 | 2 | 3): [number, number] {
+  const [ex, ey, ez] = eye, period = S.TERRAIN_TINT_PERIOD, u = p.u;
   const sf = look.seasonFoliage;
   let activeLitter = 0;
   for (let s = 0; s < 10; s++) {
@@ -128,71 +138,68 @@ export function drawLeavesCutout(gl: WebGL2RenderingContext, p: TerrainProgram, 
   }
   const flowersOn = look.seasonGround[9] > 0.001;
   const tuftsOn = !look.hideTufts;
-  let calls = 0, quads = 0;
+  batch.begin();
+  const pages = Math.max(1, pageCount);
 
-  for (let k = 0; k < list.length; k++) {
-    const m = list[k], sh = m.shaped;
-    if (!sh || (sh.cutout === 0 && sh.farEvg === 0 && sh.farDecidMask === 0)) continue;
-    const minD2 = chunkMinDist2(m, ex, ey, ez);
-    let useFar: boolean;
-    if (mode === 0) {
-      if (minD2 <= NEAR_LEAF_D2) m.farLeaves = false;
-      else if (minD2 >= FAR_LEAF_D2) m.farLeaves = true;
-      useFar = m.farLeaves;
-    } else if (mode === 1) {
-      useFar = false;
-    } else if (mode === 2) {
-      useFar = minD2 > NEAR_LEAF_D2;
-    } else {
-      useFar = true;
-    }
-
-    const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && minD2 <= NEAR_LEAF_D2);
-    const drawLitter = mode === 0 && minD2 < COVER_MAX_D2 && (sh.litterMask & activeLitter) !== 0;
-    const drawTufts = tuftsOn && (mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1);
-    const nearCount = !useFar ? sh.nearEvg + decidCount(sh.nearDecidMask, sh.nearBins) : 0;
-    const farCount = useFar ? sh.farEvg + decidCount(sh.farDecidMask, sh.farBins) : 0;
-
-    // Coalesce contiguous active slices into minimal drawElements calls, binding the chunk once.
-    let bound = false;
-    let runStart = 0, runEnd = 0;
-    const flush = () => {
-      const n = runEnd - runStart;
-      if (n <= 0) return;
-      if (!bound) {
-        gl.uniform3f(p.u.u_offset, m.x * CHUNK - ex, m.y * CHUNK - ey, m.z * CHUNK - ez);
-        gl.uniform3f(p.u.u_worldOrigin, (m.x * CHUNK) % period, (m.y * CHUNK) % period, (m.z * CHUNK) % period);
-        gl.bindVertexArray(sh.vao);
-        bound = true;
+  for (let pg = 0; pg < pages; pg++) {
+    for (let k = 0; k < list.length; k++) {
+      const m = list[k], sh = m.shaped;
+      if (!sh || (sh.slot && sh.slot.page !== pg)) continue;
+      if (sh.cutout === 0 && sh.farEvg === 0 && sh.farDecidMask === 0) continue;
+      const minD2 = chunkMinDist2(m, ex, ey, ez);
+      let useFar: boolean;
+      if (mode === 0) {
+        if (minD2 <= NEAR_LEAF_D2) m.farLeaves = false;
+        else if (minD2 >= FAR_LEAF_D2) m.farLeaves = true;
+        useFar = m.farLeaves;
+      } else if (mode === 1) {
+        useFar = false;
+      } else if (mode === 2) {
+        useFar = minD2 > NEAR_LEAF_D2;
+      } else {
+        useFar = true;
       }
-      gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, runStart * 24);
-      calls++;
-      quads += n;
-      runStart = runEnd = 0;
-    };
-    const add = (first: number, count: number) => {
-      if (count <= 0) return;
-      if (runEnd === runStart) { runStart = first; runEnd = first + count; }
-      else if (first === runEnd) runEnd = first + count;
-      else { flush(); runStart = first; runEnd = first + count; }
-    };
 
-    add(sh.rigidFirst, sh.rigid);
-    add(sh.nearFirst, nearCount);
-    if (drawCover) {
-      add(sh.coverFirst, sh.cover);
-      if (flowersOn) add(sh.flowersFirst, sh.flowers);
+      const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && minD2 <= NEAR_LEAF_D2);
+      const drawLitter = mode === 0 && minD2 < COVER_MAX_D2 && (sh.litterMask & activeLitter) !== 0;
+      const drawTufts = tuftsOn && (mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1);
+      const nearCount = !useFar ? sh.nearEvg + decidCount(sh.nearDecidMask, sh.nearBins) : 0;
+      const farCount = useFar ? sh.farEvg + decidCount(sh.farDecidMask, sh.farBins) : 0;
+
+      const ox = m.x * CHUNK - ex, oy = m.y * CHUNK - ey, oz = m.z * CHUNK - ez;
+      const wx = (m.x * CHUNK) % period, wy = (m.y * CHUNK) % period, wz = (m.z * CHUNK) % period;
+      const po = packOrigin(m.x, m.y, m.z);
+
+      let runStart = 0, runEnd = 0;
+      const flush = () => {
+        const n = runEnd - runStart;
+        if (n > 0) batch.push(sh.vao, u.u_drawOffset, u.u_offset, u.u_worldOrigin, runStart, n, ox, oy, oz, wx, wy, wz, po);
+        runStart = runEnd = 0;
+      };
+      const add = (first: number, count: number) => {
+        if (count <= 0) return;
+        if (runEnd === runStart) { runStart = first; runEnd = first + count; }
+        else if (first === runEnd) runEnd = first + count;
+        else { flush(); runStart = first; runEnd = first + count; }
+      };
+
+      add(sh.rigidFirst, sh.rigid);
+      add(sh.nearFirst, nearCount);
+      if (drawCover) {
+        add(sh.coverFirst, sh.cover);
+        if (flowersOn) add(sh.flowersFirst, sh.flowers);
+      }
+      if (drawLitter) add(sh.litterFirst, sh.litter);
+      if (drawTufts) add(sh.tuftsFirst, sh.tufts);
+      add(sh.farFirst, farCount);
+      flush();
     }
-    if (drawLitter) add(sh.litterFirst, sh.litter);
-    if (drawTufts) add(sh.tuftsFirst, sh.tufts);
-    add(sh.farFirst, farCount);
-    flush();
   }
-  return [calls, quads];
+  return batch.end(u.u_drawOffset);
 }
 
 /** The four chunk lists in drawing order: cubes, trunks, cutout cubes, leaf cards. */
-export const OPAQUE: Draws = (m) => [m.opaque, 0, m.vao];
-export const SHAPED_OPAQUE: Draws = (m) => [m.shaped?.opaque ?? 0, 0, m.shaped?.vao ?? null];
-export const CUTOUT: Draws = (m) => [m.cutout, m.opaque, m.vao];
-export const SHAPED_CUTOUT: Draws = (m) => [m.shaped?.cutout ?? 0, m.shaped?.opaque ?? 0, m.shaped?.vao ?? null];
+export const OPAQUE: Draws = (m) => [m.opaque, m.cubeSlot?.start ?? 0, m.vao, m.cubeSlot?.page ?? 0];
+export const SHAPED_OPAQUE: Draws = (m) => [m.shaped?.opaque ?? 0, m.shaped?.slot?.start ?? 0, m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];
+export const CUTOUT: Draws = (m) => [m.cutout, (m.cubeSlot?.start ?? 0) + m.opaque, m.vao, m.cubeSlot?.page ?? 0];
+export const SHAPED_CUTOUT: Draws = (m) => [m.shaped?.cutout ?? 0, (m.shaped?.slot?.start ?? 0) + (m.shaped?.opaque ?? 0), m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];

@@ -7,6 +7,7 @@
 
 import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
+import { MultiDrawBatch, packOrigin, type QuadSlot } from './quad-pool';
 import * as S from './shaders';
 import type { WaterConstants } from './frame';
 import type { Sky } from './sky';
@@ -22,7 +23,8 @@ interface WaterMesh {
   x: number;
   y: number;
   z: number;
-  vao: WebGLVertexArrayObject;
+  vao: WebGLVertexArrayObject | null;
+  cubeSlot: QuadSlot | null;
   opaque: number;
   cutout: number;
   liquid: number;
@@ -39,10 +41,10 @@ export class WaterPass {
   private readonly prog: WebGLProgram;
   private readonly u;
 
-  constructor(private readonly gl: WebGL2RenderingContext) {
-    this.prog = createProgram(gl, S.chunkVert, S.litFrag, ['WATER']);
+  constructor(private readonly gl: WebGL2RenderingContext, private readonly batch: MultiDrawBatch) {
+    this.prog = createProgram(gl, S.chunkVert, S.litFrag, batch.ext ? ['WATER', 'MULTI_DRAW'] : ['WATER']);
     this.u = uniforms(gl, this.prog, [
-      'u_viewProj', 'u_offset', 'u_worldOrigin', 'u_tex', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_time', 'u_sunDir', 'u_direct', 'u_held',
+      'u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_time', 'u_sunDir', 'u_direct', 'u_held',
       'u_waterLayer', 'u_wind', 'u_skyZenith', 'u_skyHorizon',
     ] as const);
   }
@@ -72,18 +74,17 @@ export class WaterPass {
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     gl.disable(gl.CULL_FACE);
-    let calls = 0, quads = 0;
+    this.batch.begin();
+    const period = S.TERRAIN_TINT_PERIOD, wrap = (v: number) => ((v % period) + period) % period;
     for (let i = vis.length - 1; i >= 0; i--) {
       const m = vis[i];
-      if (m.liquid === 0) continue;
-      gl.uniform3f(u.u_offset, m.x * 32 - eye[0], m.y * 32 - eye[1], m.z * 32 - eye[2]);
-      const period = S.TERRAIN_TINT_PERIOD, wrap = (v: number) => ((v % period) + period) % period;
-      gl.uniform3f(u.u_worldOrigin, wrap(m.x * 32), m.y * 32, wrap(m.z * 32));
-      gl.bindVertexArray(m.vao);
-      gl.drawElements(gl.TRIANGLES, m.liquid * 6, gl.UNSIGNED_INT, (m.opaque + m.cutout) * 24);
-      calls++;
-      quads += m.liquid;
+      if (m.liquid === 0 || !m.vao) continue;
+      const first = (m.cubeSlot?.start ?? 0) + m.opaque + m.cutout;
+      this.batch.push(m.vao, u.u_drawOffset, u.u_offset, u.u_worldOrigin, first, m.liquid,
+        m.x * 32 - eye[0], m.y * 32 - eye[1], m.z * 32 - eye[2],
+        wrap(m.x * 32), m.y * 32, wrap(m.z * 32), packOrigin(m.x, m.y, m.z));
     }
+    const [calls, quads] = this.batch.end(u.u_drawOffset);
     gl.enable(gl.CULL_FACE);
     gl.depthMask(true);
     gl.disable(gl.BLEND);

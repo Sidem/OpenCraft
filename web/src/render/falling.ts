@@ -6,6 +6,7 @@
 // To change the look: the constants below. No camera motion is added.
 
 import type { Game } from '../wasm/engine.js';
+import { packOrigin } from './quad-pool';
 import { deleteShaped, uploadShaped, type ShapedPart } from './shaped';
 import type { Uniforms } from './gl';
 
@@ -25,11 +26,12 @@ interface Part {
   angle: number; // fall direction, radians from +x towards +z
 }
 
-type Pass = Uniforms<'u_offset' | 'u_pivot' | 'u_turn'>;
+type Pass = Uniforms<'u_offset' | 'u_drawOffset' | 'u_pivot' | 'u_turn'>;
 
 export class Falling {
   private parts: Part[] = [];
   private readonly turn = new Float32Array(9);
+  private readonly drawOff = new Float32Array(4);
 
   /** `reserve` makes the shared quad index buffer long enough for a mesh of that many quads. */
   constructor(private readonly gl: WebGL2RenderingContext, private readonly quadIndex: WebGLBuffer,
@@ -70,7 +72,15 @@ export class Falling {
       if (n === 0) continue;
       const t = Math.min(1, Math.max(0, (now - p.start) / 1000 / FALL));
       tip(this.turn, p.angle, REST * t * t);
-      gl.uniform3f(u.u_offset, p.origin[0] - eye[0], p.origin[1] - eye[1], p.origin[2] - eye[2]);
+      if (u.u_drawOffset) {
+        this.drawOff[0] = p.origin[0] - eye[0];
+        this.drawOff[1] = p.origin[1] - eye[1];
+        this.drawOff[2] = p.origin[2] - eye[2];
+        this.drawOff[3] = packOrigin(p.origin[0] >> 5, p.origin[1] >> 5, p.origin[2] >> 5);
+        gl.uniform4fv(u.u_drawOffset, this.drawOff);
+      } else {
+        gl.uniform3f(u.u_offset, p.origin[0] - eye[0], p.origin[1] - eye[1], p.origin[2] - eye[2]);
+      }
       gl.uniform3f(u.u_pivot, p.pivot[0] - p.origin[0], p.pivot[1] - p.origin[1], p.pivot[2] - p.origin[2]);
       gl.uniformMatrix3fv(u.u_turn, false, this.turn);
       gl.bindVertexArray(p.shaped.vao);

@@ -21,6 +21,7 @@ import { frustumPlanes, multiply, perspective, viewRotation } from './mat4';
 import { Falling } from './falling';
 import { Overlays } from './outlines';
 import { PostPass } from './post';
+import { MultiDrawBatch } from './quad-pool';
 import * as S from './shaders';
 import { ShadowPass } from './shadows';
 import { skyAt, SkyPass } from './sky';
@@ -32,8 +33,8 @@ import { fogFor, WaterPass } from './water';
 
 export type { FrameInfo, RenderStats } from './frame';
 
-const TRANSLUCENT: Draws = (m) => [m.translucent, m.opaque + m.cutout + m.liquid, m.vao];
-const SHAPED_TRANSLUCENT: Draws = (m) => [m.shaped?.translucent ?? 0, m.shaped?.translucentFirst ?? 0, m.shaped?.vao ?? null];
+const TRANSLUCENT: Draws = (m) => [m.translucent, (m.cubeSlot?.start ?? 0) + m.opaque + m.cutout + m.liquid, m.vao, m.cubeSlot?.page ?? 0];
+const SHAPED_TRANSLUCENT: Draws = (m) => [m.shaped?.translucent ?? 0, m.shaped?.translucentFirst ?? 0, m.shaped?.vao ?? null, m.shaped?.slot?.page ?? 0];
 
 export class Renderer {
   readonly gl: WebGL2RenderingContext;
@@ -42,6 +43,7 @@ export class Renderer {
   readonly gpu: GpuTimer;
 
   private readonly chunks: ChunkMeshes;
+  private readonly batch: MultiDrawBatch;
   private readonly visible: ChunkMesh[] = [];
   private texture: WebGLTexture | null = null;
   private glowTexture: WebGLTexture | null = null;
@@ -101,8 +103,10 @@ export class Renderer {
     this.gl = gl;
     this.gpu = new GpuTimer(gl);
     this.chunks = new ChunkMeshes(gl);
+    this.batch = new MultiDrawBatch(gl);
+    const md = !!this.batch.ext;
 
-    const pass = (vert: string, defines: string[]) => terrainProgram(gl, vert, S.litFrag, defines);
+    const pass = (vert: string, defines: string[]) => terrainProgram(gl, vert, S.litFrag, defines, md);
     this.opaque = pass(S.chunkVert, []);
     this.cutout = pass(S.chunkVert, ['CUTOUT']);
     this.translucent = pass(S.chunkVert, ['TRANSLUCENT']);
@@ -115,11 +119,11 @@ export class Renderer {
     this.smoke = new SmokePipeline(gl);
     this.fire = new FirePipeline(gl);
     this.sky = new SkyPass(gl);
-    this.water = new WaterPass(gl);
+    this.water = new WaterPass(gl, this.batch);
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl);
     this.overlays = new Overlays(gl);
-    this.shadows = new ShadowPass(gl, this.chunks, this.boxes);
+    this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.post = new PostPass(gl);
     this.falling = new Falling(gl, this.chunks.quadIndex, (quads) => this.chunks.ensureQuadCapacity(quads));
   }
@@ -301,15 +305,19 @@ export class Renderer {
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture);
 
     // Cubes, then trunks and inner canopies; then the cutout cubes, then the leafy shells (both sides).
-    const passes: [TerrainProgram, Draws, string][] = [
-      [this.opaque, OPAQUE, 'terrain'], [this.shapedOpaque, SHAPED_OPAQUE, 'trees'],
-      [this.cutout, CUTOUT, 'terrain'], [this.shapedCutout, SHAPED_CUTOUT, 'leaves'],
+    const cubePages = this.chunks.cubePool.pages.length;
+    const shapedPages = this.chunks.shapedPool.pages.length;
+    const passes: [TerrainProgram, Draws, string, number][] = [
+      [this.opaque, OPAQUE, 'terrain', cubePages], [this.shapedOpaque, SHAPED_OPAQUE, 'trees', shapedPages],
+      [this.cutout, CUTOUT, 'terrain', cubePages], [this.shapedCutout, SHAPED_CUTOUT, 'leaves', shapedPages],
     ];
-    for (const [p, draws, label] of passes) {
+    for (const [p, draws, label, pages] of passes) {
       t.mark(label);
       if (p === this.shapedCutout) gl.disable(gl.CULL_FACE);
       bindTerrain(gl, p, terrain);
-      const [calls, n] = p === this.shapedCutout ? drawLeavesCutout(gl, p, vis, f.eye, terrain, 0) : drawChunks(gl, p, vis, draws, f.eye);
+      const [calls, n] = p === this.shapedCutout
+        ? drawLeavesCutout(this.batch, p, vis, f.eye, terrain, pages, 0)
+        : drawChunks(this.batch, p, vis, draws, f.eye, pages);
       drawCalls += calls;
       quads += n;
       if (p === this.shapedOpaque || p === this.shapedCutout) drawCalls += this.falling.draw(p.u, p === this.shapedCutout, now, f.eye);
@@ -337,9 +345,9 @@ export class Renderer {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      for (const [p, draws] of [[this.translucent, TRANSLUCENT], [this.shapedTranslucent, SHAPED_TRANSLUCENT]] as const) {
+      for (const [p, draws, pages] of [[this.translucent, TRANSLUCENT, cubePages], [this.shapedTranslucent, SHAPED_TRANSLUCENT, shapedPages]] as const) {
         bindTerrain(gl, p, terrain);
-        drawCalls += drawChunks(gl, p, vis, draws, f.eye, true)[0];
+        drawCalls += drawChunks(this.batch, p, vis, draws, f.eye, pages, true)[0];
       }
       gl.depthMask(true);
       gl.disable(gl.BLEND);

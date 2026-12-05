@@ -66,8 +66,10 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   passes, `u_glow` skipped on shaped cutouts. RTX 3060 `factory.ocworld` 1904×985 (`GPU=1`): `leaves` 0.90–0.92 (1.00–1.06
   at lower clock) → 0.28–0.52 ms, noon 0.97 → 0.34 ms (frame 3.04 → 2.41 ms; visible quads 300k → 162k, draw calls 436 →
   392); frozen-time pixel diff within 64 blocks: 97.2% within ±2/255 (`p99` 3/255).
-- [ ] **GFX-DRAW** `WEBGL_multi_draw` for chunk passes and cascades (one call a pass). Done when CPU `render()` and the
-  shadow submit drop measurably; fall back to the loop where the extension is missing.
+- [x] **GFX-DRAW** `WEBGL_multi_draw` for chunk passes, water and shadow cascades (`render/quad-pool.ts`: 64K-quad paged
+  cube & shaped arenas, 128-draw batches, automatic fallback loop when the extension is absent). Measured on RTX 3060
+  `factory.ocworld` noon: draw calls 481–602 → 44–99 (shadow calls 156 → 21), CPU shadow submit 1.19 → 0.27 ms (-77%),
+  GPU frame 4.29 → 4.17 ms (p50 2.9 → 2.3 ms).
 - [ ] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer, so machines and items sit on the ground
   (boxes have no AO at all today). Needs GFX-POST's depth resolve.
 - [ ] **GFX-WATER2** Depth-aware water: soft shorelines, colour by depth, refraction; screen-space reflections on
