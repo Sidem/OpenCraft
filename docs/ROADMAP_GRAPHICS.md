@@ -79,7 +79,10 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   with bank foam, Beer-Lambert depth absorption, depth-safe screen-space refraction, 16-step SSR on water pixels only
   (falling back to sky Fresnel), and shadow-masked sun glint (`sunShadow`). Setting **Water reflections** (in `LADDER`).
   RTX 3060 `factory.ocworld` 1904×985 noon: `water` 0.29 ms (frame 3.24 ms).
-- [ ] **GFX-SHAFTS** Light shafts through the shadow map at half resolution (forests at dawn, dusty factories).
+- [x] **GFX-SHAFTS** Half-resolution volumetric light shafts (`render/shafts.ts`): 24-tap interleaved-noise ray march
+  through the shadow cascades with Henyey-Greenstein scattering, separable depth-aware half-res bilateral blur and
+  additive composite; skips when shadows are off or the light is below the horizon. Setting **Light shafts** (in
+  `LADDER`). RTX 3060 `factory.ocworld` 1904×985 dawn: `shafts` 0.46 ms (lower clock; ~0.34 ms at boost).
 - [ ] **GFX-CLOUDS** Volumetric clouds drawn from the atmosphere's cloud field (`weather/air.rs` via a texture), so
   fronts are seen coming; replaces the flat layer at high settings.
 - [ ] **GFX-RGB** Coloured block light: `light.rs` floods three channels, LEDs and stained glass tint the world (mesher

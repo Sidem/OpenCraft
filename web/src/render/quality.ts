@@ -13,18 +13,18 @@ export const DEFAULT_RADIUS = 8;
 /** What Auto lowers, best first (`AutoQuality` levels index it): the effects go before the sharpness, since on a slow
  *  graphics card they cost about a quarter of the frame (docs/ROADMAP_GRAPHICS.md) and are missed less. */
 export const LADDER: readonly Rung[] = [
-  { glow: true, shadows: true, ssao: true, waterDetail: true, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, scale: 100 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, scale: 75 },
-  { glow: false, shadows: false, ssao: false, waterDetail: false, scale: 50 },
+  { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, scale: 100 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, scale: 75 },
+  { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, scale: 50 },
 ];
-export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail'>>;
+export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao' | 'waterDetail' | 'shafts'>>;
 
 /** The best rung that is nowhere better than `s`: lowering from there never turns something on. */
 export function levelOf(s: Rung): number {
   const i = LADDER.findIndex((r) =>
     r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows)
-    && (!r.ssao || (s.ssao ?? true)) && (!r.waterDetail || (s.waterDetail ?? true)));
+    && (!r.ssao || (s.ssao ?? true)) && (!r.waterDetail || (s.waterDetail ?? true)) && (!r.shafts || (s.shafts ?? true)));
   return i < 0 ? LADDER.length - 1 : i;
 }
 
@@ -45,11 +45,13 @@ export interface QualitySettings {
   ssao: boolean;
   /** Depth-aware water shorelines, refraction and screen-space reflections (render/water.ts, GFX-WATER2). */
   waterDetail: boolean;
+  /** Half-resolution volumetric light shafts through the shadow cascades (render/shafts.ts, GFX-SHAFTS). */
+  shafts: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -68,6 +70,7 @@ function load(): QualitySettings {
     if (typeof rec.shadows === 'boolean') s.shadows = rec.shadows;
     if (typeof rec.ssao === 'boolean') s.ssao = rec.ssao;
     if (typeof rec.waterDetail === 'boolean') s.waterDetail = rec.waterDetail;
+    if (typeof rec.shafts === 'boolean') s.shafts = rec.shafts;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

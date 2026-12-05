@@ -24,6 +24,7 @@ import { PostPass } from './post';
 import { MultiDrawBatch } from './quad-pool';
 import * as S from './shaders';
 import { ShadowPass } from './shadows';
+import { ShaftsPass } from './shafts';
 import { SsaoPass } from './ssao';
 import { skyAt, SkyPass } from './sky';
 import { skyFrame } from './sky/astro';
@@ -67,6 +68,7 @@ export class Renderer {
   private readonly shadows: ShadowPass;
   private readonly post: PostPass;
   private readonly ssao: SsaoPass;
+  private readonly shafts: ShaftsPass;
   readonly falling: Falling; // trees coming down (falling.ts); main.ts feeds it from `take_fallen`
 
   private readonly proj = new Float32Array(16);
@@ -91,6 +93,7 @@ export class Renderer {
   private shadowsOn = false;
   private ssaoOn = false;
   private waterDetail = false;
+  private shaftsOn = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false) {
     this.nativeAA = antialias && !glow;
@@ -130,6 +133,7 @@ export class Renderer {
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.post = new PostPass(gl);
     this.ssao = new SsaoPass(gl);
+    this.shafts = new ShaftsPass(gl);
     this.falling = new Falling(gl, this.chunks.quadIndex, (quads) => this.chunks.ensureQuadCapacity(quads));
   }
 
@@ -148,6 +152,8 @@ export class Renderer {
   setSsao(on: boolean): void { this.ssaoOn = on; }
   /** Depth-aware water shorelines, refraction and SSR (water.ts, GFX-WATER2). */
   setWaterDetail(on: boolean): void { this.waterDetail = on; }
+  /** Half-resolution volumetric light shafts (shafts.ts, GFX-SHAFTS). */
+  setShafts(on: boolean): void { this.shaftsOn = on; }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
   /** Refreshes the instanced grass cell buffer before zero-copy wasm memory views are created for this frame. */
@@ -290,11 +296,13 @@ export class Renderer {
 
     t.mark('shadows');
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll), quads = 0;
-    const post = this.glow || this.ssaoOn || this.waterDetail || (this.smoothEdges && !this.nativeAA);
+    const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
+    const post = this.glow || this.ssaoOn || this.waterDetail || wantShafts || (this.smoothEdges && !this.nativeAA);
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow);
     else {
       this.post.release();
       this.ssao.release();
+      this.shafts.release();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -341,9 +349,11 @@ export class Renderer {
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll);
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];
+    let depthResolved = false;
     if (this.ssaoOn && this.post.depthTex && this.post.drawFbo) {
       t.mark('ssao');
       this.post.resolveOpaque(false);
+      depthResolved = true;
       drawCalls += this.ssao.apply(this.post.depthTex, this.proj, this.canvas.width, this.canvas.height, this.post.drawFbo);
     } else if (!this.ssaoOn) {
       this.ssao.release();
@@ -358,11 +368,19 @@ export class Renderer {
     let waterFx: { color: WebGLTexture; depth: WebGLTexture; proj: Float32Array; w: number; h: number } | undefined;
     if (this.waterDetail && this.post.sceneTex && this.post.depthTex && vis.some((m) => m.liquid > 0)) {
       this.post.resolveOpaque(true);
+      depthResolved = true;
       waterFx = { color: this.post.sceneTex, depth: this.post.depthTex, proj: this.proj, w: this.canvas.width, h: this.canvas.height };
     }
     const [waterCalls, waterQuads] = this.water.draw(vis, this.viewProj, f.eye, sky, fog, wv, waterFx);
     drawCalls += waterCalls;
     quads += waterQuads;
+    if (wantShafts && this.post.depthTex && this.post.drawFbo) {
+      t.mark('shafts');
+      if (!depthResolved) this.post.resolveOpaque(false);
+      drawCalls += this.shafts.apply(this.post.depthTex, this.view, this.proj, sky, look?.gloom ?? 0, this.canvas.width, this.canvas.height, this.post.drawFbo);
+    } else if (!wantShafts) {
+      this.shafts.release();
+    }
     if (vis.some((m) => m.translucent > 0 || (m.shaped?.translucent ?? 0) > 0)) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
