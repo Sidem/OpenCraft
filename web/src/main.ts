@@ -376,11 +376,16 @@ async function main(): Promise<void> {
     const rad = ((raw[10] ?? 270) * Math.PI) / 180;
     return { w: weatherFrom(raw), wind: [-Math.sin(rad), Math.cos(rad), raw[9] ?? 0] as [number, number, number] };
   };
-  let { w: weather, wind } = readWeather(), weatherRead = -1e9;
+  let { w: weather, wind } = readWeather(), weatherRead = -1e9, cloudFieldTick = -1;
   const weatherNow = (now: number) => {
     if (now - weatherRead > 250) {
       weatherRead = now;
       ({ w: weather, wind } = readWeather());
+      const ft = game.cloud_field_tick();
+      if (ft !== cloudFieldTick) {
+        cloudFieldTick = ft;
+        renderer.setCloudField(game.cloud_field(), game.cloud_field_period());
+      }
     }
     return weather;
   };

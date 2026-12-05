@@ -57,6 +57,21 @@ impl Game {
         let now = Reading::at(air, gen, p.x, p.y, p.z);
         outlook.days(gen, now, self.sim.tick, days.min(MAX_FORECAST_DAYS))
     }
+    /// Tick of the atmosphere's last step (changes every 10 in-game minutes; host polls this before `cloud_field`).
+    pub fn cloud_field_tick(&self) -> f64 {
+        self.sim.atmosphere.tick as f64
+    }
+
+    /// Atmosphere N×N cloud field as RG8 bytes (cover, gloom) for volumetric clouds (GFX-CLOUDS).
+    pub fn cloud_field(&self) -> Vec<u8> {
+        weather::cloud_field_rg(&self.sim.atmosphere)
+    }
+
+    /// World-block period of the wrapping atmosphere cloud grid.
+    pub fn cloud_field_period(&self) -> f32 {
+        weather::CLOUD_PERIOD as f32
+    }
+
     /// Numbers per day in `weather_forecast`.
     pub fn forecast_fields(&self) -> u32 {
         FORECAST_FIELDS as u32

@@ -29,6 +29,7 @@ import { SsaoPass } from './ssao';
 import { skyAt, SkyPass } from './sky';
 import { skyFrame } from './sky/astro';
 import { DEFAULTS as SKY_DEFAULTS, type SkySettings } from './sky/settings';
+import { VolCloudsPass } from './sky/vol-clouds';
 import { WeatherSky } from './sky/weather';
 import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
 import { fogFor, WaterPass } from './water';
@@ -63,6 +64,7 @@ export class Renderer {
   private readonly smoke: SmokePipeline;
   private readonly fire: FirePipeline;
   private readonly sky: SkyPass;
+  private readonly volClouds: VolCloudsPass;
   private readonly water: WaterPass;
   private readonly overlays: Overlays;
   private readonly shadows: ShadowPass;
@@ -94,6 +96,7 @@ export class Renderer {
   private ssaoOn = false;
   private waterDetail = false;
   private shaftsOn = false;
+  private volCloudsOn = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false) {
     this.nativeAA = antialias && !glow;
@@ -126,6 +129,7 @@ export class Renderer {
     this.smoke = new SmokePipeline(gl);
     this.fire = new FirePipeline(gl);
     this.sky = new SkyPass(gl);
+    this.volClouds = new VolCloudsPass(gl);
     this.water = new WaterPass(gl, this.batch);
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl);
@@ -154,6 +158,10 @@ export class Renderer {
   setWaterDetail(on: boolean): void { this.waterDetail = on; }
   /** Half-resolution volumetric light shafts (shafts.ts, GFX-SHAFTS). */
   setShafts(on: boolean): void { this.shaftsOn = on; }
+  /** Volumetric clouds from the atmosphere's spatial cloud field (sky/vol-clouds.ts, GFX-CLOUDS). */
+  setVolClouds(on: boolean): void { this.volCloudsOn = on; }
+  /** Uploads the atmosphere's 32×32 RG8 cloud field when `weather/air.rs` advances. */
+  setCloudField(rg: Uint8Array, period: number): void { this.volClouds.setField(rg, period); }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
   /** Refreshes the instanced grass cell buffer before zero-copy wasm memory views are created for this frame. */
@@ -297,12 +305,14 @@ export class Renderer {
     t.mark('shadows');
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll), quads = 0;
     const wantShafts = this.shaftsOn && this.shadowsOn && !f.underwater;
-    const post = this.glow || this.ssaoOn || this.waterDetail || wantShafts || (this.smoothEdges && !this.nativeAA);
+    const wantVolClouds = this.volCloudsOn && !f.underwater && !!look && look.clouds > 0;
+    const post = this.glow || this.ssaoOn || this.waterDetail || wantShafts || wantVolClouds || (this.smoothEdges && !this.nativeAA);
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow);
     else {
       this.post.release();
       this.ssao.release();
       this.shafts.release();
+      this.volClouds.release();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -360,9 +370,17 @@ export class Renderer {
     }
     if (!f.underwater) {
       t.mark('sky');
-      const view = { settings: this.skySettings, frame: skyFrame(f.days), time: performance.now() / 1000, days: f.days, look };
+      const view = { settings: this.skySettings, frame: skyFrame(f.days), time: performance.now() / 1000, days: f.days, look, volumetricClouds: wantVolClouds };
       this.sky.draw(sky, f.yaw, f.pitch, this.fovY, this.canvas.width / this.canvas.height, f.satellites, view);
       drawCalls++;
+      if (wantVolClouds && look && this.post.depthTex && this.post.drawFbo) {
+        t.mark('clouds');
+        if (!depthResolved) { this.post.resolveOpaque(false); depthResolved = true; }
+        drawCalls += this.volClouds.draw(sky, look, f.yaw, f.pitch, this.fovY, this.canvas.width / this.canvas.height,
+          f.eye, f.days, this.sky.ensureCloudTexture(), this.post.depthTex, this.canvas.width, this.canvas.height, this.post.drawFbo);
+      } else if (!wantVolClouds) {
+        this.volClouds.release();
+      }
     }
     t.mark('water');
     let waterFx: { color: WebGLTexture; depth: WebGLTexture; proj: Float32Array; w: number; h: number } | undefined;

@@ -19,12 +19,12 @@ pub mod ice;
 mod physics;
 mod reading;
 
-pub use air::Atmosphere;
+pub use air::{Atmosphere, PERIOD as CLOUD_PERIOD};
 pub use climate::Climate;
 #[cfg(test)]
 pub use forecast::forecast;
 pub use forecast::{Ahead, Outlook, FORECAST_FIELDS};
-pub use reading::Reading;
+pub use reading::{cloud_field_rg, Reading};
 
 use crate::daytime::growth_ticks;
 use crate::math::IVec3;

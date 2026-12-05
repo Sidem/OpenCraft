@@ -83,8 +83,11 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   through the shadow cascades with Henyey-Greenstein scattering, separable depth-aware half-res bilateral blur and
   additive composite; skips when shadows are off or the light is below the horizon. Setting **Light shafts** (in
   `LADDER`). RTX 3060 `factory.ocworld` 1904×985 dawn: `shafts` 0.46 ms (lower clock; ~0.34 ms at boost).
-- [ ] **GFX-CLOUDS** Volumetric clouds drawn from the atmosphere's cloud field (`weather/air.rs` via a texture), so
-  fronts are seen coming; replaces the flat layer at high settings.
+- [x] **GFX-CLOUDS** Volumetric clouds (`render/sky/vol-clouds.ts`, `weather/reading.rs` `cloud_field_rg`, `api/weather.rs`
+  `cloud_field`): 32×32 RG8 atmosphere field uploaded only when `weather/air.rs` steps (every 10 in-game minutes; zero
+  standing work), half-res 20-step Beer-powder ray march skipping terrain pixels via depth, far-plane `LEQUAL` composite
+  keeping crisp silhouettes; replaces flat clouds when on. Setting **Volumetric clouds** (in `LADDER`). RTX 3060
+  `factory.ocworld` 1904×985 sky view: `clouds` 0.21 ms.
 - [ ] **GFX-RGB** Coloured block light: `light.rs` floods three channels, LEDs and stained glass tint the world (mesher
   cost only; vertex light grows by two bytes).
 - [ ] **GFX-LINEAR** Linear light with sRGB textures and a filmic curve; the light constants re-tuned. Ask the user to

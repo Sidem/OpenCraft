@@ -100,6 +100,30 @@ pub(crate) fn sky_of(cloud: i32, rain: i32, temp: i32) -> Sky {
     Sky { cover: FAIR_COVER, gloom, precip }
 }
 
+/// Packs the atmosphere's N×N cloud field as RG8 bytes (cover 0..255, gloom 0..255) for volumetric clouds (GFX-CLOUDS).
+pub fn cloud_field_rg(air: &Atmosphere) -> Vec<u8> {
+    let n = super::air::N;
+    let mut out = Vec::with_capacity(n * n * 2);
+    if !air.started() {
+        let fair = ((FAIR_COVER * 255) / 1000) as u8;
+        for _ in 0..n * n {
+            out.push(fair);
+            out.push(0);
+        }
+        return out;
+    }
+    for i in 0..n * n {
+        let (temp, vapour, cloud, rain) = (air.temp[i], air.vapour[i], air.cloud[i], air.rain[i]);
+        let Sky { gloom, .. } = sky_of(cloud, rain, temp);
+        let aloft = i64::from(relative_humidity(vapour, temp - CLOUD_LEVEL));
+        let thin = smooth(CLOUD_FROM, CLOUD_FULL, aloft).max(smooth(0, GREY_FROM, scaled(cloud, temp)));
+        let cover = (thin as u32).max(gloom).max(FAIR_COVER).min(1000);
+        out.push(((cover * 255) / 1000) as u8);
+        out.push(((gloom.min(1000) * 255) / 1000) as u8);
+    }
+    out
+}
+
 /// The vapour (mg/kg) at a place whose day's mean temperature is `mean` under a cell's air holding `vapour` at `temp`:
 /// the place keeps the air's relative humidity at its own mean, so a peak or a cold valley in a milder cell is no wetter
 /// than the air (it read saturated under a fair sky before), and only the hour moves it: nights are damp.

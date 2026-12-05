@@ -136,7 +136,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `patch-notes.md`.
 - `render/`: `renderer.ts` (+ `frame.ts`), `chunk-meshes.ts`, `quad-pool.ts` (`WEBGL_multi_draw`), `terrain.ts` (chunk passes), `shadows.ts` + `shadow-glsl.ts`,
   `post.ts` + `post-glsl.ts` (glow), `ssao.ts`, `shafts.ts`, `gpu-timer.ts`, `mesh-events.ts`, `shaped.ts`, `falling.ts`, `geometry.ts`, `shaders.ts`, `boxes.ts` +
-  `round-mesh.ts` + `box-glsl.ts`, `water.ts` + `water-glsl.ts` (its shader parts, ice), `outlines.ts`, `precip.ts`, `grass.ts` (GPU-instanced 3D grass blades), `halos.ts`, `fire.ts` (instanced shader flames & embers), `smoke.ts` + `smoke-glsl.ts` (GPU-expanded volumetric wind-reactive smoke), `sky.ts` + `sky/`, `art-pack.ts` (128 px pack),
+  `round-mesh.ts` + `box-glsl.ts`, `water.ts` + `water-glsl.ts`, `outlines.ts`, `precip.ts`, `grass.ts`, `halos.ts`, `fire.ts`, `smoke.ts` + `smoke-glsl.ts`, `sky.ts` + `sky/` (`vol-clouds.ts`), `art-pack.ts`,
   `art/` (the pack's files), `held-light.ts`, `sign-faces.ts` + `sign-layout.ts`, `tier-paint.ts` + `tier-wire.ts` (a tier palette recolours the baked layers), `frame-stats.ts`, `gpu-probe.ts`, `quality.ts`, `auto-quality.ts`, `gl.ts`, `mat4.ts`.
 - `audio/`: `sound.ts` (master bus), `sound-actions.ts`, `synth.ts` + `synth-orbit.ts` + `synth-fire.ts` + `synth-seismic.ts` + `synth-chime.ts` (Codex unlock chimes) + `synth-beat.ts` (8 warm acoustic factory-instrument voices) + `flame-loop.ts` (continuous torch audio), `settings.ts`, `ambience.ts` +
   `ambience-levels.ts` + `ambience-mix.ts` + `synth-ambience.ts`, `factory-beat.ts` + `beat-score.ts` (shared-beat factory groove), `surroundings.ts`, `music.ts` + `music-director.ts` +

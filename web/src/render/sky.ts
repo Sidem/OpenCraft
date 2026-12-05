@@ -30,6 +30,8 @@ export interface SkyView {
   time: number;
   days: number;
   look?: SkyLook;
+  /** True when GFX-CLOUDS volumetric pass draws the clouds instead of the flat sky layer. */
+  volumetricClouds?: boolean;
 }
 
 // The day's blues follow the key art (docs/ART_STYLE.md, "The key-art look"): deep azure overhead, pale clear blue low.
@@ -118,7 +120,7 @@ function weathered(s: Sky, look: SkyLook): Sky {
 }
 
 /** Colours of a cloud's lit and shaded sides: white by day, golden or red low sun (strongly red with the dusk on), blue-grey moonlit, grey when gloomy. */
-function cloudColours(s: Sky, look: SkyLook): { lit: Rgb; dark: Rgb } {
+export function cloudColours(s: Sky, look: SkyLook): { lit: Rgb; dark: Rgb } {
   const h = s.sun[1];
   let lit = mix(mix([0.14, 0.17, 0.28], [1, 0.8, 0.6], s.day), [1.05, 1.05, 1.05], smoothstep(0.05, 0.4, h) * s.day);
   // Shaded sides: a light blue-grey under fair-weather cloud by day, darker at night.
@@ -193,7 +195,7 @@ export class SkyPass {
     if (shown > 0) gl.uniform4fv(u.u_sats, satellites.subarray(0, shown * 4));
     gl.uniform1i(u.u_quality, quality);
     const look = view?.look;
-    const clouds = look ? look.clouds : 0;
+    const clouds = look && !view?.volumetricClouds ? look.clouds : 0;
     gl.uniform1i(u.u_cloudOn, clouds);
     let cloud: { cover: number; wind: number } | undefined;
     if (look && view) {
@@ -238,11 +240,15 @@ export class SkyPass {
     gl.enable(gl.CULL_FACE);
   }
 
+  /** Returns the shared 256×256 tileable cloud noise texture, creating it lazily on first use. */
+  ensureCloudTexture(): WebGLTexture {
+    return (this.cloudTexture ??= createCloudTexture(this.gl));
+  }
+
   private bindClouds(): void {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0 + CLOUD_UNIT);
-    this.cloudTexture ??= createCloudTexture(gl);
-    gl.bindTexture(gl.TEXTURE_2D, this.cloudTexture);
+    gl.bindTexture(gl.TEXTURE_2D, this.ensureCloudTexture());
     gl.activeTexture(gl.TEXTURE0);
   }
 }
