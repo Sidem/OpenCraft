@@ -15,6 +15,7 @@ use super::{pidx, N};
 use crate::block::{is_leaves, BlockId, ALT_TEX, FACE_TEX, PALM_LOG};
 use crate::math::hash3;
 
+mod phenology;
 mod season;
 mod style;
 pub use season::{pack_foliage, pack_ground, season_layers, sheds_litter, species_of};
@@ -23,6 +24,8 @@ pub use style::{style_of, Lie, Style};
 const SEED: u32 = 0x1EAF_CA2D;
 /// How far round a leaf the crown's shape is read, in blocks.
 const WINDOW: i32 = 2;
+/// Far-LOD card scale (> 64 blocks from camera): fewer, larger cards keep the crown silhouette intact (GFX-LEAF).
+const FAR_SCALE: f32 = 1.55;
 const FACES: [[i32; 3]; 6] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 
 /// Every leaf block of the chunk as cards, into `out`'s cutout list. `origin` is the chunk's lowest world block.
@@ -96,7 +99,12 @@ fn leaf(g: &TreeGrid, light: &[u8], origin: [i32; 3], c: [i32; 3], b: BlockId, o
     for k in 0..count {
         let h = hash3(SEED ^ k.wrapping_mul(0x9E37_79B9), w[0], w[1], w[2]);
         let h2 = hash3(h, w[2], w[0], w[1]);
-        card.flat(&st, a.out, h, h2, out);
+        card.flat(&st, a.out, h, h2, 1.0, false, out);
+        // Far-LOD canopy: skip buried blocks and half of dense crown faces/edges (open <= 2 with high depth),
+        // emitting one larger card per kept exposed block so distant crowns keep their silhouette at ~1/4..1/5 the vertices.
+        if k == 0 && (a.open >= 3 || (a.open > 0 && (a.depth <= 0.40 || ((w[0] + w[1] + w[2]) & 1) == 0))) {
+            card.flat(&st, a.out, h, h2, FAR_SCALE, true, out);
+        }
     }
 }
 
@@ -116,15 +124,16 @@ struct Card {
 
 impl Card {
     /// One flat card: clumps and sprays turn round their normal; hanging ones stay upright.
-    fn flat(&self, st: &Style, out_dir: [f32; 3], h: u32, h2: u32, out: &mut Shaped) {
+    #[allow(clippy::too_many_arguments)]
+    fn flat(&self, st: &Style, out_dir: [f32; 3], h: u32, h2: u32, scale: f32, far: bool, out: &mut Shaped) {
         let mut centre = [0.5 + r(h, 0) * st.stray, 0.5 + r(h, 1) * st.stray, 0.5 + r(h, 2) * st.stray];
-        let half = st.size * 0.5 * (1.0 + r(h, 3) * 0.15);
+        let half = (st.size * scale * 0.5 * (1.0 + r(h, 3) * 0.15)).min(1.55);
         let jit = [r(h2, 0), r(h2, 1), r(h2, 2)];
         let (right, up, hh) = match st.lie {
             Lie::Hanging => {
                 let (s, c) = (r(h, 4) * std::f32::consts::PI).sin_cos();
                 centre[1] -= 0.3;
-                ([c, 0.0, s], [0.0, 1.0, 0.0], half * 1.4)
+                ([c, 0.0, s], [0.0, 1.0, 0.0], (half * 1.4).min(1.50))
             }
             lie => {
                 let n = if lie == Lie::Sprays {
@@ -139,20 +148,25 @@ impl Card {
             }
         };
         let at = |su: f32, sv: f32| std::array::from_fn(|k| centre[k] + right[k] * su * half + up[k] * sv * hh);
-        let span = st.size;
+        let span = st.size * scale;
         let q = [(0, 0, at(-1.0, -1.0)), (1, 0, at(1.0, -1.0)), (1, 2, at(1.0, 1.0)), (0, 2, at(-1.0, 1.0))];
-        out.packed(true, q.map(|(u, v, p)| self.vert(p, u, v, h2, span)), self.layer);
+        let verts = q.map(|(u, v, p)| self.vert(p, u, v, h2, span));
+        if far {
+            out.packed_far(verts, self.layer);
+        } else {
+            out.packed(true, verts, self.layer);
+        }
     }
 
     /// Palm fronds for one `PALM_FRONDS` block: when near a palm trunk's crown (`crown`), anchored directly into the
     /// trunk's crown hub and aligned radially along its arching arms with rolled 3D cross-sections; otherwise a
-    /// standalone fallback.
+    /// standalone fallback. Also writes single-segment wider fronds into `out.leaves_far` for canopies past 64 blocks.
     fn palm_fronds(&self, st: &Style, out_dir: [f32; 3], crown: Option<[f32; 3]>, w: [i32; 3], out: &mut Shaped) {
         let Some(hub) = crown else {
             for k in 0..st.cards {
                 let h = hash3(SEED ^ k.wrapping_mul(0x9E37_79B9), w[0], w[1], w[2]);
                 let h2 = hash3(h, w[2], w[0], w[1]);
-                self.frond_fallback(st, out_dir, h, h2, out);
+                self.frond_fallback(st, out_dir, h, h2, k == 0, out);
             }
             return;
         };
@@ -174,7 +188,7 @@ impl Card {
                 let p1 = [hub[0] + f[0] * (reach * 0.52), hub[1] + 0.65 + lift * 0.20, hub[2] + f[2] * (reach * 0.52)];
                 let p2 = [hub[0] + f[0] * reach, hub[1] + 0.25 - lift * 0.22, hub[2] + f[2] * reach];
                 let roll = if k % 2 == 0 { 0.38 } else { -0.38 };
-                self.emit_frond(f, roll, [p0, p1, p2], [0.28, 0.50, 0.20], reach, h2, out);
+                self.emit_frond(f, roll, [p0, p1, p2], [0.28, 0.50, 0.20], reach, h2, k % 2 == 0, out);
             }
             return;
         }
@@ -194,7 +208,7 @@ impl Card {
                 let out_len = 1.40 + r(h, 3) * 0.22;
                 let p2 = [0.5 + f[0] * out_len, 0.5 - 0.12 - lift * 0.28, 0.5 + f[2] * out_len];
                 let span = dist + out_len;
-                self.emit_frond(f, spread * 0.42, [p0, p1, p2], [0.28, 0.56, 0.22], span, h2, out);
+                self.emit_frond(f, spread * 0.42, [p0, p1, p2], [0.28, 0.56, 0.22], span, h2, k == 0, out);
             } else {
                 // Outer frond arm: overlap back into the inner frond along the radial vector and droop to a tapered tip.
                 let yaw = base_yaw + spread * 0.09 + r(h, 4) * 0.07;
@@ -207,13 +221,13 @@ impl Card {
                 let droop = 0.85 + 0.45 * lift + (dist - 1.85).min(2.0) * 0.20;
                 let p2 = [p1[0] + f[0] * out_len, p1[1] - droop, p1[2] + f[2] * out_len];
                 let span = back + out_len;
-                self.emit_frond(f, spread * 0.48, [p0, p1, p2], [0.34, 0.54, 0.12], span, h2, out);
+                self.emit_frond(f, spread * 0.48, [p0, p1, p2], [0.34, 0.54, 0.12], span, h2, k == 0, out);
             }
         }
     }
 
     /// Fallback arching frond for a `PALM_FRONDS` block without a palm trunk nearby.
-    fn frond_fallback(&self, st: &Style, out_dir: [f32; 3], h: u32, h2: u32, out: &mut Shaped) {
+    fn frond_fallback(&self, st: &Style, out_dir: [f32; 3], h: u32, h2: u32, far: bool, out: &mut Shaped) {
         let flat = (out_dir[0] * out_dir[0] + out_dir[2] * out_dir[2]).sqrt();
         let yaw =
             if flat < 0.25 { r(h, 4) * std::f32::consts::PI } else { out_dir[2].atan2(out_dir[0]) + r(h, 4) * 0.5 };
@@ -225,12 +239,23 @@ impl Card {
         let p0 = [centre[0] - f[0] * 0.25, centre[1], centre[2] - f[2] * 0.25];
         let p1 = [p0[0] + f[0] * (len * 0.5), p0[1] + len * 0.12 * lift, p0[2] + f[2] * (len * 0.5)];
         let p2 = [p1[0] + f[0] * (len * 0.42), p1[1] - len * 0.45 * (0.4 + lift), p1[2] + f[2] * (len * 0.42)];
-        self.emit_frond(f, r(h2, 4) * 0.4, [p0, p1, p2], [0.22, len * 0.20, 0.08], len, h2, out);
+        self.emit_frond(f, r(h2, 4) * 0.4, [p0, p1, p2], [0.22, len * 0.20, 0.08], len, h2, far, out);
     }
 
-    /// Emits a two-segment rolled palm frond card along spine `[p0, p1, p2]` with half-widths `[w0, w1, w2]`.
+    /// Emits a two-segment rolled palm frond card along spine `[p0, p1, p2]` with half-widths `[w0, w1, w2]`, and when
+    /// `far` is true also appends a single wider quad spanning `p0..p2` into `out.leaves_far`.
     #[allow(clippy::too_many_arguments)]
-    fn emit_frond(&self, f: [f32; 3], roll: f32, p: [[f32; 3]; 3], w: [f32; 3], span: f32, h2: u32, out: &mut Shaped) {
+    fn emit_frond(
+        &self,
+        f: [f32; 3],
+        roll: f32,
+        p: [[f32; 3]; 3],
+        w: [f32; 3],
+        span: f32,
+        h2: u32,
+        far: bool,
+        out: &mut Shaped,
+    ) {
         let (sr, cr) = roll.sin_cos();
         let across = [-f[2] * cr, sr, f[0] * cr];
         let wide = |pt: [f32; 3], hw: f32, sgn: f32| std::array::from_fn(|k| pt[k] + across[k] * hw * sgn);
@@ -242,6 +267,16 @@ impl Card {
                 (0, vb, wide(b, wb, -1.0)),
             ];
             out.packed(true, q.map(|(u, v, pt)| self.vert(pt, u, v, h2, span)), self.layer);
+        }
+        if far {
+            let (wa, wb) = (w[1] * 1.25, w[2] * 1.35);
+            let q = [
+                (0, 0, wide(p[0], wa, -1.0)),
+                (1, 0, wide(p[0], wa, 1.0)),
+                (1, 2, wide(p[2], wb, 1.0)),
+                (0, 2, wide(p[2], wb, -1.0)),
+            ];
+            out.packed_far(q.map(|(u, v, pt)| self.vert(pt, u, v, h2, span)), self.layer);
         }
     }
 

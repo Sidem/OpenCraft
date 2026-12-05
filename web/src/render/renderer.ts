@@ -27,13 +27,13 @@ import { skyAt, SkyPass } from './sky';
 import { skyFrame } from './sky/astro';
 import { DEFAULTS as SKY_DEFAULTS, type SkySettings } from './sky/settings';
 import { WeatherSky } from './sky/weather';
-import { bindTerrain, CUTOUT, drawChunks, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
+import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
 import { fogFor, WaterPass } from './water';
 
 export type { FrameInfo, RenderStats } from './frame';
 
 const TRANSLUCENT: Draws = (m) => [m.translucent, m.opaque + m.cutout + m.liquid, m.vao];
-const SHAPED_TRANSLUCENT: Draws = (m) => [m.shaped?.translucent ?? 0, (m.shaped?.opaque ?? 0) + (m.shaped?.cutout ?? 0), m.shaped?.vao ?? null];
+const SHAPED_TRANSLUCENT: Draws = (m) => [m.shaped?.translucent ?? 0, m.shaped?.translucentFirst ?? 0, m.shaped?.vao ?? null];
 
 export class Renderer {
   readonly gl: WebGL2RenderingContext;
@@ -192,13 +192,15 @@ export class Renderer {
   /** Uploads the 2-bit seasonal layer role mask (`game.season_layers()`, 128 words = 32 uvec4s) to every terrain pass,
    *  the shadow cascades' too (hidden tufts and dormant flowers cast nothing). */
   setSeasonLayers(mask: Uint32Array): void {
+    this.chunks.setSeasonMask(mask);
     this.each([...this.programs(), ...this.shadows.programs], (u) => this.gl.uniform4uiv(u.u_seasonMask, mask));
   }
 
   /** Creates or replaces a chunk mesh (chunk-meshes.ts `upsert`; the views are consumed now and never kept). */
   upsertChunk(x: number, y: number, z: number, verts: Uint32Array, opaque: number, cutout: number, liquid: number,
-    translucent = 0, shaped: Uint32Array = new Uint32Array(0), shapedOpaque = 0, shapedCutout = 0, shapedTranslucent = 0): void {
-    this.chunks.upsert(x, y, z, verts, opaque, cutout, liquid, translucent, shaped, shapedOpaque, shapedCutout, shapedTranslucent);
+    translucent = 0, shaped: Uint32Array = new Uint32Array(0), shapedOpaque = 0, shapedCutout = 0, shapedTranslucent = 0,
+    shapedFar?: Uint32Array): void {
+    this.chunks.upsert(x, y, z, verts, opaque, cutout, liquid, translucent, shaped, shapedOpaque, shapedCutout, shapedTranslucent, shapedFar);
     this.shadows.touch(x, y, z);
   }
 
@@ -307,7 +309,7 @@ export class Renderer {
       t.mark(label);
       if (p === this.shapedCutout) gl.disable(gl.CULL_FACE);
       bindTerrain(gl, p, terrain);
-      const [calls, n] = drawChunks(gl, p, vis, draws, f.eye);
+      const [calls, n] = p === this.shapedCutout ? drawLeavesCutout(gl, p, vis, f.eye, terrain, 0) : drawChunks(gl, p, vis, draws, f.eye);
       drawCalls += calls;
       quads += n;
       if (p === this.shapedOpaque || p === this.shapedCutout) drawCalls += this.falling.draw(p.u, p === this.shapedCutout, now, f.eye);

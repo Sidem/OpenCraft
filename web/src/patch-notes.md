@@ -9,6 +9,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - Bright light glows, like the sun on water or a torch at night.
 - Water reflects the sky above it, so a lake at dawn takes the dawn's colours.
 - Settings has switches for **Sun shadows** and **Glow**. If the game runs slowly, **Automatic** quality turns those off first and only then lowers the sharpness.
+- Forests and ground cover draw faster: distant trees use lighter foliage, hidden winter leaves and covered grass tufts are skipped, and wind sway runs only nearby.
 - Belts, power belts, lifts, underpasses, routers, poles and cables can be built in water and keep the water around them. Pipes, pumps, outlets and water wheels go in too. Other machines show a red box underwater instead.
 - The Forester's crane, bunk and patch show the wood it really cuts, not always oak. Saplings can be planted on any kind of grass.
 - A long belt line could leave a gap where a stack ran out partway. Now it carries on with the next stack.

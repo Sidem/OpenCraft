@@ -57,11 +57,9 @@ impl Game {
     pub fn event_x(&self) -> i32 {
         self.cur_event_pos.x
     }
-
     pub fn event_y(&self) -> i32 {
         self.cur_event_pos.y
     }
-
     pub fn event_z(&self) -> i32 {
         self.cur_event_pos.z
     }
@@ -79,11 +77,9 @@ impl Game {
     pub fn mesh_opaque_quads(&self) -> u32 {
         self.cur_mesh.as_ref().map_or(0, |m| m.opaque_quads)
     }
-
     pub fn mesh_cutout_quads(&self) -> u32 {
         self.cur_mesh.as_ref().map_or(0, |m| m.cutout_quads)
     }
-
     /// Liquid quads, stored after the cutout ones; the host draws them blended, last.
     pub fn mesh_liquid_quads(&self) -> u32 {
         self.cur_mesh.as_ref().map_or(0, |m| m.liquid_quads)
@@ -117,16 +113,21 @@ impl Game {
     pub fn mesh_shaped_translucent(&self) -> u32 {
         self.cur_mesh.as_ref().map_or(0, |m| m.shaped_translucent)
     }
+    /// Byte offset and `u32` length of the current mesh's far-LOD leaf cards (`mesher/foliage.rs`, GFX-LEAF).
+    pub fn mesh_shaped_far_ptr(&self) -> usize {
+        self.cur_mesh.as_ref().map_or(0, |m| m.shaped_far.as_ptr() as usize)
+    }
+    pub fn mesh_shaped_far_len(&self) -> usize {
+        self.cur_mesh.as_ref().map_or(0, |m| m.shaped_far.len())
+    }
 
     /// Camera position for this frame, interpolated between the last two ticks.
     pub fn eye_x(&self) -> f64 {
         self.render_eye.x
     }
-
     pub fn eye_y(&self) -> f64 {
         self.render_eye.y
     }
-
     pub fn eye_z(&self) -> f64 {
         self.render_eye.z
     }

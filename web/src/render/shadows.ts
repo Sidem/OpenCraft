@@ -17,10 +17,12 @@ import * as S from './shaders';
 import { shapedVert } from './shaped';
 import { CASCADES, setSunLight, SHADOW_DEPTH_FRAG, SHADOW_UNIT } from './shadow-glsl';
 import type { Sky } from './sky';
-import { bindTerrain, CUTOUT, drawChunks, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
+import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
 
 type Vec3 = readonly [number, number, number];
 type Fog = { color: [number, number, number]; range: [number, number] };
+/** Cached far shadow cascades do not animate wind, so their vertex pass skips wind maths completely. */
+const NO_WIND = [1, 0, 0, 0] as const;
 
 /** Half the width of each cascade in blocks, nearest first: it shadows what lies within that square round the camera. */
 const REACH = [24, 80, 256] as const;
@@ -66,9 +68,9 @@ export class ShadowPass {
     this.tex = this.allocate(1); // every lit shader declares the sampler, so a tiny one stands in while shadows are off
     this.programs = [
       terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, []),
-      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED']),
+      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'DEPTH_ONLY']),
       terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, ['CUTOUT']),
-      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT']),
+      terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT', 'DEPTH_ONLY']),
     ];
     const prog = createProgram(gl, boxVert, SHADOW_DEPTH_FRAG, ['CUTOUT', 'BOXES']);
     this.boxDepth = { prog, u: uniforms(gl, prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_round', 'u_tex'] as const) };
@@ -161,12 +163,12 @@ export class ShadowPass {
     gl.disable(gl.CULL_FACE);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(1.5, 2);
-    const at = { ...look, viewProj: c.mat };
+    const at = i === 0 ? { ...look, viewProj: c.mat } : { ...look, viewProj: c.mat, wind: NO_WIND };
     const draws: Draws[] = [OPAQUE, SHAPED_OPAQUE, CUTOUT, SHAPED_CUTOUT];
     let calls = 0;
     this.programs.forEach((p, k) => {
       bindTerrain(gl, p, at);
-      calls += drawChunks(gl, p, list, draws[k], eye)[0];
+      calls += k === 3 ? drawLeavesCutout(gl, p, list, eye, at, (i + 1) as 1 | 2 | 3)[0] : drawChunks(gl, p, list, draws[k], eye)[0];
     });
     calls += this.boxes.drawStatic(c.mat, this.planes, eye, sky, fog, beltScroll, this.boxDepth);
     gl.disable(gl.POLYGON_OFFSET_FILL);

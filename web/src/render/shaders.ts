@@ -9,6 +9,20 @@ import { SHADOW_GLSL } from './shadow-glsl';
 import { WATER_FRAG, WATER_FRAG_DECL, WATER_VERT, WATER_VERT_DECL } from './water-glsl';
 
 export const TERRAIN_TINT_PERIOD = 256;
+/** Smooth 2D value-noise helper shared by litFrag (terrain cubes) and shapedVert (per-vertex for small shaped quads). */
+export const TERRAIN_FIELD = /* glsl */ `
+float terrainHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+// Smooth value noise with 'cells' lattice cells per period, so it wraps with u_worldOrigin.
+float terrainField(vec2 p, float cells) {
+  vec2 cell = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = terrainHash(mod(cell, cells)), b = terrainHash(mod(cell + vec2(1, 0), cells));
+  float c = terrainHash(mod(cell + vec2(0, 1), cells)), d = terrainHash(mod(cell + vec2(1, 1), cells));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+`;
 /** The texture unit of the self-light array (`u_glow`); 1 and 2 belong to the rain mask and the clouds. */
 export const GLOW_UNIT = 4;
 /** Dynamic point lights the shader can show at once: up to 4 held torches + up to 12 fire lights (engine `held_light::MAX_LIGHTS`). */
@@ -63,15 +77,16 @@ export const LIGHT = /* glsl */ `
 ${LAMP_COLOUR}
 uniform vec3 u_sunDir; // towards the sun by day, the moon by night (render/sky.ts)
 uniform vec3 u_direct; // that light's colour and strength
+// log2(0.8) = -0.321928095, log2(0.84) = -0.251538767: single-instruction exp2 instead of pow().
 vec3 lightTint(uint light, vec3 skyLight) {
-  float sky = pow(0.8, 15.0 - float(light & 15u));
-  float lamp = pow(0.84, 15.0 - float(light >> 4u)) * step(1.0, float(light >> 4u));
+  float sky = exp2((15.0 - float(light & 15u)) * -0.321928095);
+  float lamp = exp2((15.0 - float(light >> 4u)) * -0.251538767) * step(1.0, float(light >> 4u));
   return max(sky * skyLight, lamp * BLOCK_LIGHT * LAMP_KEEP) + CAVE_FLOOR * LAMP_KEEP;
 }
 // Without shadow maps the sky light stands in for shade (squared, so the sun fades fast under cover); with them it only
 // keeps the sun out of caves and deep cover, and the cascades (sunShadow in the fragment shader) cast the rest.
 vec3 sunLight(vec3 n, uint light) {
-  float sky = pow(0.8, 15.0 - float(light & 15u));
+  float sky = exp2((15.0 - float(light & 15u)) * -0.321928095);
   float reach = u_lightMix.z > 0.5 ? smoothstep(0.0, 0.5, sky) : sky * sky;
   return u_direct * (DIRECT * max(dot(n, u_sunDir), 0.0) * reach);
 }
@@ -202,24 +217,18 @@ uniform vec4 u_ghost; // a see-through pass (render/boxes.ts drawGhost): tint an
 uniform vec2 u_xray; // the X-ray pass (drawXray): its radius in blocks (0: not that pass) and where the fade starts, as a share
 #endif
 #ifdef TERRAIN
+#ifdef SHAPED
+in float v_field;
+#else
 in vec2 v_ground;
+${TERRAIN_FIELD}
+#endif
 in vec2 v_open;
 flat in uint v_paintId;
 flat in uint v_seasonRole;
 uniform vec2 u_ground; // wet ground and snow cover, 0..1 (render/precip.ts)
 uniform vec3 u_colourPalette[17]; // 0 = unpainted, 1..=16 = surface paint hues (engine colour/mod.rs)
 uniform vec4 u_seasonGround[3]; // [0] grass tint, [1] woodland tint, [2] (budding, flowerCover, 0, 0)
-float terrainHash(vec2 p) {
-  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-}
-// Smooth value noise with 'cells' lattice cells per period, so it wraps with u_worldOrigin.
-float terrainField(vec2 p, float cells) {
-  vec2 cell = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = terrainHash(mod(cell, cells)), b = terrainHash(mod(cell + vec2(1, 0), cells));
-  float c = terrainHash(mod(cell + vec2(0, 1), cells)), d = terrainHash(mod(cell + vec2(1, 1), cells));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
 #ifndef SHAPED
 flat in vec4 v_turn;
 uint turnHash(ivec3 c) {
@@ -269,21 +278,26 @@ ${WATER_FRAG_DECL}
 #endif
 
 void main() {
+#ifndef CUTOUT
   vec3 tint = max(v_tint, heldGlow(v_rel));
+#endif
 #ifdef WATER
 ${WATER_FRAG}
 #else
   vec3 uvl = v_uvl;
-  vec2 dx = dFdx(uvl.xy), dy = dFdy(uvl.xy);
 #if defined(TERRAIN) && !defined(SHAPED)
+  vec2 dx = dFdx(uvl.xy), dy = dFdy(uvl.xy);
   uvl.xy = turnUv(uvl.xy, dx, dy);
-#endif
   vec4 c = textureGrad(u_tex, uvl, dx, dy);
+#else
+  vec4 c = texture(u_tex, uvl);
+#endif
 #ifdef SHAPED
   c.a *= cardMask();
 #endif
 #ifdef CUTOUT
   if (c.a < 0.5) discard;
+  vec3 tint = max(v_tint, heldGlow(v_rel));
 #endif
 #ifdef TERRAIN
   if (v_paintId > 0u && v_paintId < 17u) {
@@ -293,8 +307,12 @@ ${WATER_FRAG}
     c.rgb = k <= 1.0 ? paint * k : mix(paint, vec3(1.0), clamp((k - 1.0) * 0.55, 0.0, 0.55));
   }
   // Patches of about 16 and 64 blocks, a few percent brighter and warmer or darker and cooler.
+#ifdef SHAPED
+  float field = v_field;
+#else
   float field = terrainField(v_ground / 16.0, ${TERRAIN_TINT_PERIOD / 16}.0) * 0.65
               + terrainField(v_ground / 64.0, ${TERRAIN_TINT_PERIOD / 64}.0) * 0.35;
+#endif
   c.rgb *= mix(vec3(0.93, 0.96, 1.0), vec3(1.05, 1.03, 0.95), field);
 #ifdef SHAPED
   if ((v_leafMeta & 32u) != 0u) {
@@ -327,7 +345,13 @@ ${WATER_FRAG}
 #else
   vec3 hazed = v_rel;
 #endif
+#if defined(SHAPED) && defined(CUTOUT)
+  float glow = 0.0;
+#elif defined(TERRAIN) && !defined(SHAPED)
   float glow = textureGrad(u_glow, uvl, dx, dy).r;
+#else
+  float glow = texture(u_glow, uvl).r;
+#endif
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
   vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);

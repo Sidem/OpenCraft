@@ -262,6 +262,7 @@ impl World {
             shaped_opaque: out.shaped_opaque,
             shaped_cutout: out.shaped_cutout,
             shaped_translucent: out.shaped_translucent,
+            shaped_far: out.shaped_far,
         }));
         true
     }

@@ -1,7 +1,8 @@
 // The chunk passes: a program over chunk or shaped vertices (`terrainProgram`), this frame's uniforms for it
-// (`bindTerrain`) and one pass over a list of chunks (`drawChunks`). The main view draws them with `litFrag`; the shadow
-// cascades (shadows.ts) draw the same vertex shaders depth-only, so leaves sway and drop with the seasons in both. To
-// add a uniform every chunk pass needs: a name in `NAMES`, a field in `TerrainLook`, a line in `bindTerrain`.
+// (`bindTerrain`), one pass over a list of chunks (`drawChunks`), and the LOD/seasonal-aware leaf & cover pass
+// (`drawLeavesCutout`, GFX-LEAF). The main view draws them with `litFrag`; the shadow cascades (shadows.ts) draw the
+// same vertex shaders depth-only, so leaves sway and drop with the seasons in both. To add a uniform every chunk pass
+// needs: a name in `NAMES`, a field in `TerrainLook`, a line in `bindTerrain`.
 
 import { CHUNK, type ChunkMesh } from './chunk-meshes';
 import { createProgram, uniforms } from './gl';
@@ -11,6 +12,12 @@ import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 
 type Rgb = readonly [number, number, number];
 const IDENTITY3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+/** Near leaf LOD stays active everywhere <= 64 blocks; 2-block hysteresis prevents ring-edge flicker. */
+const NEAR_LEAF_D2 = 64 * 64;
+const FAR_LEAF_D2 = 66 * 66;
+/** Ground cover and fallen litter fade out by 74 blocks; chunks further than this skip them entirely. */
+const COVER_MAX_D2 = 74 * 74;
+const leafCover = new Float32Array(10);
 
 const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
   'u_direct', 'u_ground', 'u_turns', 'u_colourPalette', 'u_held', 'u_pivot', 'u_turn', 'u_seasonMask', 'u_seasonFoliage',
@@ -78,6 +85,108 @@ export function drawChunks(gl: WebGL2RenderingContext, p: TerrainProgram, list: 
     gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, first * 24);
     calls++;
     quads += n;
+  }
+  return [calls, quads];
+}
+
+/** Squared distance from `eye` to the closest point of chunk `m`'s 32³ box. */
+function chunkMinDist2(m: ChunkMesh, ex: number, ey: number, ez: number): number {
+  const ox = m.x * CHUNK, oy = m.y * CHUNK, oz = m.z * CHUNK;
+  const dx = ex < ox ? ox - ex : ex > ox + CHUNK ? ex - (ox + CHUNK) : 0;
+  const dy = ey < oy ? oy - ey : ey > oy + CHUNK ? ey - (oy + CHUNK) : 0;
+  const dz = ez < oz ? oz - ez : ez > oz + CHUNK ? ez - (oz + CHUNK) : 0;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+/** Active deciduous quad count from a chunk's 10-bit species mask and 8-bin cumulative counts. */
+function decidCount(mask: number, bins: Uint32Array): number {
+  if (mask === 0) return 0;
+  let maxCover = 0;
+  for (let m = mask; m !== 0; ) {
+    const bit = m & -m, sp = 31 - Math.clz32(bit);
+    if (leafCover[sp] > maxCover) maxCover = leafCover[sp];
+    m ^= bit;
+  }
+  if (maxCover <= 0.001) return 0;
+  if (maxCover >= 0.999) return bins[8];
+  return bins[Math.min(8, Math.ceil(maxCover * 8))];
+}
+
+/**
+ * Draws the shaped cutout pass (leaf cards, ground cover, litter, rigid shaped cutouts) skipping hidden tufts, dormant
+ * flowers, inactive litter, bare/shedding deciduous leaf bins and distant ground cover, and choosing near vs far canopy
+ * LOD by chunk distance (GFX-LEAF). `mode`: 0 main view, 1..3 shadow cascades 0..2.
+ */
+export function drawLeavesCutout(gl: WebGL2RenderingContext, p: TerrainProgram, list: readonly ChunkMesh[],
+  eye: readonly [number, number, number], look: TerrainLook, mode: 0 | 1 | 2 | 3): [number, number] {
+  const [ex, ey, ez] = eye, period = S.TERRAIN_TINT_PERIOD;
+  const sf = look.seasonFoliage;
+  let activeLitter = 0;
+  for (let s = 0; s < 10; s++) {
+    leafCover[s] = sf[40 + s * 4 + 3];
+    if (sf[80 + s * 4 + 3] > 0.001) activeLitter |= 1 << s;
+  }
+  const flowersOn = look.seasonGround[9] > 0.001;
+  const tuftsOn = !look.hideTufts;
+  let calls = 0, quads = 0;
+
+  for (let k = 0; k < list.length; k++) {
+    const m = list[k], sh = m.shaped;
+    if (!sh || (sh.cutout === 0 && sh.farEvg === 0 && sh.farDecidMask === 0)) continue;
+    const minD2 = chunkMinDist2(m, ex, ey, ez);
+    let useFar: boolean;
+    if (mode === 0) {
+      if (minD2 <= NEAR_LEAF_D2) m.farLeaves = false;
+      else if (minD2 >= FAR_LEAF_D2) m.farLeaves = true;
+      useFar = m.farLeaves;
+    } else if (mode === 1) {
+      useFar = false;
+    } else if (mode === 2) {
+      useFar = minD2 > NEAR_LEAF_D2;
+    } else {
+      useFar = true;
+    }
+
+    const drawCover = mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1 || (mode === 2 && minD2 <= NEAR_LEAF_D2);
+    const drawLitter = mode === 0 && minD2 < COVER_MAX_D2 && (sh.litterMask & activeLitter) !== 0;
+    const drawTufts = tuftsOn && (mode === 0 ? minD2 < COVER_MAX_D2 : mode === 1);
+    const nearCount = !useFar ? sh.nearEvg + decidCount(sh.nearDecidMask, sh.nearBins) : 0;
+    const farCount = useFar ? sh.farEvg + decidCount(sh.farDecidMask, sh.farBins) : 0;
+
+    // Coalesce contiguous active slices into minimal drawElements calls, binding the chunk once.
+    let bound = false;
+    let runStart = 0, runEnd = 0;
+    const flush = () => {
+      const n = runEnd - runStart;
+      if (n <= 0) return;
+      if (!bound) {
+        gl.uniform3f(p.u.u_offset, m.x * CHUNK - ex, m.y * CHUNK - ey, m.z * CHUNK - ez);
+        gl.uniform3f(p.u.u_worldOrigin, (m.x * CHUNK) % period, (m.y * CHUNK) % period, (m.z * CHUNK) % period);
+        gl.bindVertexArray(sh.vao);
+        bound = true;
+      }
+      gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, runStart * 24);
+      calls++;
+      quads += n;
+      runStart = runEnd = 0;
+    };
+    const add = (first: number, count: number) => {
+      if (count <= 0) return;
+      if (runEnd === runStart) { runStart = first; runEnd = first + count; }
+      else if (first === runEnd) runEnd = first + count;
+      else { flush(); runStart = first; runEnd = first + count; }
+    };
+
+    add(sh.rigidFirst, sh.rigid);
+    add(sh.nearFirst, nearCount);
+    if (drawCover) {
+      add(sh.coverFirst, sh.cover);
+      if (flowersOn) add(sh.flowersFirst, sh.flowers);
+    }
+    if (drawLitter) add(sh.litterFirst, sh.litter);
+    if (drawTufts) add(sh.tuftsFirst, sh.tufts);
+    add(sh.farFirst, farCount);
+    flush();
   }
   return [calls, quads];
 }

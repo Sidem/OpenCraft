@@ -11,6 +11,8 @@ import { CLOUD_GLSL, CLOUD_UNIT } from './clouds';
 
 const STARS_URL = new URL('./stars.bin', import.meta.url).href;
 const MILKY_URL = new URL('./milkyway.jpg', import.meta.url).href;
+const RETRY_BASE_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
 
 /** The camera as SkyPass works it out: unit forward, right and up, and the tangents of the half field of view. */
 export interface SkyCamera {
@@ -31,6 +33,10 @@ export class StarsPass {
   private lineCount = 0;
   private started = false;
   private startedMilky = false;
+  private retryStarsAt = 0;
+  private retryStarsDelay = RETRY_BASE_MS;
+  private retryMilkyAt = 0;
+  private retryMilkyDelay = RETRY_BASE_MS;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = createProgram(gl, vert, frag);
@@ -38,15 +44,31 @@ export class StarsPass {
     this.vao = gl.createVertexArray()!;
   }
 
-  /** Starts loading what `quality` needs (once). */
+  /** Starts loading what `quality` needs (once, retrying with backoff after a failed fetch). */
   request(quality: number): void {
-    if (quality >= 1 && !this.started) {
+    const now = performance.now();
+    if (quality >= 1 && !this.started && now >= this.retryStarsAt) {
       this.started = true;
-      fetch(STARS_URL).then((r) => r.arrayBuffer()).then((b) => this.upload(readStars(b))).catch(() => (this.started = false));
+      fetch(STARS_URL)
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+        .then((b) => this.upload(readStars(b)))
+        .catch(() => {
+          this.started = false;
+          this.retryStarsAt = performance.now() + this.retryStarsDelay;
+          this.retryStarsDelay = Math.min(RETRY_MAX_MS, this.retryStarsDelay * 2);
+        });
     }
-    if (quality >= 2 && !this.startedMilky) {
+    if (quality >= 2 && !this.startedMilky && now >= this.retryMilkyAt) {
       this.startedMilky = true;
-      fetch(MILKY_URL).then((r) => r.blob()).then((b) => createImageBitmap(b)).then((img) => this.uploadMilky(img)).catch(() => (this.startedMilky = false));
+      fetch(MILKY_URL)
+        .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); })
+        .then((b) => createImageBitmap(b))
+        .then((img) => this.uploadMilky(img))
+        .catch(() => {
+          this.startedMilky = false;
+          this.retryMilkyAt = performance.now() + this.retryMilkyDelay;
+          this.retryMilkyDelay = Math.min(RETRY_MAX_MS, this.retryMilkyDelay * 2);
+        });
     }
   }
 

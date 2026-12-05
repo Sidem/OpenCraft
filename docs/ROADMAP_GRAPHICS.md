@@ -57,9 +57,15 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   the sun is stronger and the ambient weaker (`u_lightMix`), lamps unchanged. Setting **Sun shadows**.
 - [x] **GFX-AUTO** Automatic walks `LADDER`: glow and shadows off together (one step big enough to judge), then
   sharpness 75% and 50%.
-- [ ] **GFX-LEAF** Leaf cards cost more than all terrain, mostly per vertex: far canopies as fewer, larger cards (mesher
-  `foliage.rs`), hidden winter cards dropped from the mesh, the wind maths only near the camera. Done when the leaf pass
-  halves on the factory save with no visible change within 64 blocks.
+- [x] **GFX-LEAF** Leaf cards and ground cover (`shaped_cutout`, 178.6k visible quads on `factory.ocworld`: 30% hidden
+  tufts, 41% 3D cover, 26% leaf cards, 3% spring-hidden litter): far canopies (`>64` blocks, 2-block hysteresis) draw
+  fewer, `1.55×` larger cards (`foliage.rs` `shaped_far`, skipping buried blocks and half of dense faces; `season.rs` split
+  with `phenology.rs`); `shaped.ts`/`terrain.ts` partition cutout slices once on upload to skip hidden tufts, inactive
+  litter, dormant flowers, bare/shedding deciduous leaf bins and `>74`-block cover with zero remeshes (and in far shadow
+  cascades, with `DEPTH_ONLY` and `NO_WIND`); canopy wind fades over `64..80` blocks; `v_field` moved per-vertex for shaped
+  passes, `u_glow` skipped on shaped cutouts. RTX 3060 `factory.ocworld` 1904×985 (`GPU=1`): `leaves` 0.90–0.92 (1.00–1.06
+  at lower clock) → 0.28–0.52 ms, noon 0.97 → 0.34 ms (frame 3.04 → 2.41 ms; visible quads 300k → 162k, draw calls 436 →
+  392); frozen-time pixel diff within 64 blocks: 97.2% within ±2/255 (`p99` 3/255).
 - [ ] **GFX-DRAW** `WEBGL_multi_draw` for chunk passes and cascades (one call a pass). Done when CPU `render()` and the
   shadow submit drop measurably; fall back to the loop where the extension is missing.
 - [ ] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer, so machines and items sit on the ground

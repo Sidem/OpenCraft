@@ -21,6 +21,8 @@ export interface ChunkMesh {
   translucent: number;
   shaped: ShapedPart | null;
   dist: number;
+  /** Hysteresis flag for GFX-LEAF near/far canopy selection (terrain.ts). */
+  farLeaves: boolean;
 }
 
 export const chunkKey = (x: number, y: number, z: number) => ((x + 1048576) * 2097152 + (z + 1048576)) * 16 + y;
@@ -29,23 +31,32 @@ export class ChunkMeshes {
   readonly all = new Map<number, ChunkMesh>();
   readonly quadIndex: WebGLBuffer;
   private quadCapacity = 0;
+  private seasonMask: Uint32Array | undefined;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.quadIndex = gl.createBuffer()!;
     this.ensureQuadCapacity(1 << 15);
   }
 
+  /** Stores the 2-bit seasonal layer role mask so `uploadShaped` partitions tufts and flowers cleanly. */
+  setSeasonMask(mask: Uint32Array): void {
+    this.seasonMask = mask;
+  }
+
   /**
    * Creates or replaces a chunk mesh. `verts` may be a view into wasm memory; it is consumed immediately. It holds the
    * packed vertices, then one [light, paint] byte pair per vertex (`mesher.rs`), read as attribute 1. Quads come opaque,
-   * then cutout, then liquid, then translucent. `shaped` (also a view) is the round trunks and leaf cards (shaped.ts).
+   * then cutout, then liquid, then translucent. `shaped` (also a view) is the round trunks and leaf cards (shaped.ts);
+   * `shapedFar` holds the far-LOD leaf cards (`mesher/foliage.rs`).
    */
   upsert(x: number, y: number, z: number, verts: Uint32Array, opaque: number, cutout: number, liquid: number,
-    translucent: number, shaped: Uint32Array, shapedOpaque: number, shapedCutout: number, shapedTranslucent: number): void {
+    translucent: number, shaped: Uint32Array, shapedOpaque: number, shapedCutout: number, shapedTranslucent: number,
+    shapedFar?: Uint32Array): void {
     const key = chunkKey(x, y, z);
     let mesh = this.all.get(key);
     const total = opaque + cutout + liquid + translucent;
-    const shapedTotal = shapedOpaque + shapedCutout + shapedTranslucent;
+    const farQuads = shapedFar ? (shapedFar.length / 12) | 0 : 0;
+    const shapedTotal = shapedOpaque + shapedCutout + shapedTranslucent + farQuads;
     if (total + shapedTotal === 0) {
       if (mesh) this.delete(key, mesh);
       return;
@@ -62,7 +73,7 @@ export class ChunkMeshes {
       gl.enableVertexAttribArray(1);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quadIndex);
       gl.bindVertexArray(null);
-      mesh = { x, y, z, vao, vbo, capacity: 0, opaque: 0, cutout: 0, liquid: 0, translucent: 0, shaped: null, dist: 0 };
+      mesh = { x, y, z, vao, vbo, capacity: 0, opaque: 0, cutout: 0, liquid: 0, translucent: 0, shaped: null, dist: 0, farLeaves: false };
       this.all.set(key, mesh);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
@@ -76,7 +87,7 @@ export class ChunkMeshes {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, verts);
     }
     mesh.opaque = opaque; mesh.cutout = cutout; mesh.liquid = liquid; mesh.translucent = translucent;
-    mesh.shaped = uploadShaped(gl, mesh.shaped, this.quadIndex, shaped, shapedOpaque, shapedCutout, shapedTranslucent);
+    mesh.shaped = uploadShaped(gl, mesh.shaped, this.quadIndex, shaped, shapedOpaque, shapedCutout, shapedTranslucent, shapedFar, this.seasonMask);
   }
 
   remove(x: number, y: number, z: number): void {

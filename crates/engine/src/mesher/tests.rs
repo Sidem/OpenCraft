@@ -220,6 +220,7 @@ fn cube_and_shaped_vertices_encode_layers_above_600_with_paint() {
             shaped_opaque: 0,
             shaped_cutout: 0,
             shaped_translucent: 0,
+            shaped_far: Vec::new(),
         };
         for i in 0..4 {
             assert_eq!(m.layer(i), layer, "layer round-trip failed for ({layer}, paint={paint})");
@@ -245,6 +246,7 @@ fn cube_and_shaped_vertices_encode_layers_above_600_with_paint() {
         shaped_opaque: 0,
         shaped_cutout: 0,
         shaped_translucent: 0,
+        shaped_far: Vec::new(),
     };
     for i in 0..pm.vertex_count() {
         assert_eq!(pm.layer(i), 650);

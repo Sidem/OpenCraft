@@ -339,3 +339,108 @@ fn palm_fronds_connect_to_trunk_crown_and_stay_within_packing_bounds() {
         }
     }
 }
+
+/// Decodes far-LOD leaf cards (`MeshOutput::shaped_far`) into positions and normals.
+fn far_cards(out: &MeshOutput) -> Vec<([[f32; 3]; 4], [f32; 3])> {
+    out.shaped_far
+        .chunks(12)
+        .map(|q| {
+            let p = std::array::from_fn(|i| {
+                let w = &q[i * 3..i * 3 + 3];
+                [w[0] & 4095, w[0] >> 12 & 4095, w[1] & 4095].map(|v| v as f32 / 100.0 - 2.0)
+            });
+            (p, octahedral(q[2] & 0xFFFF))
+        })
+        .collect()
+}
+
+fn card_width(p: [[f32; 3]; 4]) -> f32 {
+    let d = [p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]];
+    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+}
+
+#[test]
+fn far_canopy_uses_fewer_larger_cards_and_skips_buried_leaves() {
+    use crate::block::{
+        ACACIA_LEAVES, BAMBOO_LEAVES, BAOBAB_LEAVES, CHERRY_BLOSSOM, EUCALYPTUS_LEAVES, PALM_FRONDS, PINE_LEAVES,
+        REDWOOD_NEEDLES,
+    };
+    // A lone leaf emits 3 near cards and 1 larger far card.
+    let lone = world(|x, y, z| if (x, y, z) == (5, 5, 5) { LEAVES } else { AIR });
+    let lone_out = mesh(&mut Mesher::new(), &lone, [0, 0, 0]);
+    let near = cards(&lone_out);
+    let far = far_cards(&lone_out);
+    assert_eq!((near.len(), far.len()), (3, 1));
+    assert!(card_width(far[0].0) > card_width(near[0].0) * 1.35, "far card should be ~1.45x larger than near");
+
+    // A 3x3x3 cube of leaves: 26 exposed (8 corners + 12 edges + 6 faces), 1 buried.
+    // Near: 26 * 3 + 1 = 79 cards; Far: <= 26 (buried emits 0, dense flat faces half-thinned).
+    let cube =
+        world(|x, y, z| if (4..7).contains(&x) && (4..7).contains(&y) && (4..7).contains(&z) { LEAVES } else { AIR });
+    let cube_out = mesh(&mut Mesher::new(), &cube, [0, 0, 0]);
+    let (cn, cf) = (cards(&cube_out).len(), far_cards(&cube_out).len());
+    assert_eq!(cn, 79);
+    assert!(cf > 0 && cf <= 26, "expected far cube cards in 1..=26, got {cf}");
+
+    // A full crown (ball radius 6): far vertex count is at most a third of near, and outer normals still face out.
+    let crown_out = mesh(&mut Mesher::new(), &world(ball(6)), [0, 0, 0]);
+    let (near_n, far_list) = (cards(&crown_out).len(), far_cards(&crown_out));
+    assert!(far_list.len() * 3 <= near_n, "far crown cards ({}) should be <= 1/3 of near ({near_n})", far_list.len());
+    let (mut outer, mut out_facing) = (0, 0);
+    for (p, n) in &far_list {
+        let c: [f32; 3] = std::array::from_fn(|k| p.iter().map(|v| v[k]).sum::<f32>() / 4.0 - 16.5);
+        let d = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
+        if d > 4.5 {
+            outer += 1;
+            out_facing += usize::from(c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0.3 * d);
+        }
+    }
+    assert!(outer > 80 && out_facing * 100 >= outer * 90, "{out_facing} of {outer} far outer cards face out");
+
+    // Every species (including eucalyptus hanging cards and palm fronds) stays strictly within packing bounds at x=0.
+    for b in [
+        LEAVES,
+        BIRCH_LEAVES,
+        PINE_LEAVES,
+        CHERRY_BLOSSOM,
+        PALM_FRONDS,
+        BAOBAB_LEAVES,
+        ACACIA_LEAVES,
+        REDWOOD_NEEDLES,
+        EUCALYPTUS_LEAVES,
+        BAMBOO_LEAVES,
+    ] {
+        let w = world(|x, y, z| if (x, y, z) == (0, 0, 0) { b } else { AIR });
+        let out = mesh(&mut Mesher::new(), &w, [0, 0, 0]);
+        let fc = far_cards(&out);
+        assert!(!fc.is_empty(), "species {b} emitted no far cards");
+        assert!(fc.len() < cards(&out).len(), "species {b} far cards ({}) not fewer than near", fc.len());
+        for (q, _) in fc {
+            for pt in q {
+                assert!(pt[0] > -1.99 && pt[1] > -1.99 && pt[2] > -1.99, "species {b} far vertex clamped: {pt:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn far_palm_crown_uses_fewer_quads_and_stays_in_bounds() {
+    use crate::block::SAND;
+    use crate::math::IVec3;
+    use crate::worldgen::grow;
+    const PALM: usize = 5;
+    let mut blocks = HashMap::new();
+    let mut put = |p: IVec3, b: BlockId, _| {
+        blocks.insert((p.x, p.y, p.z), b);
+    };
+    grow(PALM, IVec3::new(16, 3, 16), 8, 7, &mut put);
+    let w = world(|x, y, z| blocks.get(&(x, y, z)).copied().unwrap_or(if y == 3 { SAND } else { AIR }));
+    let out = mesh(&mut Mesher::new(), &w, [0, 0, 0]);
+    let (near_n, far_list) = (cards(&out).len(), far_cards(&out));
+    assert!(far_list.len() * 3 <= near_n, "far palm quads ({}) should be <= 1/3 of near ({near_n})", far_list.len());
+    for (q, _) in far_list {
+        for pt in q {
+            assert!(pt[0] > -1.99 && pt[1] > -1.99 && pt[2] > -1.99, "far palm vertex clamped: {pt:?}");
+        }
+    }
+}

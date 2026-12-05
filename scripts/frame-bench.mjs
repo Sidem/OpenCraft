@@ -147,7 +147,8 @@ async function load(query = '') {
     const drain = () => { for (let k; (k = g.next_event()) !== 0; ) {
       const [x, y, z] = [g.event_x(), g.event_y(), g.event_z()];
       if (k === 1) r.upsertChunk(x, y, z, new Uint32Array(wasm.memory.buffer, g.mesh_ptr(), g.mesh_len()), g.mesh_opaque_quads(), g.mesh_cutout_quads(), g.mesh_liquid_quads(),
-        g.mesh_translucent_quads(), new Uint32Array(wasm.memory.buffer, g.mesh_shaped_ptr(), g.mesh_shaped_len()), g.mesh_shaped_opaque(), g.mesh_shaped_cutout());
+        g.mesh_translucent_quads(), new Uint32Array(wasm.memory.buffer, g.mesh_shaped_ptr(), g.mesh_shaped_len()), g.mesh_shaped_opaque(), g.mesh_shaped_cutout(),
+        g.mesh_shaped_translucent?.() ?? 0, g.mesh_shaped_far_len?.() ? new Uint32Array(wasm.memory.buffer, g.mesh_shaped_far_ptr(), g.mesh_shaped_far_len()) : undefined);
       else r.removeChunk(x, y, z);
     } const f = g.instance_floats(); for (let k; (k = g.next_static_box_event()) !== 0; ) {
       const [x, y, z] = [g.static_box_x(), g.static_box_y(), g.static_box_z()];

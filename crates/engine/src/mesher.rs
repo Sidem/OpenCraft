@@ -224,6 +224,7 @@ impl Mesher {
             shaped_opaque: shaped_quads(&self.shaped.opaque),
             shaped_cutout: shaped_quads(&self.shaped.cutout),
             shaped_translucent: shaped_quads(&self.shaped.translucent),
+            shaped_far: self.shaped.leaves_far.clone(),
         }
     }
 

@@ -69,12 +69,14 @@ pub struct Vert {
     pub layer: u16,
 }
 
-/// The shaped quads of one chunk: opaque, cutout, and translucent apart until the mesher joins them.
+/// The shaped quads of one chunk: opaque, cutout, translucent, and far-LOD leaf cards apart until joined.
 #[derive(Default)]
 pub struct Shaped {
     pub opaque: Vec<u32>,
     pub cutout: Vec<u32>,
     pub translucent: Vec<u32>,
+    /// Fewer, larger leaf cards for canopies beyond 64 blocks (GFX-LEAF); zero remeshes when crossing the ring.
+    pub leaves_far: Vec<u32>,
 }
 
 impl Shaped {
@@ -82,6 +84,7 @@ impl Shaped {
         self.opaque.clear();
         self.cutout.clear();
         self.translucent.clear();
+        self.leaves_far.clear();
     }
 
     /// Appends a quad, wound counter-clockwise seen from where it faces, of vertices packed already (with layer 0),
@@ -92,6 +95,14 @@ impl Shaped {
         let out = if cutout { &mut self.cutout } else { &mut self.opaque };
         for w in q {
             out.extend_from_slice(&[w[0], w[1], w[2] | u32::from(layer) << 16]);
+        }
+    }
+
+    /// Appends a far-LOD leaf card quad into `leaves_far`.
+    #[inline(never)]
+    pub fn packed_far(&mut self, q: [[u32; 3]; 4], layer: u16) {
+        for w in q {
+            self.leaves_far.extend_from_slice(&[w[0], w[1], w[2] | u32::from(layer) << 16]);
         }
     }
 

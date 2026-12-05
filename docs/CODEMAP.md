@@ -110,7 +110,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 
 ### Presentation: drawing, sound, maps, analytics (never feeds the core)
 - `mesher.rs` + `mesher/` (`faces.rs` (cube faces from visible-face bit rows), `quad.rs`, `face_layer.rs` (alternates, turf's lit grown faces), `plants.rs`, `water.rs`, `blocks/` + `blocks/slope.rs` + `blocks/fixtures.rs` shaped slabs/stairs/roofs, flat doors & ladders, `cover.rs` + `cover/shape.rs`); trees: `shaped.rs`, `tree_grid.rs`, `logs.rs` + `logs/`
-  (`node.rs`, `ring.rs`, `pillar.rs`: placed logs), `foliage.rs` + `foliage/style.rs` + `foliage/season.rs` (seasonal phenology, grass and litter).
+  (`node.rs`, `ring.rs`, `pillar.rs`: placed logs), `foliage.rs` + `foliage/` (`style.rs`, `season.rs`, `phenology.rs`: cards, phenology, litter).
 - `entities.rs` + `entities/merge.rs`, `avatars.rs` + `avatars/` (`grip.rs`, `hand.rs`, `tool_hold.rs`, `view_hand.rs`, `worn.rs`: worn gear on the body; first-person hands & character rig), `halos.rs`, `fire_view.rs` + `fire_view/torch.rs` + `fire_view/hand_torch.rs` + `fire_view/placed_torch.rs` (burning tree/ember emitters, ballistic blowtorch plumes, moving handheld/placed torch flames, 3D floor & wall sconce torches, flame lights & glow), `wire_props.rs`,
   `held_light.rs`, `drone_view.rs` + `companion_view.rs`, `orbit_fx.rs`, `sound.rs`.
 - `minimap.rs` + `minimap/` (`atlas.rs`, `marks.rs`, `describe.rs`, `sites.rs`), `ore_guide.rs`, `hand_waste.rs`.

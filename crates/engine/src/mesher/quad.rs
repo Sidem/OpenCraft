@@ -35,6 +35,8 @@ pub struct MeshOutput {
     pub shaped_opaque: u32,
     pub shaped_cutout: u32,
     pub shaped_translucent: u32,
+    /// Far-LOD leaf cards (`mesher/foliage.rs`, GFX-LEAF): fewer, larger cards for canopies past 64 blocks.
+    pub shaped_far: Vec<u32>,
 }
 
 #[cfg(test)]
