@@ -158,7 +158,7 @@ impl World {
     }
 
     /// Replaces the render-cache LED colour mirror after loading a save or snapshot (GFX-RGB).
-    pub fn sync_led_colours<'a>(&mut self, entries: impl Iterator<Item = (IVec3, u32)>) {
+    pub fn sync_led_colours(&mut self, entries: impl Iterator<Item = (IVec3, u32)>) {
         self.led_colours.clear();
         self.led_colours.extend(entries);
     }

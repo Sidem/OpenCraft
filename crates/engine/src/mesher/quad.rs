@@ -114,11 +114,10 @@ pub(super) fn corner_rgb(pad: &[BlockId], rgb: &[u16], q: usize, du: isize, dv: 
             }
         }
     }
-    let colour = if n > 0 {
-        let r = ((sr + n / 2) / n).min(15) as u16;
-        let g = ((sg + n / 2) / n).min(15) as u16;
-        let b = ((sb + n / 2) / n).min(15) as u16;
-        r | (g << 4) | (b << 8)
+    let colour = if let Some(r) = (sr + n / 2).checked_div(n) {
+        let g = (sg + n / 2) / n;
+        let b = (sb + n / 2) / n;
+        (r.min(15) as u16) | ((g.min(15) as u16) << 4) | ((b.min(15) as u16) << 8)
     } else {
         0
     };

@@ -117,7 +117,7 @@ pub fn cloud_field_rg(air: &Atmosphere) -> Vec<u8> {
         let Sky { gloom, .. } = sky_of(cloud, rain, temp);
         let aloft = i64::from(relative_humidity(vapour, temp - CLOUD_LEVEL));
         let thin = smooth(CLOUD_FROM, CLOUD_FULL, aloft).max(smooth(0, GREY_FROM, scaled(cloud, temp)));
-        let cover = (thin as u32).max(gloom).max(FAIR_COVER).min(1000);
+        let cover = (thin as u32).max(gloom).clamp(FAIR_COVER, 1000);
         out.push(((cover * 255) / 1000) as u8);
         out.push(((gloom.min(1000) * 255) / 1000) as u8);
     }

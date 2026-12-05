@@ -29,6 +29,7 @@ pub(crate) fn build_far_mesh(gen: &WorldGen, cx: i32, cz: i32, inner_blocks: f32
     out
 }
 
+#[allow(clippy::too_many_arguments)]
 fn emit_ring(
     gen: &WorldGen,
     cx: i32,
@@ -158,7 +159,7 @@ mod tests {
     fn far_mesh_produces_valid_horizon_ring() {
         let gen = WorldGen::new(42);
         let mesh = build_far_mesh(&gen, 0, 0, 256.0);
-        assert!(mesh.len() > 9 * 6 * 1000 && mesh.len() % (9 * 6) == 0, "unexpected mesh len {}", mesh.len());
+        assert!(mesh.len() > 9 * 6 * 1000 && mesh.len().is_multiple_of(9 * 6), "unexpected mesh len {}", mesh.len());
         for v in mesh.chunks_exact(9) {
             let nlen = (v[3] * v[3] + v[4] * v[4] + v[5] * v[5]).sqrt();
             assert!((nlen - 1.0).abs() < 1e-3, "normal not unit: {nlen}");

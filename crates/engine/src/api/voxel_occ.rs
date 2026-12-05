@@ -44,13 +44,13 @@ pub(crate) fn pack_occupancy(world: &World, ox: i32, oy: i32, oz: i32) -> Vec<u8
 
     for cy in cy0..=cy1 {
         let wy0 = (cy << CHUNK_SHIFT).max(oy);
-        let wy1 = ((cy << CHUNK_SHIFT) + CHUNK_SIZE as i32).min(oy + VOXEL_Y as i32);
+        let wy1 = ((cy << CHUNK_SHIFT) + CHUNK_SIZE).min(oy + VOXEL_Y as i32);
         for cz in cz0..=cz1 {
             let wz0 = (cz << CHUNK_SHIFT).max(oz);
-            let wz1 = ((cz << CHUNK_SHIFT) + CHUNK_SIZE as i32).min(oz + VOXEL_XZ as i32);
+            let wz1 = ((cz << CHUNK_SHIFT) + CHUNK_SIZE).min(oz + VOXEL_XZ as i32);
             for cx in cx0..=cx1 {
                 let wx0 = (cx << CHUNK_SHIFT).max(ox);
-                let wx1 = ((cx << CHUNK_SHIFT) + CHUNK_SIZE as i32).min(ox + VOXEL_XZ as i32);
+                let wx1 = ((cx << CHUNK_SHIFT) + CHUNK_SIZE).min(ox + VOXEL_XZ as i32);
                 let Some(chunk) = world.loaded_chunk(IVec3::new(cx, cy, cz)) else { continue };
                 if let Some(b) = chunk.as_uniform() {
                     let v = occ_byte(b);
