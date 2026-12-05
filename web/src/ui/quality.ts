@@ -44,6 +44,8 @@ export class QualityPanel {
       h('p', 'comfort-help', 'Trees, buildings and hills cast shadows from the sun and moon.'),
       this.choices('Glow', ['Off', 'On'], () => Number(store.settings.glow), (i) => store.choose('glow', i === 1)),
       h('p', 'comfort-help', 'Lamps, embers and the sun on water glow softly, and bright light rolls off instead of clipping.'),
+      this.choices('Ambient occlusion', ['Off', 'On'], () => Number(store.settings.ssao), (i) => store.choose('ssao', i === 1)),
+      h('p', 'comfort-help', 'Soft contact shading where machines, items and blocks meet.'),
       this.choices('Automatic', ['Off', 'On'], () => Number(store.settings.auto), (i) => store.set('auto', i === 1)),
       h('p', 'comfort-help', 'Turns off glow and shadows, then lowers the sharpness, when the game runs slowly, and tells you when it does. Picking any setting above turns it off.'),
       button('secondary-btn', 'Reset to defaults', () => store.reset()),
@@ -109,6 +111,7 @@ export class QualityPanel {
     renderer.setScale(store.settings.scale / 100);
     renderer.setGlow(store.settings.glow);
     renderer.setShadows(store.settings.shadows);
+    renderer.setSsao(store.settings.ssao);
     renderer.setSmoothEdges(store.settings.antialias);
     renderer.setViewRadius(store.settings.radius);
     renderer.setGrassQuality(store.settings.grass);

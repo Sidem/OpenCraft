@@ -13,16 +13,17 @@ export const DEFAULT_RADIUS = 8;
 /** What Auto lowers, best first (`AutoQuality` levels index it): the effects go before the sharpness, since on a slow
  *  graphics card they cost about a quarter of the frame (docs/ROADMAP_GRAPHICS.md) and are missed less. */
 export const LADDER: readonly Rung[] = [
-  { glow: true, shadows: true, scale: 100 },
-  { glow: false, shadows: false, scale: 100 },
-  { glow: false, shadows: false, scale: 75 },
-  { glow: false, shadows: false, scale: 50 },
+  { glow: true, shadows: true, ssao: true, scale: 100 },
+  { glow: false, shadows: false, ssao: false, scale: 100 },
+  { glow: false, shadows: false, ssao: false, scale: 75 },
+  { glow: false, shadows: false, ssao: false, scale: 50 },
 ];
-export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'>;
+export type Rung = Pick<QualitySettings, 'glow' | 'shadows' | 'scale'> & Partial<Pick<QualitySettings, 'ssao'>>;
 
 /** The best rung that is nowhere better than `s`: lowering from there never turns something on. */
 export function levelOf(s: Rung): number {
-  const i = LADDER.findIndex((r) => r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows));
+  const i = LADDER.findIndex((r) =>
+    r.scale <= s.scale && (!r.glow || s.glow) && (!r.shadows || s.shadows) && (!r.ssao || (s.ssao ?? true)));
   return i < 0 ? LADDER.length - 1 : i;
 }
 
@@ -39,11 +40,13 @@ export interface QualitySettings {
   glow: boolean;
   /** Shadows cast by the sun and moon (render/shadows.ts). */
   shadows: boolean;
+  /** Half-resolution depth ambient occlusion (render/ssao.ts, GFX-SSAO). */
+  ssao: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -60,6 +63,7 @@ function load(): QualitySettings {
     if (typeof rec.antialias === 'boolean') s.antialias = rec.antialias;
     if (typeof rec.glow === 'boolean') s.glow = rec.glow;
     if (typeof rec.shadows === 'boolean') s.shadows = rec.shadows;
+    if (typeof rec.ssao === 'boolean') s.ssao = rec.ssao;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

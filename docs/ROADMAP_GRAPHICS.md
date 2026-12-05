@@ -70,8 +70,11 @@ Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.
   cube & shaped arenas, 128-draw batches, automatic fallback loop when the extension is absent). Measured on RTX 3060
   `factory.ocworld` noon: draw calls 481–602 → 44–99 (shadow calls 156 → 21), CPU shadow submit 1.19 → 0.27 ms (-77%),
   GPU frame 4.29 → 4.17 ms (p50 2.9 → 2.3 ms).
-- [ ] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer, so machines and items sit on the ground
-  (boxes have no AO at all today). Needs GFX-POST's depth resolve.
+- [x] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer (`render/ssao.ts`, `post.ts` `resolveOpaque`):
+  8-tap golden-angle spiral with min-delta depth normals, separable half-res depth-aware bilateral blur, and 1-tap
+  multiplicative composite onto opaque geometry before sky/water/glow so machines, belts and items sit grounded. Setting
+  **Ambient occlusion** (in `LADDER`). RTX 3060 `factory.ocworld` 1904×985: `ssao` ~0.25–0.35 ms (0.61 ms before moving
+  V-blur to half-res).
 - [ ] **GFX-WATER2** Depth-aware water: soft shorelines, colour by depth, refraction; screen-space reflections on
   water pixels only; no sun glint in shadow (the water pass doesn't read the cascades yet).
 - [ ] **GFX-SHAFTS** Light shafts through the shadow map at half resolution (forests at dawn, dusty factories).

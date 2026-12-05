@@ -21,9 +21,10 @@ interface Targets {
   h: number;
   format: number;
   samples: number;
-  msaa: WebGLFramebuffer | null; // multisampled colour and depth, resolved into `scene`
+  drawFbo: WebGLFramebuffer; // colour + depth renderbuffers (multisampled when samples > 0), resolved into `scene`
   buffers: WebGLRenderbuffer[];
-  scene: Level; // the resolved picture (drawn into directly, with its own depth, when there is no MSAA)
+  scene: Level; // the resolved colour picture + resolved `depthTex` (`DEPTH_COMPONENT24` texture for SSAO/water/shafts)
+  depthTex: WebGLTexture;
   levels: Level[];
 }
 
@@ -53,27 +54,41 @@ export class PostPass {
     this.vao = gl.createVertexArray()!; // the full-screen triangle comes from gl_VertexID
   }
 
-  /** Binds the scene's target, `w` × `h`, multisampled if `msaa`, in float if `glow` will bloom it; the caller sets the
+  /** Binds the scene's target, `w` × `h`, multisampled if `msaa`, in float if `hdr`; the caller sets the
    *  viewport and clears. */
-  begin(w: number, h: number, msaa: boolean, glow: boolean): void {
-    const format = glow ? this.hdr : this.gl.RGBA8, samples = msaa ? this.samples.get(format)! : 0;
+  begin(w: number, h: number, msaa: boolean, hdr: boolean): void {
+    const format = hdr ? this.hdr : this.gl.RGBA8, samples = msaa ? this.samples.get(format)! : 0;
     const t = this.targets;
     if (!t || t.w !== w || t.h !== h || t.format !== format || t.samples !== samples) {
       this.release();
       this.targets = this.allocate(w, h, format, samples);
     }
-    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.targets!.msaa ?? this.targets!.scene.fbo);
+    this.gl.bindFramebuffer(this.gl.FRAMEBUFFER, this.targets!.drawFbo);
   }
+
+  /** Blits the opaque depth (and colour when `needColor`) into the resolved textures so SSAO, water and shafts can sample them, then rebinds `drawFbo`. */
+  resolveOpaque(needColor: boolean): void {
+    const gl = this.gl, t = this.targets;
+    if (!t) return;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.drawFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.scene.fbo);
+    const mask = needColor ? (gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT) : gl.DEPTH_BUFFER_BIT;
+    gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, mask, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, t.drawFbo);
+  }
+
+  get depthTex(): WebGLTexture | null { return this.targets?.depthTex ?? null; }
+  get sceneTex(): WebGLTexture | null { return this.targets?.scene.tex ?? null; }
+  get drawFbo(): WebGLFramebuffer | null { return this.targets?.drawFbo ?? null; }
 
   /** Resolves the scene, blooms it if `glow`, and draws it onto the canvas. Returns the draw calls made. */
   end(glow: boolean): number {
     const gl = this.gl, t = this.targets!;
-    if (t.msaa) {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.msaa);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.scene.fbo);
-      gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.drawFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.scene.fbo);
+    gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
@@ -125,7 +140,8 @@ export class PostPass {
       gl.deleteTexture(l.tex);
       gl.deleteFramebuffer(l.fbo);
     }
-    if (t.msaa) gl.deleteFramebuffer(t.msaa);
+    gl.deleteTexture(t.depthTex);
+    gl.deleteFramebuffer(t.drawFbo);
     for (const b of t.buffers) gl.deleteRenderbuffer(b);
     this.targets = null;
   }
@@ -167,20 +183,25 @@ export class PostPass {
       return { tex, fbo, w: lw, h: lh };
     };
     const scene = level(w, h);
-    let multi: WebGLFramebuffer | null = null;
-    if (samples > 0) {
-      multi = gl.createFramebuffer()!;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, multi);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, buffer(format, samples));
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, buffer(gl.DEPTH_COMPONENT24, samples));
-    } else {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
-      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, buffer(gl.DEPTH_COMPONENT24, 0));
-    }
+    const depthTex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, depthTex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depthTex, 0);
+
+    const drawFbo = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, drawFbo);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, buffer(format, samples));
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, buffer(gl.DEPTH_COMPONENT24, samples));
+
     const levels: Level[] = [];
     for (let i = 1, lw = w >> 1, lh = h >> 1; i <= LEVELS && lw >= 4 && lh >= 4; i++, lw >>= 1, lh >>= 1) levels.push(level(lw, lh));
     if (levels.length === 0) levels.push(level(1, 1));
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { w, h, format, samples, msaa: multi, buffers, scene, levels };
+    return { w, h, format, samples, drawFbo, buffers, scene, depthTex, levels };
   }
 }

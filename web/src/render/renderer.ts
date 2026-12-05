@@ -24,6 +24,7 @@ import { PostPass } from './post';
 import { MultiDrawBatch } from './quad-pool';
 import * as S from './shaders';
 import { ShadowPass } from './shadows';
+import { SsaoPass } from './ssao';
 import { skyAt, SkyPass } from './sky';
 import { skyFrame } from './sky/astro';
 import { DEFAULTS as SKY_DEFAULTS, type SkySettings } from './sky/settings';
@@ -65,6 +66,7 @@ export class Renderer {
   private readonly overlays: Overlays;
   private readonly shadows: ShadowPass;
   private readonly post: PostPass;
+  private readonly ssao: SsaoPass;
   readonly falling: Falling; // trees coming down (falling.ts); main.ts feeds it from `take_fallen`
 
   private readonly proj = new Float32Array(16);
@@ -87,6 +89,7 @@ export class Renderer {
   private smoothEdges: boolean;
   private glow: boolean;
   private shadowsOn = false;
+  private ssaoOn = false;
 
   constructor(private readonly canvas: HTMLCanvasElement, private viewRadius: number, instanceFloats: number, antialias = true, glow = false) {
     this.nativeAA = antialias && !glow;
@@ -125,6 +128,7 @@ export class Renderer {
     this.overlays = new Overlays(gl);
     this.shadows = new ShadowPass(gl, this.chunks, this.boxes, this.batch);
     this.post = new PostPass(gl);
+    this.ssao = new SsaoPass(gl);
     this.falling = new Falling(gl, this.chunks.quadIndex, (quads) => this.chunks.ensureQuadCapacity(quads));
   }
 
@@ -139,6 +143,8 @@ export class Renderer {
   setGlow(on: boolean): void { this.glow = on; }
   /** Sun and moon shadows (shadows.ts). */
   setShadows(on: boolean): void { this.shadowsOn = on; }
+  /** Half-resolution depth ambient occlusion (ssao.ts, GFX-SSAO). */
+  setSsao(on: boolean): void { this.ssaoOn = on; }
   /** Antialiasing: the canvas's own if it was made with it, else the scene target's (post.ts). */
   setSmoothEdges(on: boolean): void { this.smoothEdges = on; }
   /** Refreshes the instanced grass cell buffer before zero-copy wasm memory views are created for this frame. */
@@ -281,10 +287,11 @@ export class Renderer {
 
     t.mark('shadows');
     let drawCalls = this.shadows.update(this.shadowsOn, f.eye, sky, fog, terrain, f.beltScroll), quads = 0;
-    const post = this.glow || (this.smoothEdges && !this.nativeAA);
+    const post = this.glow || this.ssaoOn || (this.smoothEdges && !this.nativeAA);
     if (post) this.post.begin(this.canvas.width, this.canvas.height, this.smoothEdges, this.glow);
     else {
       this.post.release();
+      this.ssao.release();
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -331,6 +338,13 @@ export class Renderer {
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll);
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];
+    if (this.ssaoOn && this.post.depthTex && this.post.drawFbo) {
+      t.mark('ssao');
+      this.post.resolveOpaque(false);
+      drawCalls += this.ssao.apply(this.post.depthTex, this.proj, this.canvas.width, this.canvas.height, this.post.drawFbo);
+    } else if (!this.ssaoOn) {
+      this.ssao.release();
+    }
     if (!f.underwater) {
       t.mark('sky');
       const view = { settings: this.skySettings, frame: skyFrame(f.days), time: performance.now() / 1000, days: f.days, look };
