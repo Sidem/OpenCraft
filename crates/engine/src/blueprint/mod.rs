@@ -1,7 +1,7 @@
 //! Blueprints: a copied arrangement of machines and building blocks that can be stamped down again as ghosts
 //! (`ghosts.rs`). The data lives here; `capture.rs` reads it off the world, `code.rs` is its text (what players share and
 //! the browser stores), `old.rs` reads the notes worlds kept before 0.19. The player's hands: `hands.rs` (marking a box and
-//! copying), `stamp.rs` (planting the one in hand, undo). The wasm methods the panels call are `api/blueprint.rs`.
+//! copying), `line.rs` (a whole line with one key), `stamp.rs` (planting the one in hand, undo). The wasm methods the panels call are `api/blueprint.rs`.
 //!
 //! Blueprints are the player's own notes: not core state, not in the world save, one library for all worlds. The host
 //! keeps each one's text (`web/src/save/blueprint-store.ts`).
@@ -15,6 +15,7 @@
 pub(crate) mod capture;
 mod code;
 mod hands;
+mod line;
 mod old;
 mod plan;
 mod repeat;
@@ -74,7 +75,8 @@ pub struct Library {
     pub(crate) note_until: u64,
     /// Changes whenever the list does, so the host knows to save and redraw.
     pub version: u32,
-    /// The box being marked, and the ghosts on their way out.
+    /// The line being taken, the box being marked, and the ghosts on their way out.
+    pub(crate) line: line::Line,
     pub(crate) marked: hands::Marked,
     pub(crate) stamps: stamp::Stamps,
     /// The prompt offering a blueprint when a machine is built again (`repeat.rs`).

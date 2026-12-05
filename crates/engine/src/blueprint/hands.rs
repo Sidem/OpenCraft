@@ -2,7 +2,8 @@
 //! the opposite corner copies what stands between them into the hand. The box is what is meant, not what was clicked: a
 //! corner aimed at the floor is the cell standing on it, and the box grows up over what stands in it ([`GAP`]). Shift+Z
 //! takes the aimed block itself and no growth (to copy a floor, or one storey). Enter copies a box the blueprint prompt
-//! preset (`repeat.rs`). Planting the copy is `stamp.rs`; outlines are appended to `placement_box` (`api/hud.rs`).
+//! preset (`repeat.rs`). Held on a machine, Z copies its line instead (`line.rs`). Planting the copy is `stamp.rs`;
+//! outlines are appended to `placement_box` (`api/hud.rs`).
 //!
 //! Copies arrive unnamed: the library shows them by what they are (`plan.rs` `title`) and keeps the newest [`RECENT`];
 //! naming one keeps it for good.
@@ -17,7 +18,7 @@ use crate::math::{IVec3, Vec3};
 use crate::{sound, Game};
 
 /// Selection box outline colour (gold).
-const SELECT_GOLD: i32 = 0xffd166;
+pub(super) const SELECT_GOLD: i32 = 0xffd166;
 /// Empty layers the growing box steps over (a machine, air, then the belt above it).
 const GAP: i32 = 1;
 /// Unnamed copies kept.
@@ -112,6 +113,9 @@ impl Game {
             (None, Some(b)) => {
                 lib.selection = None;
                 lib.corner = Some(b);
+                if !exact && self.sim.factory.occupies(b.cell) {
+                    self.grip_line(b.cell);
+                }
             }
             _ => lib.selection = None,
         }
@@ -132,7 +136,12 @@ impl Game {
     }
 
     fn copy_box(&mut self, lo: IVec3, hi: IVec3) {
-        match Blueprint::copy(&self.sim, lo, hi, String::new()).and_then(|bp| self.library.keep(bp)) {
+        self.take_copy(Blueprint::copy(&self.sim, lo, hi, String::new()));
+    }
+
+    /// Keeps a copy and takes it in hand, or says why there is none.
+    pub(super) fn take_copy(&mut self, copy: Result<Blueprint, &'static str>) {
+        match copy.and_then(|bp| self.library.keep(bp)) {
             Ok(i) => {
                 self.library.hold(i);
                 self.sounds.push(sound::PICKUP, 0, Vec3::new(0.0, -0.4, 0.0), 1.0);
@@ -148,6 +157,7 @@ impl Game {
         let lib = &self.library;
         let span = match (lib.selection, lib.corner, lib.marked.of) {
             _ if !self.ghost_mode => return Vec::new(),
+            _ if lib.line.taken > 0 => return lib.line.boxes(),
             (Some(span), _, _) => span,
             (_, Some(_), Some(_)) => (lib.marked.lo, lib.marked.hi),
             (_, Some(a), _) => (a.cell, a.cell),
@@ -158,10 +168,11 @@ impl Game {
     }
 
     /// What the next Z or Enter does, for the host's controls panel (`web/src/ui/ghost-panel.ts`): 0 nothing marked, 1
-    /// one corner marked, 2 a box preset, 3 a blueprint in hand.
+    /// one corner marked, 2 a box preset, 3 a blueprint in hand, 4 a line being taken.
     pub(crate) fn ghost_stage_now(&self) -> u8 {
         let lib = &self.library;
         match (lib.held.is_some(), lib.selection.is_some(), lib.corner.is_some()) {
+            _ if lib.line.taken > 0 => 4,
             (true, _, _) => 3,
             (_, true, _) => 2,
             (_, _, true) => 1,
@@ -174,6 +185,7 @@ impl Game {
     pub(crate) fn blueprint_label(&self) -> Option<String> {
         let lib = &self.library;
         let title = match (lib.held.and_then(|i| lib.list.get(i)), lib.selection, lib.corner) {
+            _ if lib.line.taken > 0 => format!("{} pieces", lib.line.taken),
             (Some(bp), _, _) => bp.title(),
             (_, Some(_), _) => "Copy this group?".into(),
             (_, _, Some(_)) => match lib.marked.pieces {

@@ -4,7 +4,7 @@
 .ghost-panel {
   position: absolute;
   right: 16px;
-  top: 50%;
+  top: max(330px, calc(50% - 155px)); /* halfway down, but under the minimap's chips */
   width: 238px;
   padding: 10px 12px 8px;
   border-radius: 12px;
@@ -13,7 +13,6 @@
   border-left: 4px solid #4cc9f0;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   color: #fff;
-  transform: translateY(-50%);
 }
 
 .ghost-head {

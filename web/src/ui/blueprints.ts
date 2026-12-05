@@ -300,7 +300,7 @@ export class BlueprintPanel {
   /** An empty library shows how to fill it, in keys. */
   private firstSteps(): HTMLElement {
     const el = h('div', 'bp-first');
-    const steps: [string, string][] = [['KeyB', 'Ghost mode'], ['KeyZ', 'One corner'], ['KeyZ', 'The other'], ['', 'Plan it anywhere']];
+    const steps: [string, string][] = [['KeyB', 'Ghost mode'], ['KeyZ', 'Hold on a machine'], ['', 'Plan it anywhere'], ['KeyX', 'Hold to build']];
     for (const [code, text] of steps) {
       const step = h('span', 'bp-step');
       step.append(h('span', 'ghost-cap', code ? keyLabels.label(code) : 'Right mouse'), text);

@@ -69,6 +69,21 @@ fn without_the_item_nothing_is_built_and_the_player_is_told() {
 }
 
 #[test]
+fn a_ghost_that_cannot_go_up_says_why() {
+    let mut g = ready();
+    g.give(block::POLE, 2);
+    let up = at(0, 0) + IVec3::new(0, 4, 0);
+    g.act(Action::PlantGhost { pos: up, block: block::POLE, facing: 0, tier: 0 });
+    g.run_ticks(2);
+    aim(&mut g, at(2, 4), up);
+    let said = g.build_aimed_ghost();
+    assert!(said.contains("ground"), "a pole in open air: {said}");
+    g.sim.world.set_block_anywhere(up, block::STONE);
+    let said = g.build_aimed_ghost();
+    assert!(said.contains("in the way"), "{said}");
+}
+
+#[test]
 fn aiming_at_nothing_builds_the_nearest() {
     let mut g = ready();
     plant(&mut g, at(0, 0));

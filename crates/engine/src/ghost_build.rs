@@ -9,7 +9,8 @@
 //! (free cells, ground under a pole) is the core's call, as for a drone. Never touches the core directly.
 
 use crate::action::Action;
-use crate::block::AIR;
+use crate::block::{self, AIR};
+use crate::factory::pole_mount;
 use crate::ghosts::Ghost;
 use crate::item::{self, ItemId};
 use crate::math::{IVec3, Vec3};
@@ -71,8 +72,29 @@ impl Game {
         if !self.carries_for(&g) {
             return format!("You have no {} for that ghost", item::name(g.item()));
         }
+        if let Some(why) = self.refuses(&g) {
+            self.sounds.push(sound::DENIED, 0, Vec3::new(0.0, -0.4, 0.0), 0.8);
+            return why.into();
+        }
         self.act(Action::BuildGhost { pos: g.pos });
         String::new()
+    }
+
+    /// Why `g` can't go up now, as far as the loaded world knows (the core checks again).
+    fn refuses(&self, g: &Ghost) -> Option<&'static str> {
+        let solid = |c| self.sim.world.get_block(c).is_some_and(|b| block::SOLID[b as usize]);
+        let hangs_on = self.sim.ghosts.plan_for(g.pos, g.block).and_then(|p| p.1).filter(|_| g.block != block::MINER);
+        if g.cells().iter().any(|&c| self.body_blocks(g.block, c)) {
+            Some("You are standing in the way: step aside")
+        } else if !self.clear_for(g) {
+            Some("Something stands in the way")
+        } else if hangs_on.is_some_and(|c| self.sim.ghosts.covering(c).is_some_and(|w| w.block != AIR)) {
+            Some("Build the wall it hangs on first")
+        } else if g.block == block::POLE && !pole_mount::is_held_up(solid, g.pos) {
+            Some("A pole needs ground under it or a wall beside it")
+        } else {
+            None
+        }
     }
 
     /// Once a tick while X is held: the next piece, when it is time.

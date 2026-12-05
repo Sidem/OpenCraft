@@ -275,7 +275,7 @@ async function main(): Promise<void> {
       // Looking through a telescope, the same mouse movement turns the picture as far as it always does.
       views.advance((MOUSE_SENSITIVITY * comfort.settings.sensitivity) / 100 / game.scope_zoom());
     }
-    plans.advance(input.held('KeyX'));
+    plans.advance(input.held('KeyX'), input.held('KeyZ'));
     for (const a of input.takeActions()) {
       if (views.action(a) || plans.action(a)) continue;
       if (a.kind === 'debug') hud.toggleDebug();

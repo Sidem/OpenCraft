@@ -30,6 +30,7 @@ mod forecast;
 mod generator;
 pub mod grid_colour;
 mod hitbox;
+mod joined;
 mod lab;
 mod laser;
 mod links;

@@ -13,7 +13,7 @@ fn spot() -> IVec3 {
     IVec3::new(500, 200, -500)
 }
 
-fn build(sim: &mut Sim, block: BlockId, pos: IVec3, facing: u8) {
+pub(super) fn build(sim: &mut Sim, block: BlockId, pos: IVec3, facing: u8) {
     sim.apply(P, Action::Give { item: block.into(), count: 1 });
     let slot = sim.player(P).unwrap().inventory.slots.iter().position(|s| s.item == ItemId::block(block)).unwrap();
     sim.apply(P, Action::PlaceBlock { pos, slot: slot as u8, facing, against: pos - IVec3::new(0, 1, 0) });
@@ -311,7 +311,7 @@ fn ghost_mode_and_the_prompt_wait_for_assembly() {
     assert!(!g.ghost_mode, "leaving is never locked");
 }
 
-fn aim_at(g: &mut crate::Game, block: IVec3) {
+pub(super) fn aim_at(g: &mut crate::Game, block: IVec3) {
     g.target = Some(crate::raycast::RayHit { block, normal: IVec3::new(0, 1, 0), id: 0 });
 }
 

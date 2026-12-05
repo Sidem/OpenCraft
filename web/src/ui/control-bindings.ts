@@ -74,6 +74,7 @@ export const BINDINGS: readonly Binding[] = [
 
   key('plan', ['KeyB'], '{KeyB}', 'Ghost mode (opens with Assembly): right-click plants a free ghost to build later'),
   key('plan', ['KeyZ', 'Enter'], '{KeyZ}', 'In ghost mode: mark one corner, then the other, to copy what stands between them ({Enter} copies a box the game offers)'),
+  key('plan', ['KeyZ'], 'Hold {KeyZ}', 'In ghost mode, on a machine: copy it and what its belts and pipes lead to, further the longer you hold'),
   key('plan', [...SHIFTS, 'KeyZ'], '{ShiftLeft} + {KeyZ}', 'In ghost mode: copy only the blocks between the two you aim at, also a floor'),
   key('plan', [...CTRLS, 'KeyZ'], '{ControlLeft} + {KeyZ}', 'In ghost mode: take back the last blueprint you planned'),
   key('plan', ['KeyX'], '{KeyX}', 'Build the ghost you aim at, from anywhere in your pack. Hold it to build everything planned around you'),

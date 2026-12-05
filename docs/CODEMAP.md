@@ -44,7 +44,7 @@ local player's hands, presentation, then the **deterministic core**, which never
   `tier_mark.rs` (Mk studs).
 - Logistics: `belt.rs` (`BELT_TIERS`), `provenance.rs`, `belt_items.rs`, `belt_shape.rs`, `belt_power/` (Power Belts), `belt_model.rs`,
   `belt_curve.rs`, `underpass.rs`, `belt_chain.rs`, `router.rs` (splitter, filter, merger) + `router_model.rs` + `filter_rules.rs`, `storage.rs` +
-  `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `ports.rs` (drone pads), `stock.rs`.
+  `box_label.rs` + `box_locks.rs` (Mk2+ slot locks), `buffer.rs`, `links.rs` (`relink`) + `belt_order.rs`, `joined.rs` (what a machine is joined to), `ports.rs` (drone pads), `stock.rs`.
 - Extraction: `miner.rs` (+ `miner_model.rs`, `miner_burner.rs`), `forecast.rs` (deposit depletion forecast), `quarry.rs` + `quarry/`, `pipes.rs` (+ `pipe_model.rs`), `pumping.rs`.
 - Power: `power.rs`, `pole.rs` + `pole_mount.rs` + `pole_tower.rs` + `pole_hang.rs` (where wires hang: insulators), `wiring.rs`, `cable.rs`, `generator.rs`, `power_mix.rs`,
   `grid_colour.rs`. Data and light: `fibre.rs`, `laser.rs`. Logic: `sensor.rs`.
@@ -104,7 +104,7 @@ local player's hands, presentation, then the **deterministic core**, which never
 - `belt_line.rs` + `belt_line/` (`path.rs`, `preview.rs`, `route.rs`), `upgrade_aim.rs`, `belt_bend.rs`, `shape_hands.rs` (slab/stair/roof shape mode & ghost preview), `colour_hands.rs` (Paint Sprayer hands & eyedropper), `pipette.rs` (Middle-click/V block & ghost picker), `place_refusal.rs`.
 - Previews and hands: `quarry_preview.rs`, `quarry_view.rs` (the quarry console's bird's-eye view), `forester_preview.rs`, `footprint_preview.rs`, `port_view.rs` + `port_view/`,
   `town_preview.rs`, `ghost_mode.rs` + `ghost_models.rs` (ghosts and blueprint stamps as see-through models), `ghost_build.rs` (X: build the aimed ghost, held: all in reach), `plan_parts.rs` (what the plans take; Y gets it), `power_tools.rs` + `power_tools/`, `rail_tools.rs`, `rail_snap.rs`, `train_tools.rs`,
-  `dock_tools.rs`, `cargo_tools.rs`, `site_hands.rs`, `helper_hands.rs`, `drone_hands.rs`, `lifter_hands.rs`, `blueprint/hands.rs` (marking and copying), `blueprint/stamp.rs` (planting), `blueprint/repeat.rs`.
+  `dock_tools.rs`, `cargo_tools.rs`, `site_hands.rs`, `helper_hands.rs`, `drone_hands.rs`, `lifter_hands.rs`, `blueprint/hands.rs` (marking and copying), `blueprint/line.rs` (copying a line), `blueprint/stamp.rs` (planting), `blueprint/repeat.rs`.
 - Lessons: `stall_lesson.rs`, `need_lesson.rs`, `recipe_lesson.rs` (no recipe chosen), `upgrade_lesson.rs` (a bottleneck and kits in the pack), `blueprint_lesson.rs` (the walk-through after the blueprint prompt), `planner_lesson.rs` (a planner in the pack, no site yet), `map_lesson.rs` (far from spawn, the map never opened), `first_steps.rs` + `first_steps/`.
 - Tools: `prospect.rs`, `seismic/` (`mod.rs`, `scan.rs`, `volume.rs`: 2D MRI slice + 48Â³ 3D volume query), `survey.rs` + `survey/orbit.rs`, `telescope.rs` + `telescope/` (`ground.rs`, `beacons.rs`), `bladerang.rs` (the throw's flight, cuts and carried items), `rope_hands.rs` (right-click hangs rope: `action/rope.rs`, block `block/rope.rs`), `flame_hands.rs`, `flares.rs` + `api/flares.rs` (co-op flare columns, presentation only; relayed as `net/protocol.ts` `flare`, raised by `web/src/flare.ts`).
 

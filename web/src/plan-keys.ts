@@ -19,10 +19,11 @@ export class PlanKeys {
     this.notice = notice;
   }
 
-  /** Call every frame, after the actions: whether X is down. */
-  advance(held: boolean): void {
-    this.building &&= held;
+  /** Call every frame, after the actions: whether X and Z are down. */
+  advance(x: boolean, z: boolean): void {
+    this.building &&= x;
     this.game.set_building(this.building);
+    this.game.set_marking(z);
   }
 
   /** Whether `a` was one of these keys (a notice of "" says nothing). */

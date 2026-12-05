@@ -36,6 +36,13 @@ impl Blueprint {
         sim.copy_wires(&mut pieces);
         Blueprint::of(pieces, name)
     }
+
+    /// Copies the pieces anchored at `anchors`.
+    pub fn copy_of(sim: &Sim, anchors: &[IVec3]) -> Result<Blueprint, &'static str> {
+        let mut pieces = anchors.iter().filter_map(|&a| sim.piece_at(a)).collect::<Vec<_>>();
+        sim.copy_wires(&mut pieces);
+        Blueprint::of(pieces, String::new())
+    }
 }
 
 impl Sim {

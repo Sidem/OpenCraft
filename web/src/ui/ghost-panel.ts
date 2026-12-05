@@ -1,8 +1,8 @@
 // The ghost-mode controls panel: a small card on the right edge that says "you are in ghost mode" and shows the
 // keys that work right now, as key caps and one or two words each (with the player's own keyboard layout:
 // keyboard-layout.ts). B, the way out, is always the first row. The rows follow the blueprint keys' state
-// (`ghost_stage`: 0 nothing marked, 1 one corner marked, 2 a box selected, 3 a blueprint in hand), so the panel
-// always says what the next Z does. To add a control: a row in `ROWS` (and the key in `input.ts`).
+// (`ghost_stage`: 0 nothing marked, 1 one corner marked, 2 a box selected, 3 a blueprint in hand, 4 a line being
+// taken), so the panel always says what the next Z does. To add a control: a row in `ROWS` (and the key in `input.ts`).
 
 import './ghost-panel.css';
 import type { Game } from '../wasm/engine.js';
@@ -47,7 +47,13 @@ const LIBRARY: Row = { icons: [{ key: 'KeyL' }], word: 'Library', tip: 'Every bl
 
 /** By `ghost_stage`. */
 const ROWS: Row[][] = [
-  [...PLAN, BUILD, { icons: [Z], word: 'Copy', tip: 'Aim at one corner of what you want to copy and press Z, then at the opposite corner (twice on one machine copies just that)' }, LIBRARY],
+  [
+    ...PLAN,
+    BUILD,
+    { icons: [Z], word: 'Hold: copy a line', tip: 'Hold on a machine: it and everything its belts and pipes lead to, further the longer you hold' },
+    { icons: [Z], word: 'Copy a box', tip: 'Press at one corner of what you want to copy, then at the opposite one (twice on one machine copies just that)' },
+    LIBRARY,
+  ],
   [
     { icons: [Z], word: 'Copy to here', tip: 'Copy everything in the gold box: recipes, filters and wires included. Aim at the sky to cancel' },
     { icons: [SHIFT, Z], word: 'Only these blocks', tip: 'Copy just the blocks between the two you aimed at, also a floor, and nothing above' },
@@ -63,6 +69,7 @@ const ROWS: Row[][] = [
     BUILD,
     { icons: [Z], word: 'Put away', tip: 'Put the blueprint away' },
   ],
+  [{ icons: [Z], word: 'Let go: copy', tip: 'Copies everything in gold, wires and recipes included' }],
 ];
 
 export class GhostPanel {

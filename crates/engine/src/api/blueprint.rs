@@ -17,6 +17,11 @@ impl Game {
         self.mark_blueprint_corner(exact);
     }
 
+    /// Z, told each frame: held on a machine, it takes the line it is part of (`blueprint/line.rs`).
+    pub fn set_marking(&mut self, on: bool) {
+        self.hold_line(on);
+    }
+
     /// Ctrl+Z in ghost mode: take the last stamp back. Returns what happened, for the player.
     pub fn blueprint_undo(&mut self) -> String {
         self.undo_stamp()
@@ -28,7 +33,7 @@ impl Game {
     }
 
     /// Where ghost mode's blueprint keys stand, for the controls panel: 0 nothing marked, 1 one corner marked, 2 a box
-    /// selected (Enter copies), 3 a blueprint in hand.
+    /// selected (Enter copies), 3 a blueprint in hand, 4 a line being taken (Z let go copies it).
     pub fn ghost_stage(&self) -> u8 {
         self.ghost_stage_now()
     }

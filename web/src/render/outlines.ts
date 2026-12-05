@@ -94,6 +94,7 @@ export class Overlays {
     }
     drawCalls += drawChopMark(gl, this.line, this.lineVao, viewProj, f.chopMark, eye);
     drawCalls += drawLineCells(gl, this.line, this.lineVao, viewProj, f.lineCells, eye);
+    drawCalls += drawFills(gl, this.line, this.cubeVao, viewProj, f.quarryBoxes, eye);
     drawCalls += drawBoxes(gl, this.line, this.lineVao, viewProj, f.quarryBoxes, eye);
     return drawCalls;
   }
@@ -141,6 +142,40 @@ function drawLineCells(
   return cells.length / 4;
 }
 
+/** A box's colour with this bit is filled too (the engine's `FILLED`). */
+const FILLED = 0x1000000;
+
+/** Fills the boxes of `drawBoxes` that ask for it, see-through and hidden by what stands in front. */
+function drawFills(
+  gl: WebGL2RenderingContext,
+  line: LineProgram,
+  cube: WebGLVertexArrayObject,
+  viewProj: Float32Array,
+  boxes: Int32Array,
+  eye: Eye,
+): number {
+  let drawn = 0;
+  for (let i = 0; i + 6 < boxes.length; i += 7) {
+    const [x0, y0, z0, x1, y1, z1, c] = boxes.subarray(i, i + 7);
+    if (!(c & FILLED)) continue;
+    if (!drawn++) {
+      beginOverlay(gl, line, cube, viewProj);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(false);
+    }
+    const [w, h, d] = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
+    gl.uniform4f(line.u.u_color, ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0.45);
+    gl.uniform3f(line.u.u_offset, x0 - eye[0] + w / 2, y0 - eye[1] + h / 2, z0 - eye[2] + d / 2);
+    gl.uniform3f(line.u.u_scale, w, h, d);
+    gl.drawArrays(gl.TRIANGLES, 0, 36);
+  }
+  if (drawn) {
+    gl.depthMask(true);
+    endOverlay(gl);
+  }
+  return drawn;
+}
+
 /** Draws outlines of boxes given as lowest and highest cells and a colour (x0, y0, z0, x1, y1, z1, 0xRRGGBB
  * each; 0 is amber). */
 function drawBoxes(
@@ -155,7 +190,7 @@ function drawBoxes(
   beginOverlay(gl, line, edges, viewProj);
   for (let i = 0; i + 6 < boxes.length; i += 7) {
     const [x0, y0, z0, x1, y1, z1, c] = boxes.subarray(i, i + 7);
-    if (c > 0) gl.uniform4f(line.u.u_color, (c >> 16) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0.95);
+    if (c > 0) gl.uniform4f(line.u.u_color, ((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255, 0.95);
     else gl.uniform4f(line.u.u_color, 1, 0.68, 0.18, 0.95);
     gl.uniform3f(line.u.u_offset, x0 - eye[0], y0 - eye[1], z0 - eye[2]);
     gl.uniform3f(line.u.u_scale, x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
