@@ -13,7 +13,7 @@ researched with packs. Placement only: recipes come with each family's step (`do
 | Ring | Wedge: tech (roadmap id; ⬡ find) |
 |---|---|
 | Green | Building: Clay & Kilns (MAT-CLAY) · Ores & Metals: River Panning (MAT-SULF; ⬡ a placer river) · Sea: Salt Pans (MAT-SEA), Boat (SHIP-BOAT) |
-| Blue | Ores & Metals: Sulfide Flotation (MAT-SULF; ⬡ a sulfide vein scanned) · Chemistry: Chlor-alkali (MAT-SEA) · Building: Porcelain & Glazes (MAT-CLAY) · Towns & Life: Fields & Crops (FARM-CROPS) · Sea: Fishing Grounds (SHIP-FISH; ⬡ sailing over one) |
+| Blue | Ores & Metals: Sulfide Flotation (MAT-SULF; ⬡ a sulfide vein scanned) · Chemistry: Chlor-alkali (MAT-SEA) · Building: Porcelain & Glazes (MAT-CLAY) · Towns & Life: Fields & Crops (FARM-CROPS) · Sea: Fishing Grounds (FISH-*; ⬡ a fish caught by rod) |
 | Violet | Ores & Metals: Stainless & Nickel (MAT-MAFIC; ⬡ an ultramafic intrusion), Mineral Sands (MAT-SANDS; ⬡ a black-sand coast) · Chemistry: Brines & Lithium (MAT-SALAR; ⬡ a salt flat), Air Separation (CHEM-AIR) · Sea: Harbours & Ships (SHIP-LANES) · Towns & Life: Fertiliser (FARM-CROPS), Pastures & Barns (FARM-STOCK) |
 | Gold | Ores & Metals: Rare Earths (MAT-SANDS; ⬡ a carbonatite), Tungsten & Molybdenum (MAT-ROCK; ⬡ a skarn), Platinum Metals (MAT-MAFIC; ⬡ a layered intrusion) · Chemistry: Noble Gases (MAT-AIR; ⬡ a helium-rich gas field) · Sea: Sea-floor Nodules (WG-SEA; ⬡ a nodule field) · Survey: Far Wonders (WG-SITES; ⬡ reaching one), Deep Survey (TREE-FIND) |
 | Sky | Survey: Orbital Survey (TREE-FIND, was Orbital Science) · the top: Space Elevator (M14) |

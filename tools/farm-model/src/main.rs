@@ -4,8 +4,12 @@
 mod bench;
 mod climate;
 mod crop;
+mod fish;
 mod herd;
 mod soil;
+
+/// Ground one field, pasture or fishing-ground cell stands for (user, 2026-12-05: a city's land in 64×64 cells).
+const CELL_M2: f64 = 225.0;
 
 use climate::{CLIMATES, R};
 use crop::{cycles, season, BARLEY, CLOVER, MAIZE, WHEAT, WINTER_WHEAT};
@@ -205,7 +209,7 @@ fn main() {
     // 5. Food for towns.
     let rows: Vec<(&str, Tally)> = herd_rows.iter().map(|(n, t)| (*n, *t)).collect();
     solver(&rows, c_npk, 1.0);
-    solver(&rows, c_npk, 6.0);
+    let towns = solver(&rows, c_npk, 6.0);
 
     // 6. Cost.
     println!("\n== 6. Core cost of one game year (2.59 M ticks)");
@@ -224,6 +228,38 @@ fn main() {
     let (fb, hb) = bench::saved_bytes(5 * 3);
     println!("saved: a field {fb} B, a herd in 3 tracks of 5 groups {hb} B (by day, a dairy herd would hold {} groups)", Herd::new(&DAIRY, 20.0, usize::MAX).groups());
 
+    // 7. Fish.
+    println!("\n== 7. Fish (Schaefer stock per ground, MSY at the shelf's {} t/km²/yr, biology k = 6)", fish::SHELF_T_KM2);
+    for kind in [&fish::OILY, &fish::WHITE, &fish::SLOW] {
+        let (a, b) = (fish::recovery_days(kind, 6.0, 0.1, 0.5), fish::recovery_days(kind, 6.0, 0.1, 0.9));
+        println!("{:>22} r {:.2}: closed at 10% of unfished, back to half in {a} game days ({:.1} h), to 90% in {b} d ({:.1} h)", kind.name, kind.r, f64::from(a) / 3.0, f64::from(b) / 3.0);
+    }
+    // Each boat or platform fishes a quarter of F_MSY, so four of them take the MSY.
+    let f_boat = fish::WHITE.r * 6.0 / 2.0 / 4.0;
+    println!("white fish, boats each at F_MSY/4, after 10 game years: catch a year as share of MSY, stock as share of unfished");
+    for boats in [1, 2, 4, 6, 8, 16] {
+        let (oc, ob) = fish::run(&fish::WHITE, 6.0, boats, f_boat, false, 10);
+        let (mc, mb) = fish::run(&fish::WHITE, 6.0, boats, f_boat, true, 10);
+        println!("  {boats:>2} boats: open {:>4.0}% (stock {:>3.0}%) | managed {:>4.0}% (stock {:>3.0}%) | managed per boat {:>4.0}%", oc * 100.0, ob * 100.0, mc * 100.0, mb * 100.0, mc * 100.0 / f64::from(boats));
+        if boats == 16 {
+            checks.push(Check { name: "managed ground, 16 boats: catch ÷ MSY", got: mc, want: 1.0, tol: 0.05, kind: "consistency", source: "Schaefer: MSY = rK/4 at B = K/2" });
+        }
+    }
+    let side = 128.0;
+    let km2 = side * side * CELL_M2 / 1e6;
+    let msy_t = fish::SHELF_T_KM2 * km2 * 6.0;
+    println!("a ground of {side}×{side} cells ({km2:.2} km²) yields {msy_t:.0} t whole fish a game year at MSY: white {:.1}, oily {:.1} fish crates (20 kg) a minute",
+        msy_t * fish::WHITE.edible * 50.0 / 720.0, msy_t * fish::OILY.edible * 50.0 / 720.0);
+    println!("harbours taking their meat share (25% of food energy) as fish, k = 6, cells of {CELL_M2} m²:");
+    for (stage, people) in &towns {
+        let w = fish::harbour(&fish::WHITE, *people, 6.0, CELL_M2);
+        let o = fish::harbour(&fish::OILY, *people, 6.0, CELL_M2);
+        println!("  {stage:>8} {people:>5.0}: white {:>5.0} t/yr, {:>5.1} km² = {:>4.0}² cells, {:>4.1} crates/min, offal → meal {:>4.0} t, oil {:>3.0} t | oily {:>4.0} t/yr, {:>4.1} km² = {:>4.0}²",
+            w.whole_t, w.km2, w.side, w.crates_min, w.meal_t, w.oil_t, o.whole_t, o.km2, o.side);
+    }
+    checks.push(Check { name: "shelf sustainable yield, t/km²/yr", got: fish::SHELF_T_KM2, want: 3.5, tol: 0.25, kind: "input", source: "North Sea ~2 Mt (ICES) over 575,000 km²" });
+    checks.push(Check { name: "fishmeal per t raw fish", got: fish::MEAL, want: 0.225, tol: 0.05, kind: "input", source: "IFFO standard yield 22.5% (oil 4.8%)" });
+
     // The ledger.
     println!("\n== Ledger");
     let mut pass = [0, 0];
@@ -239,7 +275,7 @@ fn main() {
 }
 
 /// Land, herds, items and storage to feed a town, calendar-true.
-fn solver(herds: &[(&str, Tally)], wheat_t_ha: f64, k: f64) {
+fn solver(herds: &[(&str, Tally)], wheat_t_ha: f64, k: f64) -> Vec<(&'static str, f64)> {
     // Biology k times the calendar: crops ripen k times sooner (more harvests in the warm season, none in winter);
     // herds give k times as much per game day, so k times fewer animals (and their grass) feed the same town.
     let (h1, _) = cycles(&WHEAT, 0, 1.0);
@@ -272,9 +308,11 @@ fn solver(herds: &[(&str, Tally)], wheat_t_ha: f64, k: f64) {
     let names = ["camp", "hamlet", "village", "town", "city"];
     println!("a person eats {:.4} food items a minute of play; towns sized so food is 1/3 of upkeep", items_per_person_min);
     println!("{:>8} {:>6} | {:>8} {:>8} {:>9} {:>9} | {:>5} {:>5} {:>5} {:>6} {:>6} | {:>8} {:>8} {:>8} | {:>9} | winter store",
-        "stage", "people", "grain ha", "grass ha", "side@25m²", "side@100m²", "dairy", "beef", "sows", "hens", "ewes", "bread/min", "milk/min", "meat/min", "items/min");
+        "stage", "people", "grain ha", "grass ha", "side@100m²", "side@225m²", "dairy", "beef", "sows", "hens", "ewes", "bread/min", "milk/min", "meat/min", "items/min");
+    let mut towns = Vec::new();
     for (stage, up) in names.iter().zip(upkeep) {
         let people = (up / 3.0 / items_per_person_min).round();
+        towns.push((*stage, people));
         let kcal_yr = people * KCAL * 365.0;
         let bread = kcal_yr * 0.55 / 2650.0;
         let milk = kcal_yr * 0.15 / 640.0;
@@ -300,6 +338,7 @@ fn solver(herds: &[(&str, Tally)], wheat_t_ha: f64, k: f64) {
         // Grain is stored as grain (it keeps; flour doesn't): what the longest gap between harvests eats, 25 kg sacks.
         let store = grain * store_share / 25.0 / 64.0;
         println!("{stage:>8} {people:>6.0} | {grain_ha:>8.1} {grass_ha:>8.1} {:>9.0} {:>9.0} | {cows:>5.0} {sucklers:>5.0} {sows:>5.0} {hens:>6.0} {ewes:>6.0} | {b:>8.1} {m:>8.1} {me:>8.1} | {:>9.1} | {store:>4.0} stacks",
-            (m2 / 25.0).sqrt(), (m2 / 100.0).sqrt(), b + m + me + e);
+            (m2 / 100.0).sqrt(), (m2 / CELL_M2).sqrt(), b + m + me + e);
     }
+    towns
 }

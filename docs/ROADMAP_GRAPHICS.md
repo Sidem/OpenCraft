@@ -19,8 +19,8 @@ Rules for every step:
    decides how the canvas is made).
 3. **A standing scene does no work** (plan 3.2): cached shadow cascades redraw only when the sun, the camera or the
    geometry near them moves.
-4. **The art's look survives.** Light stays in display space (the art pack was graded there); the tone curve is the
-   identity below its knee and only rolls highlights off. A linear-light pipeline is its own step, judged by the user.
+4. **The art's look survives.** With Filmic lighting off, light stays in display space (the art pack was graded there)
+   and the tone curve is the identity below its knee and only rolls highlights off.
 
 ## Baseline (2026-12-05, RTX 3060, Chrome, factory save standing at the base)
 
@@ -34,77 +34,27 @@ Prototype costs measured in the same frame (1080p / 4K GPU ms): HDR target + res
 1.14; light shafts, 32 taps, half resolution 0.39 / 0.86; voxel ray march, 48 steps, half resolution 0.74 / 2.2 (worst
 case). A laptop iGPU is roughly 6–8× slower than this card (public benchmarks, not measured here).
 
-After GFX-AUTO (same card and save, 1904×985, `GPU=1`, mean GPU ms a frame; runs vary about ±0.1 with the card's
-clock): noon 2.30 with glow and shadows off (the baseline), 2.50 with glow, 2.93 with both (shadows 0.28; 0.05 with
-Wind motion off, the near cascade then resting); dawn 3.21 with both (shadows 0.51, the low sun's longer span). Glow is
-0.27 against 0.10 for the plain copy a page loaded with Glow needs for its antialiasing.
+## Built (all steps, GFX-TIME..GFX-VOXEL, v0.20.0): where each effect lives and what it costs
 
-## Steps (in order; tick here and add a line to `docs/DEV_PLAN.md` section 6)
+How each was built: `git log --grep=GFX-` and the module headers. Same card and save, 1904×985, `GPU=1`, mean GPU ms
+(runs vary about ±0.1 with the card's clock). All passes on: frame about 4.3 ms; glow and shadows off: 2.30.
 
-- [x] **GFX-TIME** GPU time per pass: `render/gpu-timer.ts` (timer queries, off unless asked), `frame-bench.mjs` `GPU=1`.
-- [x] **GFX-SKY** The sky is drawn after the opaque world at the far plane, so it shades only the pixels it shows.
-- [x] **GFX-WATER1** Water reflects the sky: a Fresnel mix towards the sky's colour in the reflected direction, more
-  opaque at grazing angles. Done when a lake at noon and at dusk shows the sky's gradient.
-- [x] **GFX-POST** `render/post.ts`: the scene draws into its own target, 16-bit float with Glow (own 4× MSAA when
-  Smooth edges is on; a page loaded with Glow makes its canvas without antialiasing), a bloom from the highlights
-  (lamps, glowing texels, flames, the sun and its glint), a tone curve that rolls highlights off, and a mild grade (cool
-  shade, warm light: `docs/ART_STYLE.md` 2.1). Setting **Glow**.
-- [x] **GFX-SHADOW** `render/shadows.ts`: three camera-centred cascades in one depth array, sun by day and moon by night,
-  each spanning less along the light away from the sun than towards it (a low sun lays the span along the ground). A
-  cascade redraws when the light turns, the camera moves past a step or a chunk near it changes; the nearest also every
-  other frame while leaves sway, so with Wind motion off a standing scene draws none. Terrain, trees, leaves
-  (alpha-tested) and static machines cast; terrain, trees, boxes and grass receive; water doesn't yet. With shadows on,
-  the sun is stronger and the ambient weaker (`u_lightMix`), lamps unchanged. Setting **Sun shadows**.
-- [x] **GFX-AUTO** Automatic walks `LADDER`: glow and shadows off together (one step big enough to judge), then
-  sharpness 75% and 50%.
-- [x] **GFX-LEAF** Leaf cards and ground cover (`shaped_cutout`, 178.6k visible quads on `factory.ocworld`: 30% hidden
-  tufts, 41% 3D cover, 26% leaf cards, 3% spring-hidden litter): far canopies (`>64` blocks, 2-block hysteresis) draw
-  fewer, `1.55×` larger cards (`foliage.rs` `shaped_far`, skipping buried blocks and half of dense faces; `season.rs` split
-  with `phenology.rs`); `shaped.ts`/`terrain.ts` partition cutout slices once on upload to skip hidden tufts, inactive
-  litter, dormant flowers, bare/shedding deciduous leaf bins and `>74`-block cover with zero remeshes (and in far shadow
-  cascades, with `DEPTH_ONLY` and `NO_WIND`); canopy wind fades over `64..80` blocks; `v_field` moved per-vertex for shaped
-  passes, `u_glow` skipped on shaped cutouts. RTX 3060 `factory.ocworld` 1904×985 (`GPU=1`): `leaves` 0.90–0.92 (1.00–1.06
-  at lower clock) → 0.28–0.52 ms, noon 0.97 → 0.34 ms (frame 3.04 → 2.41 ms; visible quads 300k → 162k, draw calls 436 →
-  392); frozen-time pixel diff within 64 blocks: 97.2% within ±2/255 (`p99` 3/255).
-- [x] **GFX-DRAW** `WEBGL_multi_draw` for chunk passes, water and shadow cascades (`render/quad-pool.ts`: 64K-quad paged
-  cube & shaped arenas, 128-draw batches, automatic fallback loop when the extension is absent). Measured on RTX 3060
-  `factory.ocworld` noon: draw calls 481–602 → 44–99 (shadow calls 156 → 21), CPU shadow submit 1.19 → 0.27 ms (-77%),
-  GPU frame 4.29 → 4.17 ms (p50 2.9 → 2.3 ms).
-- [x] **GFX-SSAO** Half-resolution ambient occlusion from the depth buffer (`render/ssao.ts`, `post.ts` `resolveOpaque`):
-  8-tap golden-angle spiral with min-delta depth normals, separable half-res depth-aware bilateral blur, and 1-tap
-  multiplicative composite onto opaque geometry before sky/water/glow so machines, belts and items sit grounded. Setting
-  **Ambient occlusion** (in `LADDER`). RTX 3060 `factory.ocworld` 1904×985: `ssao` ~0.25–0.35 ms (0.61 ms before moving
-  V-blur to half-res).
-- [x] **GFX-WATER2** Depth-aware water (`water-glsl.ts`, `water.ts`, `post.ts` `resolveOpaque(true)`): soft shorelines
-  with bank foam, Beer-Lambert depth absorption, depth-safe screen-space refraction, 16-step SSR on water pixels only
-  (falling back to sky Fresnel), and shadow-masked sun glint (`sunShadow`). Setting **Water reflections** (in `LADDER`).
-  RTX 3060 `factory.ocworld` 1904×985 noon: `water` 0.29 ms (frame 3.24 ms).
-- [x] **GFX-SHAFTS** Half-resolution volumetric light shafts (`render/shafts.ts`): 24-tap interleaved-noise ray march
-  through the shadow cascades with Henyey-Greenstein scattering, separable depth-aware half-res bilateral blur and
-  additive composite; skips when shadows are off or the light is below the horizon. Setting **Light shafts** (in
-  `LADDER`). RTX 3060 `factory.ocworld` 1904×985 dawn: `shafts` 0.46 ms (lower clock; ~0.34 ms at boost).
-- [x] **GFX-CLOUDS** Volumetric clouds (`render/sky/vol-clouds.ts`, `weather/reading.rs` `cloud_field_rg`, `api/weather.rs`
-  `cloud_field`): 32×32 RG8 atmosphere field uploaded only when `weather/air.rs` steps (every 10 in-game minutes; zero
-  standing work), half-res 20-step Beer-powder ray march skipping terrain pixels via depth, far-plane `LEQUAL` composite
-  keeping crisp silhouettes; replaces flat clouds when on. Setting **Volumetric clouds** (in `LADDER`). RTX 3060
-  `factory.ocworld` 1904×985 sky view: `clouds` 0.21 ms.
-- [x] **GFX-RGB** Coloured block light and stained-glass sky tinting (`light/rgb.rs`, `light.rs`, `mesher/quad.rs`,
-  `quad-pool.ts`, `shaders.ts`): 3-channel RGB light flood for custom-coloured LEDs (overlapping hues mix per channel,
-  zero extra flood on outdoor chunks without coloured LEDs or stained glass) and stained glass filtering both block
-  light and direct sky columns; cube vertex light attribute grows by 2 bytes (`uvec4` 16 B/quad). RTX 3060
-  `factory.ocworld` 1904×985 noon: `terrain` 0.70 ms (0.00 ms GPU overhead; frame 3.71 ms with all passes on).
-- [x] **GFX-LINEAR** Linear light with hardware `SRGB8_ALPHA8` textures (`render/linear.ts`, `post-glsl.ts` Khronos
-  PBR Neutral filmic tone curve + sRGB encode, re-tuned `SHADOWED_LIGHT_LIN`, `FACE_SHADE`, `AO_CURVE`, `BLOCK_LIGHT`
-  and `skyAt` linear conversion). Setting **Filmic lighting** (applies on reload; off keeps display-space `RGBA8`
-  unchanged). GPU overhead ~0.00 ms at equal clock; before/after screenshots captured for user review before push.
-- [x] **GFX-FAR** Distant coarse terrain past the render distance (`api/far_terrain.rs`, `render/far-terrain.ts`):
-  two concentric snapped rings (`step 16` out to 512 blocks, `step 32` out to 1152 blocks) from `WorldGen::height_at` /
-  `biome_at`, rebuilt only on 64-block camera steps (zero standing work), drawn in 1 call with extended aerial horizon
-  fog so mountain ranges show on the horizon. Setting **Distant horizon** (in `LADDER`). RTX 3060 `factory.ocworld`
-  1904×985: `far` 0.01 ms (frame 3.78 ms).
-- [x] **GFX-VOXEL** Experimental 3D voxel occupancy tracing (`api/voxel_occ.rs`, `render/voxel-rt.ts`): camera-centred
-  128×64×128 `R8` 3D occupancy texture packed from loaded chunks only on 16-block camera steps or nearby chunk edits
-  (zero standing work); half-res 4-ray macro overhang AO + 22-step voxel contact sun shadows with separable depth-aware
-  bilateral blur. Setting **Voxel tracing** (off by default, experimental). RTX 3060 `factory.ocworld` 1904×985:
-  `voxel` 0.39 ms (all passes combined 4.33 ms).
-- WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on WebGL2.
+| Effect (setting) | Module | GPU ms |
+|---|---|---|
+| Glow: HDR target, bloom, tone curve (**Glow**) | `render/post.ts` | 0.27 |
+| Sun shadows, three cascades (**Sun shadows**) | `render/shadows.ts` | 0.28 noon, 0.51 dawn; 0.05 with Wind motion off |
+| Far leaf and cover LOD, cutout slice culling | `foliage.rs` `shaped_far`, `shaped.ts` | leaves 0.90 → 0.28–0.52 |
+| Multi-draw quad pools | `render/quad-pool.ts` | draw calls 481–602 → 44–99 |
+| Ambient occlusion (**Ambient occlusion**) | `render/ssao.ts` | 0.25–0.35 |
+| Depth-aware water, refraction, SSR (**Water reflections**) | `water-glsl.ts`, `water.ts` | 0.29 |
+| Light shafts (**Light shafts**) | `render/shafts.ts` | 0.34–0.46 dawn |
+| Volumetric clouds (**Volumetric clouds**) | `render/sky/vol-clouds.ts`, `weather/reading.rs` | 0.21 |
+| Coloured LED light, stained-glass tint | `light/rgb.rs`, `mesher/quad.rs` | about 0 |
+| Linear light, PBR Neutral curve (**Filmic lighting**) | `render/linear.ts`, `post-glsl.ts` | about 0 |
+| Distant horizon rings (**Distant horizon**) | `api/far_terrain.rs`, `render/far-terrain.ts` | 0.01 |
+| Voxel occupancy tracing (**Voxel tracing**, off by default) | `api/voxel_occ.rs`, `render/voxel-rt.ts` | 0.39 |
+
+## Open
+
+No GFX step is open. WebGPU only when a step needs compute (hundreds of lights, GPU culling); everything above runs on
+WebGL2.
