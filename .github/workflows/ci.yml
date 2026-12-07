@@ -1,11 +1,10 @@
 name: CI
 
-# Same checks as the deploy workflow, but on pull requests and on every branch except main
-# (pushes to main are checked by pages.yml before it deploys).
+# Pull requests and non-main branches (pushes to main are checked and deployed by pages.yml).
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, itch]
 
 permissions:
   contents: read
@@ -15,16 +14,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Installs the version, target and components pinned in rust-toolchain.toml.
       - name: Install Rust toolchain
         run: rustup toolchain install --profile minimal
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-build
 
       - uses: taiki-e/install-action@v2
         with:
@@ -40,9 +40,39 @@ jobs:
       - name: Build engine
         run: npm run build:wasm
 
-      # Format, clippy, engine tests, typecheck and size budgets (needs the wasm bindings above).
-      - name: Check
-        run: npm run check
+      - name: Web and repo checks
+        run: |
+          npx tsc --noEmit
+          npx tsc --noEmit -p signal
+          node --test web/test/*.test.mjs
+          node scripts/check-music.mjs
+          node scripts/check-size.mjs
+          node scripts/check-css.mjs
+          node scripts/check-map.mjs
 
       - name: Bundle
         run: npx vite build
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-check
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+
+      - name: Format & clippy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -q -- -D warnings
+
+      - name: Engine tests
+        run: cargo nextest run --workspace --cargo-profile ci-test --status-level fail

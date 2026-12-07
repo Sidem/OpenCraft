@@ -20,3 +20,11 @@ opt-level = 1
 
 [profile.dev.package."*"]
 opt-level = 3
+
+# Fast CI test profile: opt-level 2 speeds up the 1,800+ worldgen/sim tests while skipping
+# debuginfo and LTO so compiling and linking stay quick on 4-core CI runners.
+[profile.ci-test]
+inherits = "dev"
+opt-level = 2
+debug = 0
+lto = false

@@ -1,8 +1,12 @@
-name: Deploy to GitHub Pages
+name: Deploy
+
+# Unified production deploy for GitHub Pages (`main`) and itch.io (`main` and `itch`).
+# Builds the engine and web bundle once, runs Rust tests in parallel (with cargo-nextest + ci-test profile,
+# skipped automatically when only web/ files and version numbers changed), and deploys Pages + itch.io in parallel.
 
 on:
   push:
-    branches: [main]
+    branches: [main, itch]
   workflow_dispatch:
 
 permissions:
@@ -11,20 +15,71 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
+  detect:
     runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.changes.outputs.rust }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - id: changes
+        name: Detect Rust changes
+        run: |
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.sha }}"
+          if [ "${{ github.event_name }}" != "push" ] || [ "${{ github.ref }}" != "refs/heads/main" ] || [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            echo "Running full Rust checks (non-incremental push or manual dispatch)."
+            exit 0
+          fi
+
+          CHANGED=$(git diff --name-only "$BEFORE" "$AFTER")
+          RUST_CHANGED=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              Cargo.toml|rust-toolchain.toml|crates/engine/build.rs|crates/engine/src/*)
+                RUST_CHANGED=true
+                ;;
+              crates/engine/Cargo.toml)
+                # Ignore pure version-only bumps so web-only releases skip the 3-minute Rust test suite.
+                if git diff -U0 "$BEFORE" "$AFTER" -- "$f" | grep -E '^[+-]' | grep -Ev '^(\+\+\+|---)|^[+-]version = ' | grep -q .; then
+                  RUST_CHANGED=true
+                fi
+                ;;
+            esac
+          done <<< "$CHANGED"
+
+          echo "rust=$RUST_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "Rust checks required: $RUST_CHANGED"
+
+  build:
+    needs: detect
+    runs-on: ubuntu-latest
+    outputs:
+      short_sha: ${{ steps.sha.outputs.short_sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - id: sha
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
       # Installs the version, target and components pinned in rust-toolchain.toml.
       - name: Install Rust toolchain
         run: rustup toolchain install --profile minimal
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-build
 
       - uses: taiki-e/install-action@v2
         with:
@@ -40,21 +95,65 @@ jobs:
       - name: Build engine
         run: npm run build:wasm
 
-      # Format, clippy, engine tests, typecheck and size budgets (needs the wasm bindings above).
-      - name: Check
-        run: npm run check
+      - name: Web and repo checks
+        run: |
+          npx tsc --noEmit
+          npx tsc --noEmit -p signal
+          node --test web/test/*.test.mjs
+          node scripts/check-music.mjs
+          node scripts/check-size.mjs
+          node scripts/check-css.mjs
+          node scripts/check-map.mjs
 
       - name: Bundle
         run: npx vite build
 
-      - uses: actions/configure-pages@v6
+      - if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v5
+      - if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
-  deploy:
-    needs: build
+      - if: vars.ITCH_TARGET != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+          retention-days: 1
+
+  rust-check:
+    needs: detect
+    if: needs.detect.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install --profile minimal
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: rust-check
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+
+      - name: Format & clippy
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -q -- -D warnings
+
+      - name: Engine tests
+        run: cargo nextest run --workspace --cargo-profile ci-test --status-level fail
+
+  deploy-pages:
+    needs: [build, rust-check]
+    if: ${{ always() && !cancelled() && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && needs.build.result == 'success' && (needs.rust-check.result == 'success' || needs.rust-check.result == 'skipped') }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -62,3 +161,33 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  deploy-itch:
+    needs: [build, rust-check]
+    if: ${{ always() && !cancelled() && vars.ITCH_TARGET != '' && needs.build.result == 'success' && (needs.rust-check.result == 'success' || needs.rust-check.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: itch
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      # Fails on absolute asset URLs and over-limit bundles, and writes itch/build/opencraft-html5.zip.
+      - name: Pack
+        run: node itch/pack.mjs
+
+      - name: Install butler
+        run: |
+          curl -fsSL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler-bin
+          chmod +x butler-bin/butler
+          echo "$PWD/butler-bin" >> "$GITHUB_PATH"
+
+      - name: Push to itch.io
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+        run: butler push dist "${{ vars.ITCH_TARGET }}:html5" --userversion "${{ needs.build.outputs.short_sha }}"
