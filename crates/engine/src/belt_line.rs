@@ -40,7 +40,9 @@ use crate::research::Unlock;
 use crate::upgrade_aim::{Aim, MAX_CHAIN};
 use crate::Game;
 
-pub use path::{plan, plan_upgrade};
+#[cfg(test)]
+pub use path::plan;
+pub use path::plan_upgrade;
 
 /// The longest line one drag builds, in cells.
 pub const MAX_LINE: usize = 64;
@@ -81,6 +83,15 @@ impl LineCell {
     pub fn belt(pos: IVec3, dir: u8, shape: Shape) -> LineCell {
         LineCell { pos, dir, shape, piece: Piece::Belt, tier: 0, short: false }
     }
+
+    /// The facing byte passed to `PlaceBlock` / `PlaceGhost` (`LIFT_DROP` set on downward lifts).
+    pub(super) fn build_facing(&self) -> u8 {
+        if self.piece == Piece::Lift && self.shape == Shape::Drop {
+            (self.dir % 4) | factory::LIFT_DROP
+        } else {
+            self.dir
+        }
+    }
 }
 
 /// One placement (or upgrade) of a line being built: the cell, the way it runs, the item it uses and the
@@ -109,6 +120,8 @@ pub enum Route {
 pub struct BeltLine {
     /// The cell the drag started in, and the direction a single click lays a belt.
     start: Option<(IVec3, u8)>,
+    /// Horizontal wall direction clicked to start the drag (if any), to mount vertical lift columns flush against it.
+    start_wall: Option<u8>,
     /// Ticks held since `start` was set, initial `(yaw, pitch)`, and whether the click has become a drag.
     hold_ticks: u8,
     start_look: (f64, f64),
@@ -171,8 +184,9 @@ impl Game {
                 let end = self.line_end(start).unwrap_or_else(|| self.line.cells.last().map_or(start, |c| c.pos));
                 if !self.line.dragging {
                     let dist = (end.x - start.x).abs() + (end.y - start.y).abs() + (end.z - start.z).abs();
-                    let moved = (self.body().yaw - self.line.start_look.0).abs()
-                        + (self.body().pitch - self.line.start_look.1).abs();
+                    let dyaw = (self.body().yaw - self.line.start_look.0).rem_euclid(std::f64::consts::TAU);
+                    let moved =
+                        dyaw.min(std::f64::consts::TAU - dyaw) + (self.body().pitch - self.line.start_look.1).abs();
                     if self.line.hold_ticks >= DRAG_HOLD_TICKS || (dist >= 2 && moved >= DRAG_SWEEP_RAD) {
                         self.line.dragging = true;
                     }
@@ -199,7 +213,15 @@ impl Game {
                             }
                             None => {
                                 let lifts = self.stocked_lifts(stack.item);
-                                let (cells, blocked) = plan(|p| self.sim.world.get_block(p), start, end, facing, lifts);
+                                let belt_dir = |p| self.sim.factory.flat_out_dir(p);
+                                let lift_at = |p| self.sim.factory.lift_at(p);
+                                let ctx = path::Context {
+                                    start_wall: self.line.start_wall,
+                                    belt_dir: &belt_dir,
+                                    lift_at: &lift_at,
+                                };
+                                let (cells, blocked) =
+                                    path::plan_with(|p| self.sim.world.get_block(p), &ctx, start, end, facing, lifts);
                                 (self.line.route, self.line.blocked) = (Route::Off, blocked);
                                 cells
                             }
@@ -212,6 +234,7 @@ impl Game {
             }
             (Some(_), false) => {
                 self.line.start = None;
+                self.line.start_wall = None;
                 self.line.dragging = false;
                 self.line.hold_ticks = 0;
                 self.line.route = Route::Off;
@@ -248,7 +271,7 @@ impl Game {
             for (c, _) in cells.iter().zip(pass::affordable(cells, self.line_budget())).filter(|p| p.1) {
                 let it = c.item(item);
                 if let Some(slot) = take_simulated_slot(&mut sim_inv, it) {
-                    queue.push(Build { pos: c.pos, dir: c.dir, item: it, slot });
+                    queue.push(Build { pos: c.pos, dir: c.build_facing(), item: it, slot });
                 }
             }
         }
@@ -263,6 +286,7 @@ impl Game {
     pub(crate) fn cancel_belt_line(&mut self) {
         self.held_bend = factory::BEND_STRAIGHT;
         self.line.start = None;
+        self.line.start_wall = None;
         self.line.dragging = false;
         self.line.hold_ticks = 0;
         self.line.route = Route::Off;
@@ -324,6 +348,7 @@ impl Game {
         if self.sim.world.get_block(start).is_some_and(block::replaceable) {
             let facing = factory::dir_from_yaw(self.body().yaw);
             self.line.start = Some((start, facing));
+            self.line.start_wall = (0..4u8).find(|&d| factory::DIRS[d as usize] == IVec3::ZERO - hit.normal);
             self.line.hold_ticks = 0;
             self.line.dragging = false;
             self.line.start_look = (self.body().yaw, self.body().pitch);
@@ -344,11 +369,13 @@ impl Game {
         (dir.y < -1e-3 && t < LINE_REACH).then(|| (eye + dir * t).floor())
     }
 
-    /// The block the pointer rests on, up to `LINE_REACH` away.
+    /// The block the pointer rests on, up to `LINE_REACH` away (ignoring a ladder or lift the body stands in).
     fn line_hit(&self) -> Option<RayHit> {
-        let world = &self.sim.world;
-        raycast(self.body().eye(), self.body().look_dir(), LINE_REACH, |p| {
-            world.get_block(p).filter(|&b| !block::replaceable(b))
+        let (eye, world) = (self.body().eye(), &self.sim.world);
+        let (feet, head) = (self.body().pos.floor(), eye.floor());
+        let inside = |p: IVec3| p.x == feet.x && p.z == feet.z && p.y >= feet.y && p.y <= head.y;
+        raycast(eye, self.body().look_dir(), LINE_REACH, |p| {
+            world.get_block(p).filter(|&b| !block::replaceable(b) && !(inside(p) && crate::player::climbable(b)))
         })
     }
 

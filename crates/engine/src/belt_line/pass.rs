@@ -132,27 +132,33 @@ pub(super) fn assign_lifts(cells: &mut [LineCell], belt_tier: u8, mut have: [u32
 }
 
 impl Game {
-    /// How many lifts of at least the held belt's Mk the inventory holds.
+    /// How many lifts of at least the held belt's Mk the inventory holds (unlimited in ghost mode if any is carried).
     pub(super) fn stocked_lifts(&self, held: ItemId) -> usize {
         let belt_tier = tiers::placed_by(held).map_or(0, |(_, t)| t) as usize;
         let family = tiers::family(LIFT).map_or(&[][..], |f| f.items);
-        family.iter().skip(belt_tier).map(|&it| self.inventory().count(it) as usize).sum()
+        let count: usize = family.iter().skip(belt_tier).map(|&it| self.inventory().count(it) as usize).sum();
+        if self.ghost_mode && count > 0 {
+            usize::MAX / 2
+        } else {
+            count
+        }
     }
 
     /// Picks the underpasses and lifts of the dragged line from what the inventory holds (every frame while dragging).
     pub(super) fn assign_passes(&mut self) {
         let held = self.inventory().selected_stack().item;
+        let free = |n: u32| if self.ghost_mode && n > 0 { u32::MAX / 2 } else { n };
         let family = tiers::family(UNDERPASS_IN).map_or(&[][..], |f| f.items);
         let mut have = [0; UNDERPASS_SPAN.len()];
         for (n, &item) in have.iter_mut().zip(family) {
-            *n = self.inventory().count(item);
+            *n = free(self.inventory().count(item));
         }
         let belt_tier = tiers::placed_by(held).map_or(0, |(_, t)| t);
         assign(&mut self.line.cells, belt_tier, have);
         let lift_family = tiers::family(LIFT).map_or(&[][..], |f| f.items);
         let mut have_lifts = [0; 4];
         for (n, &item) in have_lifts.iter_mut().zip(lift_family) {
-            *n = self.inventory().count(item);
+            *n = free(self.inventory().count(item));
         }
         assign_lifts(&mut self.line.cells, belt_tier, have_lifts);
     }

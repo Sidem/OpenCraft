@@ -126,7 +126,7 @@ use wiring::Hook;
 pub use beat::BEAT_RADIUS;
 #[cfg(test)]
 pub use belt::{FLOW_SECS, FLOW_WINDOWS};
-pub use belt_curve::{belt_facing, bend_of, clean_facing, BENDS, BEND_LEFT, BEND_RIGHT, BEND_STRAIGHT};
+pub use belt_curve::{belt_facing, bend_of, clean_facing, BENDS, BEND_LEFT, BEND_RIGHT, BEND_STRAIGHT, LIFT_DROP};
 pub use belt_items::{ItemAim, ItemKey};
 pub use buffer::Buffer;
 pub(crate) use capsule::push_capsule;
@@ -360,9 +360,11 @@ impl Factory {
         self.add_shaped_belt(pos, dir, Shape::Flat, 0);
     }
 
-    /// A belt at `pos`; `facing` is its heading, with a flat belt's bend in its upper bits (`belt_facing`).
+    /// A belt at `pos`; `facing` is its heading, with a flat belt's bend (`belt_facing`) or a lift's `LIFT_DROP`
+    /// in its upper bits.
     fn add_shaped_belt(&mut self, pos: IVec3, facing: u8, shape: Shape, tier: u8) {
         self.remove(pos);
+        let shape = if shape == Shape::Lift && facing & LIFT_DROP != 0 { Shape::Drop } else { shape };
         let mut belt = Belt::new(pos, facing, shape, tier);
         if shape == Shape::Flat {
             belt.bend = bend_of(facing);

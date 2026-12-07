@@ -209,7 +209,7 @@ impl Game {
         for c in cells.iter().filter(|c| c.piece == Piece::Belt || !c.short) {
             let it = c.item(item);
             if let Some(slot) = slot_of(it) {
-                queue.push(super::Build { pos: c.pos, dir: c.dir, item: it, slot: slot as u8 });
+                queue.push(super::Build { pos: c.pos, dir: c.build_facing(), item: it, slot: slot as u8 });
             }
         }
         queue.reverse();

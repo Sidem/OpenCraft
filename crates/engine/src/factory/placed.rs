@@ -5,7 +5,7 @@ use crate::math::{IVec3, Vec3};
 
 use super::links::Slot;
 use super::miner::MinerStatus;
-use super::{belt_facing, Factory};
+use super::{belt_facing, Factory, Shape, LIFT_DROP};
 
 impl Factory {
     /// The facing and tier the machine anchored at `pos` was placed with; `None` unless a machine's anchor
@@ -16,7 +16,8 @@ impl Factory {
         let facing = match slot {
             Slot::Belt(i) => {
                 let b = &self.belts[i as usize];
-                return Some((belt_facing(b.dir, b.bend), b.tier));
+                let facing = if b.shape == Shape::Drop { (b.dir % 4) | LIFT_DROP } else { belt_facing(b.dir, b.bend) };
+                return Some((facing, b.tier));
             }
             Slot::Process(i) => {
                 let p = &self.processors[i as usize];
@@ -38,6 +39,22 @@ impl Factory {
             | Slot::Node(_) => 0,
         };
         Some((facing % 4, self.tiered_at(pos).map_or(0, |(_, tier)| tier)))
+    }
+
+    /// The heading of a belt at `pos` that hands items out straight ahead at its own level (flat, down ramp,
+    /// underpass exit, power belt, or the bottom of a drop column), for belt-line planning (`belt_line/path.rs`).
+    pub fn flat_out_dir(&self, pos: IVec3) -> Option<u8> {
+        let &Slot::Belt(i) = self.at.get(&pos)? else { return None };
+        let b = &self.belts[i as usize];
+        let exits = b.shape.flat_out() && !(b.shape == Shape::Drop && b.lift_below);
+        exits.then_some(b.dir)
+    }
+
+    /// The heading and shape (`Shape::Lift` or `Shape::Drop`) of a belt lift at `pos`, if one stands there.
+    pub fn lift_at(&self, pos: IVec3) -> Option<(u8, Shape)> {
+        let &Slot::Belt(i) = self.at.get(&pos)? else { return None };
+        let b = &self.belts[i as usize];
+        b.shape.is_lift().then_some((b.dir, b.shape))
     }
 
     /// Whether any part of the factory (a machine, belt, pipe, pole, rail or a cell of a multi-block machine) is at `pos`.

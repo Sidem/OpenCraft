@@ -169,22 +169,35 @@ pub(super) fn derive_lift_ways(belts: &mut [Belt], at: &FxHashMap<IVec3, Slot>) 
     }
 }
 
-/// Whether the lift column through `pos` facing `dir` carries items down (`derive_lift_ways`). A drop column's
-/// bottom can feed the top of another below it, so this asks again of the feeding column, always a higher one.
+/// Whether the lift column through `pos` facing `dir` carries items down (`derive_lift_ways`): true when any piece
+/// in the column was already placed as a drop (`LIFT_DROP`), or when a belt facing `dir` feeds over its top and
+/// nothing stands behind its bottom. A drop column's bottom can feed the top of another below it, so this asks again
+/// of the feeding column, always a higher one.
 fn column_drops(belts: &[Belt], at: &FxHashMap<IVec3, Slot>, pos: IVec3, dir: u8) -> bool {
     let d = DIRS[dir as usize];
-    let lift = |q: IVec3| matches!(at.get(&q), Some(Slot::Belt(j)) if belts[*j as usize].shape.is_lift() && belts[*j as usize].dir == dir);
+    let lift_at = |q: IVec3| match at.get(&q) {
+        Some(Slot::Belt(j)) if belts[*j as usize].shape.is_lift() && belts[*j as usize].dir == dir => {
+            Some(belts[*j as usize].shape)
+        }
+        _ => None,
+    };
     let (mut top, mut bottom) = (pos, pos);
-    while lift(top + UP) {
+    let mut explicit_drop = lift_at(pos) == Some(Shape::Drop);
+    while let Some(s) = lift_at(top + UP) {
         top = top + UP;
+        explicit_drop |= s == Shape::Drop;
     }
-    while lift(bottom - UP) {
+    while let Some(s) = lift_at(bottom - UP) {
         bottom = bottom - UP;
+        explicit_drop |= s == Shape::Drop;
+    }
+    if explicit_drop {
+        return true;
     }
     let feeder = top - d + UP;
     let fed_over_top = match at.get(&feeder) {
         Some(Slot::Belt(j)) if belts[*j as usize].dir == dir => match belts[*j as usize].shape {
-            s if s.is_lift() => !lift(feeder - UP) && column_drops(belts, at, feeder, dir),
+            s if s.is_lift() => lift_at(feeder - UP).is_none() && column_drops(belts, at, feeder, dir),
             s => s.sloped_by_placement() || s.flat_out(),
         },
         _ => false,

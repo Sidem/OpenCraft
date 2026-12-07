@@ -545,3 +545,139 @@ fn a_straight_belt_line_never_drops_segments_across_hotbar_auto_refill_boundarie
         assert_eq!(g.sim.factory.count(factory::Kind::Belt), 8, "all 8 belts placed for {stacks:?}");
     }
 }
+
+#[test]
+fn dragging_from_surface_into_a_deep_hole_builds_belts_and_drops_not_a_rotated_lift() {
+    // Surface at y = 10, 1x1 hole at (4, 0) down to floor at y = 4.
+    let hole = |x: i32, z: i32| if x == 4 && z == 0 { 4 } else { 10 };
+    // Starting 1 cell or 3 cells before the hole (|dy| > horiz) must lay belts to the lip then drop in.
+    for start_x in [3, 1] {
+        let cells = plan(terrain(hole, &[]), IVec3::new(start_x, 10, 0), IVec3::new(4, 4, 0), NORTH, 10);
+        let belts: Vec<_> =
+            cells.iter().filter(|c| c.piece == Piece::Belt).map(|c| (c.pos.x, c.pos.y, c.dir)).collect();
+        let drops: Vec<_> =
+            cells.iter().filter(|c| c.piece == Piece::Lift).map(|c| (c.pos.x, c.pos.y, c.dir, c.shape)).collect();
+        assert_eq!(belts, (start_x..=3).map(|x| (x, 10, EAST)).collect::<Vec<_>>(), "start_x={start_x}");
+        assert_eq!(drops, (4..=9).rev().map(|y| (4, y, EAST, Shape::Drop)).collect::<Vec<_>>(), "start_x={start_x}");
+    }
+    // Aiming at the top wall block (1 below surface) of a deep hole still drops to its floor.
+    let top_aim = plan(terrain(hole, &[]), IVec3::new(2, 10, 0), IVec3::new(4, 9, 0), NORTH, 10);
+    let drops: Vec<_> = top_aim.iter().filter(|c| c.piece == Piece::Lift).map(|c| (c.pos.x, c.pos.y)).collect();
+    assert_eq!(drops, [(4, 9), (4, 8), (4, 7), (4, 6), (4, 5), (4, 4)]);
+    // A 1-block terrain step down stays a down ramp, never a lift.
+    let step = |x: i32, _: i32| if x >= 4 { 9 } else { 10 };
+    let ramp = plan(terrain(step, &[]), IVec3::new(2, 10, 0), IVec3::new(4, 9, 0), NORTH, 10);
+    assert!(ramp.iter().all(|c| c.piece == Piece::Belt));
+    assert_eq!(ramp.last().unwrap().shape, Shape::Down);
+}
+
+#[test]
+fn dragging_down_a_tunnel_wall_builds_drops_facing_away_from_the_wall_without_a_top_belt() {
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    belt_test_slab(&mut g);
+    // A north wall at z = -1, y = 201..=206; no belt at the top.
+    for y in 201..=206 {
+        g.sim.world.set_block(IVec3::new(0, y, -1), STONE);
+    }
+    stock(&mut g, &[(0, BELT.into(), 10), (1, ItemId::block(block::LIFT), 10)], 0);
+    let (start, end) = (IVec3::new(0, 206, 0), IVec3::new(0, 201, 0));
+    let ctx = path::Context { start_wall: Some(NORTH), belt_dir: &|_| None, lift_at: &|_| None };
+    let lifts = g.stocked_lifts(BELT.into());
+    g.line.cells = path::plan_with(|p| g.sim.world.get_block(p), &ctx, start, end, EAST, lifts).0;
+    g.assign_passes();
+    // Clicked the north wall while facing east: mounts flush against the north wall, facing south (away from it).
+    assert_eq!(g.line.cells.len(), 6);
+    assert!(g.line.cells.iter().all(|c| c.piece == Piece::Lift && c.shape == Shape::Drop && c.dir == SOUTH));
+    let planned = g.line.cells.clone();
+    g.queue_build(&planned, false);
+    for _ in 0..60 {
+        g.update(1.0 / 60.0);
+    }
+    for y in 201..=206 {
+        let b = g.sim.factory.belt_at(IVec3::new(0, y, 0));
+        assert_eq!((b.shape, b.dir), (Shape::Drop, SOUTH), "built lift at y {y} must stay a south drop");
+    }
+    let desc = g.sim.factory.describe(IVec3::new(0, 203, 0)).unwrap();
+    assert!(desc.contains("lowering items down") && !desc.contains(", lowering"), "clean HUD chip: {desc}");
+}
+
+#[test]
+fn dragging_down_from_an_existing_belt_at_a_hole_lip_connects_the_drop_column() {
+    // Surface at y = 10, shaft at (4, 0) down to y = 4, tunnel going east at y = 4 from x = 5..=6.
+    let block = |p: IVec3| -> Option<BlockId> {
+        let air = p.y >= 10
+            || (p.x == 4 && p.z == 0 && (4..10).contains(&p.y))
+            || ((5..=6).contains(&p.x) && p.z == 0 && p.y == 4);
+        Some(if air { AIR } else { STONE })
+    };
+    let belt_dir = |p: IVec3| (p == IVec3::new(3, 10, 0)).then_some(EAST);
+    let lift_at = |_: IVec3| None;
+    // 1. Clicking ahead of the existing belt at (4, 10, 0) and dragging down leaves (4, 10, 0) open for the lip.
+    let ctx = path::Context { start_wall: Some(3), belt_dir: &belt_dir, lift_at: &lift_at };
+    let down = path::plan_with(block, &ctx, IVec3::new(4, 10, 0), IVec3::new(4, 4, 0), NORTH, 10).0;
+    assert_eq!(positions(&down), (4..=9).rev().map(|y| (4, y, 0)).collect::<Vec<_>>());
+    assert!(down.iter().all(|c| c.piece == Piece::Lift && c.shape == Shape::Drop && c.dir == EAST));
+    // 2. Clicking the far wall inside the hole at (4, 9, 0) still aligns with the feeder belt over the top.
+    let far = path::Context { start_wall: Some(EAST), belt_dir: &belt_dir, lift_at: &lift_at };
+    let inside = path::plan_with(block, &far, IVec3::new(4, 9, 0), IVec3::new(4, 4, 0), EAST, 10).0;
+    assert_eq!(inside, down);
+    // 3. Starting at (4, 10, 0) and dragging into the tunnel at (6, 4, 0) drops at x = 4 then continues east.
+    let into_tunnel = path::plan_with(block, &ctx, IVec3::new(4, 10, 0), IVec3::new(6, 4, 0), EAST, 10).0;
+    let drops: Vec<_> =
+        into_tunnel.iter().filter(|c| c.piece == Piece::Lift).map(|c| (c.pos.x, c.pos.y, c.dir)).collect();
+    let floor: Vec<_> =
+        into_tunnel.iter().filter(|c| c.piece == Piece::Belt).map(|c| (c.pos.x, c.pos.y, c.dir)).collect();
+    assert_eq!(drops, (4..=9).rev().map(|y| (4, y, EAST)).collect::<Vec<_>>());
+    assert_eq!(floor, [(5, 4, EAST), (6, 4, EAST)]);
+}
+
+#[test]
+fn dragging_along_a_tunnel_and_up_an_end_wall_climbs_the_end_wall_not_a_side_wall() {
+    // 1-wide tunnel along z = 0 (walls at z = -1, z = 1, and east end wall at x = 4).
+    let block = |p: IVec3| -> Option<BlockId> {
+        let air = p.z == 0 && p.x <= 3 && p.y >= 10;
+        Some(if air { AIR } else { STONE })
+    };
+    let cells = plan(block, IVec3::new(2, 10, 0), IVec3::new(3, 14, 0), EAST, 10);
+    assert_eq!(cells[0], LineCell::belt(IVec3::new(2, 10, 0), EAST, Shape::Flat));
+    let lifts: Vec<_> = cells[1..].iter().map(|c| (c.pos.x, c.pos.y, c.dir, c.shape)).collect();
+    assert_eq!(lifts, (10..=14).map(|y| (3, y, EAST, Shape::Lift)).collect::<Vec<_>>());
+}
+
+#[test]
+fn ghost_mode_drag_down_a_wall_plants_and_builds_downward_drops_with_one_lift_in_pack() {
+    let mut g = Game::new(2024, 3);
+    run_until_ready(&mut g);
+    belt_test_slab(&mut g);
+    for (t, tech) in crate::research::TECHS.iter().enumerate() {
+        (0..tech.units).for_each(|_| g.sim.factory.research.add_unit(t as u8));
+    }
+    for y in 201..=205 {
+        g.sim.world.set_block(IVec3::new(0, y, -1), STONE);
+    }
+    stock(&mut g, &[(0, BELT.into(), 1), (1, ItemId::block(block::LIFT), 1)], 0);
+    g.toggle_ghost_mode();
+    let ctx = path::Context { start_wall: Some(NORTH), belt_dir: &|_| None, lift_at: &|_| None };
+    let lifts = g.stocked_lifts(BELT.into());
+    g.line.cells =
+        path::plan_with(|p| g.sim.world.get_block(p), &ctx, IVec3::new(0, 205, 0), IVec3::new(0, 201, 0), NORTH, lifts)
+            .0;
+    g.assign_passes();
+    assert!(g.line.cells.iter().all(|c| !c.short), "ghost mode needs only one lift in pack");
+    let planned = g.line.cells.clone();
+    g.queue_ghosts(&planned);
+    g.run_ticks(30);
+    assert_eq!(g.sim.ghosts.len(), 5);
+    stock(&mut g, &[(0, BELT.into(), 1), (1, ItemId::block(block::LIFT), 5)], 0);
+    for y in 201..=205 {
+        let p = IVec3::new(0, y, 0);
+        assert_eq!(g.sim.ghosts.at(p, block::LIFT).unwrap().facing, SOUTH | factory::LIFT_DROP);
+        g.act(Action::BuildGhost { pos: p });
+    }
+    g.run_ticks(10);
+    for y in 201..=205 {
+        let b = g.sim.factory.belt_at(IVec3::new(0, y, 0));
+        assert_eq!((b.shape, b.dir), (Shape::Drop, SOUTH));
+    }
+}

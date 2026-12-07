@@ -43,11 +43,17 @@ pub fn bend_of(facing: u8) -> u8 {
     Some(facing >> 2).filter(|&b| b < BENDS).unwrap_or(BEND_STRAIGHT)
 }
 
-/// `facing` made valid for placing `block`: a quarter turn, plus the bend for a flat belt.
+/// Bit in a Belt Lift's placing `facing` byte that marks a downward lift (`Shape::Drop`), carried through
+/// `PlaceBlock`, ghosts and blueprints alongside a flat belt's bend (bits 2..4 belong to bends; bit 4 is for lifts).
+pub const LIFT_DROP: u8 = 1 << 4;
+
+/// `facing` made valid for placing `block`: a quarter turn, plus the bend for a flat belt or `LIFT_DROP` for a lift.
 pub fn clean_facing(block: BlockId, facing: u8) -> u8 {
-    let flat_belt = machine(block).is_some_and(|m| m.kind == Kind::Belt) && Shape::of(block) == Shape::Flat;
-    if flat_belt {
+    let belt = machine(block).is_some_and(|m| m.kind == Kind::Belt);
+    if belt && Shape::of(block) == Shape::Flat {
         belt_facing(facing, bend_of(facing))
+    } else if belt && Shape::of(block) == Shape::Lift {
+        (facing % 4) | (facing & LIFT_DROP)
     } else {
         facing % 4
     }

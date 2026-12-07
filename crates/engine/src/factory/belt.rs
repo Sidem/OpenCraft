@@ -361,11 +361,11 @@ impl Machine for Belt {
             n => format!("{n} items"),
         };
         chips.push(load);
-        let shape = self.shape.words().trim_start_matches(" · ");
+        let shape = self.shape.words().trim_start_matches(" · ").trim_start_matches(", ");
         if !shape.is_empty() {
             chips.push(shape.to_string());
         }
-        let bend = bend_words(self.bend).trim_start_matches(" · ");
+        let bend = bend_words(self.bend).trim_start_matches(" · ").trim_start_matches(", ");
         if !bend.is_empty() {
             chips.push(bend.to_string());
         }

@@ -62,3 +62,30 @@ fn a_drop_column_can_feed_the_top_of_another_below_it() {
     assert_eq!(f.belt_at(v(3, 0)).shape, Shape::Drop);
     assert_eq!(f.storage_count_at(v(4, 0), IRON_ORE.into()), 5);
 }
+
+#[test]
+fn an_explicit_drop_column_stays_a_drop_without_a_top_belt_and_round_trips() {
+    let mut f = Factory::default();
+    let mut w = World::new(1, 2);
+    // Standalone drop column placed with LIFT_DROP, even with a box behind its bottom and no top belt.
+    f.add_storage(v(1, 0));
+    for y in 0..3 {
+        f.place(&mut w, LIFT, v(2, y), EAST | crate::factory::LIFT_DROP, v(2, y - 1), 0);
+    }
+    // Stacking a plain lift onto the column adopts the column's Drop shape.
+    f.place(&mut w, LIFT, v(2, 3), EAST, v(2, 2), 0);
+    f.relink();
+    for y in 0..4 {
+        let b = f.belt_at(v(2, y));
+        assert_eq!((b.shape, b.dir), (Shape::Drop, EAST), "y={y}");
+        assert_eq!(f.placed_as(v(2, y)), Some((EAST | crate::factory::LIFT_DROP, 0)));
+    }
+    let mut g = round_trip(&f);
+    g.relink();
+    for y in 0..4 {
+        assert_eq!(g.belt_at(v(2, y)).shape, Shape::Drop, "reloaded y={y}");
+    }
+    assert!(g.rotate(v(2, 1)));
+    g.relink();
+    assert_eq!((g.belt_at(v(2, 1)).shape, g.belt_at(v(2, 1)).dir), (Shape::Drop, SOUTH));
+}

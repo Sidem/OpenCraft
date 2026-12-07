@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-07 · v0.20.1 · Downward belt lift drag fixes
+- Dragging a belt line down a wall inside a tunnel now builds downward Belt Lifts facing the way the preview shows, instead of flipping around and lifting upward when no belt feeds the top yet.
+- Dragging a belt line from flat ground or an existing belt into a hole now lays belts to the lip and drops straight down into the hole instead of placing a single rotated lift on the rim.
+- Belt-line dragging now ignores ladders and lifts you are standing inside, ghost mode only needs one lift or underpass in your pack to plan full runs, and Belt Lift readouts drop the stray comma before their direction text.
+
 ## 2026-12-05 · v0.20.0 · Sun shadows, glow, volumetric sky and reflections
 - The sun and the moon cast shadows now. Trees, machines, belts and players throw them, they turn with the time of day, and leaf shadows sway in the wind.
 - Bright light glows, like the sun on water or a torch at night, and **Filmic lighting** renders light in linear space with soft highlight roll-off.
