@@ -117,7 +117,7 @@ jobs:
           path: dist
 
       - if: vars.ITCH_TARGET != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist
@@ -171,7 +171,7 @@ jobs:
         with:
           ref: itch
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist
