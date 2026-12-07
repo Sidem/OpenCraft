@@ -6,6 +6,7 @@
 import './base.css';
 import init from './wasm/engine.js';
 import { SoundSystem } from './audio/sound';
+import { GameRecorder } from './capture/recorder';
 import { ComfortStore } from './comfort/settings';
 import { ViewControls } from './controls/view';
 import type { Coop } from './net/coop';
@@ -77,6 +78,8 @@ import { QualityPanel } from './ui/quality';
 import { SpeedrunStore } from './ui/speedrun-model';
 import { SpeedrunOverlay } from './ui/speedrun-overlay';
 import { SpeedrunPanel } from './ui/speedrun-panel';
+import { VERSION } from './ui/patch-notes';
+import { RecorderPanel } from './ui/recorder';
 import { WorldsPanel } from './ui/worlds';
 import { WorldUpgrade } from './ui/world-upgrade';
 
@@ -229,7 +232,8 @@ async function main(): Promise<void> {
 
   // ---- menu / pointer lock (pause.ts)
   const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
-  const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen });
+  let recorder: GameRecorder | null = null;
+  const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => recorder?.setMenuOpen(open) });
   wireHome(menu, game, sound, [
     { code: 'KeyE', name: 'Inventory and crafting', screen: inventory },
     { code: 'KeyP', name: 'Power and production', screen: analytics },
@@ -238,6 +242,7 @@ async function main(): Promise<void> {
   ], upgrade);
 
   // Handy for poking at the engine from the devtools console.
+  let frameMs = 0, workMs = 0, stepMs = 0;
   const frames = new FrameTimes();
   const perf = new PerfPanel({ game, renderer, frames, sky: skyStore, quality, canvas, coop: () => coop, timing: () => ({ frameMs, workMs }) });
   document.getElementById('perf-settings')!.append(perf.el);
@@ -249,9 +254,25 @@ async function main(): Promise<void> {
   const speedrunOverlay = new SpeedrunOverlay(game, speedrun, (id) => hud.itemIcon(id));
   const speedrunPanel = new SpeedrunPanel(game, speedrun, (id) => hud.itemIcon(id));
   document.getElementById('speedrun-settings')!.append(speedrunPanel.el);
+  recorder = new GameRecorder({
+    canvas,
+    sound,
+    version: VERSION,
+    frameMs: () => frameMs,
+    hideMenu: () => {
+      menu.el.classList.add('hidden');
+      document.getElementById('resume-hint')?.classList.add('hidden');
+      sound.unlock();
+      if (!panelOpen()) void input.lock();
+    },
+    isMenuOpen: () => menu.isOpen,
+  });
+  const recorderPanel = new RecorderPanel(recorder);
+  document.getElementById('record-settings')!.append(recorderPanel.el);
+  input.onRecord = () => { void recorder?.toggle(); };
 
   const handles = {
-    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
@@ -260,7 +281,6 @@ async function main(): Promise<void> {
   let last = performance.now();
   let lastFrame = last;
   let lastSlot = game.selected_slot();
-  let frameMs = 0, workMs = 0, stepMs = 0;
   let loaded = false; // the world has been ready once: from then on streaming never takes a loading-screen budget
   let wasReady = false;
 
@@ -457,6 +477,7 @@ async function main(): Promise<void> {
       smokePhase: game.smoke_phase(),
       renderTime: game.render_time(),
     });
+    recorder?.onGameFrame(now);
     vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
     xray.update();
     const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
@@ -466,7 +487,10 @@ async function main(): Promise<void> {
     qualityPanel.update(now, frameMs, ready && !menu.isOpen && !panelOpen() && !document.hidden);
     hud.update(now, { frames, frameMs, workMs, ...renderer.stats });
     speedrunOverlay.update();
-    if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) speedrunPanel.refresh();
+    if (menu.previewing && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
+      speedrunPanel.refresh();
+      recorderPanel.refresh();
+    }
     inventory.update(); // and the machine panel shown in it
     graderPanel.update();
     quarryPanel.update();

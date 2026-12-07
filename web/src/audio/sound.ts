@@ -131,6 +131,24 @@ export class SoundSystem {
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
+  /** Opens a live MediaStream tap of the master mix for the built-in recorder (capture/recorder.ts). */
+  tapAudio(): { stream: MediaStream; release: () => void } | null {
+    this.unlock();
+    if (!this.ctx || !this.out) return null;
+    const dest = this.ctx.createMediaStreamDestination();
+    this.out.connect(dest);
+    return {
+      stream: dest.stream,
+      release: () => {
+        try {
+          this.out?.disconnect(dest);
+        } catch {
+          // Already disconnected.
+        }
+      },
+    };
+  }
+
   /** Call every frame (not while hidden): ambience, factory beat, music and the continuous flamethrower torch read game state. */
   poll(game: MusicGame & BeatGame & { torch_burning?: () => boolean; camera_yaw?: () => number; camera_pitch?: () => number }, dt: number): void {
     this.ambience.poll(game, dt);

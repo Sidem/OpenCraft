@@ -52,6 +52,8 @@ export class Input {
   mining = false;
   using = false;
   onLockChange: (locked: boolean) => void = () => {};
+  /** Called synchronously inside the F9 keydown gesture so browser capture/save pickers stay allowed. */
+  onRecord: () => void = () => {};
 
   private readonly keys = new Set<string>();
   private lookX = 0;
@@ -155,6 +157,12 @@ export class Input {
     if (e.code === 'F3') {
       e.preventDefault();
       if (down && !e.repeat) this.actions.push({ kind: 'debug' });
+      return;
+    }
+    if (e.code === 'F9') {
+      if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+      e.preventDefault();
+      if (down && !e.repeat) this.onRecord();
       return;
     }
     if (!this.locked) return;

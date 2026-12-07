@@ -26,11 +26,13 @@ export interface PauseParts {
   /** The other screens that free the mouse; closing one plays on or shows the resume hint. */
   closers: { onClose: (resume: boolean) => void }[];
   panelOpen: () => boolean;
+  /** Fires synchronously before the menu opens (true) and after it closes (false), so capture pauses before `#menu` paints. */
+  onMenuChange?: (open: boolean) => void;
 }
 
 /** Wires playing and pausing; returns `pause`, which shows the pause screen. */
 export function wirePause(parts: PauseParts): () => void {
-  const { game, opened, viewRadius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen } = parts;
+  const { game, opened, viewRadius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange } = parts;
   const { meta } = opened;
   const play = menu.play;
   // Worlds made before Milestone 4 keep their first terrain (generator version 1).
@@ -50,6 +52,7 @@ export function wirePause(parts: PauseParts): () => void {
   const start = () => {
     sound.unlock();
     menu.el.classList.add('hidden');
+    onMenuChange?.(false);
     void input.lock().then(() => {
       if (!input.locked && !document.pointerLockElement && !panelOpen()) {
         resumeHint.classList.remove('hidden');
@@ -61,6 +64,7 @@ export function wirePause(parts: PauseParts): () => void {
     if (!input.locked && !play.disabled && !soundLab.isOpen && !panelOpen()) start();
   });
   const pause = () => {
+    onMenuChange?.(true);
     showWorldInfo();
     resumeHint.classList.add('hidden');
     menu.pause();
@@ -77,7 +81,7 @@ export function wirePause(parts: PauseParts): () => void {
   window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
     if (!menu.isPaused) {
-      if (resumeHint.classList.contains('hidden')) return;
+      if (menu.isOpen || input.locked || panelOpen() || soundLab.isOpen) return;
       pause();
       session?.save().catch(() => {}); // pausing saves
       return;
@@ -85,6 +89,7 @@ export function wirePause(parts: PauseParts): () => void {
     if ((e.target as HTMLElement | null)?.closest?.('input, textarea, select') || soundLab.isOpen || panelOpen()) return;
     e.preventDefault();
     menu.el.classList.add('hidden');
+    onMenuChange?.(false);
     sound.unlock();
     void input.lock().then(() => {
       if (!input.locked && !document.pointerLockElement) resumeHint.classList.remove('hidden');
@@ -103,8 +108,10 @@ export function wirePause(parts: PauseParts): () => void {
   });
   input.onLockChange = (locked) => {
     resumeHint.classList.add('hidden');
-    if (locked || panelOpen()) menu.el.classList.add('hidden');
-    else pause();
+    if (locked || panelOpen()) {
+      menu.el.classList.add('hidden');
+      onMenuChange?.(false);
+    } else pause();
     if (!locked) {
       leftGame = performance.now();
       game.set_move(0, 0, false, false, false);

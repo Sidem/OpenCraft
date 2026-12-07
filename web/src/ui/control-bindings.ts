@@ -91,6 +91,7 @@ export const BINDINGS: readonly Binding[] = [
   key('other', ['KeyK'], '{KeyK}', 'Mute or unmute all sound'),
   key('other', ['KeyO'], '{KeyO}', 'Sound designer'),
   key('other', ['F3'], '{F3}', 'Debug stats'),
+  key('other', ['F9'], '{F9}', 'Start or stop recording gameplay video and game audio'),
   key('other', ['Escape'], '{Escape}', 'Close a screen, free the mouse, then this menu; on the menu, play on'),
 ];
 

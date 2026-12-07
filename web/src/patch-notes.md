@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-07 · v0.20.2 · Built-in video recorder
+- **Record gameplay video and game audio right in your browser.** Open **Settings → Record** or press **F9** at any time to start and stop recording without leaving the game.
+- Choose **World only** for instant clean 3D footage or **Full game (HUD)** to include your hotbar, minimap and panels, with resolution, frame rate, quality/bitrate presets, audio bitrate, MP4/WebM format, direct-to-disk streaming for long recordings, and live file-size and performance estimates.
+- Recording controls never appear inside recorded videos (the browser tab shows the live timer and opening the pause menu pauses capture automatically). Saved MP4 files include customizable `OpenCraft - <Title>` metadata and a small bottom-right watermark.
+
 ## 2026-12-07 · v0.20.1 · Downward belt lift drag fixes
 - Dragging a belt line down a wall inside a tunnel now builds downward Belt Lifts facing the way the preview shows, instead of flipping around and lifting upward when no belt feeds the top yet.
 - Dragging a belt line from flat ground or an existing belt into a hole now lays belts to the lip and drops straight down into the hole instead of placing a single rotated lift on the rim.

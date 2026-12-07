@@ -187,6 +187,7 @@
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="picture">Picture</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="sky">Sky</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="speedrun">Speedrun</button>
+              <button type="button" role="tab" class="secondary-btn settings-tab" data-group="record">Record</button>
               <button type="button" role="tab" class="secondary-btn settings-tab" data-group="saving">Saving</button>
             </div>
 
@@ -222,6 +223,12 @@
               <h3>Speedrunning &amp; splits</h3>
               <p class="note">Milestones are recorded with exact game time inside each world save. Customise the optional LiveSplit-style overlay below — changes preview live behind this panel.</p>
               <div id="speedrun-settings"></div>
+            </div>
+
+            <div class="settings-group hidden" data-group="record">
+              <h3>Record video</h3>
+              <p class="note">Capture gameplay video and game audio right in your browser with quality controls and live size estimates.</p>
+              <div id="record-settings"></div>
             </div>
 
             <div class="settings-group hidden" data-group="saving">
