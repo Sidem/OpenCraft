@@ -6,7 +6,7 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::box_pack::{pack, PACKED_WORDS};
+use crate::box_pack::PACKED_WORDS;
 use crate::factory::BELT_TIERS;
 use crate::static_boxes::StaticBoxEvent;
 use crate::Game;
@@ -28,8 +28,8 @@ impl Game {
             match ev {
                 StaticBoxEvent::Upsert(p) => {
                     if let Some(c) = self.static_boxes.chunk(p) {
-                        pack(&c.cubes, &mut self.packed.static_cubes);
-                        pack(&c.round, &mut self.packed.static_round);
+                        self.packed.static_cubes.extend_from_slice(&c.packed_cubes);
+                        self.packed.static_round.extend_from_slice(&c.packed_round);
                         self.static_boxes.cur = Some(ev);
                         return 1;
                     }

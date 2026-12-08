@@ -31,8 +31,12 @@ const GHOST_BLOCKED = [1.0, 0.3, 0.25, 0.4] as const;
 /** The X-ray goggles' tint and opacity: cyan, strong enough to read a belt's turns through rock. */
 const XRAY = [0.3, 0.9, 1.0, 0.62] as const;
 
-/** One mesh drawn once an instance: its vertex array, instance buffer and how many indices (or vertices) it has. */
-interface Pass { vao: WebGLVertexArrayObject; instances: WebGLBuffer; capacity: number; count: number; indexed: boolean; }
+/** One rotating GPU slot (VAO + dynamic instance VBO) inside a [`Pass`] ring so same-frame draws never contend. */
+interface PassSlot { vao: WebGLVertexArrayObject; instances: WebGLBuffer; }
+/** One mesh drawn once an instance: a ring of VAO/VBO slots and how many indices (or vertices) it has. */
+interface Pass { slots: PassSlot[]; next: number; count: number; indexed: boolean; }
+/** Rotating VBO slots per dynamic pass (covers xray + solid + ghost + marks within a frame plus in-flight frames). */
+const PASS_RING = 4;
 type Fog = { color: [number, number, number]; range: [number, number] };
 type Vec4 = readonly [number, number, number, number];
 /** A depth-only program for the static boxes (shadows.ts): `boxVert` with its own fragment shader. */
@@ -109,9 +113,13 @@ export class BoxPipeline {
   }
 
   private pass(verts: WebGLBuffer, idx: WebGLBuffer | null, count: number): Pass {
-    const instances = this.gl.createBuffer()!;
-    const vao = this.makeVao(verts, idx, instances);
-    return { vao, instances, capacity: 0, count, indexed: idx !== null };
+    const slots: PassSlot[] = [];
+    for (let i = 0; i < PASS_RING; i++) {
+      const instances = this.gl.createBuffer()!;
+      const vao = this.makeVao(verts, idx, instances);
+      slots.push({ vao, instances });
+    }
+    return { slots, next: 0, count, indexed: idx !== null };
   }
 
   /** Creates or updates one cached static box chunk (packed into its 128×256×128 GPU region on draw). */
@@ -353,14 +361,12 @@ export class BoxPipeline {
 
   private drawPass(pass: Pass, records: Float32Array, count: number): void {
     const gl = this.gl;
-    gl.bindBuffer(gl.ARRAY_BUFFER, pass.instances);
-    const bytes = count * this.instanceFloats * 4;
-    if (bytes > pass.capacity) {
-      pass.capacity = Math.max(bytes, pass.capacity * 2);
-      gl.bufferData(gl.ARRAY_BUFFER, pass.capacity, gl.DYNAMIC_DRAW);
-    }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, records, 0, count * this.instanceFloats);
-    gl.bindVertexArray(pass.vao);
+    const slot = pass.slots[pass.next];
+    pass.next = (pass.next + 1) & (PASS_RING - 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, slot.instances);
+    // Orphan with STREAM_DRAW in one WebGL2 call so ANGLE/D3D11 can MAP_WRITE_DISCARD instead of stalling on partial bufferSubData.
+    gl.bufferData(gl.ARRAY_BUFFER, records, gl.STREAM_DRAW, 0, count * this.instanceFloats);
+    gl.bindVertexArray(slot.vao);
     if (pass.indexed) gl.drawElementsInstanced(gl.TRIANGLES, pass.count, gl.UNSIGNED_SHORT, 0, count);
     else gl.drawArraysInstanced(gl.TRIANGLES, 0, pass.count, count);
     gl.bindVertexArray(null);

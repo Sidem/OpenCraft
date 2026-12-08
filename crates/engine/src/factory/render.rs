@@ -251,6 +251,7 @@ pub fn split_round(boxes: &[f32], round: &mut Vec<f32>) {
 }
 
 /// Copies records within `radius` of the camera into `out` (at most `max`) and round bodies into `round`.
+#[cfg(test)]
 pub fn copy_near(boxes: &[f32], radius: f32, max: usize, out: &mut Vec<f32>, round: &mut Vec<f32>) -> bool {
     out.clear();
     round.clear();

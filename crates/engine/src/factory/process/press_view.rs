@@ -17,7 +17,7 @@ use crate::math::Vec3;
 
 use super::super::render::{mark_beacon_tinted, push_box, push_round, Axis};
 use super::display::{draw_item, NEAR};
-use super::model::{batch_seconds, batch_share, local};
+use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
 use super::{Processor, Status};
 
 /// Shortest visual pressing cycle (seconds) so high-tier constructors stay calm, smooth, and easy to read.
@@ -47,7 +47,8 @@ fn rgb(r: f32, g: f32, b: f32) -> u32 {
 pub(super) fn draw_constructor(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
     let output_full = p.status == Status::OutputFull;
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
 
     let t = if working {
         match batch_seconds(p) {

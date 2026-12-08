@@ -17,9 +17,11 @@ use std::collections::VecDeque;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
+use crate::box_pack::{pack, PACKED_WORDS};
 use crate::chunk::CHUNK_SIZE;
 use crate::factory::{self, is_round, ChunkIndex, INSTANCE_FLOATS};
 use crate::math::{sort_small_by_key, IVec3, Vec3};
+use crate::view_cone::ViewCone;
 use crate::wire_props::WireProps;
 use crate::world::{chunk_of, World};
 use crate::worldgen::WORLD_HEIGHT;
@@ -40,11 +42,14 @@ pub(crate) enum StaticBoxEvent {
 
 /// One cached 32³ chunk of static boxes in chunk-local coordinates (relative to `pos * 32`).
 pub(crate) struct CachedChunk {
-    /// Non-round boxes: `..factory_cube_end` from `Factory` (included in X-ray), `factory_cube_end..` power wires.
+    /// Non-round boxes (factory boxes followed by power wires).
     pub(crate) cubes: Vec<f32>,
-    pub(crate) factory_cube_end: usize,
     /// Round bodies (all from `Factory`).
     pub(crate) round: Vec<f32>,
+    /// Pre-packed 32-byte GPU records matching `cubes` and `round` (rebuilt only on chunk build/relight).
+    pub(crate) packed_cubes: Vec<u32>,
+    pub(crate) packed_factory_cube_end: usize,
+    pub(crate) packed_round: Vec<u32>,
     /// Conservative chunk-local AABB `[min_x, min_y, min_z, max_x, max_y, max_z]` for frustum culling.
     pub(crate) bounds: [f32; 6],
     fingerprint: u64,
@@ -247,6 +252,8 @@ impl StaticBoxes {
                 self.budget_retry.remove(&c);
             }
             if changed {
+                pack(&cached.cubes, &mut cached.packed_cubes);
+                pack(&cached.round, &mut cached.packed_round);
                 self.events.push_back(StaticBoxEvent::Upsert(c));
             }
             return;
@@ -283,7 +290,20 @@ impl StaticBoxes {
         }
 
         let (light_deps, hit_budget) = light_buffers(&mut cubes, &mut round, origin, world);
-        let entry = CachedChunk { cubes, factory_cube_end, round, bounds, fingerprint: fp, light_deps };
+        let (mut packed_cubes, mut packed_round) = (Vec::new(), Vec::new());
+        pack(&cubes, &mut packed_cubes);
+        pack(&round, &mut packed_round);
+        let packed_factory_cube_end = factory_cube_end / INSTANCE_FLOATS * PACKED_WORDS;
+        let entry = CachedChunk {
+            cubes,
+            round,
+            packed_cubes,
+            packed_factory_cube_end,
+            packed_round,
+            bounds,
+            fingerprint: fp,
+            light_deps,
+        };
         let new_count = entry.instance_count();
         if let Some(old) = self.chunks.insert(c, entry) {
             self.total_instances -= old.instance_count();
@@ -297,43 +317,54 @@ impl StaticBoxes {
         self.events.push_back(StaticBoxEvent::Upsert(c));
     }
 
-    /// Appends static factory records (excluding power wires) within `radius` of `eye` into `out` and `round` (for
-    /// `xray.rs`), converting chunk-local centres to camera-relative. Returns whether `max` was hit.
-    pub(crate) fn copy_xray_near(
+    /// Appends already-packed static factory records (excluding power wires) within `radius` of `eye` and inside
+    /// `cone` directly into `out_boxes` and `out_round` (for `xray.rs`), converting chunk-local centres to
+    /// camera-relative. Returns whether `max` was hit.
+    pub(crate) fn copy_xray_packed(
         &self,
         eye: Vec3,
+        cone: &ViewCone,
         radius: f32,
         max: usize,
-        out: &mut Vec<f32>,
-        round: &mut Vec<f32>,
+        out_boxes: &mut Vec<u32>,
+        out_round: &mut Vec<u32>,
     ) -> bool {
         let r2 = radius * radius;
         let chunk_reach2 = (f64::from(radius) + 32.0).powi(2);
+        let mut total = (out_boxes.len() + out_round.len()) / PACKED_WORDS;
+        if total >= max {
+            return true;
+        }
         for (&c, cached) in &self.chunks {
             let origin = (c * CHUNK_SIZE).as_vec3();
             let mid = origin + Vec3::new(16.0, 16.0, 16.0) - eye;
-            if mid.x * mid.x + mid.y * mid.y + mid.z * mid.z > chunk_reach2 {
+            if mid.x * mid.x + mid.y * mid.y + mid.z * mid.z > chunk_reach2 || !cone.sees(mid, 30.0) {
                 continue;
             }
             let off = origin - eye;
             let (ox, oy, oz) = (off.x as f32, off.y as f32, off.z as f32);
-            for (slice, is_r) in [(&cached.cubes[..cached.factory_cube_end], false), (&cached.round[..], true)] {
-                for rec in slice.chunks_exact(INSTANCE_FLOATS) {
-                    let (rx, ry, rz) = (rec[0] + ox, rec[1] + oy, rec[2] + oz);
-                    if rx * rx + ry * ry + rz * rz > r2 {
+            for (slice, dst) in [
+                (&cached.packed_cubes[..cached.packed_factory_cube_end], &mut *out_boxes),
+                (&cached.packed_round[..], &mut *out_round),
+            ] {
+                for rec in slice.chunks_exact(PACKED_WORDS) {
+                    let rx = f32::from_bits(rec[0]) + ox;
+                    let ry = f32::from_bits(rec[1]) + oy;
+                    let rz = f32::from_bits(rec[2]) + oz;
+                    if rx * rx + ry * ry + rz * rz > r2
+                        || !cone.sees(Vec3::new(f64::from(rx), f64::from(ry), f64::from(rz)), 2.0)
+                    {
                         continue;
                     }
-                    if out.len() >= max * INSTANCE_FLOATS {
+                    if total >= max {
                         return true;
                     }
-                    let start = out.len();
-                    out.extend_from_slice(rec);
-                    (out[start], out[start + 1], out[start + 2]) = (rx, ry, rz);
-                    if is_r {
-                        let rs = round.len();
-                        round.extend_from_slice(rec);
-                        (round[rs], round[rs + 1], round[rs + 2]) = (rx, ry, rz);
-                    }
+                    let start = dst.len();
+                    dst.extend_from_slice(rec);
+                    dst[start] = rx.to_bits();
+                    dst[start + 1] = ry.to_bits();
+                    dst[start + 2] = rz.to_bits();
+                    total += 1;
                 }
             }
         }

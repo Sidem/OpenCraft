@@ -18,7 +18,7 @@ use crate::recipes::MachineRecipe;
 
 use super::super::render::{push_box, push_round, push_shape, Axis, Form};
 use super::display::{draw_item, NEAR};
-use super::model::{batch_seconds, batch_share, local};
+use super::model::{anim_cos, anim_sin, batch_seconds, batch_share, local_sc, DIR_SC};
 use super::{Processor, Status};
 
 #[cfg(test)]
@@ -69,7 +69,8 @@ const JOINT: [u16; 3] = [tex::MAT_GUNMETAL; 3];
 
 /// Draws `p`'s work cell, its footprint's centre at camera-relative `centre`, the machine turned by `yaw`.
 pub(super) fn draw(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
-    let at = |v: [f64; 3]| local(centre, yaw, v);
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let at = |v: [f64; 3]| local_sc(centre, sy, cy, v);
     let recipe = p.batch_recipe();
     let plan = recipe.map(plan);
     // The shaking and pounding run on the clock, so they stop where they are when the machine does.
@@ -89,7 +90,7 @@ pub(super) fn draw(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, ti
         draw_arm(out, &at, arm, wrist, holding);
     }
     let puff = if plan.is_some() { cloud(t) } else { 0.0 };
-    let head = HAMMER_UP - puff * (clock * HAMMER_PACE).sin().abs() * HAMMER_STROKE;
+    let head = HAMMER_UP - puff * anim_sin(clock * HAMMER_PACE).abs() * HAMMER_STROKE;
     push_box(out, at([0.0, head, 0.0]), yaw, [0.2, 0.08, 0.2], 0.0, [tex::STEEL; 3], false);
     let rod = CARRIAGE_FOOT - (head + 0.04);
     push_box(out, at([0.0, head + 0.04 + rod / 2.0, 0.0]), yaw, [0.08, rod as f32, 0.08], 0.0, [tex::DRILL; 3], false);
@@ -190,7 +191,8 @@ fn wrist(plan: &Plan, arm: usize, t: f64, clock: f64) -> [f64; 3] {
     // Every input set down: work beside the cloud, then back to rest for the next batch.
     let side = if arm == 0 { -1.0 } else { 1.0 };
     let phase = clock * 19.0 + arm as f64 * 1.7;
-    let work = [FIXTURE[0] + side * 0.22 + 0.03 * phase.sin(), FIXTURE[1] + 0.3 + 0.03 * phase.cos(), FIXTURE[2]];
+    let work =
+        [FIXTURE[0] + side * 0.22 + 0.03 * anim_sin(phase), FIXTURE[1] + 0.3 + 0.03 * anim_cos(phase), FIXTURE[2]];
     path(&[(GATHER, from), (GATHER + PUFF_IN, work), (CLOUD, work), (1.0, rest(arm))], t)
 }
 
@@ -291,15 +293,15 @@ fn draw_cloud(out: &mut Vec<f32>, at: &impl Fn([f64; 3]) -> Vec3, thick: f64, cl
     puff([c[0], c[1] + 0.04, c[2]], 0.28);
     for k in 0..6 {
         let a = k as f64 * TAU / 6.0 + clock * 2.5;
-        let bob = (clock * 7.0 + k as f64 * 1.9).sin();
+        let bob = anim_sin(clock * 7.0 + k as f64 * 1.9);
         let lift = if k % 2 == 0 { 0.05 } else { -0.02 };
-        puff([c[0] + a.cos() * 0.14, c[1] + lift + 0.03 * bob, c[2] + a.sin() * 0.14], 0.18 + 0.03 * bob);
+        puff([c[0] + anim_cos(a) * 0.14, c[1] + lift + 0.03 * bob, c[2] + anim_sin(a) * 0.14], 0.18 + 0.03 * bob);
     }
     for k in 0..3 {
         let beat = clock * 5.0 + k as f64 * 0.37;
         if beat.fract() < 0.35 {
             let a = beat.floor() * 2.3 + k as f64;
-            let p = at([c[0] + a.cos() * 0.24, c[1] + 0.12 + 0.05 * (a * 1.3).sin(), c[2] + a.sin() * 0.24]);
+            let p = at([c[0] + anim_cos(a) * 0.24, c[1] + 0.12 + 0.05 * anim_sin(a * 1.3), c[2] + anim_sin(a) * 0.24]);
             push_box(out, p, 0.0, [(0.04 * thick) as f32; 3], 0.0, [tex::LAMP_YELLOW; 3], false);
         }
     }

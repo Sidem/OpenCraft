@@ -170,19 +170,6 @@ float linearDist(vec2 uv) {
   return u_proj.w / ((d * 2.0 - 1.0) + u_proj.z);
 }
 
-float sampleShadow(vec3 rel) {
-  float dist = max(abs(rel.x), abs(rel.z));
-  for (int i = 0; i < ${CASCADES}; i++) {
-    vec3 c = (u_shadowMat[i] * vec4(rel, 1.0)).xyz;
-    if (dist < u_shadowTexel[i] * 0.5 / u_shadow.y
-      && all(greaterThan(c, vec3(0.01, 0.01, 0.0)))
-      && all(lessThan(c, vec3(0.99, 0.99, 1.0)))) {
-      return texture(u_shadowMap, vec4(c.xy, float(i), c.z));
-    }
-  }
-  return 1.0;
-}
-
 void main() {
   if (u_shadow.x < 0.5) { o_color = vec4(0.0); return; }
   vec3 viewDir = vec3((v_uv * 2.0 - 1.0) * u_proj.xy, -1.0);
@@ -197,15 +184,37 @@ void main() {
   float hg = (1.0 - G * G) / (4.0 * 3.14159265 * pow(max(1.0 + G * G - 2.0 * G * cosT, 0.02), 1.5));
   float phase = min(hg * 0.48, 0.95) + 0.06 * u_params.y;
 
+  // Hoist orthographic cascade ray projection out of the march loop (affine: mat * (rayDir * t, 1) = origin + step * t).
   const int STEPS = 24;
   float dt = maxT / float(STEPS);
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  float t0 = jitter * dt;
+  vec3 c0 = u_shadowMat[0][3].xyz + (mat3(u_shadowMat[0]) * rayDir) * t0;
+  vec3 d0 = (mat3(u_shadowMat[0]) * rayDir) * dt;
+  vec3 c1 = u_shadowMat[1][3].xyz + (mat3(u_shadowMat[1]) * rayDir) * t0;
+  vec3 d1 = (mat3(u_shadowMat[1]) * rayDir) * dt;
+  vec3 c2 = u_shadowMat[2][3].xyz + (mat3(u_shadowMat[2]) * rayDir) * t0;
+  vec3 d2 = (mat3(u_shadowMat[2]) * rayDir) * dt;
+  float invSz = 0.5 / u_shadow.y;
+  float r0 = u_shadowTexel.x * invSz, r1 = u_shadowTexel.y * invSz, r2 = u_shadowTexel.z * invSz;
+  float horiz = max(abs(rayDir.x), abs(rayDir.z));
+  float dist = horiz * t0, dDist = horiz * dt;
+  float w = exp(-t0 * 0.012), wDecay = exp(-dt * 0.012);
   float acc = 0.0, weightSum = 0.0;
   for (int i = 0; i < STEPS; i++) {
-    float t = (float(i) + jitter) * dt;
-    float w = exp(-t * 0.012);
-    acc += sampleShadow(rayDir * t) * w;
+    float s = 1.0;
+    if (dist < r0 && all(greaterThan(c0, vec3(0.01, 0.01, 0.0))) && all(lessThan(c0, vec3(0.99, 0.99, 1.0)))) {
+      s = texture(u_shadowMap, vec4(c0.xy, 0.0, c0.z));
+    } else if (dist < r1 && all(greaterThan(c1, vec3(0.01, 0.01, 0.0))) && all(lessThan(c1, vec3(0.99, 0.99, 1.0)))) {
+      s = texture(u_shadowMap, vec4(c1.xy, 1.0, c1.z));
+    } else if (dist < r2 && all(greaterThan(c2, vec3(0.01, 0.01, 0.0))) && all(lessThan(c2, vec3(0.99, 0.99, 1.0)))) {
+      s = texture(u_shadowMap, vec4(c2.xy, 2.0, c2.z));
+    }
+    acc += s * w;
     weightSum += w;
+    c0 += d0; c1 += d1; c2 += d2;
+    dist += dDist;
+    w *= wDecay;
   }
   float lit = acc / max(weightSum, 0.001);
   // Distance fill: short rays scatter less air than deep valleys/canopies.

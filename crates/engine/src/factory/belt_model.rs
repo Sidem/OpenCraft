@@ -52,9 +52,10 @@ impl Belt {
 
     /// Static geometry of the belt frame (camera- and time-independent: belt tops carry the shader's scroll tag).
     pub(super) fn frame_static(&self, out: &mut Vec<f32>, rel: Vec3) {
+        const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
         let yaw = self.dir as f32 * FRAC_PI_2;
-        let (s, c) = yaw.sin_cos();
+        let (s, c) = DIR_SC[self.dir as usize & 3];
         let at = |x: f32, y: f32, z: f32| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64);
         if let (Shape::Flat, Some(side)) = (self.shape, self.curve_from) {
             return self.curve_model(out, base, side);
@@ -93,31 +94,36 @@ impl Belt {
             return;
         }
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
+        let is_hood = matches!(self.shape, Shape::Entry | Shape::Exit);
+        if !tier_mark::near(if is_hood { base } else { rel }) {
+            return;
+        }
+        const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
         let yaw = self.dir as f32 * FRAC_PI_2;
-        let (s, c) = yaw.sin_cos();
+        let (s, c) = DIR_SC[self.dir as usize & 3];
         let at = |x: f32, y: f32, z: f32| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64);
         let (paint, d) = ([tex::paint(self.tier); 3], tier_mark::DEPTH);
         match self.shape {
-            Shape::Flat if tier_mark::near(rel) => {
+            Shape::Flat => {
                 for (side, o) in
                     [-0.46, 0.46].into_iter().flat_map(|s| tier_mark::offsets(self.tier).map(move |o| (s, o)))
                 {
                     push_box(out, at(side, 0.26 + d / 2.0, o), yaw, [0.1, d, tier_mark::STUD], 0.0, paint, false);
                 }
             }
-            Shape::Power if tier_mark::near(rel) => {
+            Shape::Power => {
                 for o in tier_mark::offsets(self.tier) {
                     push_box(out, at(-0.46, 0.26 + d / 2.0, o), yaw, [0.1, d, tier_mark::STUD], 0.0, paint, false);
                 }
             }
-            Shape::Entry | Shape::Exit if tier_mark::near(base) => {
+            Shape::Entry | Shape::Exit => {
                 let z = if self.shape == Shape::Entry { -0.25 } else { 0.25 };
                 let stud = [tier_mark::STUD, d, tier_mark::STUD];
                 for o in tier_mark::offsets(self.tier) {
                     push_box(out, at(o, 0.67 + d / 2.0, z), yaw, stud, 0.0, paint, false);
                 }
             }
-            Shape::Lift | Shape::Drop if tier_mark::near(rel) => {
+            Shape::Lift | Shape::Drop => {
                 let z = if self.shape == Shape::Lift { -0.44 - d / 2.0 } else { 0.44 + d / 2.0 };
                 let stud = [tier_mark::STUD, tier_mark::STUD, d];
                 for o in tier_mark::offsets(self.tier) {

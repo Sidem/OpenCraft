@@ -126,6 +126,35 @@ pub(super) fn look(pad: &[BlockId], p: usize) -> u32 {
     kind | direction(gx, gz) << 2
 }
 
+/// Like [`look`], safe when `p` sits on the X/Z padding border (`px` or `pz` in `{0, P - 1}`):
+/// sides outside `pad` are treated as flat (same height as `p`, non-falling) instead of wrapping rows.
+fn look_border(pad: &[BlockId], p: usize, px: usize, pz: usize) -> u32 {
+    if falls(pad, p) {
+        return KIND_FALLING;
+    }
+    let self_h = cell_height(pad, p, p);
+    let mut splash = false;
+    let mut side = |cond: bool, off: isize| -> i32 {
+        if !cond {
+            return self_h;
+        }
+        let s = (p as isize + off) as usize;
+        splash |= falls(pad, s);
+        cell_height(pad, s, p)
+    };
+    let east = side(px + 1 < P, 1);
+    let west = side(px > 0, -1);
+    let south = side(pz + 1 < P, P as isize);
+    let north = side(pz > 0, -(P as isize));
+    let (gx, gz) = (west - east, north - south);
+    let kind = match (gx.abs() + gz.abs(), splash) {
+        (0, false) => KIND_STILL,
+        (m, s) if s || m >= STEEP => KIND_TURBULENT,
+        _ => KIND_LAMINAR,
+    };
+    kind | direction(gx, gz) << 2
+}
+
 /// The height of cell `c` as a slope sees it from cell `from`: water its height (a full block if water lies above),
 /// a wall or air resting on something the same as `from` (no slope), air over a drop nothing.
 fn cell_height(pad: &[BlockId], c: usize, from: usize) -> i32 {
@@ -214,6 +243,8 @@ pub(super) fn emit_shore_overlap(
                     continue;
                 }
                 let mut water_p = 0usize;
+                let mut water_xz = (0usize, 0usize);
+                let mut water_in = false;
                 let mut max_sky = 0u8;
                 let mut max_blk = 0u8;
                 for dz in -1isize..=1 {
@@ -230,8 +261,13 @@ pub(super) fn emit_shore_overlap(
                         if LIQUID[above as usize] || OPAQUE[above as usize] || above == ICE {
                             continue;
                         }
-                        if water_p == 0 {
+                        let qx = (x as isize + dx) as usize;
+                        let qz = (z as isize + dz) as usize;
+                        let inside = (1..=N).contains(&qx) && (1..=N).contains(&qz);
+                        if water_p == 0 || (inside && !water_in) {
                             water_p = q;
+                            water_xz = (qx, qz);
+                            water_in = inside;
                         }
                         let l = light[q + P2];
                         max_sky = max_sky.max(l & 15);
@@ -254,7 +290,11 @@ pub(super) fn emit_shore_overlap(
                     let k = (u32::from(w_light) << 2) | (drop & 3) | ((drop >> 2) << 10);
                     corners |= u64::from(k) << (i * CORNER_BITS);
                 }
-                let water_look = u64::from(look(pad, water_p));
+                let water_look = u64::from(if water_in {
+                    look(pad, water_p)
+                } else {
+                    look_border(pad, water_p, water_xz.0, water_xz.1)
+                });
                 let key = KEY_FLAG | (1 << KEY_LIQUID) | (water_look << KEY_LAYER) | corners;
                 emit_quad(
                     (liquid, liquid_light),

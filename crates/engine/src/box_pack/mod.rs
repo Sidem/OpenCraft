@@ -16,6 +16,7 @@
 //! steps above (yaw 0.006°, pitch 0.04°, roll 0.09°; quarter turns exact), taper to 1/2048, scroll to 1/256 of a texture.
 
 use std::f64::consts::TAU;
+use std::ops::Range;
 
 use crate::factory::{INSTANCE_FLOATS, ROUND};
 use crate::Game;
@@ -44,14 +45,24 @@ pub struct Packed {
 }
 
 impl Game {
-    /// Packs this frame's box lists for the host (the end of `Game::update`).
-    pub(crate) fn pack_boxes(&mut self) {
+    /// Packs this frame's box lists for the host (the end of `Game::update`), returning the word ranges inside
+    /// `packed.boxes` and `packed.round` that came from `factory_span` so `write_xray` copies them without re-packing.
+    pub(crate) fn pack_boxes(&mut self, factory_span: Range<usize>) -> (Range<usize>, Range<usize>) {
         let p = &mut self.packed;
-        pack_split(&self.instances, &mut p.boxes, &mut p.round);
+        p.boxes.clear();
+        p.round.clear();
+        let len = self.instances.len();
+        let start = (factory_span.start * INSTANCE_FLOATS).min(len);
+        let end = (factory_span.end * INSTANCE_FLOATS).clamp(start, len);
+        pack_split_append(&self.instances[..start], &mut p.boxes, &mut p.round);
+        let (box_from, round_from) = (p.boxes.len(), p.round.len());
+        pack_split_append(&self.instances[start..end], &mut p.boxes, &mut p.round);
+        let (box_to, round_to) = (p.boxes.len(), p.round.len());
+        pack_split_append(&self.instances[end..], &mut p.boxes, &mut p.round);
         pack_split(&self.ghosts.boxes, &mut p.ghost, &mut p.ghost_round);
         pack_split(&self.ghosts.red, &mut p.red, &mut p.red_round);
         pack_split(&self.ghosts.marks, &mut p.marks, &mut p.marks_round);
-        pack_split(&self.xray.boxes, &mut p.xray, &mut p.xray_round);
+        (box_from..box_to, round_from..round_to)
     }
 }
 
@@ -60,6 +71,10 @@ impl Game {
 pub fn pack_split(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>) {
     boxes.clear();
     round.clear();
+    pack_split_append(records, boxes, round);
+}
+
+fn pack_split_append(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>) {
     for rec in records.chunks_exact(INSTANCE_FLOATS) {
         let r: &[f32; INSTANCE_FLOATS] = rec.try_into().expect("chunks_exact");
         let to = if whole(r[11]) & ROUND != 0 { &mut *round } else { &mut *boxes };

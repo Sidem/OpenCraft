@@ -56,17 +56,24 @@ pub struct LightReader {
 
 impl LightReader {
     /// The light byte of the cell at `p`, as `world.light_at(p)` gives it.
+    #[inline]
     pub fn read(&mut self, world: &mut World, p: IVec3) -> u8 {
         if !(0..WORLD_HEIGHT).contains(&p.y) {
             return DAYLIGHT;
         }
         let c = chunk_of(p);
         if !matches!(&self.last, Some((at, _)) if *at == c) {
-            world.light_at(p); // lights `c` within the frame's budget and marks it read
-            self.last = Some((c, world.light_cache.get(&c).and_then(|e| e.lit.clone())));
+            self.load_chunk(world, c, p);
         }
         let (x, y, z) = local_of(p);
         self.last.as_ref().and_then(|(_, cells)| cells.as_deref()).map_or(DAYLIGHT, |cells| cells[index(x, y, z)])
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn load_chunk(&mut self, world: &mut World, c: IVec3, p: IVec3) {
+        world.light_at(p); // lights `c` within the frame's budget and marks it read
+        self.last = Some((c, world.light_cache.get(&c).and_then(|e| e.lit.clone())));
     }
 }
 

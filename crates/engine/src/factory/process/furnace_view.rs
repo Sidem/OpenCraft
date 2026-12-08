@@ -16,7 +16,7 @@ use crate::item;
 use crate::math::Vec3;
 
 use super::super::render::{mark_beacon_tinted, push_box, push_round, push_shape, Axis, Form};
-use super::model::{batch_seconds, batch_share, local};
+use super::model::{anim_cos, anim_sin, batch_seconds, batch_share, local_sc, DIR_SC};
 use super::{Energy, Processor, Status};
 
 /// Three-phase electrode positions (x, z) relative to the arc furnace's centre, and independent hunting rates.
@@ -32,7 +32,8 @@ fn rgb(r: f32, g: f32, b: f32) -> u32 {
 /// Draws the Electric Arc Furnace's moving 3-phase electrodes, crackling plasma arcs, and pulsing molten steel glow.
 pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
     let copper = [tex::COPPER_INGOT; 3];
     let clamp = [tex::MAT_METAL; 3];
     let graphite = [tex::MAT_GUNMETAL; 3];
@@ -40,7 +41,7 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     // Three independently regulating electrodes, bus arms, and clamps.
     for (idx, &([ex, ez], rate, phase)) in ELECTRODES.iter().enumerate() {
         let dip = if working {
-            0.06 + 0.055 * (time * rate + phase).sin() + 0.018 * (time * (rate * 2.9) + phase * 1.7).cos()
+            0.06 + 0.055 * anim_sin(time * rate + phase) + 0.018 * anim_cos(time * (rate * 2.9) + phase * 1.7)
         } else {
             0.0
         };
@@ -53,7 +54,7 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
 
         if working {
             // Red-orange glowing graphite collar right where the electrode enters the refractory delta.
-            let pulse = 0.78 + 0.22 * (time * 9.0 + idx as f64 * 2.1).sin() as f32;
+            let pulse = 0.78 + 0.22 * anim_sin(time * 9.0 + idx as f64 * 2.1) as f32;
             push_round(out, loc(ex, 0.62, ez), yaw, Axis::Up, [0.18, 0.07, 0.18], 1.0, [tex::LAMP_YELLOW; 3], false);
             mark_beacon_tinted(out, rgb(1.0, 0.45 * pulse, 0.12));
         }
@@ -67,7 +68,7 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     }
 
     // Pulsing molten bath core under the delta roof.
-    let flicker = 0.72 + 0.28 * ((time * 23.0).sin() * (time * 37.0).cos()) as f32;
+    let flicker = 0.72 + 0.28 * (anim_sin(time * 23.0) * anim_cos(time * 37.0)) as f32;
     push_round(out, loc(0.0, 0.60, 0.0), yaw, Axis::Up, [0.62, 0.045, 0.62], 1.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, (0.72 + 0.22 * flicker).min(1.0), 0.32 + 0.30 * flicker));
 
@@ -75,9 +76,9 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     for k in 0..3usize {
         let a = ELECTRODES[k].0;
         let b = ELECTRODES[(k + 1) % 3].0;
-        let burst = ((time * 19.0 + k as f64 * 1.9).sin() + (time * 43.0 + k as f64 * 3.1).cos()) * 0.5;
+        let burst = (anim_sin(time * 19.0 + k as f64 * 1.9) + anim_cos(time * 43.0 + k as f64 * 3.1)) * 0.5;
         if burst > -0.15 {
-            let jitter = 0.035 * (time * 51.0 + k as f64 * 4.3).sin();
+            let jitter = 0.035 * anim_sin(time * 51.0 + k as f64 * 4.3);
             let mx = (a[0] + b[0]) * 0.5 + jitter;
             let mz = (a[1] + b[1]) * 0.5 - jitter * 0.7;
             let ang = ((b[0] - a[0]).atan2(b[1] - a[1])) as f32;
@@ -106,7 +107,7 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
     }
 
     // Pulsing molten steel slag door & tapping runner at the front.
-    let heat = 0.82 + 0.18 * (time * 5.2).sin() as f32;
+    let heat = 0.82 + 0.18 * anim_sin(time * 5.2) as f32;
     push_box(out, loc(0.0, -0.10, 0.72), yaw, [0.34, 0.22, 0.10], 0.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, 0.58 * heat, 0.14));
     push_box(out, loc(0.0, -0.30, 0.86), yaw, [0.16, 0.06, 0.20], 0.0, [tex::LAMP_YELLOW; 3], false);
@@ -116,7 +117,8 @@ pub(super) fn draw_arc(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32
 /// Draws the Blast Furnace's reciprocating skip car, cycling charging bell, glowing tuyeres, and flowing molten tap.
 pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
 
     // 7-second charging cycle: 0..0.46 climb, 0.46..0.58 tip & bell drop, 0.58..0.92 descend, 0.92..1.0 reload.
     let cycle = if working { (time / 7.0).fract() } else { 0.0 };
@@ -187,7 +189,7 @@ pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f
         let layer = if working { tex::LAMP_YELLOW } else { tex::SOOT };
         push_box(out, loc(tx, -0.58, tz), yaw, [0.10, 0.09, 0.10], 0.0, [layer; 3], false);
         if working {
-            let p = 0.85 + 0.15 * (time * 6.5 + k as f64 * 1.5).sin() as f32;
+            let p = 0.85 + 0.15 * anim_sin(time * 6.5 + k as f64 * 1.5) as f32;
             mark_beacon_tinted(out, rgb(1.0, 0.58 * p, 0.14));
         }
     }
@@ -198,7 +200,7 @@ pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f
         push_box(out, loc(0.0, -0.77, 0.88), yaw, [0.14, 0.06, 0.24], 0.0, [tex::SOOT; 3], false);
         return;
     }
-    let heat = 0.84 + 0.16 * (time * 4.8).sin() as f32;
+    let heat = 0.84 + 0.16 * anim_sin(time * 4.8) as f32;
     push_box(out, loc(0.0, -0.62, 0.75), yaw, [0.30, 0.16, 0.08], 0.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, 0.74 * heat, 0.24));
     push_box(out, loc(0.0, -0.77, 0.88), yaw, [0.14, 0.06, 0.26], 0.0, [tex::LAMP_YELLOW; 3], false);
@@ -226,8 +228,9 @@ pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f
 /// the circular glass observatory rotunda.
 pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
-    let bob = if working { 0.05 * (time * 2.4).sin() } else { 0.0 };
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
+    let bob = if working { 0.05 * anim_sin(time * 2.4) } else { 0.0 };
     let spin_a = if working { (time * 1.4) as f32 } else { 0.0 };
     let spin_b = if working { (-time * 2.1) as f32 } else { 0.0 };
 
@@ -236,7 +239,7 @@ pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
     let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::CENTER_TOP; 3] };
     push_box(out, loc(0.0, 0.34 + bob, 0.0), yaw + spin_a, [0.30, 0.30, 0.30], 0.0, core_tex, false);
     if working {
-        let pulse = 0.82 + 0.18 * (time * 4.5).sin() as f32;
+        let pulse = 0.82 + 0.18 * anim_sin(time * 4.5) as f32;
         mark_beacon_tinted(out, rgb(0.28 * pulse, 0.92 * pulse, 1.0));
     }
 
@@ -253,7 +256,7 @@ pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
     push_shape(out, Form::Lean(-0.52), loc(0.0, 0.34, 0.0), yaw + spin_b, [0.10, 0.06, 0.64], [tex::STEEL; 3], false);
     if working {
         // Pulsing cyan telemetry beacon at the rooftop spire tip.
-        let blink = 0.55 + 0.45 * (time * 3.8).sin() as f32;
+        let blink = 0.55 + 0.45 * anim_sin(time * 3.8) as f32;
         push_round(out, loc(-0.74, 1.01, -0.74), yaw, Axis::Up, [0.10, 0.08, 0.10], 1.0, [tex::LAMP_BLUE; 3], false);
         mark_beacon_tinted(out, rgb(0.32 * blink, 0.94 * blink, 1.0));
     }
@@ -268,7 +271,8 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
     let working = p.status == Status::Working;
     let output_full = p.status == Status::OutputFull;
     let electric = p.energy() == Energy::Electric;
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
 
     // Spinning brass forced-draft air blower wheel on the right flank (rotates about X via pitch).
     let spin = if working { (time * 12.0) as f32 } else { 0.0 };
@@ -288,7 +292,7 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
 
     // Electric tiers (Mk3–Mk5): glowing copper induction bus coils on the left flank and rear wall.
     if electric {
-        let pulse = if working { 0.78 + 0.22 * (time * 8.5).sin() as f32 } else { 0.0 };
+        let pulse = if working { 0.78 + 0.22 * anim_sin(time * 8.5) as f32 } else { 0.0 };
         for ky in [-0.15, 0.05] {
             // Left-flank induction coil bar + glowing filament (centered between left buckstays).
             push_box(out, loc(-0.415, ky, -0.10), yaw, [0.05, 0.055, 0.38], 0.0, [tex::COPPER_INGOT; 3], false);
@@ -323,13 +327,13 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
     }
 
     // Active roaring firebox: pulsing incandescent core + three animated flame tongues behind the grate bars.
-    let flicker = 0.80 + 0.20 * ((time * 19.0).sin() * (time * 31.0).cos()) as f32;
+    let flicker = 0.80 + 0.20 * (anim_sin(time * 19.0) * anim_cos(time * 31.0)) as f32;
     push_box(out, loc(0.0, -0.07, 0.28), yaw, [0.34, 0.30, 0.04], 0.0, [tex::LAMP_YELLOW; 3], false);
     mark_beacon_tinted(out, rgb(1.0, 0.58 * flicker, 0.14 * flicker));
     for k in 0..3 {
         let phase = time * (13.0 + f64::from(k) * 3.7) + f64::from(k) * 2.1;
-        let h = 0.14 + 0.07 * phase.sin().abs() as f32;
-        let fx = (f64::from(k) - 1.0) * 0.095 + 0.015 * (phase * 0.7).cos();
+        let h = 0.14 + 0.07 * anim_sin(phase).abs() as f32;
+        let fx = (f64::from(k) - 1.0) * 0.095 + 0.015 * anim_cos(phase * 0.7);
         push_box(
             out,
             loc(fx, -0.21 + f64::from(h) * 0.5, 0.310),
@@ -347,7 +351,7 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
         _ => batch_share(p, time).unwrap_or_else(|| (time / SMELT_MIN_CYCLE).fract()),
     };
     if (0.32..=0.80).contains(&t) {
-        let pour_w = (0.044 + 0.012 * (time * 24.0).sin() as f32).max(0.03);
+        let pour_w = (0.044 + 0.012 * anim_sin(time * 24.0) as f32).max(0.03);
         push_round(
             out,
             loc(0.0, -0.165, 0.395),

@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-08 · v0.20.4 · Shoreline crash fix & megabase performance
+- **Fixed a crash near chunk-border shorelines.** Soft terrain banks sitting on a chunk edge next to water at `y = 0` or `y = 31` chunk boundaries could crash the chunk mesher a few seconds after loading a world.
+- **Smoother frame rates in large factories.** Eliminated WebGL dynamic buffer stalls on instanced machines, belt items, X-ray overlays, halos, fire and smoke; added view-cone culling and pre-packed static caching for X-ray and machine animations; sped up long-playtime machine animations and item model lookups; and reduced GPU work in box shaders, light shafts and wind-swaying shadows.
+
 ## 2026-12-08 · v0.20.3 · Smooth soft terrain & walkable foliage
 - **Soft terrain edges smooth by material hardness.** Stone, rock, bricks, concrete and machines keep crisp square edges, while dirt, grass, clay and sand round smoothly where they border air or water — sand softest, dirt and grass firmer, clay in between — meeting hard blocks and waterlines seamlessly.
 - **Walk straight up smoothed hills.** Single-block steps on grass, dirt, clay and sand now walk up and down smoothly like stairs without needing to jump, while stone walls and taller cliffs still block as before.

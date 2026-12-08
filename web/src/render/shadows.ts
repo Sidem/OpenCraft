@@ -42,6 +42,8 @@ const TOWARD = REACH.map((r) => Math.min(384, r * 1.5 + 160));
 const MIN_DIRECT = 0.04;
 /** Depth bias in blocks, folded into each cascade's sampling matrix. */
 const BIAS = 0.05;
+/** Minimum ms between wind-sway refreshes of the nearest shadow cascade (~20 Hz regardless of display refresh rate). */
+const SWAY_MS = 50;
 
 interface Cascade {
   eye: [number, number, number]; // world position of the camera when drawn
@@ -62,7 +64,7 @@ export class ShadowPass {
   private readonly list: ChunkMesh[] = [];
   private readonly planes = new Float32Array(24);
   private readonly sample = new Float32Array(16 * CASCADES);
-  private frame = 0;
+  private lastSway = 0;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly chunks: ChunkMeshes, private readonly boxes: BoxPipeline,
     private readonly batch: MultiDrawBatch) {
@@ -75,7 +77,7 @@ export class ShadowPass {
       terrainProgram(gl, S.chunkVert, SHADOW_DEPTH_FRAG, ['CUTOUT'], md),
       terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT', 'DEPTH_ONLY'], md),
     ];
-    const prog = createProgram(gl, boxVert, SHADOW_DEPTH_FRAG, ['CUTOUT', 'BOXES']);
+    const prog = createProgram(gl, boxVert, SHADOW_DEPTH_FRAG, ['CUTOUT', 'BOXES', 'DEPTH_ONLY']);
     this.boxDepth = { prog, u: uniforms(gl, prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_round', 'u_tex'] as const) };
     this.cascades = REACH.map(() => ({ eye: [0, 0, 0], light: [0, 1, 0], mat: new Float32Array(16), drawn: false, dirty: true }));
   }
@@ -104,7 +106,9 @@ export class ShadowPass {
       setSunLight(on, false, this.sample, 1 / SIZE, texels, linear);
       return 0;
     }
-    const light = sky.lightDir, sway = look.wind[2] > 0 && (this.frame++ & 1) === 0;
+    const light = sky.lightDir, now = performance.now();
+    const sway = look.wind[2] > 0 && now - this.lastSway >= SWAY_MS;
+    if (sway) this.lastSway = now;
     let calls = 0, cached = false;
     this.cascades.forEach((c, i) => {
       const moved = Math.max(Math.abs(eye[0] - c.eye[0]), Math.abs(eye[1] - c.eye[1]), Math.abs(eye[2] - c.eye[2]));

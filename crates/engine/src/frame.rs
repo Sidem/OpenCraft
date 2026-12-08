@@ -159,8 +159,8 @@ impl Game {
         self.write_strategy_fog(eye);
         self.write_halos(eye);
         self.append_fire_halos();
-        self.write_xray(factory_from..factory_to, eye);
-        self.pack_boxes();
+        let xray_ranges = self.pack_boxes(factory_from..factory_to);
+        self.write_xray(xray_ranges, eye, &cone);
         self.minimap.atlas.refresh_some(&self.sim.world);
     }
 }

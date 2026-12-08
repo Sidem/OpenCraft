@@ -85,8 +85,8 @@ pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Ve
     let working = p.status == Status::Working;
     let load = (f64::from(p.steam.output) / f64::from(TURBINE_KW)).clamp(0.0, 1.0);
     let angle = if working { time * (8.0 + 10.0 * load) } else { 0.0 };
-    let loc = |x: f64, y: f64, z: f64| local(centre, yaw, [x, y, z]);
-    let (sy, cy) = (f64::from(yaw).sin(), f64::from(yaw).cos());
+    let (sy, cy) = super::model::DIR_SC[p.dir as usize & 3];
+    let loc = |x: f64, y: f64, z: f64| super::model::local_sc(centre, sy, cy, [x, y, z]);
     let x_ax = Vec3::new(cy, 0.0, sy);
     let z_base = Vec3::new(-sy, 0.0, cy);
     let y_base = Vec3::new(0.0, 1.0, 0.0);
@@ -99,7 +99,7 @@ pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Ve
     // Three crossed steel turbine rotor/flywheel blades spinning smoothly around the local X axis.
     for k in 0..3usize {
         let a = angle + k as f64 * (std::f64::consts::PI / 3.0);
-        let (sa, ca) = (a.sin(), a.cos());
+        let (sa, ca) = (super::model::anim_sin(a), super::model::anim_cos(a));
         let y_rot = y_base * ca + z_base * sa;
         let z_rot = z_base * ca - y_base * sa;
         push_framed(
@@ -113,7 +113,7 @@ pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Ve
     }
 
     if working {
-        let pulse = (0.65 + 0.35 * load) * (0.86 + 0.14 * (time * 8.0).sin());
+        let pulse = (0.65 + 0.35 * load) * (0.86 + 0.14 * super::model::anim_sin(time * 8.0));
         let r = (0.12 * pulse * 255.0) as u32;
         let g = (0.86 * pulse * 255.0) as u32;
         let b = (0.94 * pulse * 255.0) as u32;

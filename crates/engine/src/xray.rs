@@ -12,47 +12,80 @@
 
 use std::ops::Range;
 
-use crate::factory::{copy_near, INSTANCE_FLOATS};
+use crate::box_pack::PACKED_WORDS;
+use crate::math::Vec3;
+use crate::view_cone::ViewCone;
 use crate::Game;
 
 /// Blocks around the camera within which buried machines show.
 pub const RADIUS: f32 = 28.0;
 /// The share of [`RADIUS`] where the view starts to fade out, so the edge is soft, not a wall.
 pub const FADE_FROM: f32 = 0.6;
-/// The most records one frame copies (a record is 64 bytes): a dense base near the camera must not cost a frame.
+/// The most records one frame copies (a packed record is 32 bytes): a dense base near the camera must not cost a frame.
 const MAX_RECORDS: usize = 24_000;
 
 pub(crate) struct Xray {
     /// The player's choice (default on, so goggles just put on work at once).
     pub enabled: bool,
-    pub boxes: Vec<f32>,
-    pub round: Vec<f32>,
     /// Whether the last frame hit [`MAX_RECORDS`] (a test and the bench read it).
     pub capped: bool,
 }
 
 impl Default for Xray {
     fn default() -> Self {
-        Xray { enabled: true, boxes: Vec::new(), round: Vec::new(), capped: false }
+        Xray { enabled: true, capped: false }
     }
 }
 
 impl Game {
-    /// Fills `Xray::boxes` and `round` from `factory_span` of the frame's dynamic instances plus cached static chunks
-    /// near `eye`, or empties them when inactive. Call after `light_boxes` and before anything reorders `instances`.
-    pub(crate) fn write_xray(&mut self, factory_span: Range<usize>, eye: crate::math::Vec3) {
+    /// Fills `packed.xray` and `packed.xray_round` directly from the already-packed dynamic factory spans plus cached
+    /// packed static chunks near `eye` and inside `cone`, or empties them when inactive.
+    pub(crate) fn write_xray(
+        &mut self,
+        (box_span, round_span): (Range<usize>, Range<usize>),
+        eye: Vec3,
+        cone: &ViewCone,
+    ) {
+        self.packed.xray.clear();
+        self.packed.xray_round.clear();
         if !self.xray_active() {
-            self.xray.boxes.clear();
-            self.xray.round.clear();
             self.xray.capped = false;
             return;
         }
-        let span = &self.instances[factory_span.start * INSTANCE_FLOATS..factory_span.end * INSTANCE_FLOATS];
-        let x = &mut self.xray;
-        x.capped = copy_near(span, RADIUS, MAX_RECORDS, &mut x.boxes, &mut x.round);
-        if !x.capped {
-            x.capped = self.static_boxes.copy_xray_near(eye, RADIUS, MAX_RECORDS, &mut x.boxes, &mut x.round);
+        let r2 = RADIUS * RADIUS;
+        let mut total = 0usize;
+        let mut capped = false;
+        for (src, dst) in [
+            (&self.packed.boxes[box_span], &mut self.packed.xray),
+            (&self.packed.round[round_span], &mut self.packed.xray_round),
+        ] {
+            for rec in src.chunks_exact(PACKED_WORDS) {
+                let (rx, ry, rz) = (f32::from_bits(rec[0]), f32::from_bits(rec[1]), f32::from_bits(rec[2]));
+                if rx * rx + ry * ry + rz * rz > r2 {
+                    continue;
+                }
+                if total >= MAX_RECORDS {
+                    capped = true;
+                    break;
+                }
+                dst.extend_from_slice(rec);
+                total += 1;
+            }
+            if capped {
+                break;
+            }
         }
+        if !capped {
+            capped = self.static_boxes.copy_xray_packed(
+                eye,
+                cone,
+                RADIUS,
+                MAX_RECORDS,
+                &mut self.packed.xray,
+                &mut self.packed.xray_round,
+            );
+        }
+        self.xray.capped = capped;
     }
 }
 

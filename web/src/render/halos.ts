@@ -56,7 +56,7 @@ export class HaloPipeline {
   private readonly u;
   private readonly vao: WebGLVertexArrayObject;
   private readonly instances: WebGLBuffer;
-  private capacity = 0;
+  private strideFloats = 0;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     this.prog = createProgram(gl, vert, frag);
@@ -81,13 +81,12 @@ export class HaloPipeline {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
-    if (count * floats > this.capacity) {
-      this.capacity = Math.max(count * floats, this.capacity * 2, 512);
-      gl.bufferData(gl.ARRAY_BUFFER, this.capacity * 4, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, halos, gl.STREAM_DRAW, 0, count * floats);
+    if (floats !== this.strideFloats) {
+      this.strideFloats = floats;
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, floats * 4, 0);
+      gl.vertexAttribPointer(2, 4, gl.FLOAT, false, floats * 4, 16);
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, halos.subarray(0, count * floats));
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, floats * 4, 0);
-    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, floats * 4, 16);
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(this.u.u_view, false, view);
     gl.uniformMatrix4fv(this.u.u_proj, false, proj);

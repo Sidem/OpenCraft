@@ -102,8 +102,9 @@ pub(in crate::factory) fn draw_item(
         }
         parts => parts,
     };
-    let stand = stand_flat && lies_flat(parts);
-    let (lo, hi) = bounds(parts, stand);
+    let (lo, hi) = bounds(parts, false);
+    let stand = stand_flat && is_flat(lo, hi);
+    let (lo, hi) = if stand { bounds(parts, true) } else { (lo, hi) };
     let radius = (hi[0] - lo[0]).hypot(hi[2] - lo[2]) / 2.0;
     let k = (size[0] * FILL / 2.0 / radius.max(1e-3)).min(size[1] * FILL / (hi[1] - lo[1]).max(1e-3));
     let mid = [(lo[0] + hi[0]) / 2.0, (lo[2] + hi[2]) / 2.0];
@@ -135,11 +136,15 @@ pub(in crate::factory) fn draw_item(
     }
 }
 
-/// Whether an item lies flat (its height well under its narrower side), measured untipped.
+#[inline]
+fn is_flat(lo: [f32; 3], hi: [f32; 3]) -> bool {
+    (hi[1] - lo[1]) < FLAT * (hi[0] - lo[0]).min(hi[2] - lo[2])
+}
+
+#[cfg(test)]
 fn lies_flat(parts: &[Part]) -> bool {
     let (lo, hi) = bounds(parts, false);
-    let d = [0, 1, 2].map(|a| hi[a] - lo[a]);
-    d[1] < FLAT * d[0].min(d[2])
+    is_flat(lo, hi)
 }
 
 /// A point of the item stood on its edge: turned a quarter about x, as the box shader turns a box by a pitch of a

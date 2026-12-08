@@ -341,6 +341,19 @@ const DRILL_SET: [Part; 4] = [
 ];
 
 pub fn parts(item: ItemId) -> &'static [Part] {
+    static TABLE: std::sync::OnceLock<Box<[&'static [Part]]>> = std::sync::OnceLock::new();
+    if let Some(table) = TABLE.get() {
+        return table.get(item.0 as usize).copied().unwrap_or(&[]);
+    }
+    if placed::is_building() {
+        return parts_uncached(item);
+    }
+    let table =
+        TABLE.get_or_init(|| (0..crate::item::ITEM_COUNT as u16).map(|id| parts_uncached(ItemId(id))).collect());
+    table.get(item.0 as usize).copied().unwrap_or(&[])
+}
+
+fn parts_uncached(item: ItemId) -> &'static [Part] {
     match item {
         IRON_INGOT => &IRON_BAR,
         COPPER_INGOT => &COPPER_BAR,

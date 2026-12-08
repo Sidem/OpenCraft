@@ -196,6 +196,7 @@ pub fn draw_static(p: &Processor, out: &mut Vec<f32>, rel: Vec3) {
 /// Static parts except port lintels; returns whether `p` has multi-block port openings.
 fn draw_static_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3) -> bool {
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let centre = rel + p.footprint().centre(p.dir);
     for part in p.spec.parts {
         let texture = match part.look {
@@ -209,7 +210,7 @@ fn draw_static_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3) -> bool {
             Look::Channel => [tex::GRID_FIRST + u16::from(p.channel()); 3],
             _ => continue,
         };
-        let at = local(centre, yaw, part.at.map(f64::from));
+        let at = local_sc(centre, sy, cy, part.at.map(f64::from));
         push_shape(out, part.form, at, yaw + part.turn * std::f32::consts::FRAC_PI_2, part.size, texture, false);
     }
     match p.energy() {
@@ -240,11 +241,12 @@ pub fn draw_dynamic(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) {
 /// Dynamic parts except port mouths; returns whether `p` has multi-block port openings.
 fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) -> bool {
     let working = p.status == Status::Working;
-    let stroke = if working { (time * 6.0).sin().abs() * STROKE } else { 0.0 };
+    let stroke = if working { anim_sin(time * 6.0).abs() * STROKE } else { 0.0 };
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
+    let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let centre = rel + p.footprint().centre(p.dir);
     for part in p.spec.parts {
-        let mut at = local(centre, yaw, part.at.map(f64::from));
+        let mut at = local_sc(centre, sy, cy, part.at.map(f64::from));
         let texture = match part.look {
             Look::Tex(_) | Look::Channel => continue,
             Look::Band(_) => {
@@ -376,11 +378,32 @@ fn rate(p: &Processor) -> f64 {
     f64::from(p.stats().speed) * f64::from(p.speed) / 1e3 * f64::from(p.boost) / 1e3
 }
 
+/// Exact `(sin, cos)` for cardinal machine facings (`dir * FRAC_PI_2`), avoiding per-part trig in hot loops.
+pub(super) const DIR_SC: [(f64, f64); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
+
+/// Fast sine/cosine for presentation animations: reduces large `time * freq` values via `fract()` before trig so
+/// multi-hour saves never fall into software `libm::rem_pio2_large`.
+#[inline]
+pub(super) fn anim_sin(x: f64) -> f64 {
+    ((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).sin() as f64
+}
+
+#[inline]
+pub(super) fn anim_cos(x: f64) -> f64 {
+    ((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).cos() as f64
+}
+
+/// Like [`local`], using precomputed `(s, c) = (yaw.sin(), yaw.cos())`.
+#[inline]
+pub(super) fn local_sc(centre: Vec3, s: f64, c: f64, at: [f64; 3]) -> Vec3 {
+    let [x, y, z] = at;
+    centre + Vec3::new(c * x - s * z, y, s * x + c * z)
+}
+
 /// A point `at` of a part, in the machine's own frame (front towards +z), turned by `yaw` about `centre`.
 pub(super) fn local(centre: Vec3, yaw: f32, at: [f64; 3]) -> Vec3 {
     let (s, c) = (yaw.sin() as f64, yaw.cos() as f64);
-    let [x, y, z] = at;
-    centre + Vec3::new(c * x - s * z, y, s * x + c * z)
+    local_sc(centre, s, c, at)
 }
 
 pub(super) fn lamp(status: Status) -> u16 {

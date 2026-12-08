@@ -90,16 +90,13 @@ fn only_the_factory_records_within_the_radius_are_copied() {
         .filter(|r| r[0] * r[0] + r[1] * r[1] + r[2] * r[2] <= RADIUS * RADIUS)
         .count();
     assert!(near > 0 && near < all.len() / INSTANCE_FLOATS, "the far belts are drawn, but not X-rayed");
-    assert_eq!(g.xray_count(), near);
-    assert!(g
-        .xray
-        .boxes
-        .chunks_exact(INSTANCE_FLOATS)
-        .all(|r| r[0] * r[0] + r[1] * r[1] + r[2] * r[2] <= RADIUS * RADIUS));
-    assert_eq!(
-        g.xray_round_count(),
-        g.xray.boxes.chunks_exact(INSTANCE_FLOATS).filter(|r| r[11] as u32 & ROUND != 0).count()
-    );
+    assert_eq!(g.xray_count() + g.xray_round_count(), near);
+    for list in [&g.packed.xray, &g.packed.xray_round] {
+        assert!(list.chunks_exact(PACKED_WORDS).all(|r| {
+            let (x, y, z) = (f32::from_bits(r[0]), f32::from_bits(r[1]), f32::from_bits(r[2]));
+            x * x + y * y + z * z <= RADIUS * RADIUS
+        }));
+    }
 }
 
 #[test]

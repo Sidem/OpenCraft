@@ -157,10 +157,12 @@ pub use rail::{
     Fault, Fit, SplitWhy, Track, MAX_LINKS, MAX_SPAN,
 };
 #[cfg(test)]
+pub use render::copy_near;
+#[cfg(test)]
 pub use render::split_round;
 pub use render::{
-    copy_near, is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed,
-    push_round, push_shape, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
+    is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed, push_round,
+    push_shape, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
 };
 pub use sensor::RULES as SENSOR_RULES;
 pub use setup::Setup;

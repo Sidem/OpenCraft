@@ -106,7 +106,7 @@ export class SmokePipeline {
   private readonly vao: WebGLVertexArrayObject;
   private readonly instances: WebGLBuffer;
   private readonly noiseTex: WebGLTexture;
-  private capacity = 0;
+  private strideFloats = 0;
   private windSpeed = 2.0;
   private turbPhase = 0;
   private locoPhase = 0;
@@ -161,14 +161,13 @@ export class SmokePipeline {
     const gl = this.gl;
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instances);
-    if (count * floats > this.capacity) {
-      this.capacity = Math.max(count * floats, this.capacity * 2, 512);
-      gl.bufferData(gl.ARRAY_BUFFER, this.capacity * 4, gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STREAM_DRAW, 0, count * floats);
+    if (floats !== this.strideFloats) {
+      this.strideFloats = floats;
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, floats * 4, 0);
+      gl.vertexAttribPointer(2, 3, gl.FLOAT, false, floats * 4, 16);
+      gl.vertexAttribIPointer(3, 1, gl.UNSIGNED_INT, floats * 4, 28);
     }
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, data.subarray(0, count * floats));
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, floats * 4, 0);
-    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, floats * 4, 16);
-    gl.vertexAttribIPointer(3, 1, gl.UNSIGNED_INT, floats * 4, 28);
 
     gl.useProgram(this.prog);
     gl.activeTexture(gl.TEXTURE0 + NOISE_UNIT);

@@ -45,6 +45,11 @@ thread_local! {
     static BUILDING: Cell<bool> = const { Cell::new(false) };
 }
 
+/// True while `PLACED` models are being built on first use (so `item_models::parts` avoids re-entering its cache).
+pub(super) fn is_building() -> bool {
+    BUILDING.get()
+}
+
 /// The parts of a machine in `PLACED`, else none.
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     static BUILT: OnceLock<Vec<(ItemId, Vec<Part>)>> = OnceLock::new();

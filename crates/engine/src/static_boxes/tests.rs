@@ -85,7 +85,7 @@ fn static_plus_dynamic_matches_write_instances_in_count_and_round_split() {
 
     let (mut stat_cubes, mut stat_round) = (0usize, 0usize);
     for cached in g.static_boxes.chunks.values() {
-        stat_cubes += cached.factory_cube_end / INSTANCE_FLOATS;
+        stat_cubes += cached.packed_factory_cube_end / crate::box_pack::PACKED_WORDS;
         stat_round += cached.round.len() / INSTANCE_FLOATS;
         assert!(cached.cubes.chunks_exact(INSTANCE_FLOATS).all(|r| !is_round(r)), "cubes buffer has no round bodies");
         assert!(cached.round.chunks_exact(INSTANCE_FLOATS).all(is_round), "round buffer has only round bodies");

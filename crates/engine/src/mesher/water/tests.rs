@@ -1,5 +1,5 @@
 use super::*;
-use crate::block::{flow, STONE, WATER};
+use crate::block::{flow, DIRT, SAND, STONE, WATER};
 use crate::chunk::Chunk;
 use crate::mesher::{neighbor_index, MeshOutput, Mesher, PAD_VOLUME};
 
@@ -141,4 +141,48 @@ fn a_cell_under_water_is_full_height_and_shows_no_surface() {
     assert!(v.iter().all(|v| v.face != 2 || v.pos.1 == 6), "only the upper cell has a top");
     let low = v.iter().filter(|v| v.face == 4 && v.pos.1 == 5).map(|v| v.drop);
     assert!(low.clone().count() > 0 && low.into_iter().all(|d| d == 0), "the lower cell's wall is full height");
+}
+
+#[test]
+fn shore_overlap_on_chunk_borders_at_y0_and_y31_never_panics() {
+    // Regression test: a soft shoreline block on any chunk edge (x/z in {0, 31}) at y = 0 or y = 31
+    // with surface water only across the chunk boundary puts `water_p` on the 1-cell padding border.
+    for &y in &[0usize, 31] {
+        for &(dx, dz, lx, lz, nbx, nbz) in &[
+            (0, -1, 2usize, 0usize, 2usize, 31usize),
+            (0, 1, 2, 31, 2, 0),
+            (-1, 0, 0, 2, 31, 2),
+            (1, 0, 31, 2, 0, 2),
+            (-1, -1, 0, 0, 31, 31),
+            (1, 1, 31, 31, 0, 0),
+        ] {
+            let air = Chunk::uniform(0);
+            let mut centre = Chunk::uniform(0);
+            let mut neigh = Chunk::uniform(0);
+            let mut side_x = Chunk::uniform(0);
+            let mut side_z = Chunk::uniform(0);
+            // Put soft sand at (lx, y, lz) backed by dirt so it is not a dry-air dam, and surface water in `neigh`.
+            for oz in -1isize..=1 {
+                for ox in -1isize..=1 {
+                    let cx = lx as isize + ox;
+                    let cz = lz as isize + oz;
+                    if (0..32).contains(&cx) && (0..32).contains(&cz) {
+                        centre.set(cx as usize, y, cz as usize, if ox == 0 && oz == 0 { SAND } else { DIRT });
+                    }
+                }
+            }
+            neigh.set(nbx, y, nbz, WATER);
+            let mut refs = [&air; 27];
+            refs[neighbor_index(0, 0, 0)] = &centre;
+            if dx != 0 && dz != 0 {
+                side_x.set(nbx, y, lz, DIRT);
+                side_z.set(lx, y, nbz, DIRT);
+                refs[neighbor_index(dx, 0, 0)] = &side_x;
+                refs[neighbor_index(0, 0, dz)] = &side_z;
+            }
+            refs[neighbor_index(dx, 0, dz)] = &neigh;
+            let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+            assert!(m.liquid_quads > 0, "expected shore overlap quad at y={y}, dir=({dx},{dz}), got 0 liquid quads");
+        }
+    }
 }

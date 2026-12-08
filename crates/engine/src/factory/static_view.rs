@@ -373,35 +373,44 @@ impl Factory {
             if dist2 <= near_max2 {
                 for &i in &m.stud_belts {
                     let b = &self.belts[i as usize];
-                    b.write_studs(out, b.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye);
+                    let rel = b.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                    if cone.sees(rel, BELT_REACH) {
+                        b.write_studs(out, rel);
+                    }
                 }
                 for &i in &m.collar_poles {
                     let p = &self.poles[i as usize];
-                    p.write_dynamic(out, p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye);
+                    let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                    if cone.sees(rel, 2.0) {
+                        p.write_dynamic(out, rel);
+                    }
                 }
                 for &i in &m.routers {
                     let r = &self.routers[i as usize];
-                    router_model::draw_dynamic(r, out, r.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye, time);
+                    let rel = r.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
+                    if cone.sees(rel, 2.0) {
+                        router_model::draw_dynamic(r, out, rel, time);
+                    }
                 }
             }
             for &i in &m.processors {
                 let p = &self.processors[i as usize];
                 let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
-                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 {
+                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, MODEL_REACH) {
                     p.write_dynamic(out, rel, time);
                 }
             }
             for &i in &m.storages {
                 let s = &self.storages[i as usize];
                 let rel = s.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
-                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 {
+                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, 2.0) {
                     s.write_dynamic(out, rel);
                 }
             }
             for &i in &m.dynamic_pipes {
                 let p = &self.pipework[i as usize];
                 let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;
-                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 {
+                if rel.x * rel.x + rel.y * rel.y + rel.z * rel.z <= range2 && cone.sees(rel, 2.0) {
                     p.write_dynamic(out, rel, time);
                 }
             }

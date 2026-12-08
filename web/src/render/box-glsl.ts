@@ -75,12 +75,27 @@ void main() {
   uint layers = a_w.w;
   float layer = float(face == 2 ? layers & 1023u : (face == 3 ? layers >> 20u : (layers >> 10u) & 1023u));
 
-  // Yaw turns local -Z towards (sin, 0, -cos), matching the player's look direction.
-  float s = sin(yaw), c = cos(yaw);
-  float sp = sin(pitch), cp = cos(pitch), sr = sin(rollAngle), cr = cos(rollAngle);
-  mat3 tilt = mat3(1.0, 0.0, 0.0, 0.0, cp, sp, 0.0, -sp, cp);
-  mat3 roll = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
-  mat3 rot = mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c) * roll * tilt;
+  // Yaw turns local -Z towards (sin, 0, -cos), matching the player's look direction. Most boxes have zero pitch/roll.
+  mat3 rot;
+  uint yawBits = a_w.y >> 16u;
+  uint prBits = flags & 0x1ffffffu;
+  if (prBits == 0u) {
+    if (yawBits == 0u) {
+      rot = mat3(1.0);
+    } else {
+      float s = sin(yaw), c = cos(yaw);
+      rot = mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c);
+    }
+  } else {
+    float s = sin(yaw), c = cos(yaw);
+    float sp = sin(pitch), cp = cos(pitch), sr = sin(rollAngle), cr = cos(rollAngle);
+    mat3 tilt = mat3(1.0, 0.0, 0.0, 0.0, cp, sp, 0.0, -sp, cp);
+    mat3 roll = mat3(cr, sr, 0.0, -sr, cr, 0.0, 0.0, 0.0, 1.0);
+    rot = mat3(c, 0.0, s, 0.0, 1.0, 0.0, -s, 0.0, c) * roll * tilt;
+  }
+  v_uvl = vec3(uv, layer);
+  v_rel = u_offset + a_pos + rot * local;
+#ifndef DEPTH_ONLY
   // A round body's side leans in by how much narrower its top is than its foot.
   vec3 sideN = vec3(a_corner.x * 2.0 * max(size.y, 1e-4), 0.5 * size.x * (1.0 - topShare), a_corner.z * 2.0 * max(size.y, 1e-4));
   vec3 n = rot * (side ? normalize(sideN) : NORMALS[face]);
@@ -98,9 +113,10 @@ void main() {
   }
   v_light = mix(shade * AMBIENT, 1.0, glow);
   v_sun = sunLight(n, light) * (1.0 - glow);
-  v_uvl = vec3(uv, layer);
   v_tint = mix(lightTint(light, u_skyLight), vec3(1.0), glow);
-  v_rel = u_offset + a_pos + rot * local;
+#else
+  v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_haze = 0.0; v_beacon = vec4(0.0);
+#endif
   gl_Position = u_viewProj * vec4(v_rel, 1.0);
 }
 `;
