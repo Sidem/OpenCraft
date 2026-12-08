@@ -57,7 +57,7 @@ impl World {
         let Some(b) = self.get_block(p) else {
             return CellBoxes::full(p);
         };
-        if !SOLID[b as usize] {
+        if !SOLID[b as usize] || crate::block::is_leaves(b) {
             return CellBoxes::EMPTY;
         }
         let s = self.get_shape(p);

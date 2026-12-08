@@ -16,7 +16,7 @@
 //! crouch held. Climbing past the top ladder carries the feet just over it, so walking
 //! on steps onto a ledge level with it.
 
-use crate::block::{BlockId, HOIST, LADDER, LIFT, LIQUID};
+use crate::block::{is_leaves, is_soft_ground, BlockId, HOIST, LADDER, LIFT, LIQUID};
 use crate::bytes::{ByteReader, ByteWriter};
 #[cfg(test)]
 use crate::math::IVec3;
@@ -51,6 +51,8 @@ pub const GLIDE_FALL: f64 = 2.5;
 const FLY_SPRINT_SPEED: f64 = 24.0;
 /// Horizontal speed in water, as a share of the speed on land.
 const SWIM_SPEED_FACTOR: f64 = 0.5;
+/// Horizontal speed while pushing through tree leaves, as a share of normal speed.
+const LEAF_SPEED_FACTOR: f64 = 0.65;
 /// Vertical drag in water (per second): slows a dive and caps sinking at `GRAVITY / 10 / WATER_DRAG`.
 const WATER_DRAG: f64 = 4.0;
 /// Rising speed with jump held under water.
@@ -65,6 +67,8 @@ const GRIP_HEIGHTS: [f64; 2] = [0.1, 0.9];
 pub const STEP_HEIGHT: f64 = 0.55;
 /// Maximum drop snapped smoothly when walking down stairs, slabs or slopes without bouncing.
 const STEP_DOWN: f64 = 0.55;
+/// Maximum riser/drop walked smoothly on smoothed soft terrain (grass, dirt, clay, sand) with a 1-block step.
+pub const SOFT_STEP_HEIGHT: f64 = 1.05;
 
 /// What worn gear does to a body (`equipment.rs`): multipliers on walking, sprinting (already including walking) and
 /// the jump, the tallest riser walked up without jumping, and whether a held jump glides. Set from the core each tick like
@@ -250,6 +254,7 @@ impl Player {
         }
 
         let feet = self.pos;
+        let in_foliage = !self.flying && in_leaves(&self.aabb(), block);
         let mut block_at = |height: f64| {
             let p = (feet + Vec3::new(0.0, height, 0.0)).floor();
             block(p.x, p.y, p.z)
@@ -286,6 +291,9 @@ impl Player {
         }
         if swimming {
             speed *= SWIM_SPEED_FACTOR;
+        }
+        if in_foliage {
+            speed *= LEAF_SPEED_FACTOR;
         }
         // Exponential approach to the wished velocity: snappy on the ground, floaty in the air.
         let rate = if self.flying {
@@ -355,7 +363,8 @@ impl Player {
         let can_step = self.on_ground && !self.flying && !hovering && !swimming && !climbing && !jumped;
         let step_h = driving.map_or(self.boost.step, |d| d.step_height);
         let before_walk = bb;
-        let walk = move_walk_boxes(
+        let was_on_soft = can_step && driving.is_none() && has_soft_support(&before_walk, block);
+        let mut walk = move_walk_boxes(
             &mut bb,
             self.vel.x * dt,
             self.vel.z * dt,
@@ -363,6 +372,21 @@ impl Player {
             edge_guard,
             boxes,
         );
+        // Smoothed soft hills (grass, dirt, clay, sand) with a 1-block height step are walkable like stairs.
+        if can_step
+            && driving.is_none()
+            && !edge_guard
+            && step_h < SOFT_STEP_HEIGHT
+            && (walk.blocked_x || walk.blocked_z)
+        {
+            let mut soft_bb = before_walk;
+            let soft_walk =
+                move_walk_boxes(&mut soft_bb, self.vel.x * dt, self.vel.z * dt, SOFT_STEP_HEIGHT, false, boxes);
+            if soft_walk.step_dy > step_h && has_soft_support(&soft_bb, block) {
+                bb = soft_bb;
+                walk = soft_walk;
+            }
+        }
         self.against_wall = walk.blocked_x || walk.blocked_z;
         if walk.blocked_x {
             self.vel.x = 0.0;
@@ -399,6 +423,15 @@ impl Player {
                 self.step_delta += drop;
                 self.on_ground = true;
                 self.vel.y = 0.0;
+            } else if was_on_soft {
+                let mut soft_down = bb;
+                let sdrop = move_axis_boxes(&mut soft_down, 1, -SOFT_STEP_HEIGHT, boxes);
+                if sdrop < -1e-5 && (-sdrop) < SOFT_STEP_HEIGHT - 1e-5 && has_soft_support(&soft_down, block) {
+                    bb = soft_down;
+                    self.step_delta += sdrop;
+                    self.on_ground = true;
+                    self.vel.y = 0.0;
+                }
             } else if ramp_drive {
                 bb = before_walk;
                 self.vel.x = 0.0;
@@ -432,6 +465,27 @@ impl Player {
             self.vel.y = (self.vel.y + gravity_at(self.pos, GRAVITY * 0.1).y * dt) * (-WATER_DRAG * dt).exp();
         }
     }
+}
+
+/// True if any voxel overlapped by `bb` holds tree leaves (slows walking while pushing through foliage).
+fn in_leaves(bb: &Aabb, block: &mut impl FnMut(i32, i32, i32) -> BlockId) -> bool {
+    let x0 = (bb.min.x + 1e-7).floor() as i32;
+    let x1 = (bb.max.x - 1e-7).ceil() as i32 - 1;
+    let y0 = (bb.min.y + 1e-7).floor() as i32;
+    let y1 = (bb.max.y - 1e-7).ceil() as i32 - 1;
+    let z0 = (bb.min.z + 1e-7).floor() as i32;
+    let z1 = (bb.max.z - 1e-7).ceil() as i32 - 1;
+    (x0..=x1).any(|x| (y0..=y1).any(|y| (z0..=z1).any(|z| is_leaves(block(x, y, z)))))
+}
+
+/// True if any cell directly beneath `bb`'s footprint is soft natural terrain (grass, dirt, clay, sand).
+fn has_soft_support(bb: &Aabb, block: &mut impl FnMut(i32, i32, i32) -> BlockId) -> bool {
+    let y = (bb.min.y - 0.05).floor() as i32;
+    let x0 = (bb.min.x + 1e-7).floor() as i32;
+    let x1 = (bb.max.x - 1e-7).ceil() as i32 - 1;
+    let z0 = (bb.min.z + 1e-7).floor() as i32;
+    let z1 = (bb.max.z - 1e-7).ceil() as i32 - 1;
+    (x0..=x1).any(|x| (z0..=z1).any(|z| is_soft_ground(block(x, y, z))))
 }
 
 /// Blocks a body climbs by standing in them: ladders, hoist shafts, and belt lifts so a lift stack is easy to build.

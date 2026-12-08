@@ -197,7 +197,8 @@ fn grass_cells_finds_open_lit_turf_and_skips_cleared_bare_and_covered() {
 
     let has = |cells: &[u32], p: IVec3| {
         let (ox, oy, oz) = (cells[0] as i32, cells[1] as i32, cells[2] as i32);
-        cells[3..].iter().any(|&w| {
+        cells[3..].chunks_exact(4).any(|chunk| {
+            let w = chunk[0];
             let x = ox + (w & 127) as i32;
             let y = oy + ((w >> 7) & 127) as i32;
             let z = oz + ((w >> 14) & 127) as i32;

@@ -106,6 +106,8 @@ impl Mesher {
                     if cover.cleared.get(z).is_some_and(|row| row >> x & 1 != 0) {
                         break;
                     }
+                    let shapes = self.has_shapes.then_some(self.pad_shapes.as_slice());
+                    let (top_off, sloped) = super::blob::top_corners(&self.pad, shapes, x, y, z);
                     if has_litter && matches!(ground, Ground::Turf | Ground::Dirt) {
                         if let Some((leaf_b, direct)) = self.canopy_above(n, x as i32, y as i32, z as i32) {
                             push_litter(
@@ -115,6 +117,7 @@ impl Mesher {
                                 leaf_b,
                                 direct,
                                 light[p],
+                                &top_off,
                             );
                         }
                     }
@@ -128,7 +131,15 @@ impl Mesher {
                     let stain = indicator_of(below).filter(|_| h % 1000 < INDICATOR_PERMILLE);
                     if let Some(layer) = stain.or_else(|| pick(cover.biomes[z * N + x], ground, h, meadow, wet)) {
                         let seed = h ^ (y as u32).wrapping_mul(0x9E37_79B9);
-                        shape::push(&mut self.shaped, [x as i32, y as i32, z as i32], layer, light[p], seed);
+                        shape::push(
+                            &mut self.shaped,
+                            [x as i32, y as i32, z as i32],
+                            layer,
+                            light[p],
+                            seed,
+                            top_off,
+                            sloped,
+                        );
                     }
                 }
             }
@@ -209,7 +220,15 @@ fn has_shedding_leaves(pad: &[BlockId], n: &[&Chunk; 27]) -> bool {
 
 /// Emits one flat ground-hugging fallen-leaf scatter card (`KIND_CARD`, `is_litter = 1`), revealed in the shader when
 /// its overhead species sheds (autumn leaves or spring cherry petals).
-fn push_litter(out: &mut Shaped, cell: [i32; 3], world_xz: [i32; 2], leaf: BlockId, direct: bool, light: u8) {
+fn push_litter(
+    out: &mut Shaped,
+    cell: [i32; 3],
+    world_xz: [i32; 2],
+    leaf: BlockId,
+    direct: bool,
+    light: u8,
+    top_off: &[[f32; 3]; 4],
+) {
     let h = hash2(LITTER_SEED, world_xz[0], world_xz[1]);
     let chance = if direct { 72 } else { 32 };
     if h % 100 >= chance {
@@ -224,7 +243,12 @@ fn push_litter(out: &mut Shaped, cell: [i32; 3], world_xz: [i32; 2], leaf: Block
     let (s, c) = yaw.sin_cos();
     let (rx, rz) = (c * half, -s * half);
     let (fx, fz) = (s * half, c * half);
-    let at = |su: f32, sv: f32| [cx + rx * su + fx * sv, cy, cz + rz * su + fz * sv];
+    let at = |su: f32, sv: f32| {
+        let px = cx + rx * su + fx * sv;
+        let pz = cz + rz * su + fz * sv;
+        let d = super::blob::bilerp3(top_off, px.clamp(0.0, 1.0), pz.clamp(0.0, 1.0));
+        [px + d[0], cy + d[1], pz + d[2]]
+    };
     let part = (h >> 12) & 15;
     let drop_hi = (h >> 28) & 3;
     let span_bits = 9u32; // ~1.125 blocks of leaf texture across the scatter patch

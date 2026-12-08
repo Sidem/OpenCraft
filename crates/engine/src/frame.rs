@@ -63,7 +63,7 @@ impl Game {
         let eye = self.crouch_glide.apply(eye, self.body().crouched(), dt);
         let eye = self.step_glide.apply(eye, dt);
         let (look, solid) = (self.body().look_dir(), &self.sim.world);
-        let solid = |p| solid.get_block(p).is_some_and(|b| block::SOLID[b as usize]);
+        let solid = |p| solid.get_block(p).is_some_and(|b| block::SOLID[b as usize] && !block::is_leaves(b));
         let before = self.render_eye;
         if self.strategy.active() {
             self.advance_strategy(feet, dt);

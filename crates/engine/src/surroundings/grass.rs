@@ -4,16 +4,16 @@
 //!
 //! Output layout (`Vec<u32>`):
 //! - words `0..3`: origin `(ox, oy, oz)` as `i32` bit patterns (`eye.floor() - 32`).
-//! - words `3..`: up to [`MAX_CELLS`] packed turf cells, one `u32` each:
-//!   - bits `0..7`: `x - ox` (`0..=64`)
-//!   - bits `7..14`: `y - oy` (`0..=64`)
-//!   - bits `14..21`: `z - oz` (`0..=64`)
-//!   - bits `21..29`: light byte at `(x, y + 1, z)` (`sky | block << 4`)
-//!   - bits `29..32`: tone class (`0` plains, `1` lush forest/lowland, `2` dry savanna, `3..=6` ore stains, `7` alpine)
+//! - words `3..`: up to [`MAX_CELLS`] packed turf cells, four `u32` each (`RGBA32UI` texture in `grass.ts`):
+//!   - word 0: bits `0..7` `x - ox` (`0..=64`), bits `7..14` `y - oy`, bits `14..21` `z - oz`,
+//!     bits `21..29` light byte at `(x, y + 1, z)` (`sky | block << 4`), bits `29..32` tone class (`0..=7`).
+//!   - word 1..=3: packed signed `i8` corner offsets `(c00, c10, c01, c11)` in 1/100th block for X, Y, Z of the
+//!     smoothed top face (`mesher/blob`), so every 3D grass blade hugs curved hills and edges without floating.
 
-use crate::block::{is_turf, BlockId, AIR, DARK_SOIL, GREEN_SOIL, PALE_SOIL, RUSTY_SOIL};
+use crate::block::{is_soft_ground, is_turf, BlockId, AIR, DARK_SOIL, GREEN_SOIL, PALE_SOIL, RUSTY_SOIL};
 use crate::chunk::{index, CHUNK_SHIFT, CHUNK_SIZE};
 use crate::math::{sort_small_by_key, IVec3, Vec3};
+use crate::mesher::blob;
 use crate::world::World;
 use crate::worldgen::{Biome, WORLD_HEIGHT};
 
@@ -121,7 +121,7 @@ pub fn grass_cells(world: &mut World, eye: Vec3) -> Vec<u32> {
         }
     }
 
-    let mut out = Vec::with_capacity(3 + raw.len());
+    let mut out = Vec::with_capacity(3 + raw.len() * 4);
     out.push(ox as u32);
     out.push(oy as u32);
     out.push(oz as u32);
@@ -135,7 +135,50 @@ pub fn grass_cells(world: &mut World, eye: Vec3) -> Vec<u32> {
             | (((wz - oz) as u32 & 127) << 14)
             | (u32::from(light) << 21)
             | (u32::from(tone & 7) << 29);
-        out.push(packed);
+        let [dx, dy, dz] = pack_top_offsets(world, wx, wy, wz);
+        out.extend_from_slice(&[packed, dx, dy, dz]);
+    }
+    out
+}
+
+/// Computes and packs the 4 top-face corner 3D offsets `[(0,0), (1,0), (0,1), (1,1)]` of turf block `(wx, wy, wz)`
+/// into three `u32`s (`[dx, dy, dz]`, four signed `i8` bytes each in 1/100th block). Flat interior turf returns `[0; 3]`.
+fn pack_top_offsets(world: &World, wx: i32, wy: i32, wz: i32) -> [u32; 3] {
+    let mut blocks = [AIR; 18];
+    let mut shaped = [false; 18];
+    let mut all_flat = true;
+    for dz in 0..3usize {
+        for dy in 0..2usize {
+            for dx in 0..3usize {
+                let p = IVec3::new(wx + dx as i32 - 1, wy + dy as i32, wz + dz as i32 - 1);
+                let b = world.get_block(p).unwrap_or(AIR);
+                let s = world.get_shape(p) != 0;
+                let idx = dx + dy * 3 + dz * 6;
+                blocks[idx] = b;
+                shaped[idx] = s;
+                if dy == 0 {
+                    if s || !is_soft_ground(b) {
+                        all_flat = false;
+                    }
+                } else if s || b != AIR {
+                    all_flat = false;
+                }
+            }
+        }
+    }
+    if all_flat {
+        return [0; 3];
+    }
+    let mut out = [0u32; 3];
+    for (ci, (cx, cz)) in [(0usize, 0usize), (1, 0), (0, 1), (1, 1)].into_iter().enumerate() {
+        let info = blob::corner_info(|ix, iy, iz| {
+            let idx = (cx + ix) + iy * 3 + (cz + iz) * 6;
+            (blocks[idx], shaped[idx])
+        });
+        for axis in 0..3 {
+            let q = (info.off[axis] * 100.0).round_ties_even().clamp(-127.0, 127.0) as i8 as u8;
+            out[axis] |= u32::from(q) << (ci * 8);
+        }
     }
     out
 }

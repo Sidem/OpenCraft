@@ -15,10 +15,19 @@ fn mesh_single(setup: impl FnOnce(&mut Chunk)) -> MeshOutput {
     Mesher::new().mesh(&refs, &DAYLIGHT, None)
 }
 
-/// The shaped list's quads as fixed-point positions and their kinds (`shaped.rs`).
+/// The shaped list's quads as fixed-point positions and their kinds (`shaped.rs`), skipping rigid terrain/block quads.
 fn quads(out: &MeshOutput) -> Vec<([[u32; 3]; 4], u32)> {
-    out.shaped
+    quads_slice(&out.shaped)
+}
+
+fn opaque_log_quads(out: &MeshOutput) -> Vec<([[u32; 3]; 4], u32)> {
+    quads_slice(&out.shaped[..out.shaped_opaque as usize * 12])
+}
+
+fn quads_slice(words: &[u32]) -> Vec<([[u32; 3]; 4], u32)> {
+    words
         .chunks(12)
+        .filter(|q| q[0] & (1 << 30) == 0)
         .map(|q| {
             let p = std::array::from_fn(|i| {
                 let w = &q[i * 3..i * 3 + 3];
@@ -475,8 +484,7 @@ fn real_grown_trees_of_every_species_have_no_cut_log_caps() {
             let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
             if m.shaped_opaque > 0 && m.shaped_cutout > 0 {
                 tree_chunks += 1;
-                let end_quads: Vec<_> =
-                    quads(&m).into_iter().take(m.shaped_opaque as usize).filter(|q| q.1 >= 4).collect();
+                let end_quads: Vec<_> = opaque_log_quads(&m).into_iter().filter(|q| q.1 >= 4).collect();
                 if !end_quads.is_empty() {
                     let p = end_quads[0].0[0];
                     let (lx, ly, lz) =
@@ -538,8 +546,7 @@ fn every_tree_species_grows_without_cut_log_caps() {
                     refs[neighbor_index(0, -1, 0)] = &cols[0];
                 }
                 let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
-                let end_quads: Vec<_> =
-                    quads(&m).into_iter().take(m.shaped_opaque as usize).filter(|q| q.1 >= 4).collect();
+                let end_quads: Vec<_> = opaque_log_quads(&m).into_iter().filter(|q| q.1 >= 4).collect();
                 if !end_quads.is_empty() {
                     let p = end_quads[0].0[0];
                     let (lx, ly, lz) =
@@ -593,7 +600,7 @@ fn palm_trunks_have_no_open_seams_above_ground_and_meet_across_chunk_borders() {
         let mut refs = [&air; 27];
         refs[neighbor_index(0, 0, 0)] = &c;
         let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
-        let trunk: Vec<_> = quads(&m).into_iter().take(m.shaped_opaque as usize).collect();
+        let trunk: Vec<_> = opaque_log_quads(&m);
         assert!(!trunk.is_empty(), "palm seed {seed} emitted no trunk quads");
         assert!(trunk.iter().all(|q| q.1 < 4), "palm seed {seed} has a flat cut end cap");
         let mut edges: HashMap<([u32; 3], [u32; 3]), i32> = HashMap::new();

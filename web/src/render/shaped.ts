@@ -336,6 +336,8 @@ void main() {
   } else if (kind >= 4u && kind <= 6u) {
     uint a = kind - 4u;
     uv = vec2(p[(a + 1u) % 3u], p[(a + 2u) % 3u]);
+    uint sw = li >> 4u;
+    seasonRole = li < 2048u ? ((u_seasonMask[sw >> 2u][sw & 3u] >> ((li & 15u) * 2u)) & 3u) : 0u;
   } else if (kind == 7u) {
     // Ground cover (engine mesher/cover/shape.rs) and rigid shaped blocks (bit 30 set in mesher/blocks/mod.rs):
     // 6-bit u and v in 60ths, drawn whole without the leaf-card mask.
@@ -355,8 +357,8 @@ void main() {
       }
       if (!hidden) {
         float coverFade = clamp((COVER_FAR_D2 - dist2) * INV_COVER_D2, 0.0, 1.0);
-        float baseY = floor(p.y + 0.002);
-        float h = clamp(p.y - baseY, 0.0, 1.0);
+        float rawH = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
+        float h = min(rawH, (1.0 - uv.y) * 0.85);
         float flex = h * h * smoothstep(0.03, 0.10, h);
         if (flex > 0.0005 && (u_wind.z > 0.001 || dist2 < 16.0)) {
           vec2 dispXZ = vec2(0.0);
@@ -381,17 +383,24 @@ void main() {
           p.xz += dispXZ;
           p.y -= min(h * 0.32, dot(dispXZ, dispXZ) * 0.45);
         }
-        if (coverFade < 1.0) p.y = baseY + (p.y - baseY) * coverFade;
+        if (coverFade < 1.0) p.y -= h * (1.0 - coverFade);
       }
     }
   }
   v_uvl = vec3(uv, float(li));
   vec3 rel = offset + u_pivot + u_turn * (p - u_pivot);
 #ifndef DEPTH_ONLY
-  float ao = mix(0.4, 1.0, float((w0 >> 27u) & 7u) / 7.0);
+  float aoT = float((w0 >> 27u) & 7u) / 7.0;
   uint light = w1 >> 24u;
   vec3 n = u_turn * octahedral(w2 & 65535u);
-  float shade = n.y >= 0.0 ? mix(0.79, 1.0, n.y) : mix(0.79, 0.52, -n.y);
+  vec3 n2 = n * n;
+#ifdef LINEAR
+  float ao = mix(0.25, 1.0, aoT * (0.72 + 0.28 * aoT));
+  float shade = n2.x * 0.55 + n2.z * 0.76 + n2.y * (n.y >= 0.0 ? 1.0 : 0.31);
+#else
+  float ao = mix(0.4, 1.0, aoT);
+  float shade = n2.x * 0.72 + n2.z * 0.86 + n2.y * (n.y >= 0.0 ? 1.0 : 0.52);
+#endif
   v_light = shade * AMBIENT * ao;
   v_sun = sunLight(n, light) * ao;
   v_tint = lightTint(light, u_skyLight);

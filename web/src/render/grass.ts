@@ -14,7 +14,7 @@ import type { Sky } from './sky';
 
 /** 3-blade tufts per turf block by quality setting (0 Off, 1 Low = 24 blades, 2 Full = 48 blades). */
 const TUFTS = [0, 8, 16] as const;
-const MAX_CELLS = 4096; // 64 × 64 R32UI texture (matches engine `surroundings/grass.rs`)
+const MAX_CELLS = 4096; // 64 × 64 RGBA32UI texture (matches engine `surroundings/grass.rs`)
 const POLL_MS = 320;
 const MOVE_POLL_SQ = 2.25; // re-poll immediately after moving 1.5 blocks
 const FADE_START = 18.0;
@@ -87,10 +87,19 @@ const vec3 BIOME_TINT[8] = vec3[8](
   vec3(1.00, 1.00, 1.00), vec3(1.00, 1.00, 1.00), vec3(1.00, 1.00, 1.00), vec3(0.94, 1.00, 1.03)
 );
 
+float bilerp4(uint word, vec2 f) {
+  float c00 = float((int(word) << 24) >> 24) * 0.01;
+  float c10 = float((int(word) << 16) >> 24) * 0.01;
+  float c01 = float((int(word) << 8)  >> 24) * 0.01;
+  float c11 = float(int(word)         >> 24) * 0.01;
+  return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
 void main() {
   int cellIdx = gl_InstanceID / u_tufts;
   int tuftIdx = gl_InstanceID - cellIdx * u_tufts;
-  uint packed = texelFetch(u_cells, ivec2(cellIdx & 63, cellIdx >> 6), 0).r;
+  uvec4 raw = texelFetch(u_cells, ivec2(cellIdx & 63, cellIdx >> 6), 0);
+  uint packed = raw.x;
   ivec3 wcell = u_origin + ivec3(int(packed & 127u), int((packed >> 7u) & 127u), int((packed >> 14u) & 127u));
   uint light = (packed >> 21u) & 255u;
   uint tone = packed >> 29u;
@@ -108,8 +117,10 @@ void main() {
 
   // Seasonal density thinning (winter leaves sparse dormant stubble; deep snow buries tufts).
   float density = u_seasonGround[2].w * (1.0 - u_ground.y * 0.55);
-  vec2 sub = (vec2(float(slot & 3), float(slot >> 2)) + 0.12 + 0.76 * vec2(r0, r1)) * 0.25;
-  vec3 tuftWorld = vec3(float(wcell.x) + sub.x, float(wcell.y + 1), float(wcell.z) + sub.y);
+  vec2 sub = (vec2(float(slot & 3), float(slot >> 2)) + 0.14 + 0.72 * vec2(r0, r1)) * 0.25;
+  bool sloped = (raw.y | raw.z | raw.w) != 0u;
+  vec3 surfOff = sloped ? vec3(bilerp4(raw.y, sub), bilerp4(raw.z, sub) - 0.03, bilerp4(raw.w, sub)) : vec3(0.0);
+  vec3 tuftWorld = vec3(float(wcell.x) + sub.x, float(wcell.y + 1), float(wcell.z) + sub.y) + surfOff;
   vec3 tuftRel = tuftWorld - u_eye;
   float dist = length(tuftRel.xz);
   float distFade = 1.0 - smoothstep(${FADE_START.toFixed(1)}, ${FADE_END.toFixed(1)}, dist);
@@ -232,7 +243,7 @@ export class GrassPass {
   private readonly u;
   private readonly vao: WebGLVertexArrayObject;
   private readonly tex: WebGLTexture;
-  private readonly texBuf = new Uint32Array(MAX_CELLS);
+  private readonly texBuf = new Uint32Array(MAX_CELLS * 4);
   private origin: [number, number, number] = [0, 0, 0];
   private cellCount = 0;
   private pollEye: [number, number, number] = [1e9, 1e9, 1e9];
@@ -260,7 +271,7 @@ export class GrassPass {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32UI, 64, 64, 0, gl.RED_INTEGER, gl.UNSIGNED_INT, this.texBuf);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, 64, 64, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, this.texBuf);
     gl.activeTexture(gl.TEXTURE0);
   }
 
@@ -321,15 +332,15 @@ export class GrassPass {
       return;
     }
     this.origin = [raw[0] | 0, raw[1] | 0, raw[2] | 0];
-    const count = Math.min(MAX_CELLS, raw.length - 3);
+    const count = Math.min(MAX_CELLS, (raw.length - 3) >> 2);
     this.cellCount = count;
     if (count === 0) return;
-    this.texBuf.set(raw.subarray(3, 3 + count), 0);
+    this.texBuf.set(raw.subarray(3, 3 + count * 4), 0);
     const rows = Math.ceil(count / 64);
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE3);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, rows, gl.RED_INTEGER, gl.UNSIGNED_INT, this.texBuf, 0);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 64, rows, gl.RGBA_INTEGER, gl.UNSIGNED_INT, this.texBuf, 0);
     gl.activeTexture(gl.TEXTURE0);
   }
 }

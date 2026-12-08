@@ -37,6 +37,7 @@ use crate::block::{is_leaves, is_log, BlockId, AIR, LIQUID, MESHED, OPAQUE};
 use crate::chunk::{index, Chunk, HOLDS_FIXTURES, HOLDS_LEAVES, HOLDS_LOGS};
 use shaped::HIDES;
 
+pub(crate) mod blob;
 mod blocks;
 mod cover;
 mod face_layer;
@@ -185,6 +186,14 @@ impl Mesher {
             for face in 0..6 {
                 self.mesh_face(face, light, light_rgb);
             }
+            water::emit_shore_overlap(
+                &self.pad,
+                &self.pad_shapes,
+                self.has_shapes,
+                light,
+                &mut self.liquid,
+                &mut self.liquid_light,
+            );
             self.mesh_plants(light, light_rgb);
             if let Some(cover) = cover {
                 self.mesh_cover(n, light, cover);

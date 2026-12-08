@@ -109,3 +109,49 @@ fn a_fresh_press_digs_the_dirt_under_a_broken_belt() {
     hold_on(&mut g, dirt, 600);
     assert_eq!(at(&g, dirt), AIR, "released and pressed again on the dirt, it is dug");
 }
+
+#[test]
+fn leaves_are_walkable_and_aim_hits_trunk_behind_them() {
+    use crate::block::{LEAVES, OAK_TREE_LOG, PINE_LEAVES, PINE_LOG};
+    use crate::math::Vec3;
+
+    let (mut g, dirt) = ground();
+    let base = dirt + UP;
+    // Clear space around player and place leaves directly in front of a trunk 2 blocks ahead (-Z).
+    for dz in 0..=4 {
+        for dy in 0..=3 {
+            g.sim.world.set_block_anywhere(base + IVec3::new(0, dy, -dz), AIR);
+        }
+    }
+    let leaf_pos = base + IVec3::new(0, 1, -2);
+    let trunk_pos = base + IVec3::new(0, 1, -3);
+    g.sim.world.set_block_anywhere(leaf_pos, PINE_LEAVES);
+    g.sim.world.set_block_anywhere(trunk_pos, PINE_LOG);
+    g.sim.world.set_block_anywhere(trunk_pos - UP, PINE_LOG);
+
+    // Leaves have no solid collision box so players walk straight through them.
+    assert!(g.sim.world.cell_boxes(leaf_pos.x, leaf_pos.y, leaf_pos.z).slice().is_empty());
+
+    // Aiming straight through the leaf block hits the tree trunk behind it.
+    let stand = base.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
+    g.body_mut().pos = stand;
+    g.body_mut().yaw = 0.0; // -Z
+    g.body_mut().pitch = 0.0;
+    g.update_target();
+    let hit = g.target.expect("should target trunk through leaves");
+    assert_eq!((hit.block, hit.id), (trunk_pos, PINE_LOG), "crosshair hits trunk behind leaves");
+
+    // Without a trunk behind the leaf block, aiming still targets the leaf block itself (placed leaves stay breakable).
+    g.sim.world.set_block_anywhere(leaf_pos, LEAVES);
+    g.sim.world.set_block_anywhere(trunk_pos, AIR);
+    g.sim.world.set_block_anywhere(trunk_pos - UP, AIR);
+    g.update_target();
+    let leaf_hit = g.target.expect("should fall back to leaf block when no trunk is behind it");
+    assert_eq!((leaf_hit.block, leaf_hit.id), (leaf_pos, LEAVES));
+
+    // Also works for oak tree trunks behind oak leaves.
+    g.sim.world.set_block_anywhere(trunk_pos, OAK_TREE_LOG);
+    g.update_target();
+    let oak_hit = g.target.expect("should target oak trunk behind oak leaves");
+    assert_eq!((oak_hit.block, oak_hit.id), (trunk_pos, OAK_TREE_LOG));
+}

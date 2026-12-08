@@ -90,8 +90,16 @@ const PALE_SPEC: BlossomSpec = BlossomSpec {
 };
 
 /// Appends the 3D shaped quads for one ground-cover plant in chunk cell `cell` using texture `layer`.
-pub(super) fn push(out: &mut Shaped, cell: [i32; 3], layer: u16, light: u8, h: u32) {
-    let mut b = Builder { out, cell, layer, light, rng: h | 1 };
+pub(super) fn push(
+    out: &mut Shaped,
+    cell: [i32; 3],
+    layer: u16,
+    light: u8,
+    h: u32,
+    top_off: [[f32; 3]; 4],
+    sloped: bool,
+) {
+    let mut b = Builder { out, cell, layer, light, rng: h | 1, top_off, sloped };
     match layer {
         tex::GRASS_TUFT => b.tuft(),
         tex::DAISY => b.blossom(&DAISY_SPEC),
@@ -115,6 +123,8 @@ struct Builder<'a> {
     layer: u16,
     light: u8,
     rng: u32,
+    top_off: [[f32; 3]; 4],
+    sloped: bool,
 }
 
 impl Builder<'_> {
@@ -133,6 +143,12 @@ impl Builder<'_> {
 
     fn vert(&self, off: [f32; 3], normal: [f32; 3], u: u32, v: u32, occlusion: u32) -> [u32; 3] {
         let bits = u.min(60) | (v.min(60) << 6);
+        let off = if self.sloped {
+            let d = super::super::blob::bilerp3(&self.top_off, off[0].clamp(0.0, 1.0), off[2].clamp(0.0, 1.0));
+            [off[0] + d[0], off[1] + d[1] - 0.025, off[2] + d[2]]
+        } else {
+            off
+        };
         pack(&Vert {
             cell: self.cell,
             off,

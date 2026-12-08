@@ -176,6 +176,9 @@ pub const LANDING_PAD: BlockId = 114;
 pub const UPGRADER: BlockId = 115;
 /// The town depot (`factory/process/depot.rs`, step 13.1): placed at a fitting site it founds a town (`settlements/`).
 pub const TOWN_DEPOT: BlockId = 116;
+/// Material softness table for blob tiling and walkable soft hills (`soft.rs`).
+mod soft;
+pub use soft::{is_soft_ground, SOFTNESS};
 /// The forest's blocks, ids 117–123 (`forest.rs`).
 mod forest;
 pub use forest::*;

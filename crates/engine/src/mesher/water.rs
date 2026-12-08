@@ -16,8 +16,9 @@
 //! Invariants: only reads the padded cells around `p` (one cell of border), so a chunk meshes alone.
 //! To add a kind of water look: a `KIND_*` below, its rule in `look`, its case in the shader.
 
-use super::{pidx, N, P, P2};
-use crate::block::{block_of_wet, flow_level, BlockId, ICE, LIQUID, OPAQUE};
+use super::blob::{self, SOFTNESS};
+use super::{emit_quad, pidx, CORNER_BITS, KEY_FLAG, KEY_LAYER, KEY_LIQUID, N, P, P2};
+use crate::block::{block_of_wet, flow_level, BlockId, AIR, ICE, LIQUID, OPAQUE};
 use crate::chunk::Chunk;
 
 /// Still water: no slope, nothing falls in.
@@ -174,6 +175,125 @@ fn direction(gx: i32, gz: i32) -> u32 {
         (false, true) => 3,
         (false, false) => 5,
         (true, false) => 7,
+    }
+}
+
+/// Extends the water surface over soft shoreline cells (sand, dirt, grass, clay) that sit at water level next to
+/// surface water so rounded shoreline corners and peninsulas meet the animated water cleanly via the depth buffer
+/// with zero square corners and zero floating gaps. Skips 1-block dams that border dry air on a cardinal side.
+pub(super) fn emit_shore_overlap(
+    pad: &[BlockId],
+    pad_shapes: &[u8],
+    has_shapes: bool,
+    light: &[u8],
+    liquid: &mut Vec<u32>,
+    liquid_light: &mut Vec<u32>,
+) {
+    if !pad.iter().any(|&b| LIQUID[b as usize]) {
+        return;
+    }
+    let shapes = has_shapes.then_some(pad_shapes);
+    for y in 1..=N {
+        for z in 1..=N {
+            for x in 1..=N {
+                let p = pidx(x, y, z);
+                let b = pad[p];
+                if SOFTNESS[b as usize] == 0.0 || (has_shapes && pad_shapes[p] != 0) {
+                    continue;
+                }
+                // Never leak water into a 1-block dam bordering dry air at the same Y.
+                let mut dry_air = false;
+                for off in [1isize, -1, P as isize, -(P as isize)] {
+                    let nb = pad[(p as isize + off) as usize];
+                    if nb == AIR || (!OPAQUE[nb as usize] && !LIQUID[nb as usize]) {
+                        dry_air = true;
+                        break;
+                    }
+                }
+                if dry_air {
+                    continue;
+                }
+                let mut water_p = 0usize;
+                let mut max_sky = 0u8;
+                let mut max_blk = 0u8;
+                for dz in -1isize..=1 {
+                    for dx in -1isize..=1 {
+                        if dx == 0 && dz == 0 {
+                            continue;
+                        }
+                        let q = (p as isize + dx + dz * P as isize) as usize;
+                        let wb = pad[q];
+                        if !LIQUID[wb as usize] {
+                            continue;
+                        }
+                        let above = pad[q + P2];
+                        if LIQUID[above as usize] || OPAQUE[above as usize] || above == ICE {
+                            continue;
+                        }
+                        if water_p == 0 {
+                            water_p = q;
+                        }
+                        let l = light[q + P2];
+                        max_sky = max_sky.max(l & 15);
+                        max_blk = max_blk.max(l >> 4);
+                    }
+                }
+                if water_p == 0 {
+                    continue;
+                }
+                let (_, any_displaced) = blob::top_corners(pad, shapes, x - 1, y, z - 1);
+                if !any_displaced {
+                    continue;
+                }
+                let fallback_drop = (FULL - height(pad[water_p]) as i32).max(1) as u32;
+                let w_light = max_sky | (max_blk << 4);
+                let mut corners = 0u64;
+                // Corner order matches `FACES[2]` (+Y: u = z, v = x): (-z,-x), (+z,-x), (+z,+x), (-z,+x).
+                for (i, (sx, sz)) in [(-1isize, -1isize), (-1, 1), (1, 1), (1, -1)].into_iter().enumerate() {
+                    let drop = shore_corner_drop(pad, p, sx, sz, fallback_drop);
+                    let k = (u32::from(w_light) << 2) | (drop & 3) | ((drop >> 2) << 10);
+                    corners |= u64::from(k) << (i * CORNER_BITS);
+                }
+                let water_look = u64::from(look(pad, water_p));
+                let key = KEY_FLAG | (1 << KEY_LIQUID) | (water_look << KEY_LAYER) | corners;
+                emit_quad(
+                    (liquid, liquid_light),
+                    2,
+                    (1, 2, 0),
+                    y as u32,
+                    ((z - 1) as u32, (x - 1) as u32),
+                    (1, 1),
+                    (key, 0, 0),
+                );
+            }
+        }
+    }
+}
+
+/// Like [`corner_drop`], returning `fallback` when all 4 cells around the corner are opaque (landward side).
+fn shore_corner_drop(pad: &[BlockId], p: usize, hx: isize, hz: isize, fallback: u32) -> u32 {
+    let at = |dx: isize, dz: isize| (p as isize + dx + dz * P as isize) as usize;
+    let (mut sum, mut weight) = (0, 0);
+    for c in [p, at(hx, 0), at(0, hz), at(hx, hz)] {
+        let b = pad[c];
+        if OPAQUE[b as usize] {
+            continue;
+        }
+        if !LIQUID[b as usize] {
+            weight += 1;
+        } else if LIQUID[pad[c + P2] as usize] || pad[c + P2] == ICE {
+            return 0;
+        } else {
+            let h = height(b) as i32;
+            let w = if h >= DEEP { DEEP_WEIGHT } else { 1 };
+            sum += h * w;
+            weight += w;
+        }
+    }
+    if weight == 0 {
+        fallback
+    } else {
+        (FULL - ((sum + weight / 2) / weight).max(1)) as u32
     }
 }
 

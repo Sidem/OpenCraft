@@ -99,7 +99,8 @@ fn bench_meshing() {
 /// peaked shrub domes; `mesher/cover/shape.rs`, `mesher/plants.rs`), and 2026-11-29 when turf undersides became
 /// soil (`face_layer.rs`) and `LOG` (this generator's oak trunks, now placed logs) straight pillars (`logs/node.rs`),
 /// and 2026-12-04 when tree trunks gained canonical miter rings, watertight side-count stitching, translation-invariant
-/// ring vertex quantization and closed tapered tips (`mesher/logs.rs`, `mesher/logs/ring.rs`).
+/// ring vertex quantization and closed tapered tips (`mesher/logs.rs`, `mesher/logs/ring.rs`), and 2026-12-08 when
+/// soft natural terrain gained material-hardness outer-edge blob smoothing (`mesher/blob/mod.rs`).
 #[test]
 fn untouched_chunks_mesh_as_they_always_did() {
     // Generator version 10, so a new terrain version (11 flattened the spawn) never moves what this guards: the mesher.
@@ -120,7 +121,7 @@ fn untouched_chunks_mesh_as_they_always_did() {
     }
     let cutout: u32 = meshes.iter().map(|m| m.cutout_quads).sum();
     // 39 chunks and 0 cube-cutout quads (cube vertices carry `[light, paint/layerHi, rg, b/skyTint]` for GFX-RGB).
-    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 917_274_860_148_908_659));
+    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 1_927_960_548_811_465_553));
 }
 
 fn drain_meshes(w: &mut World) {

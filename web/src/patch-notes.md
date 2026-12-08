@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-08 · v0.20.3 · Smooth soft terrain & walkable foliage
+- **Soft terrain edges smooth by material hardness.** Stone, rock, bricks, concrete and machines keep crisp square edges, while dirt, grass, clay and sand round smoothly where they border air or water — sand softest, dirt and grass firmer, clay in between — meeting hard blocks and waterlines seamlessly.
+- **Walk straight up smoothed hills.** Single-block steps on grass, dirt, clay and sand now walk up and down smoothly like stairs without needing to jump, while stone walls and taller cliffs still block as before.
+- **Walk through tree leaves and chop trunks behind them.** Tree foliage no longer blocks movement (pushing through leaves slows you down slightly), and aiming through low-hanging leaves now hits the tree trunk behind them so you can fell trees without foliage getting in the way.
+
 ## 2026-12-07 · v0.20.2 · Built-in video recorder
 - **Record gameplay video and game audio right in your browser.** Open **Settings → Record** or press **F9** at any time to start and stop recording without leaving the game.
 - Choose **World only** for instant clean 3D footage or **Full game (HUD)** to include your hotbar, minimap and panels, with resolution, frame rate, quality/bitrate presets, audio bitrate, MP4/WebM format, direct-to-disk streaming for long recordings, and live file-size and performance estimates.

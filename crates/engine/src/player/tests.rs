@@ -209,3 +209,104 @@ fn a_belt_lift_stack_climbs_like_a_ladder() {
     }
     assert!(p.on_ground && (p.pos.y - 15.0).abs() < 1e-6 && p.pos.x > 1.2, "up the lifts onto the ledge: {:?}", p.pos);
 }
+
+#[test]
+fn soft_one_block_hills_are_walkable_like_stairs_while_stone_and_cliffs_block() {
+    use crate::block::{CLAY, DIRT, GRASS, SAND, STONE};
+
+    let walk_step = |step_block: BlockId, height: i32| {
+        let mut solid = |x: i32, y: i32, _z: i32| y < 10 || (x >= 2 && y < 10 + height);
+        let mut kind = |x: i32, y: i32, _z: i32| {
+            if x >= 2 && (10..10 + height).contains(&y) {
+                step_block
+            } else if y < 10 {
+                GRASS
+            } else {
+                AIR
+            }
+        };
+        let mut p = Player::new(Vec3::new(0.5, 10.0, 0.5));
+        p.yaw = std::f64::consts::FRAC_PI_2; // +X
+        p.input.forward = 1.0;
+        for _ in 0..180 {
+            p.step(1.0 / 120.0, &mut solid, &mut kind);
+        }
+        p
+    };
+
+    // Single-block soft hills (grass, dirt, clay, sand) climb smoothly without jumping.
+    for b in [GRASS, DIRT, CLAY, SAND] {
+        let p = walk_step(b, 1);
+        assert!(
+            p.on_ground && p.pos.x > 2.5 && (p.pos.y - 11.0).abs() < 1e-5 && p.step_delta >= 0.99,
+            "1-block soft step ({b}) should be walkable: pos={:?}, step_delta={}",
+            p.pos,
+            p.step_delta
+        );
+    }
+
+    // Hard 1-block stone step still blocks walking (requires jump or stairs).
+    let stone = walk_step(STONE, 1);
+    assert!(stone.pos.x < 1.8 && (stone.pos.y - 10.0).abs() < 1e-5, "stone step must block: {:?}", stone.pos);
+
+    // 2-block soft cliff still blocks walking (only 1-block height differences are walkable).
+    let cliff_p = walk_step(SAND, 2);
+    assert!(cliff_p.pos.x < 1.8 && (cliff_p.pos.y - 10.0).abs() < 1e-5, "2-block cliff must block: {:?}", cliff_p.pos);
+
+    // Walking back down a 1-block soft hill stays smoothly grounded via step-down snapping.
+    let mut down_solid = |x: i32, y: i32, _z: i32| y < 10 || (x <= 1 && y < 11);
+    let mut down_kind = |x: i32, y: i32, _z: i32| {
+        if y < 10 || (x <= 1 && y < 11) {
+            GRASS
+        } else {
+            AIR
+        }
+    };
+    let mut p = Player::new(Vec3::new(0.5, 11.0, 0.5));
+    p.yaw = std::f64::consts::FRAC_PI_2;
+    p.input.forward = 1.0;
+    let mut stayed_grounded = true;
+    for i in 0..180 {
+        p.step(1.0 / 120.0, &mut down_solid, &mut down_kind);
+        if i > 5 {
+            stayed_grounded &= p.on_ground;
+        }
+    }
+    assert!(stayed_grounded && p.pos.x > 2.5 && (p.pos.y - 10.0).abs() < 1e-5, "downhill soft step stayed grounded");
+}
+
+#[test]
+fn walking_through_leaves_slows_player_down_without_blocking() {
+    use crate::block::{LEAVES, PINE_LEAVES};
+
+    let run = |leaf_block: Option<BlockId>, flying: bool| {
+        let mut p = Player::new(Vec3::new(0.5, 10.0, 0.5));
+        p.yaw = std::f64::consts::FRAC_PI_2; // +X
+        p.flying = flying;
+        p.input.forward = 1.0;
+        let mut kind = |x: i32, y: i32, _z: i32| match leaf_block {
+            Some(lb) if (0..12).contains(&x) && (10..12).contains(&y) => lb,
+            _ => AIR,
+        };
+        for _ in 0..180 {
+            p.step(1.0 / 120.0, &mut flat, &mut kind);
+        }
+        p
+    };
+
+    let clear = run(None, false);
+    let oak = run(Some(LEAVES), false);
+    let pine = run(Some(PINE_LEAVES), false);
+    assert!(oak.pos.x > 3.0 && pine.pos.x > 3.0, "leaves must not block walking: oak={}", oak.pos.x);
+    let ratio = oak.vel.x / clear.vel.x;
+    assert!(
+        (ratio - LEAF_SPEED_FACTOR).abs() < 0.03,
+        "leaf slowdown ratio should match LEAF_SPEED_FACTOR ({LEAF_SPEED_FACTOR}), got {ratio:.3}"
+    );
+    assert!((oak.vel.x - pine.vel.x).abs() < 1e-6, "all leaf species slow identically");
+
+    // Flying ignores leaf slowdown.
+    let fly_clear = run(None, true);
+    let fly_leaves = run(Some(LEAVES), true);
+    assert!((fly_clear.vel.x - fly_leaves.vel.x).abs() < 1e-6, "flying ignores leaves");
+}

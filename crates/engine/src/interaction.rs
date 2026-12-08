@@ -111,24 +111,47 @@ impl Game {
         // The air above a power pole holds the upper half of its post: it is aimed at, and stands for the pole.
         let upper_pole =
             |p: IVec3| world.get_block(p).is_some_and(block::replaceable) && factory.pole_below(p).is_some();
-        let hit = aim::target(
+        let slim = |p: IVec3| {
+            factory
+                .aim_boxes(p)
+                .or_else(|| factory.tall_pole_boxes(p))
+                .or_else(|| self.shape_hit_boxes(p))
+                .or_else(|| world.get_block(p).and_then(crate::fire_view::placed_torch::torch_hit_boxes))
+        };
+        let reach = self.reach();
+        let mut hit = aim::target(
             eye,
             origin,
             dir,
-            self.reach(),
+            reach,
             |p| {
-                let solid =
-                    world.get_block(p).filter(|&b| !block::replaceable(b) && !(inside(p) && player::climbable(b)));
+                let solid = world.get_block(p).filter(|&b| {
+                    !block::replaceable(b) && !(inside(p) && (player::climbable(b) || block::is_leaves(b)))
+                });
                 solid.or_else(|| upper_pole(p).then_some(block::POLE))
             },
-            |p| {
-                factory
-                    .aim_boxes(p)
-                    .or_else(|| factory.tall_pole_boxes(p))
-                    .or_else(|| self.shape_hit_boxes(p))
-                    .or_else(|| world.get_block(p).and_then(crate::fire_view::placed_torch::torch_hit_boxes))
-            },
+            slim,
         );
+        // Aiming through tree leaves targets a trunk behind them so low foliage never blocks felling a tree.
+        if hit.is_some_and(|h| block::is_leaves(h.id)) {
+            if let Some(trunk_hit) = aim::target(
+                eye,
+                origin,
+                dir,
+                reach,
+                |p| {
+                    let solid = world.get_block(p).filter(|&b| {
+                        !block::replaceable(b) && !block::is_leaves(b) && !(inside(p) && player::climbable(b))
+                    });
+                    solid.or_else(|| upper_pole(p).then_some(block::POLE))
+                },
+                slim,
+            )
+            .filter(|h| block::is_log(h.id))
+            {
+                hit = Some(trunk_hit);
+            }
+        }
         // A multi-block machine's part cells stand for the machine (its name, panel, breaking time).
         let machine = |h: &RayHit| (h.id == block::MACHINE_PART).then(|| factory.block_at(h.block)).flatten();
         self.target = hit.map(|h| match factory.pole_below(h.block).filter(|_| upper_pole(h.block)) {

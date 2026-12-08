@@ -13,6 +13,7 @@
 use crate::block::{CUTOUT, LIQUID, MESHED, OPAQUE, TRANSLUCENT};
 use crate::chunk::index;
 
+use super::blob;
 use super::shaped::{HIDES, SHAPED};
 use super::{
     corner, corner_rgb, emit_quad, face_layer, grow, pidx, water, Mesher, CORNER_BITS, FACES, N, P, P2, STRIDE,
@@ -57,6 +58,7 @@ impl Mesher {
         let opp_bit = 1u8 << (face ^ 1);
         let vis = &self.vis;
         let mask = &mut self.mask;
+        let shaped_out = &mut self.shaped;
 
         for slice in 0..N {
             let mut any = false;
@@ -78,6 +80,7 @@ impl Mesher {
                 let surface = liquid && !LIQUID[above] && !OPAQUE[above] && above != crate::block::ICE as usize;
                 // Corners (0,0) (1,0) (1,1) (0,1) of the face, each AO | light << 2.
                 let mut corners = 0u64;
+                let mut corner_vals = [0u32; 4];
                 let mut rgb_corners = 0u64;
                 let has_rgb = !light_rgb.is_empty();
                 for (i, (du, dv)) in [(-su, -sv), (su, -sv), (su, sv), (-su, sv)].into_iter().enumerate() {
@@ -92,6 +95,7 @@ impl Mesher {
                             if surface && side[1] > 0 { water::corner_drop(pad, p, side[0], side[2]) } else { 0 };
                         k = (k & 0x3FC) | (drop & 3) | (drop >> 2) << 10;
                     }
+                    corner_vals[i] = k;
                     corners |= u64::from(k) << (i * CORNER_BITS);
                     if has_rgb {
                         rgb_corners |= u64::from(corner_rgb(pad, light_rgb, q, du, dv)) << (i * 16);
@@ -102,17 +106,23 @@ impl Mesher {
                 } else {
                     u64::from(face_layer(b, face, c, light[q] & 15, centre_bare))
                 };
+                let paint = if has_paint {
+                    crate::colour::get_face(centre_paint[index(c[0] - 1, c[1] - 1, c[2] - 1)], face)
+                } else {
+                    0
+                };
+                if !liquid && blob::SOFTNESS[b as usize] > 0.0 {
+                    let shapes = has_shapes.then_some(pad_shapes.as_slice());
+                    if blob::try_emit_face(pad, shapes, c, face, layer as u16, paint, corner_vals, shaped_out) {
+                        return;
+                    }
+                }
                 let key = KEY_FLAG
                     | (u64::from(CUTOUT[b as usize]) << KEY_CUTOUT)
                     | (u64::from(liquid) << KEY_LIQUID)
                     | (u64::from(translucent) << KEY_TRANSLUCENT)
                     | (layer << KEY_LAYER)
                     | corners;
-                let paint = if has_paint {
-                    crate::colour::get_face(centre_paint[index(c[0] - 1, c[1] - 1, c[2] - 1)], face)
-                } else {
-                    0
-                };
                 mask[(c[u] - 1) + (c[v] - 1) * N] = (key, paint, rgb_corners);
                 any = true;
             };
