@@ -129,8 +129,9 @@ impl Game {
                 }
                 body.boost = core(slot).map(|p| p.inventory.boost()).unwrap_or_default();
                 let mut boxes = |x, y, z| world.cell_boxes(x, y, z);
+                let mut is_water = |x, y, z, _| world.is_water(x, y, z);
                 for _ in 0..PHYSICS_SUBSTEPS {
-                    body.step_boxes(TICK / PHYSICS_SUBSTEPS as f64, &mut boxes, &mut block);
+                    body.step_boxes_water(TICK / PHYSICS_SUBSTEPS as f64, &mut boxes, &mut block, &mut is_water);
                 }
             }
             if body.pos.y < FALL_LIMIT {

@@ -17,7 +17,7 @@ use std::collections::VecDeque;
 
 use rustc_hash::FxHashSet;
 
-use crate::block::{block_of_wet, waterloggable, wet_of, BlockId, AIR, ICE, LIQUID};
+use crate::block::{block_of_wet, waterloggable, wet_of, BlockId, AIR, ICE, LIQUID, MACHINE_PART};
 use crate::math::IVec3;
 use crate::world::World;
 use crate::worldgen::SEA_LEVEL;
@@ -79,12 +79,14 @@ pub fn stream_level_for_rate(milli_rate: u32) -> u8 {
     (milli_rate / FLOW_UNIT_MILLI).min(7) as u8
 }
 
-/// One tick of every pump, then every outlet. `pole` is each piece's power pole (pumps only).
+/// One tick of every pump, then every outlet. `pole` is each piece's power pole (pumps only); `part_wettable` reports
+/// whether a `MACHINE_PART` at `pos` belongs to a waterloggable multi-block machine (such as `LONG_POLE` or `WATER_WHEEL`).
 pub(super) fn step_pipework(
     pieces: &mut [Pipework],
     pole: &[Option<u32>],
     power: &Power,
     world: &mut World,
+    part_wettable: &impl Fn(IVec3) -> bool,
     changed: &mut Vec<(IVec3, BlockId)>,
 ) {
     // Pass 1: step every pump and record its effective delivery rate (milli-blocks/s).
@@ -109,7 +111,7 @@ pub(super) fn step_pipework(
             let step = eff.max(1);
             p.progress = (p.progress + step).min(UNIT);
             if p.progress >= UNIT {
-                match take_water_unit(world, p.pos, changed) {
+                match take_water_unit(world, p.pos, part_wettable, changed) {
                     Intake::Full => {
                         p.held += 1;
                         p.progress = 0;
@@ -138,7 +140,7 @@ pub(super) fn step_pipework(
             continue;
         }
         let front = pieces[o].pos + DIRS[pieces[o].facing as usize];
-        if find_pour_cell(world, front).is_some() {
+        if find_pour_cell(world, front, part_wettable).is_some() {
             can_pour[o] = true;
             open_outlets[pieces[o].net as usize] += 1;
         }
@@ -204,7 +206,7 @@ pub(super) fn step_pipework(
 
         if next_e > prev_e {
             let want = (next_e - prev_e) as u8;
-            let target = find_pour_cell(world, front);
+            let target = find_pour_cell(world, front, part_wettable);
             let Some((dst, cur_b, cur_m)) = target else {
                 let out = &mut pieces[o];
                 out.progress = prev_e * EIGHTH + EIGHTH - 1;
@@ -223,7 +225,7 @@ pub(super) fn step_pipework(
                 };
                 pieces[pi].held -= 1;
             }
-            set_cell_mass(world, dst, cur_b, cur_m, cur_m + emit, changed);
+            set_cell_mass(world, dst, cur_b, cur_m, cur_m + emit, part_wettable, changed);
             let done_e = prev_e + u32::from(emit);
             let out = &mut pieces[o];
             out.progress = if done_e >= 8 {
@@ -259,15 +261,20 @@ enum Intake {
 /// taking highest and farthest cells first (draining full `WATER` blocks or accumulating partial `FLOW_1..=FLOW_7`
 /// cells). If fewer than 8 eighths remain in total, clears the final dregs cleanly without adding a phantom unit to
 /// `held`. A single frozen `ICE` cap directly below the pump still lets it reach liquid underneath.
-fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, BlockId)>) -> Intake {
+fn take_water_unit(
+    world: &mut World,
+    pos: IVec3,
+    part_wettable: &impl Fn(IVec3) -> bool,
+    changed: &mut Vec<(IVec3, BlockId)>,
+) -> Intake {
     let mut starts: Vec<IVec3> =
-        if cell_mass(world, pos).1 > 0 { vec![pos] } else { FACES.iter().map(|&f| pos + f).collect() };
+        if cell_mass(world, pos, part_wettable).1 > 0 { vec![pos] } else { FACES.iter().map(|&f| pos + f).collect() };
     if world.block_anywhere_or_generate(pos - UP) == ICE {
         starts.push(pos - UP - UP);
     }
     let mut cells: Vec<WaterCell> = Vec::new();
     let mut total = 0u32;
-    search(world, &starts, |c, b, m, dist| {
+    search(world, &starts, part_wettable, |c, b, m, dist| {
         cells.push(((-c.y, u32::MAX - dist, [c.x, c.y, c.z]), c, b, m));
         total += u32::from(m);
     });
@@ -276,7 +283,7 @@ fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, Bloc
     }
     if total < 8 {
         for (_, c, old_b, m) in cells {
-            set_cell_mass(world, c, old_b, m, 0, changed);
+            set_cell_mass(world, c, old_b, m, 0, part_wettable, changed);
         }
         return Intake::Dregs;
     }
@@ -287,7 +294,7 @@ fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, Bloc
             break;
         }
         let take = need.min(m);
-        set_cell_mass(world, c, old_b, m, m - take, changed);
+        set_cell_mass(world, c, old_b, m, m - take, part_wettable, changed);
         need -= take;
     }
     Intake::Full
@@ -296,22 +303,26 @@ fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, Bloc
 /// Finds the cell to inject pumped eighths into: `front` itself whenever it has room (`< 8`), or when submerged
 /// (`front` full), the lowest/nearest connected basin cell within `POUR_REACH` sideways at `y <= front.y` that
 /// still has room (`< 8`). Refuses to start a source in dry air at or below `SEA_LEVEL`.
-fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8)> {
-    let (b, m) = cell_mass(world, front);
-    if !can_hold(b) {
+fn find_pour_cell(
+    world: &mut World,
+    front: IVec3,
+    part_wettable: &impl Fn(IVec3) -> bool,
+) -> Option<(IVec3, BlockId, u8)> {
+    let (b, m) = cell_mass(world, front, part_wettable);
+    if !can_hold(front, b, part_wettable) {
         return None;
     }
     // Trace straight down through air/partial water to check the dry-air below SEA_LEVEL safety guard.
     let mut c = front;
     while c.y > 0 && {
-        let (db, dm) = cell_mass(world, c - UP);
-        can_hold(db) && dm < 8
+        let (db, dm) = cell_mass(world, c - UP, part_wettable);
+        can_hold(c - UP, db, part_wettable) && dm < 8
     } {
         c = c - UP;
     }
     if c.y <= SEA_LEVEL
-        && cell_mass(world, c - UP).1 < 8
-        && !FACES.iter().any(|&f| f.y >= 0 && cell_mass(world, c + f).1 == 8)
+        && cell_mass(world, c - UP, part_wettable).1 < 8
+        && !FACES.iter().any(|&f| f.y >= 0 && cell_mass(world, c + f, part_wettable).1 == 8)
     {
         return None;
     }
@@ -324,7 +335,7 @@ fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8
         if (p.x - front.x).abs() > POUR_REACH
             || (p.z - front.z).abs() > POUR_REACH
             || p.y > front.y
-            || !can_hold(pb)
+            || !can_hold(p, pb, part_wettable)
             || pm >= 8
         {
             return;
@@ -335,7 +346,7 @@ fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8
         }
     };
     let mut visited = Vec::new();
-    search(world, &[front], |p, pb, pm, dist| {
+    search(world, &[front], part_wettable, |p, pb, pm, dist| {
         if (p.x - front.x).abs() <= POUR_REACH && (p.z - front.z).abs() <= POUR_REACH && p.y <= front.y {
             consider(p, pb, pm, dist);
             visited.push((p, dist));
@@ -344,7 +355,7 @@ fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8
     for (p, dist) in visited {
         for f in FACES {
             let n = p + f;
-            let (nb, nm) = cell_mass(world, n);
+            let (nb, nm) = cell_mass(world, n, part_wettable);
             consider(n, nb, nm, dist + 1);
         }
     }
@@ -352,11 +363,16 @@ fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8
 }
 
 /// Visits every liquid or wet waterlogged cell reachable from `starts` through liquid within `PUMP_RANGE` steps.
-fn search(world: &mut World, starts: &[IVec3], mut visit: impl FnMut(IVec3, BlockId, u8, u32)) {
+fn search(
+    world: &mut World,
+    starts: &[IVec3],
+    part_wettable: &impl Fn(IVec3) -> bool,
+    mut visit: impl FnMut(IVec3, BlockId, u8, u32),
+) {
     let mut seen: FxHashSet<IVec3> = FxHashSet::default();
     let mut queue = VecDeque::new();
     for &s in starts {
-        let (b, m) = cell_mass(world, s);
+        let (b, m) = cell_mass(world, s, part_wettable);
         if m > 0 && seen.insert(s) {
             queue.push_back((s, b, m, 0));
         }
@@ -369,7 +385,7 @@ fn search(world: &mut World, starts: &[IVec3], mut visit: impl FnMut(IVec3, Bloc
         for f in FACES {
             let n = c + f;
             if !seen.contains(&n) {
-                let (nb, nm) = cell_mass(world, n);
+                let (nb, nm) = cell_mass(world, n, part_wettable);
                 if nm > 0 {
                     seen.insert(n);
                     queue.push_back((n, nb, nm, dist + 1));
@@ -379,17 +395,29 @@ fn search(world: &mut World, starts: &[IVec3], mut visit: impl FnMut(IVec3, Bloc
     }
 }
 
-fn can_hold(b: BlockId) -> bool {
-    b == AIR || LIQUID[b as usize] || waterloggable(b)
+fn is_wettable(p: IVec3, b: BlockId, part_wettable: &impl Fn(IVec3) -> bool) -> bool {
+    waterloggable(b) || (b == MACHINE_PART && part_wettable(p))
 }
 
-fn cell_mass(world: &mut World, p: IVec3) -> (BlockId, u8) {
+fn can_hold(p: IVec3, b: BlockId, part_wettable: &impl Fn(IVec3) -> bool) -> bool {
+    b == AIR || LIQUID[b as usize] || is_wettable(p, b, part_wettable)
+}
+
+fn cell_mass(world: &mut World, p: IVec3, part_wettable: &impl Fn(IVec3) -> bool) -> (BlockId, u8) {
     let b = world.block_anywhere_or_generate(p);
-    (b, if waterloggable(b) { world.wet_anywhere(p) } else { wet_of(b) })
+    (b, if is_wettable(p, b, part_wettable) { world.wet_anywhere(p) } else { wet_of(b) })
 }
 
-fn set_cell_mass(world: &mut World, p: IVec3, raw: BlockId, old_m: u8, new_m: u8, changed: &mut Vec<(IVec3, BlockId)>) {
-    if waterloggable(raw) {
+fn set_cell_mass(
+    world: &mut World,
+    p: IVec3,
+    raw: BlockId,
+    old_m: u8,
+    new_m: u8,
+    part_wettable: &impl Fn(IVec3) -> bool,
+    changed: &mut Vec<(IVec3, BlockId)>,
+) {
+    if is_wettable(p, raw, part_wettable) {
         if world.set_wet_anywhere_later(p, new_m) {
             changed.push((p, block_of_wet(old_m)));
         }

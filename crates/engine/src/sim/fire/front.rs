@@ -3,7 +3,7 @@
 //! neighbouring ground plants.
 
 use super::{MAX_FRONT, MAX_HEAT, SCORCH_TICKS};
-use crate::block::{is_leaves, is_sapling, is_tree_wood, is_turf, AIR, LIQUID};
+use crate::block::{is_leaves, is_sapling, is_tree_wood, is_turf, AIR};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::math::{hash3, IVec3};
 use crate::sim::Sim;
@@ -157,12 +157,12 @@ impl Sim {
 
     /// True if water sits on or horizontally next to surface cell `pos`.
     fn water_near_ground(&mut self, pos: IVec3) -> bool {
-        if LIQUID[self.block(pos + IVec3::new(0, 1, 0)) as usize] {
+        if self.water_mass(pos + IVec3::new(0, 1, 0)) > 0 {
             return true;
         }
         for (dx, dz) in CARDINALS {
-            if LIQUID[self.block(IVec3::new(pos.x + dx, pos.y, pos.z + dz)) as usize]
-                || LIQUID[self.block(IVec3::new(pos.x + dx, pos.y + 1, pos.z + dz)) as usize]
+            if self.water_mass(IVec3::new(pos.x + dx, pos.y, pos.z + dz)) > 0
+                || self.water_mass(IVec3::new(pos.x + dx, pos.y + 1, pos.z + dz)) > 0
             {
                 return true;
             }

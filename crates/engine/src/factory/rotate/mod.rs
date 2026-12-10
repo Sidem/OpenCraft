@@ -9,7 +9,7 @@
 //! `manual_off` aligned with any shifted anchor, and returns all edited world cells so `Sim` can notify timers/water.
 //! To forbid a new processor kind from rotating: exclude it in `processor_rotatable`.
 
-use crate::block::{BlockId, AIR, MACHINE_PART};
+use crate::block::{self, BlockId, MACHINE_PART};
 use crate::math::IVec3;
 use crate::world::World;
 
@@ -174,11 +174,25 @@ impl Factory {
             self.at.insert(c, Slot::Process(idx));
         }
         let mut changed = Vec::new();
+        let wettable = block::waterloggable(plan.block);
+        let kept_wets: Vec<(IVec3, u8)> = if wettable {
+            plan.new_cells
+                .iter()
+                .map(|&c| {
+                    let old = world.block_anywhere_or_generate(c);
+                    let wet = if plan.old_cells.contains(&c) { world.wet_anywhere(c) } else { block::wet_of(old) };
+                    (c, wet)
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         for &c in &plan.old_cells {
             if !plan.new_cells.contains(&c) {
                 let old = world.block_anywhere_or_generate(c);
                 if old == MACHINE_PART || old == plan.block {
-                    world.set_block_anywhere(c, AIR);
+                    let old_wet = if wettable { world.wet_anywhere(c) } else { 0 };
+                    world.set_block_anywhere(c, block::block_of_wet(old_wet));
                     changed.push((c, old));
                 }
             }
@@ -189,6 +203,11 @@ impl Factory {
             if old != want {
                 world.set_block_anywhere(c, want);
                 changed.push((c, old));
+            }
+            if let Some(&(_, wet)) = kept_wets.get(k) {
+                if wet != 0 {
+                    world.set_wet_anywhere(c, wet);
+                }
             }
         }
         if plan.old_anchor != plan.new_anchor {

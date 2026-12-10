@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use super::{
     CROWN_TICKS, FIRE_STEP, MAX_BLAZES, MAX_TREE_CLEARS, SPREAD_RADIUS, SPREAD_SAMPLES, SPREAD_STEP, TRUNK_TICKS,
 };
-use crate::block::{is_leaves, is_log, is_sapling, is_tree_wood, AIR, LIQUID};
+use crate::block::{is_leaves, is_log, is_sapling, is_tree_wood, AIR};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::CHARCOAL;
 use crate::math::{hash3, IVec3, Vec3};
@@ -408,9 +408,9 @@ impl Sim {
         logs
     }
 
-    /// True if water (`LIQUID`) touches `foot` or its immediate neighbours.
+    /// True if liquid or waterlogged water touches `foot` or its immediate neighbours.
     fn water_near_foot(&mut self, foot: IVec3) -> bool {
-        let mut check = |p: IVec3| LIQUID[self.block(p) as usize];
+        let mut check = |p: IVec3| self.water_mass(p) > 0;
         if check(foot) || check(foot + IVec3::new(0, 1, 0)) {
             return true;
         }
@@ -426,7 +426,7 @@ impl Sim {
     fn water_between(&mut self, a: IVec3, b: IVec3) -> bool {
         let mid = IVec3::new((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
         for dy in -1..=1 {
-            if LIQUID[self.block(mid + IVec3::new(0, dy, 0)) as usize] {
+            if self.water_mass(mid + IVec3::new(0, dy, 0)) > 0 {
                 return true;
             }
         }

@@ -33,7 +33,9 @@ impl Factory {
             labs,
             pipework,
             quarries,
+            poles,
             nodes,
+            at,
             power,
             data,
             kinds,
@@ -119,7 +121,12 @@ impl Factory {
         let used = sinks.labs.iter_mut().flat_map(|l| l.used.drain(..));
         let burned = sinks.generators.iter_mut().flat_map(|g| g.used.drain(..));
         events.extend(used.chain(burned).map(|s| SimEvent::Consumed { item: s.item, count: s.count }));
-        pumping::step_pipework(pipework, &power.pipe_pole, power, world, changed);
+        let part_wettable = |p: IVec3| match at.get(&p) {
+            Some(&links::Slot::Process(i)) => crate::block::waterloggable(sinks.processors[i as usize].spec.block),
+            Some(&links::Slot::Pole(i)) => poles[i as usize].is_long() && crate::block::waterloggable(LONG_POLE),
+            _ => false,
+        };
+        pumping::step_pipework(pipework, &power.pipe_pole, power, world, &part_wettable, changed);
         process::draw_water(sinks.processors, &kinds.water, pipework);
         belt_step(belts, &mut sinks, order, TICK, tick);
     }

@@ -2,17 +2,20 @@
 //! conversion between a cell's sparse waterlog byte (`0` dry, `1..=7` `FLOW_1..=FLOW_7`, `8` `WATER`)
 //! and its effective `BlockId`.
 //!
-//! To allow another block to be waterlogged: append its `BlockId` to [`WATERLOGGABLE`], nothing more.
+//! Only `Render::None` (instanced) blocks belong in [`WATERLOGGABLE`]: the chunk mesher's `overlay_wet`
+//! overwrites waterlogged cells in `pad` with liquid, so a chunk-meshed block would stop drawing when wet.
+//! Multi-block waterloggable machines (`LONG_POLE`, `WATER_WHEEL`) also waterlog their `MACHINE_PART` cells.
 
 use super::{
-    BlockId, AIR, BELT, CABLE, FAST_BELT, FILTER, FLOW_1, FLOW_7, LIFT, LONG_POLE, MERGER, PIPE, POLE, POWER_BELT,
-    PUMP, RAMP_DOWN, RAMP_UP, SPLITTER, UNDERPASS_IN, UNDERPASS_OUT, WATER,
+    BlockId, AIR, BELT, BELT_EJECTOR, CABLE, FAST_BELT, FIBRE_NODE, FILTER, FLOW_1, FLOW_7, LIFT, LONG_POLE, MERGER,
+    PIPE, POLE, POWER_BELT, PUMP, RAMP_DOWN, RAMP_UP, SENSOR, SPLITTER, UNDERPASS_IN, UNDERPASS_OUT, WATER,
+    WATER_WHEEL,
 };
 
-/// Blocks that can hold water alongside themselves: belts/lifts/underpasses/routers, power lines/poles, pipes and
-/// pumps. Outlets and water wheels (`OUTLET`, `WATER_WHEEL`) are allowed in water without waterlogging so outlets keep
-/// sealing basin walls (`factory::cell_free_for`). Dry machines are refused in water. To waterlog another block, append
-/// its id here.
+/// Instanced (`Render::None`) blocks that can hold water alongside themselves: belts/lifts/underpasses/routers,
+/// ejectors, sensors, power/data lines and poles, pipes, pumps, and water wheels. Outlets (`OUTLET`) are allowed in
+/// water without waterlogging so they keep sealing basin walls (`factory::cell_free_for`). Dry machines are refused
+/// in water.
 const WATERLOGGABLE: &[BlockId] = &[
     BELT,
     FAST_BELT,
@@ -22,14 +25,18 @@ const WATERLOGGABLE: &[BlockId] = &[
     UNDERPASS_IN,
     UNDERPASS_OUT,
     POWER_BELT,
+    BELT_EJECTOR,
     SPLITTER,
     FILTER,
     MERGER,
+    SENSOR,
     POLE,
     CABLE,
     LONG_POLE,
+    FIBRE_NODE,
     PIPE,
     PUMP,
+    WATER_WHEEL,
 ];
 
 /// Whether `id` can hold water in the same cell (`world/waterlog.rs`).

@@ -101,7 +101,7 @@ pub fn survey(world: &World, factory: &Factory, settlements: &Settlements, eye: 
     let mut sea = 0.0;
     for dx in (-SEA_NEAR..=SEA_NEAR).step_by(SEA_STRIDE) {
         for dz in (-SEA_NEAR..=SEA_NEAR).step_by(SEA_STRIDE) {
-            if at(cell.x + dx, SEA_LEVEL, cell.z + dz) == block::WATER {
+            if world.water_block(IVec3::new(cell.x + dx, SEA_LEVEL, cell.z + dz)) == Some(block::WATER) {
                 sea += weight(dx, SEA_LEVEL - cell.y, dz, SEA_NEAR).powi(2);
             }
         }
@@ -115,10 +115,12 @@ pub fn survey(world: &World, factory: &Factory, settlements: &Settlements, eye: 
                 let w = weight(dx, dy, dz, NEAR);
                 if block::is_leaves(b) {
                     trees += w;
-                } else if b == block::WATER && y > SEA_LEVEL {
-                    fresh += w * w; // squared: running water is only heard close by
-                } else if block::flow_level(b).is_some() {
-                    fresh += 1.5 * w * w; // moving water is louder than a pool
+                } else if let Some(wb) = world.water_block(IVec3::new(x, y, z)) {
+                    if wb == block::WATER && y > SEA_LEVEL {
+                        fresh += w * w; // squared: running water is only heard close by
+                    } else if block::flow_level(wb).is_some() {
+                        fresh += 1.5 * w * w; // moving water is louder than a pool
+                    }
                 }
             }
         }

@@ -198,13 +198,14 @@ impl Sim {
     pub(crate) fn check_ice(&mut self, pos: IVec3) {
         let up = IVec3::new(0, 1, 0);
         let b = self.block(pos);
+        let w = self.water_at(pos);
         if b == ICE {
             let temp = Reading::at(&self.atmosphere, self.world.generator(), pos.x, pos.y, pos.z).temp;
             if can_melt(temp) {
                 self.schedule(pos, TimerKind::IceMelt, WORLD_MELT_HALF_LIFE);
             }
-        } else if b == FLOW_1 || b == AIR {
-            if b == FLOW_1 {
+        } else if w == FLOW_1 || b == AIR {
+            if w == FLOW_1 {
                 self.check_puddle_cell(pos);
             } else if pos.y > 0 {
                 self.check_puddle_cell(pos - up);
@@ -216,13 +217,13 @@ impl Sim {
     }
 
     fn check_puddle_cell(&mut self, pos: IVec3) {
-        let b = self.block(pos);
-        if b != FLOW_1 {
+        let w = self.water_at(pos);
+        if w != FLOW_1 {
             return;
         }
         let above = self.block(pos + IVec3::new(0, 1, 0));
         let temp = Reading::at(&self.atmosphere, self.world.generator(), pos.x, pos.y, pos.z).temp;
-        if can_evaporate_puddle(b, above, pos.y, temp) && self.isolated_puddle(pos) {
+        if can_evaporate_puddle(w, above, pos.y, temp) && self.isolated_puddle(pos) {
             self.schedule_after(pos, TimerKind::PuddleEvap, PUDDLE_EVAP_MIN_SECS, PUDDLE_EVAP_HALF_LIFE);
         }
     }
@@ -338,7 +339,16 @@ impl Sim {
             TimerKind::SaplingGrow => return self.grow_sapling(t.pos),
             TimerKind::SodGrow => return self.grow_sod(t.pos),
             TimerKind::IceMelt => (ICE, WATER),
-            TimerKind::PuddleEvap => (FLOW_1, AIR),
+            TimerKind::PuddleEvap => {
+                if self.water_at(t.pos) == FLOW_1 {
+                    let above = self.block(t.pos + IVec3::new(0, 1, 0));
+                    let temp = Reading::at(&self.atmosphere, self.world.generator(), t.pos.x, t.pos.y, t.pos.z).temp;
+                    if can_evaporate_puddle(FLOW_1, above, t.pos.y, temp) && self.isolated_puddle(t.pos) {
+                        self.set_water_mass(t.pos, 0);
+                    }
+                }
+                return;
+            }
         };
         if self.block(t.pos) != block {
             return;
@@ -350,12 +360,7 @@ impl Sim {
             TimerKind::IceMelt => {
                 can_melt(Reading::at(&self.atmosphere, self.world.generator(), t.pos.x, t.pos.y, t.pos.z).temp)
             }
-            TimerKind::PuddleEvap => {
-                let above = self.block(t.pos + IVec3::new(0, 1, 0));
-                let temp = Reading::at(&self.atmosphere, self.world.generator(), t.pos.x, t.pos.y, t.pos.z).temp;
-                can_evaporate_puddle(block, above, t.pos.y, temp) && self.isolated_puddle(t.pos)
-            }
-            TimerKind::SaplingGrow | TimerKind::SodGrow => false, // returned above
+            TimerKind::SaplingGrow | TimerKind::SodGrow | TimerKind::PuddleEvap => false, // returned above
         };
         // The remesh waits for the streaming budget: many timers fire in a burst (a felled tree's leaves); grass waits
         // longer, so a spreading lawn's chunks remesh once for many cells (`world/settle.rs`).

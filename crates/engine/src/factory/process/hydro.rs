@@ -18,7 +18,7 @@
 
 use rustc_hash::FxHashMap;
 
-use crate::block::{flow_level, tex, LIQUID, WATER_WHEEL};
+use crate::block::{block_of_wet, flow_level, tex, BlockId, LIQUID, WATER_WHEEL};
 use crate::math::IVec3;
 use crate::world::World;
 use crate::TICK;
@@ -93,11 +93,20 @@ const WHEEL_PARTS: [Part; 14] = [
     part([0.0, 0.0, 0.0], [0.0, 0.0, 0.0], Look::WaterWheel),
 ];
 
+/// Effective water block at `pos` (liquid block or waterlogged liquid).
+fn effective_water(world: &mut World, pos: IVec3) -> BlockId {
+    let b = world.block_anywhere_or_generate(pos);
+    if LIQUID[b as usize] {
+        b
+    } else {
+        block_of_wet(world.wet_anywhere(pos))
+    }
+}
+
 /// Falling-water flow level (1..=7) at `pos`, or `0` if not falling (still water, dry, or no liquid above).
 fn falling_level(world: &mut World, pos: IVec3) -> u8 {
-    let b = world.block_anywhere_or_generate(pos);
-    match flow_level(b) {
-        Some(lvl) if LIQUID[world.block_anywhere_or_generate(pos + UP) as usize] => lvl,
+    match flow_level(effective_water(world, pos)) {
+        Some(lvl) if LIQUID[effective_water(world, pos + UP) as usize] => lvl,
         _ => 0,
     }
 }

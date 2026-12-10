@@ -10,7 +10,7 @@
 //! (its index is saved).
 
 use super::{cut_takes, Column, SiteSurvey};
-use crate::block::{is_ore, is_tree, BlockId, LIQUID};
+use crate::block::{is_ore, is_tree};
 use crate::math::IVec3;
 use crate::world::World;
 use crate::worldgen::WORLD_HEIGHT;
@@ -127,10 +127,10 @@ impl Tunnel {
     }
 }
 
-/// Whether a cut at `pos` would let water in: a water cell touches it.
-pub fn touches_water(mut block_at: impl FnMut(IVec3) -> Option<BlockId>, pos: IVec3) -> bool {
+/// Whether a cut at `pos` would let water in: a liquid or waterlogged cell touches it.
+pub fn touches_water(mut is_water: impl FnMut(IVec3) -> bool, pos: IVec3) -> bool {
     const SIDES: [(i32, i32, i32); 6] = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)];
-    SIDES.iter().any(|&(x, y, z)| block_at(pos + IVec3::new(x, y, z)).is_some_and(|b| LIQUID[b as usize]))
+    SIDES.iter().any(|&(x, y, z)| is_water(pos + IVec3::new(x, y, z)))
 }
 
 /// What cutting the tunnel would move, among loaded chunks (a query: never creates core state). Cells a
@@ -145,7 +145,7 @@ pub fn survey_tunnel(world: &World, t: &Tunnel) -> SiteSurvey {
                 s.cut += 1;
                 s.ore += is_ore(b) as u32;
                 s.trees += is_tree(b) as u32;
-                s.water += touches_water(|p| world.get_block(p), pos) as u32;
+                s.water += touches_water(|p| world.is_water(p.x, p.y, p.z), pos) as u32;
             }
             Some(_) => {}
         }

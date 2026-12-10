@@ -734,3 +734,59 @@ fn waterlogged_save_reloads_mid_flow_and_cores_agree_whatever_is_loaded() {
     assert!(c.world.wet_anywhere(at(8, 90, 15)) > 0, "finite flow wetted belt at x=8");
     assert!(c.world.wet_anywhere(at(11, 90, 15)) > 0, "finite flow passed through all five belts");
 }
+
+#[test]
+fn multiblock_waterloggables_and_utilities_keep_water_and_notify_hydro_tunnels_and_light() {
+    use crate::block::{BELT_EJECTOR, FIBRE_NODE, LONG_POLE, PIPE, SENSOR, WATER_WHEEL, WET_SOURCE};
+    use crate::factory::touches_water;
+    use crate::item::ItemId;
+    use crate::sim::PlayerId;
+
+    let mut sim = Sim::new(SEED, 2);
+    sim.apply(PlayerId(0), crate::action::Action::Join { key: 0 });
+    fill(&mut sim, at(0, 96, 0), at(24, 99, 24), STONE);
+    fill(&mut sim, at(1, 100, 1), at(20, 101, 20), WATER);
+    fill(&mut sim, at(1, 102, 1), at(20, 108, 20), AIR);
+
+    // Newly waterloggable utilities: fibre node, sensor, belt ejector.
+    for (i, b) in [FIBRE_NODE, SENSOR, BELT_EJECTOR].into_iter().enumerate() {
+        let p = at(2 + i as i32, 100, 2);
+        assert!(sim.put_block(PlayerId(0), p, ItemId::block(b), 0, p - UP), "placed {b}");
+        assert_eq!(sim.world.wet_anywhere(p), WET_SOURCE, "utility {b} is waterlogged");
+    }
+
+    // Long-distance pole (2×2×4): every submerged footprint cell (anchor + MACHINE_PART) stays waterlogged
+    // and restores WATER when dismantled.
+    let lp = at(6, 100, 6);
+    assert!(sim.put_block(PlayerId(0), lp, ItemId::block(LONG_POLE), 0, lp - UP));
+    let lp_cells = sim.factory.footprint_at(lp).expect("long pole footprint").2;
+    assert_eq!(lp_cells.len(), 16);
+    for &c in &lp_cells {
+        let expect = if c.y <= 101 { WET_SOURCE } else { 0 };
+        assert_eq!(sim.world.wet_anywhere(c), expect, "long pole cell {c:?} wet");
+    }
+    assert!(sim.dismantle(PlayerId(0), lp, false).is_some());
+    for &c in &lp_cells {
+        let expect = if c.y <= 101 { WATER } else { AIR };
+        assert_eq!(sim.block(c), expect, "long pole cell {c:?} restored on break");
+    }
+
+    // Water wheel (3×1×3): submerged bottom rows keep water across all footprint cells and restore WATER on break.
+    let ww = at(12, 100, 12);
+    assert!(sim.put_block(PlayerId(0), ww, ItemId::block(WATER_WHEEL), 0, ww - UP));
+    let ww_cells = sim.factory.footprint_at(ww).expect("water wheel footprint").2;
+    for &c in &ww_cells {
+        let expect = if c.y <= 101 { WET_SOURCE } else { 0 };
+        assert_eq!(sim.world.wet_anywhere(c), expect, "water wheel cell {c:?} wet");
+    }
+    assert!(sim.dismantle(PlayerId(0), ww, false).is_some());
+    for &c in &ww_cells {
+        let expect = if c.y <= 101 { WATER } else { AIR };
+        assert_eq!(sim.block(c), expect, "water wheel cell {c:?} restored on break");
+    }
+
+    // Tunnel `touches_water` sees waterlogged pipe cells.
+    let wet_pipe = at(2, 100, 10);
+    assert!(sim.put_block(PlayerId(0), wet_pipe, ItemId::block(PIPE), 0, wet_pipe - UP));
+    assert!(touches_water(|p| sim.world.is_water_anywhere(p), wet_pipe + IVec3::new(-1, 0, 0)));
+}

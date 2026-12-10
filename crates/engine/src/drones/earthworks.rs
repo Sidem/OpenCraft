@@ -112,7 +112,7 @@ impl Sim {
         if s.tunnel.is_some() {
             // Breaking into water waits until the water is gone.
             let world = &mut self.world;
-            return match (cut_takes(id), touches_water(|p| Some(world.block_anywhere_or_generate(p)), pos)) {
+            return match (cut_takes(id), touches_water(|p| world.is_water_anywhere(p), pos)) {
                 (false, _) => Need::Nothing,
                 (true, true) => Need::Later,
                 (true, false) => Need::Cut,

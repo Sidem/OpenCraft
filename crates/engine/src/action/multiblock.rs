@@ -5,7 +5,7 @@
 //! Breaking any cell breaks the machine: `dismantle` works on its anchor (drops, contents) and
 //! `clear_parts` empties the other cells.
 
-use crate::block::{BlockId, AIR, ELEVATOR_ANCHOR, MACHINE_PART, TOWN_DEPOT};
+use crate::block::{self, BlockId, ELEVATOR_ANCHOR, MACHINE_PART, TOWN_DEPOT};
 use crate::factory::footprint::{self, Footprint};
 use crate::factory::tiers;
 use crate::item::ItemId;
@@ -39,11 +39,12 @@ impl Sim {
             let Ok(town) = self.elevator_site(pos) else { return false };
             self.place_elevator(pos, town);
         }
+        let wettable = block::waterloggable(placed);
         for (i, &c) in cells.iter().enumerate() {
             let old = self.world.block_anywhere_or_generate(c);
             self.world.set_block_anywhere(c, if i == 0 { placed } else { MACHINE_PART });
-            if i == 0 && crate::block::waterloggable(placed) {
-                let wet = crate::block::wet_of(old);
+            if wettable {
+                let wet = block::wet_of(old);
                 if wet != 0 {
                     self.world.set_wet_anywhere(c, wet);
                 }
@@ -56,12 +57,15 @@ impl Sim {
         true
     }
 
-    /// Empties every cell but the anchor of the multi-block machine anchored at `anchor`.
+    /// Empties every cell but the anchor of the multi-block machine anchored at `anchor`, restoring any waterlog liquid.
     pub(super) fn clear_parts(&mut self, anchor: IVec3) {
         let Some((_, _, cells)) = self.factory.footprint_at(anchor) else { return };
         for c in cells.into_iter().skip(1) {
-            if self.world.block_anywhere_or_generate(c) == MACHINE_PART && self.world.set_block_anywhere(c, AIR) {
-                self.block_changed(c, MACHINE_PART);
+            if self.world.block_anywhere_or_generate(c) == MACHINE_PART {
+                let old_wet = self.world.wet_anywhere(c);
+                if self.world.set_block_anywhere(c, block::block_of_wet(old_wet)) {
+                    self.block_changed(c, MACHINE_PART);
+                }
             }
         }
     }

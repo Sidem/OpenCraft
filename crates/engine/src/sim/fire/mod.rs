@@ -27,7 +27,7 @@ pub use blaze::{Blaze, Stage};
 pub use front::Front;
 
 use super::{PlayerId, Sim, SimEvent};
-use crate::block::{is_leaves, is_sapling, is_tree_wood, AIR, LIQUID};
+use crate::block::{is_leaves, is_sapling, is_tree_wood, AIR};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Inventory;
 use crate::item::{ItemId, DIESEL_BARREL, EMPTY_BARREL, FLAMETHROWER, NAPHTHA_BARREL};
@@ -194,7 +194,7 @@ impl Sim {
     pub(crate) fn ignite(&mut self, pos: IVec3, heat: u8) -> bool {
         let heat = heat.min(MAX_HEAT);
         let b = self.block(pos);
-        if LIQUID[b as usize] {
+        if self.water_mass(pos) > 0 {
             return false;
         }
         if is_tree_wood(b) {
@@ -277,7 +277,7 @@ impl Sim {
             }
             let cone_r = flame_cone_radius(dist);
             let b = hit.id;
-            if LIQUID[b as usize] {
+            if self.water_mass(hit.block) > 0 {
                 continue;
             }
             if is_tree_wood(b) {

@@ -24,7 +24,7 @@ use std::collections::VecDeque;
 
 use rustc_hash::FxHashSet;
 
-use crate::block::{block_of_wet, waterloggable, wet_of, BlockId, AIR, FLOW_7, LIQUID, SPRING, WATER};
+use crate::block::{block_of_wet, waterloggable, wet_of, BlockId, AIR, FLOW_7, LIQUID, MACHINE_PART, SPRING, WATER};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::math::IVec3;
 use crate::sim::timers::FACES;
@@ -82,23 +82,29 @@ impl WaterQueue {
     }
 }
 
-/// Whether a raw block cell can hold liquid mass (air, liquid, or a waterloggable machine like a belt).
-#[inline]
-fn can_hold_water(b: BlockId) -> bool {
-    b == AIR || LIQUID[b as usize] || waterloggable(b)
-}
-
 #[inline]
 fn has_water_source(b: BlockId) -> bool {
     LIQUID[b as usize] || b == SPRING
 }
 
 impl Sim {
+    /// Whether `raw` at `pos` is a waterloggable block (including `MACHINE_PART` cells of a waterloggable multiblock).
+    #[inline]
+    fn cell_waterloggable(&self, pos: IVec3, raw: BlockId) -> bool {
+        waterloggable(raw) || (raw == MACHINE_PART && self.factory.block_at(pos).is_some_and(waterloggable))
+    }
+
+    /// Whether a raw block cell at `pos` can hold liquid mass (air, liquid, or a waterloggable block/part).
+    #[inline]
+    fn cell_can_hold_water(&self, pos: IVec3, raw: BlockId) -> bool {
+        raw == AIR || LIQUID[raw as usize] || self.cell_waterloggable(pos, raw)
+    }
+
     /// Effective water state at `pos`: the held liquid block for liquid or wet waterloggable cells,
     /// `AIR` for dry waterloggable cells, or the block itself otherwise.
     pub(crate) fn water_at(&mut self, pos: IVec3) -> BlockId {
         let b = self.block(pos);
-        if waterloggable(b) {
+        if self.cell_waterloggable(pos, b) {
             block_of_wet(self.world.wet_anywhere(pos))
         } else {
             b
@@ -113,7 +119,7 @@ impl Sim {
 
     #[inline]
     fn mass_of_cell(&mut self, pos: IVec3, raw: BlockId) -> u8 {
-        if waterloggable(raw) {
+        if self.cell_waterloggable(pos, raw) {
             self.world.wet_anywhere(pos)
         } else {
             wet_of(raw)
@@ -124,9 +130,10 @@ impl Sim {
     /// itself for air/liquid cells) and fires the appropriate change hook. Returns `true` if the cell changed.
     pub(crate) fn set_water_mass(&mut self, pos: IVec3, mass: u8) -> bool {
         let raw = self.block(pos);
-        if waterloggable(raw) {
+        if self.cell_waterloggable(pos, raw) {
             let old_wet = self.world.wet_anywhere(pos);
             if mass != old_wet && self.world.set_wet_anywhere_later(pos, mass) {
+                self.check_ice(pos);
                 self.water_changed(pos, block_of_wet(old_wet));
                 return true;
             }
@@ -213,7 +220,7 @@ impl Sim {
                 for s in SIDES {
                     let n = pos + s;
                     let nb = self.block(n);
-                    if can_hold_water(nb) && self.mass_of_cell(n, nb) < 8 {
+                    if self.cell_can_hold_water(n, nb) && self.mass_of_cell(n, nb) < 8 {
                         self.set_water_mass(n, 8);
                     }
                 }
@@ -221,7 +228,7 @@ impl Sim {
             return;
         }
 
-        if !can_hold_water(raw) {
+        if !self.cell_can_hold_water(pos, raw) {
             return;
         }
 
@@ -252,7 +259,7 @@ impl Sim {
         let below = pos - UP;
         if below.y >= 0 {
             let bb = self.block(below);
-            if can_hold_water(bb) {
+            if self.cell_can_hold_water(below, bb) {
                 let bm = self.mass_of_cell(below, bb);
                 if bm < 8 {
                     let transfer = if bm == 0 && m > 1 { m.div_ceil(2) } else { m.min(8 - bm) };
@@ -286,7 +293,7 @@ impl Sim {
         for (i, &s) in SIDES.iter().enumerate() {
             let n = pos + s;
             let nb = self.block(n);
-            if !can_hold_water(nb) || self.is_steady_fall(n) {
+            if !self.cell_can_hold_water(n, nb) || self.is_steady_fall(n) {
                 continue;
             }
             hold[i] = true;
@@ -294,7 +301,7 @@ impl Sim {
             nm[i] = n_mass;
             if n.y > 0 {
                 let n_below = self.block(n - UP);
-                if can_hold_water(n_below) && self.mass_of_cell(n - UP, n_below) < 8 {
+                if self.cell_can_hold_water(n - UP, n_below) && self.mass_of_cell(n - UP, n_below) < 8 {
                     drop[i] = true;
                 }
             }
@@ -305,7 +312,7 @@ impl Sim {
                         return false;
                     }
                     let nb2 = self.block(n2);
-                    can_hold_water(nb2) && !self.is_steady_fall(n2) && self.mass_of_cell(n2, nb2) < n_mass
+                    self.cell_can_hold_water(n2, nb2) && !self.is_steady_fall(n2) && self.mass_of_cell(n2, nb2) < n_mass
                 });
             }
         }

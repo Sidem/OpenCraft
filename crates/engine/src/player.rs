@@ -238,11 +238,23 @@ impl Player {
 
     /// Advances one physics substep against exact sub-voxel collision boxes, with smooth auto step-up and
     /// step-down on slabs, stairs and pitched slopes.
+    #[cfg(test)]
     pub fn step_boxes(
         &mut self,
         dt: f64,
         boxes: &mut impl FnMut(i32, i32, i32) -> CellBoxes,
         block: &mut impl FnMut(i32, i32, i32) -> BlockId,
+    ) {
+        self.step_boxes_water(dt, boxes, block, &mut |_, _, _, b| LIQUID[b as usize]);
+    }
+
+    /// Like [`Self::step_boxes`], with an explicit water predicate so bodies also swim in waterlogged cells.
+    pub fn step_boxes_water(
+        &mut self,
+        dt: f64,
+        boxes: &mut impl FnMut(i32, i32, i32) -> CellBoxes,
+        block: &mut impl FnMut(i32, i32, i32) -> BlockId,
+        is_water: &mut impl FnMut(i32, i32, i32, BlockId) -> bool,
     ) {
         let inp = self.input;
         let (sy, cy) = self.yaw.sin_cos();
@@ -255,11 +267,11 @@ impl Player {
 
         let feet = self.pos;
         let in_foliage = !self.flying && in_leaves(&self.aabb(), block);
-        let mut block_at = |height: f64| {
+        let mut water_at = |height: f64| {
             let p = (feet + Vec3::new(0.0, height, 0.0)).floor();
-            block(p.x, p.y, p.z)
+            let b = block(p.x, p.y, p.z);
+            is_water(p.x, p.y, p.z, b)
         };
-        let mut water_at = |height: f64| LIQUID[block_at(height) as usize];
         let was_in_water = self.in_water;
         self.in_water = !self.flying && water_at(0.1);
         if self.in_water && !was_in_water {
@@ -271,6 +283,10 @@ impl Player {
         }
         let swimming = self.in_water && driving.is_none();
         let chest_out = swimming && !water_at(CHEST_HEIGHT);
+        let mut block_at = |height: f64| {
+            let p = (feet + Vec3::new(0.0, height, 0.0)).floor();
+            block(p.x, p.y, p.z)
+        };
         let climbing =
             driving.is_none() && !self.flying && !swimming && GRIP_HEIGHTS.iter().any(|&h| climbable(block_at(h)));
 

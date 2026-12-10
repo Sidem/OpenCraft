@@ -148,12 +148,12 @@ pub fn machine(block: BlockId) -> Option<&'static MachineDef> {
 }
 
 /// Whether `placed` may be built in a cell holding `old`: always requires `block::replaceable(old)` (air or liquid),
-/// and refuses liquid cells for dry machines (allowing non-machines, waterloggable blocks including pipes and pumps,
-/// and non-waterlogged water machines: outlets, water wheels).
+/// and refuses liquid cells for dry machines (allowing non-machines, waterloggable blocks, and non-waterlogged
+/// outlets so basin walls stay sealed).
 pub fn cell_free_for(placed: BlockId, old: BlockId) -> bool {
     crate::block::replaceable(old)
         && (!crate::block::LIQUID[old as usize]
             || crate::block::waterloggable(placed)
-            || matches!(placed, OUTLET | WATER_WHEEL)
+            || placed == OUTLET
             || machine(placed).is_none())
 }

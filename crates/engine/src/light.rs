@@ -263,23 +263,36 @@ impl Lighting {
                 }
             }
         }
-        // Any cell carrying a non-full shape modifier lets flooded light pass around it (zero cost for unshaped chunks).
+        // Any cell carrying a non-full shape modifier lets flooded light pass around it, and any waterlogged cell
+        // dims light like water and blocks the straight sky column (zero cost for unshaped/dry chunks).
         let base = 1isize + m as isize - 32;
         let inside = |v: isize| (1..=r as isize).contains(&v);
         for cz in 0..3isize {
             for cy in 0..3isize {
                 for cx in 0..3isize {
                     let chunk = n[neighbor_index(cx as i32 - 1, cy as i32 - 1, cz as i32 - 1)];
-                    if !chunk.has_shapes() {
-                        continue;
+                    if chunk.has_shapes() {
+                        for &(idx, _) in chunk.shapes() {
+                            let lx = (idx & 31) as isize;
+                            let lz = ((idx >> 5) & 31) as isize;
+                            let ly = (idx >> 10) as isize;
+                            let (wx, wy, wz) = (cx * 32 + lx + base, cy * 32 + ly + base, cz * 32 + lz + base);
+                            if inside(wx) && inside(wy) && inside(wz) {
+                                self.class[(wy as usize * w + wz as usize) * w + wx as usize] |= PASSES;
+                            }
+                        }
                     }
-                    for &(idx, _) in chunk.shapes() {
-                        let lx = (idx & 31) as isize;
-                        let lz = ((idx >> 5) & 31) as isize;
-                        let ly = (idx >> 10) as isize;
-                        let (wx, wy, wz) = (cx * 32 + lx + base, cy * 32 + ly + base, cz * 32 + lz + base);
-                        if inside(wx) && inside(wy) && inside(wz) {
-                            self.class[(wy as usize * w + wz as usize) * w + wx as usize] |= PASSES;
+                    let wets = chunk.wets();
+                    if !wets.is_empty() {
+                        for &(idx, _) in wets {
+                            let lx = (idx & 31) as isize;
+                            let lz = ((idx >> 5) & 31) as isize;
+                            let ly = (idx >> 10) as isize;
+                            let (wx, wy, wz) = (cx * 32 + lx + base, cy * 32 + ly + base, cz * 32 + lz + base);
+                            if inside(wx) && inside(wy) && inside(wz) {
+                                let cell = &mut self.class[(wy as usize * w + wz as usize) * w + wx as usize];
+                                *cell = (*cell & !SKY_PASSES) | PASSES | DIMS;
+                            }
                         }
                     }
                 }
@@ -331,6 +344,18 @@ impl Lighting {
                                 self.shaded[col] =
                                     (lowest..32).any(|y| CLASS[d[index(lx, y, lz)] as usize] & SKY_PASSES == 0);
                             }
+                        }
+                    }
+                    for &(idx, _) in chunk.wets() {
+                        let ly = (idx >> 10) as usize;
+                        if ly < lowest {
+                            continue;
+                        }
+                        let (lx, lz) = ((idx & 31) as isize, ((idx >> 5) & 31) as isize);
+                        let wx = cx as isize * 32 + lx + 1 + m as isize - 32;
+                        let wz = cz as isize * 32 + lz + 1 + m as isize - 32;
+                        if (1..=r as isize).contains(&wx) && (1..=r as isize).contains(&wz) {
+                            self.shaded[wz as usize * w + wx as usize] = true;
                         }
                     }
                 }

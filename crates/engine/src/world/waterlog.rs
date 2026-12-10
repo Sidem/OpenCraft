@@ -2,13 +2,15 @@
 //! getters and setters that work in loaded and unloaded chunks alike, and their canonical save bytes (from `SAVE_VERSION` 91).
 //!
 //! Invariants: a cell's waterlog level is `0` (dry), `1..=7` (`FLOW_1..=FLOW_7`), or `WET_SOURCE` (`8`, `WATER`), and
-//! lives only on `block::waterloggable` blocks; changing a cell's block clears it (`Chunk::set`). A change in a loaded
+//! lives only on `block::waterloggable` blocks or the `MACHINE_PART` cells of waterloggable multi-block machines;
+//! changing a cell's block clears it (`Chunk::set`). A change in a loaded
 //! chunk marks the chunk and any border neighbour (`chunks_around(p, 1)`) dirty (remeshing at once or later in the
 //! streaming budget) so water corners and face culling across chunk seams stay consistent.
 //!
-//! To allow another block to be waterlogged: add its id to `block::WATERLOGGABLE` (`block/mod.rs`), nothing more.
+//! To allow another instanced (`Render::None`) block to be waterlogged: add its id to `block::WATERLOGGABLE`
+//! (`block/waterlog.rs`).
 
-use crate::block::{block_of_wet, waterloggable, BlockId, LIQUID, WET_SOURCE};
+use crate::block::{block_of_wet, waterloggable, BlockId, LIQUID, MACHINE_PART, WET_SOURCE};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::chunk::{Chunk, CHUNK_VOLUME};
 use crate::math::{sort_small_by_key, IVec3};
@@ -45,8 +47,11 @@ impl World {
         if !(0..WORLD_HEIGHT).contains(&p.y) || level > WET_SOURCE || level == self.wet_anywhere(p) {
             return false;
         }
-        if level != 0 && !waterloggable(self.block_anywhere_or_generate(p)) {
-            return false;
+        if level != 0 {
+            let b = self.block_anywhere_or_generate(p);
+            if !waterloggable(b) && b != MACHINE_PART {
+                return false;
+            }
         }
         let (c, (x, y, z)) = (chunk_of(p), local_of(p));
         if let Some(entry) = self.chunks.get_mut(&c) {
@@ -99,6 +104,12 @@ impl World {
     #[inline]
     pub fn is_water(&self, x: i32, y: i32, z: i32) -> bool {
         self.water_block(IVec3::new(x, y, z)).is_some()
+    }
+
+    /// Whether a cell anywhere in the world (loaded, saved, or generated) holds liquid or waterlogged water.
+    #[inline]
+    pub fn is_water_anywhere(&mut self, p: IVec3) -> bool {
+        LIQUID[self.block_anywhere_or_generate(p) as usize] || self.wet_anywhere(p) != 0
     }
 
     /// Canonical bytes of every chunk with waterlogged cells, sorted by chunk coord then cell index.
