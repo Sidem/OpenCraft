@@ -11,13 +11,13 @@ use crate::item::{COPPER_INGOT, COPPER_WIRE, IRON_INGOT, IRON_PLATE, IRON_ROD};
 use crate::research::{pack_slot, Research, Unlock};
 use crate::tools;
 use Category::{
-    Arc, Assembly, Baking, Blasting, Chemistry, Cracking, Crushing, Distilling, Electrolysis, Enrichment, Fabrication,
-    Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, PressingOil, Refit, Reforming, Smelting, Splitting,
-    Washing,
+    Abattoir, Arc, Assembly, Baking, Blasting, Chemistry, Cracking, Crushing, Dairy, Distilling, Electrolysis,
+    Enrichment, Fabrication, Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, PressingOil, Refit,
+    Reforming, Smelting, Splitting, Washing,
 };
 
 /// Every category (the match below stops compiling until a new one is listed).
-const CATEGORIES: [Category; 23] = [
+const CATEGORIES: [Category; 25] = [
     Smelting,
     Pressing,
     Assembly,
@@ -41,11 +41,13 @@ const CATEGORIES: [Category; 23] = [
     Milling,
     Baking,
     PressingOil,
+    Dairy,
+    Abattoir,
 ];
 const _: fn(Category) = |c| match c {
     Smelting | Pressing | Assembly | Blasting | Crushing | Arc | Electrolysis | Distilling | Cracking | Chemistry
     | Splitting | Washing | Enrichment | Fabrication | Launch | Refit | GasProcessing | Reforming | Glassmaking
-    | Firing | Milling | Baking | PressingOil => {}
+    | Firing | Milling | Baking | PressingOil | Dairy | Abattoir => {}
 };
 
 /// Blocks the world has (generated, or left by worked-out deposits): breaking them is how their drops
@@ -169,6 +171,7 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || crate::equipment::gear(it).is_some()
             || crate::farm::crop_of_item(it).is_some()
             || crate::farm::is_fertiliser(it)
+            || crate::stock::is_feed_item(it)
             || crate::stock::is_livestock_crate(it);
         if !used && !end && !NO_USE_YET.contains(&it) {
             errors.push(format!("{} has no use", item::name(each)));

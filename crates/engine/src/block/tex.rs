@@ -397,7 +397,16 @@ pub const MILK_CHURN: u16 = WOOD_FENCE + 1;
 pub const EGG_SHELL: u16 = MILK_CHURN + 1;
 pub const WOOL_FLEECE: u16 = EGG_SHELL + 1;
 pub const MANURE_FYM: u16 = WOOL_FLEECE + 1;
-pub const COUNT: usize = MANURE_FYM as usize + 1;
+/// Dairy & Abattoir product textures (`FOOD-DAIRY`, `textures/farm.rs`).
+pub const CHEESE_WHEEL: u16 = MANURE_FYM + 1;
+pub const BUTTER_GOLD: u16 = CHEESE_WHEEL + 1;
+pub const WHEY_CREAM: u16 = BUTTER_GOLD + 1;
+pub const MEAT_CUT: u16 = WHEY_CREAM + 1;
+pub const HIDE_LEATHER: u16 = MEAT_CUT + 1;
+pub const BONE_MEAL: u16 = HIDE_LEATHER + 1;
+pub const BLOOD_MEAL: u16 = BONE_MEAL + 1;
+pub const TALLOW_WAX: u16 = BLOOD_MEAL + 1;
+pub const COUNT: usize = TALLOW_WAX as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

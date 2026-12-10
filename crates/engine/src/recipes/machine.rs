@@ -81,6 +81,10 @@ pub enum Category {
     Baking,
     /// Oilseeds pressed into vegetable oil and high-protein meal (the oil press).
     PressingOil,
+    /// Raw milk churned into cheese or butter plus whey (the dairy).
+    Dairy,
+    /// Livestock crates dressed into meat, hides, bone/blood meal and tallow (the abattoir).
+    Abattoir,
 }
 
 /// Something a machine makes: `inputs` are used up when a batch starts, `outputs` appear after
@@ -353,6 +357,7 @@ pub const FUELS: &[(ItemId, f64, u32)] = &[
     (crate::item::BRAN, 1.5, 50),
     (crate::item::SOYMEAL, 1.5, 50),
     (crate::item::SOY_OIL, 5.0, 170),
+    (crate::item::TALLOW, 5.5, 190),
 ];
 
 /// Seconds of work one `item` fuels, if it burns.

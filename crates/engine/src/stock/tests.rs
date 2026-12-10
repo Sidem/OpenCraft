@@ -281,3 +281,64 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     sim.stock.block_changed(&mut sim.world, IVec3::new(4, y, 0));
     assert!(!sim.stock.pen_at(gate).unwrap().enclosed, "breaking a fence block opens the pasture");
 }
+
+#[test]
+fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
+    use crate::block::{ABATTOIR, COAL_ORE, DAIRY, GENERATOR, POLE};
+    use crate::item::{BLOOD_MEAL, BONE_MEAL, BUTTER, CHEESE, HIDE, MEAT, TALLOW, WHEY};
+    use crate::recipes::{burn_time, MACHINE_RECIPES};
+
+    let mut sim = Sim::new(77, 1);
+    let y = 80;
+    let gen = IVec3::new(0, y, 0);
+    let pole = IVec3::new(3, y, 0);
+    let dairy = IVec3::new(6, y, 0);
+    let abattoir = IVec3::new(6, y, 4);
+
+    sim.factory.place(&mut sim.world, GENERATOR, gen, 0, IVec3::new(0, y - 1, 0), 0);
+    sim.factory.insert(gen, COAL_ORE.into(), 64);
+    sim.factory.place(&mut sim.world, POLE, pole, 0, IVec3::new(3, y - 1, 0), 0);
+    sim.factory.place(&mut sim.world, DAIRY, dairy, 0, IVec3::new(6, y - 1, 0), 0);
+    sim.factory.place(&mut sim.world, ABATTOIR, abattoir, 0, IVec3::new(6, y - 1, 4), 0);
+
+    // Select Cheese recipe on Dairy and feed 10 Milk -> 1 Cheese (front) + 3 Whey (side).
+    let cheese_row = MACHINE_RECIPES.iter().position(|r| r.main().0 == CHEESE).expect("cheese recipe");
+    sim.factory.set_recipe(dairy, Some(cheese_row as u16));
+    assert_eq!(sim.factory.insert(dairy, MILK, 10), 10);
+    // Feed 1 Cattle Crate + 1 Pig Crate to Abattoir!
+    assert_eq!(sim.factory.insert(abattoir, CATTLE_CRATE, 1), 1);
+
+    for _ in 0..600 {
+        sim.step();
+    }
+    let dp = sim.factory.processor_at(dairy, DAIRY);
+    assert_eq!(dp.out.count(CHEESE), 1, "10 Milk -> 1 Cheese");
+    assert_eq!(dp.side.count(WHEY), 3, "10 Milk -> 3 Whey on side hatch");
+
+    let ap = sim.factory.processor_at(abattoir, ABATTOIR);
+    assert_eq!(ap.out.count(MEAT), 10, "1 Cattle Crate -> 10 Meat");
+    assert_eq!(ap.side.count(HIDE), 2, "1 Cattle Crate -> 2 Hide");
+    assert_eq!(ap.side.count(BONE_MEAL), 2, "1 Cattle Crate -> 2 Bone Meal");
+    assert_eq!(ap.side.count(BLOOD_MEAL), 2, "1 Cattle Crate -> 2 Blood Meal");
+
+    // Verify Pig Crate yields Tallow biofuel + Meat + Bone/Blood Meal!
+    assert_eq!(sim.factory.insert(abattoir, PIG_CRATE, 1), 1);
+    for _ in 0..450 {
+        sim.step();
+    }
+    let ap = sim.factory.processor_at(abattoir, ABATTOIR);
+    assert_eq!(ap.out.count(MEAT), 14, "Pig Crate adds +4 Meat");
+    assert!(ap.side.count(TALLOW) >= 1, "Pig Crate yields Tallow fuel");
+
+    // Verify every output feeds an active lasting chain (D-010):
+    assert!(crate::stock::is_feed_item(WHEY), "Whey feeds livestock troughs");
+    assert!(crate::farm::is_fertiliser(BONE_MEAL), "Bone Meal supplies P fertiliser");
+    assert!(crate::farm::is_fertiliser(BLOOD_MEAL), "Blood Meal supplies N fertiliser");
+    assert!(crate::farm::is_fertiliser(HIDE), "Hide supplies slow-release N mulch");
+    assert!(burn_time(TALLOW).is_some_and(|t| t > 4.0), "Tallow burns as fuel");
+    // Town food upkeep includes Cheese, Butter, and Meat once produced!
+    for item in [CHEESE, BUTTER, MEAT] {
+        let wanted = (0..4u8).any(|k| crate::settlements::upkeep(k, 2, |i| i == item).iter().any(|l| l.0 == item));
+        assert!(wanted, "{item:?} is consumed by town food upkeep");
+    }
+}

@@ -42,6 +42,8 @@ const PLACED: &[Placed] = &[
     Placed { block: block::BAKERY, facing: 0, joined: 0 },
     Placed { block: block::OIL_PRESS, facing: 0, joined: 0 },
     Placed { block: block::GRAIN_SILO, facing: 0, joined: 0 },
+    Placed { block: block::DAIRY, facing: 0, joined: 0 },
+    Placed { block: block::ABATTOIR, facing: 0, joined: 0 },
     Placed { block: block::POWER_BREAKER, facing: 0, joined: 0 },
 ];
 

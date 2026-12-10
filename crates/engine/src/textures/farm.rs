@@ -50,6 +50,14 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::EGG_SHELL => grain(x, y, [218, 186, 152], [240, 212, 180], 725),
         tex::WOOL_FLEECE => grain(x, y, [226, 222, 210], [248, 246, 238], 726),
         tex::MANURE_FYM => manure_fym(x, y),
+        tex::CHEESE_WHEEL => grain(x, y, [232, 182, 42], [250, 206, 72], 729),
+        tex::BUTTER_GOLD => grain(x, y, [242, 222, 126], [252, 238, 162], 730),
+        tex::WHEY_CREAM => grain(x, y, [218, 224, 198], [238, 242, 222], 731),
+        tex::MEAT_CUT => grain(x, y, [176, 56, 52], [216, 108, 96], 732),
+        tex::HIDE_LEATHER => grain(x, y, [132, 82, 48], [164, 108, 66], 733),
+        tex::BONE_MEAL => grain(x, y, [222, 216, 202], [244, 240, 230], 734),
+        tex::BLOOD_MEAL => grain(x, y, [104, 24, 26], [142, 38, 38], 735),
+        tex::TALLOW_WAX => grain(x, y, [224, 204, 154], [244, 228, 184], 736),
         _ => [255, 0, 255, 255],
     }
 }

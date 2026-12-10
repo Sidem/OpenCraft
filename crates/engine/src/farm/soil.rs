@@ -315,6 +315,12 @@ pub const FERTILISERS: &[FertiliserSpec] = &[
     FertiliserSpec { item: item::MANURE, n_kg_t: 80.0, fresh_n_kg_t: 260.0, p_kg_t: 110.0, k_kg_t: 180.0 },
     // Raw Sheep Wool fleece mulch/pellets (`FARM-STOCK`): real slow-release keratin nitrogen + potash mulch.
     FertiliserSpec { item: item::WOOL, n_kg_t: 40.0, fresh_n_kg_t: 240.0, p_kg_t: 15.0, k_kg_t: 65.0 },
+    // Blue-ring Abattoir Bone Meal (`FOOD-DAIRY`): concentrated phosphate P₂O₅ + trace organic N.
+    FertiliserSpec { item: item::BONE_MEAL, n_kg_t: 40.0, fresh_n_kg_t: 40.0, p_kg_t: 480.0, k_kg_t: 0.0 },
+    // Blue-ring Abattoir Blood Meal (`FOOD-DAIRY`): concentrated fast & organic nitrogen fertiliser.
+    FertiliserSpec { item: item::BLOOD_MEAL, n_kg_t: 340.0, fresh_n_kg_t: 360.0, p_kg_t: 15.0, k_kg_t: 10.0 },
+    // Abattoir Hide (hydrolysed leather meal mulch): slow-release organic nitrogen + humus.
+    FertiliserSpec { item: item::HIDE, n_kg_t: 50.0, fresh_n_kg_t: 260.0, p_kg_t: 10.0, k_kg_t: 10.0 },
 ];
 
 /// Returns the fertiliser nutrient profile for `item`, if it can be spread onto farmland.

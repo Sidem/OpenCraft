@@ -11,6 +11,8 @@
 //! - `HEATER` (299): 1×1×1 electric greenhouse convector heater (15 kW) warming enclosed greenhouses (+18°C).
 //! - `PASTURE_GATE` (300): 1×1×1 livestock pasture gate-post anchoring a fenced grazing pen, feed trough, and product chute.
 //! - `WOOD_FENCE` (301): solid see-through split-rail timber fence enclosing livestock grazing pastures.
+//! - `DAIRY` (302): 2×2×2 electric creamery churning Milk into Cheese or Butter + Whey.
+//! - `ABATTOIR` (303): 2×2×2 electric meatworks processing Livestock Crates into Meat, Hides, Bone/Blood Meal & Tallow.
 
 use super::make::{all, cube, machine, pillar};
 use super::{sound, tex, BlockDef, BlockId, Render, DIRT};
@@ -39,8 +41,12 @@ pub const HEATER: BlockId = 299;
 pub const PASTURE_GATE: BlockId = 300;
 /// Solid split-rail Wood Fence (`FARM-STOCK`, paired with `WOOD_FENCE_ITEM`).
 pub const WOOD_FENCE: BlockId = 301;
+/// 2×2×2 electric Dairy creamery (`factory/process/food.rs`, paired with `DAIRY_ITEM`).
+pub const DAIRY: BlockId = 302;
+/// 2×2×2 electric Abattoir meatworks (`factory/process/food.rs`, paired with `ABATTOIR_ITEM`).
+pub const ABATTOIR: BlockId = 303;
 
-pub const FARM_COUNT: usize = 12;
+pub const FARM_COUNT: usize = 14;
 
 pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     BlockDef {
@@ -91,5 +97,13 @@ pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
         render: Render::Cutout,
         solid: true,
         ..cube("Wood Fence", 0.5, all(tex::WOOD_FENCE), WOOD_FENCE, sound::WOOD)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Dairy", true, 1.0, pillar(tex::MILK_CHURN, tex::STEEL, tex::FRAME), DAIRY)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Abattoir", true, 1.0, pillar(tex::STEEL, tex::MEAT_CUT, tex::FRAME), ABATTOIR)
     },
 ];

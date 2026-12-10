@@ -18,8 +18,8 @@
 
 use crate::block::{CLAY_BRICKS, COAL_ORE, CONCRETE, GLASS, LAMP, PLANKS, STONE_BRICKS, TERRACOTTA};
 use crate::item::{
-    ItemId, AI_ACCELERATOR, ALUMINIUM_PLATE, BATTERY, BREAD, CIRCUIT, DRONE, EGGS, GEAR, MILK, MILLED_RICE, MOTOR,
-    PLASTIC, PROCESSOR, QUICKLIME, SOY_OIL, STEEL_BEAM, STEEL_PLATE,
+    ItemId, AI_ACCELERATOR, ALUMINIUM_PLATE, BATTERY, BREAD, BUTTER, CHEESE, CIRCUIT, DRONE, EGGS, GEAR, MEAT, MILK,
+    MILLED_RICE, MOTOR, PLASTIC, PROCESSOR, QUICKLIME, SOY_OIL, STEEL_BEAM, STEEL_PLATE,
 };
 
 /// How many stages a town can build (camp, hamlet, village, town, city).
@@ -76,14 +76,14 @@ pub const WARES_PER_MINUTE: [u32; STAGES] = [0, 12, 24, 36, 48];
 /// Each kind's food staples (`KINDS` order) and their weights (`TOWN-FOOD`, `docs/specs/farm.md` section 3.4):
 /// activated per-line once the players' machines have made that food. Later chains (fish, dairy, meat) append here.
 pub const FOOD: [&[Line]; 4] = [
-    // Harbour: bread + milled rice + eggs (later adds fish).
-    &[(BREAD, 2), (MILLED_RICE, 1), (EGGS, 1)],
-    // River town: bread + milled rice + milk + eggs (later adds meat).
-    &[(BREAD, 2), (MILLED_RICE, 1), (MILK, 1), (EGGS, 1)],
-    // Highland workshop: bread + soy oil + eggs (later adds cheese, meat).
-    &[(BREAD, 2), (SOY_OIL, 1), (EGGS, 1)],
-    // Basalt forge: bread + soy oil + milk (later adds meat).
-    &[(BREAD, 2), (SOY_OIL, 1), (MILK, 1)],
+    // Harbour: bread + milled rice + eggs + butter (later adds fish).
+    &[(BREAD, 2), (MILLED_RICE, 1), (EGGS, 1), (BUTTER, 1)],
+    // River town: bread + milled rice + milk + eggs + meat.
+    &[(BREAD, 2), (MILLED_RICE, 1), (MILK, 1), (EGGS, 1), (MEAT, 1)],
+    // Highland workshop: bread + soy oil + cheese + meat + eggs.
+    &[(BREAD, 2), (SOY_OIL, 1), (CHEESE, 1), (MEAT, 1), (EGGS, 1)],
+    // Basalt forge: bread + soy oil + meat + butter.
+    &[(BREAD, 2), (SOY_OIL, 1), (MEAT, 1), (BUTTER, 1)],
 ];
 
 /// Food items a minute in all, by stages built minus 1 (`docs/specs/farm.md` section 4: 1/3 of upkeep).

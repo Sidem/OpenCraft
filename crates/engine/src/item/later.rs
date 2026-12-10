@@ -239,3 +239,16 @@ pub const CATTLE_CRATE: ItemId = ItemId(510);
 pub const SHEEP_CRATE: ItemId = ItemId(511);
 pub const PIG_CRATE: ItemId = ItemId(512);
 pub const CHICKEN_CRATE: ItemId = ItemId(513);
+/// Dairy creamery (`FOOD-DAIRY`): places `block::DAIRY`, churns Milk into Cheese or Butter + Whey.
+pub const DAIRY_ITEM: ItemId = ItemId(514);
+/// Abattoir meatworks (`FOOD-DAIRY`): places `block::ABATTOIR`, processes Livestock Crates into Meat + co-products.
+pub const ABATTOIR_ITEM: ItemId = ItemId(515);
+/// Dairy & Abattoir food/fertiliser/fuel co-products (`FOOD-DAIRY`).
+pub const CHEESE: ItemId = ItemId(516);
+pub const BUTTER: ItemId = ItemId(517);
+pub const WHEY: ItemId = ItemId(518);
+pub const MEAT: ItemId = ItemId(519);
+pub const HIDE: ItemId = ItemId(520);
+pub const BONE_MEAL: ItemId = ItemId(521);
+pub const BLOOD_MEAL: ItemId = ItemId(522);
+pub const TALLOW: ItemId = ItemId(523);

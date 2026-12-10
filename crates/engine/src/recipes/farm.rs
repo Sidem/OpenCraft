@@ -7,12 +7,14 @@
 
 use crate::block::{GLASS, LOG, PIPE, PLANKS, STONE};
 use crate::item::{
-    BAKERY_ITEM, BARLEY, BRAN, BREAD, COPPER_WIRE, FARM_DEPOT_ITEM, FLOUR, GEAR, GRAIN_SILO_ITEM, GROW_LIGHT_ITEM,
-    HEATER_ITEM, IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, PASTURE_GATE_ITEM,
-    POWER_BREAKER_ITEM, RICE, SOYBEANS, SOYMEAL, SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH, WOOD_FENCE_ITEM,
+    ABATTOIR_ITEM, BAKERY_ITEM, BARLEY, BLOOD_MEAL, BONE_MEAL, BRAN, BREAD, BUTTER, CATTLE_CRATE, CHEESE,
+    CHICKEN_CRATE, COPPER_WIRE, DAIRY_ITEM, FARM_DEPOT_ITEM, FLOUR, GEAR, GRAIN_SILO_ITEM, GROW_LIGHT_ITEM,
+    HEATER_ITEM, HIDE, IRON_PLATE, IRON_ROD, MEAT, MILK, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM,
+    PASTURE_GATE_ITEM, PIG_CRATE, POWER_BREAKER_ITEM, RICE, SHEEP_CRATE, SOYBEANS, SOYMEAL, SOY_OIL, SPRINKLER_ITEM,
+    TALLOW, WHEAT, WHEY, WOOD_ASH, WOOD_FENCE_ITEM, WOOL,
 };
 
-use super::Category::{Baking, Milling, Pressing, PressingOil};
+use super::Category::{Abattoir, Baking, Dairy, Milling, Pressing, PressingOil};
 use super::{b, Group, MachineRecipe, Recipe};
 
 pub const MILL_RECIPE: Recipe = Recipe {
@@ -124,6 +126,24 @@ pub const WOOD_FENCE_RECIPE: Recipe = Recipe {
     blurb: "Split-rail timber pasture fence. Enclose open grass around a Pasture Gate to build a grazing paddock.",
 };
 
+pub const DAIRY_RECIPE: Recipe = Recipe {
+    output: DAIRY_ITEM,
+    group: Group::Production,
+    count: 1,
+    inputs: &[(IRON_PLATE, 12), (COPPER_WIRE, 6), (b(GLASS), 4), (b(STONE), 8)],
+    blurb: "An electric 2×2×2 stainless dairy creamery (25 kW). Churns raw milk into aged cheese or butter out front, \
+            plus liquid whey (livestock feed) out the right hatch.",
+};
+
+pub const ABATTOIR_RECIPE: Recipe = Recipe {
+    output: ABATTOIR_ITEM,
+    group: Group::Production,
+    count: 1,
+    inputs: &[(IRON_PLATE, 14), (IRON_ROD, 8), (GEAR, 4), (b(STONE), 10)],
+    blurb: "An electric 2×2×2 cold-chain abattoir (30 kW). Dresses livestock crates into meat out front, plus hides, \
+            bone meal (P), blood meal (N), and tallow fuel out the right hatch.",
+};
+
 /// Food processing & soil fertiliser machine recipes appended after `REFIT_POWER_BELT` (rows 243–248).
 pub const FOOD_MACHINES: &[MachineRecipe] = &[
     // Row 243: 4 Wheat (40 kg) → 3 Flour (30 kg, 75%) + 1 Bran (10 kg, 25%)
@@ -143,4 +163,36 @@ pub const FOOD_MACHINES: &[MachineRecipe] = &[
     },
     // Row 248: 2 Log → 2 Wood Ash (potash fertiliser from Forester timber in a Constructor).
     MachineRecipe { category: Pressing, inputs: &[(b(LOG), 2)], outputs: &[(WOOD_ASH, 2)], seconds: 3.0 },
+    // Row 249 (FOOD-DAIRY): 10 Milk → 1 Cheese (10%) + 3 Whey (pig/cattle feed).
+    MachineRecipe { category: Dairy, inputs: &[(MILK, 10)], outputs: &[(CHEESE, 1), (WHEY, 3)], seconds: 6.0 },
+    // Row 250 (FOOD-DAIRY): 10 Milk → 1 Butter + 2 Whey.
+    MachineRecipe { category: Dairy, inputs: &[(MILK, 10)], outputs: &[(BUTTER, 1), (WHEY, 2)], seconds: 5.0 },
+    // Row 251 (FOOD-DAIRY): 1 Cattle Crate → 10 Meat + 2 Hide + 2 Bone Meal (P) + 2 Blood Meal (N).
+    MachineRecipe {
+        category: Abattoir,
+        inputs: &[(CATTLE_CRATE, 1)],
+        outputs: &[(MEAT, 10), (HIDE, 2), (BONE_MEAL, 2), (BLOOD_MEAL, 2)],
+        seconds: 8.0,
+    },
+    // Row 252 (FOOD-DAIRY): 1 Sheep Crate → 2 Meat + 1 Hide + 1 Bone Meal (P) + 1 Wool.
+    MachineRecipe {
+        category: Abattoir,
+        inputs: &[(SHEEP_CRATE, 1)],
+        outputs: &[(MEAT, 2), (HIDE, 1), (BONE_MEAL, 1), (WOOL, 1)],
+        seconds: 5.0,
+    },
+    // Row 253 (FOOD-DAIRY): 1 Pig Crate → 4 Meat + 1 Tallow (fuel) + 1 Bone Meal (P) + 1 Blood Meal (N).
+    MachineRecipe {
+        category: Abattoir,
+        inputs: &[(PIG_CRATE, 1)],
+        outputs: &[(MEAT, 4), (TALLOW, 1), (BONE_MEAL, 1), (BLOOD_MEAL, 1)],
+        seconds: 6.0,
+    },
+    // Row 254 (FOOD-DAIRY): 1 Chicken Crate → 1 Meat + 1 Bone Meal (P) + 1 Blood Meal (N).
+    MachineRecipe {
+        category: Abattoir,
+        inputs: &[(CHICKEN_CRATE, 1)],
+        outputs: &[(MEAT, 1), (BONE_MEAL, 1), (BLOOD_MEAL, 1)],
+        seconds: 3.0,
+    },
 ];

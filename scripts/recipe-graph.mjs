@@ -94,6 +94,10 @@ function pull() {
     byName.get('Soymeal'),
     byName.get('Manure'),
     byName.get('Wool'),
+    byName.get('Whey'),
+    byName.get('Bone Meal'),
+    byName.get('Blood Meal'),
+    byName.get('Hide'),
   ]);
   const own = (id) => {
     const w = [];

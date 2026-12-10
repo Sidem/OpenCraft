@@ -3,7 +3,7 @@
 
 use crate::item::{
     self, ItemId, BARLEY, BRAN, CATTLE_CRATE, CHICKEN_CRATE, CLOVER, EGGS, MAIZE, MILK, PIG_CRATE, POTATO, SHEEP_CRATE,
-    SOYMEAL, STRAW, WHEAT, WOOL,
+    SOYMEAL, STRAW, WHEAT, WHEY, WOOL,
 };
 
 /// Livestock species index (saved as `u8`; append-only).
@@ -181,6 +181,7 @@ pub const fn is_livestock_crate(item: ItemId) -> bool {
 pub const fn feed_value_tenths(item: ItemId) -> u16 {
     match item {
         BARLEY | WHEAT | MAIZE | SOYMEAL | BRAN => 100, // 10 kg concentrated grain/meal/bran
+        WHEY => 85,                                     // 8.5 kg liquid dairy whey (high-protein pig/cattle feed)
         CLOVER | STRAW => 75,                           // 7.5 kg forage/hay/straw
         POTATO => 60,                                   // 6.0 kg DM root feed
         _ => 0,

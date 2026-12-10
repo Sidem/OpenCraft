@@ -6,7 +6,7 @@
 //! - `OIL_PRESS_SPEC` (`block::OIL_PRESS`, 2×2×2 Electric, 30 kW): presses soybeans into 20% soy oil + 80% soymeal
 //!   (`Category::PressingOil`; front soy oil outlet, right-side soymeal hatch).
 
-use crate::block::{tex, BAKERY, GRAIN_SILO, MILL, OIL_PRESS};
+use crate::block::{tex, ABATTOIR, BAKERY, DAIRY, GRAIN_SILO, MILL, OIL_PRESS};
 use crate::recipes::Category;
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
@@ -89,6 +89,40 @@ pub(super) const GRAIN_SILO_SPEC: ProcessSpec = ProcessSpec {
     parts: &GRAIN_SILO_PARTS,
 };
 
+/// 2×2×2 electric Dairy creamery (`FOOD-DAIRY`): milk in at the back, cheese or butter out front, whey out right.
+pub(super) const DAIRY_SPEC: ProcessSpec = ProcessSpec {
+    block: DAIRY,
+    categories: &[Category::Dairy],
+    pick: Pick::Chosen,
+    buffers: [1, 0, 1],
+    side: 1,
+    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 25 }],
+    footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
+    verb: "Churning",
+    products: "cheese, butter and whey",
+    waiting: "Pick cheese or butter and feed milk",
+    map_colour: 0xf4e4a4,
+    compute: 0,
+    parts: &DAIRY_PARTS,
+};
+
+/// 2×2×2 electric Abattoir (`FOOD-DAIRY`): livestock crates in back, meat out front, hides/bone/blood/tallow right.
+pub(super) const ABATTOIR_SPEC: ProcessSpec = ProcessSpec {
+    block: ABATTOIR,
+    categories: &[Category::Abattoir],
+    pick: Pick::ByInput,
+    buffers: [1, 0, 1],
+    side: 4,
+    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 30 }],
+    footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
+    verb: "Processing",
+    products: "meat, hides, bone/blood meal and tallow",
+    waiting: "Waiting for livestock crates",
+    map_colour: 0xc24a48,
+    compute: 0,
+    parts: &ABATTOIR_PARTS,
+};
+
 /// Timber-and-stone Grain Mill: masonry plinth, twin stacked millstones, overhead timber grain hopper, brass axle,
 /// front flour chute, side bran chute, product display on the hopper roof and status lamp.
 const MILL_PARTS: [Part; 10] = [
@@ -160,4 +194,33 @@ const GRAIN_SILO_PARTS: [Part; 9] = [
     part([0.85, -0.14, 0.24], [0.06, 2.20, 0.06], Look::Tex([tex::MAT_GUNMETAL; 3])),
     part([0.85, -0.14, 0.48], [0.06, 2.20, 0.06], Look::Tex([tex::MAT_GUNMETAL; 3])),
     part([0.0, -1.48, 0.72], [0.56, 0.44, 0.28], Look::Tex([tex::STEEL, tex::MAT_GUNMETAL, tex::FRAME])),
+];
+
+/// Gleaming white-enamel & stainless Dairy creamery: tile plinth, twin cylindrical stainless pasteurizer vats,
+/// brass lid caps, stainless bridge deck, cheese curd trough, product display on the bridge, and status lamp.
+const DAIRY_PARTS: [Part; 10] = [
+    part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::STONE_BRICKS; 3])),
+    part([0.0, -0.52, 0.0], [1.62, 0.42, 1.54], Look::Tex([tex::MILK_CHURN; 3])),
+    round([-0.42, 0.02, -0.10], [0.70, 0.88, 0.70], Look::Tex([tex::STEEL, tex::MILK_CHURN, tex::STEEL])),
+    round([0.42, 0.02, -0.10], [0.70, 0.88, 0.70], Look::Tex([tex::STEEL, tex::MILK_CHURN, tex::STEEL])),
+    round([-0.42, 0.51, -0.10], [0.50, 0.10, 0.50], Look::Tex([tex::MAT_BRASS; 3])),
+    round([0.42, 0.51, -0.10], [0.50, 0.10, 0.50], Look::Tex([tex::MAT_BRASS; 3])),
+    part([0.0, 0.60, -0.10], [0.92, 0.08, 0.46], Look::Tex([tex::STEEL; 3])),
+    part([0.0, -0.02, 0.54], [0.66, 0.54, 0.30], Look::Tex([tex::CHEESE_WHEEL, tex::STEEL, tex::STEEL])),
+    part([0.0, 0.85, -0.10], [0.42, 0.42, 0.42], Look::Product),
+    part([0.66, 0.36, 0.62], [0.14, 0.12, 0.12], Look::Lamp),
+];
+
+/// Cold-chain stainless Abattoir: heavy concrete foundation, white-and-steel hygienic hall with burgundy roof trim,
+/// stainless rooftop chiller deck, side co-product chute, product display on the deck, and status lamp.
+const ABATTOIR_PARTS: [Part; 9] = [
+    part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::CONCRETE; 3])),
+    part([0.0, -0.18, 0.0], [1.64, 1.10, 1.56], Look::Tex([tex::STEEL, tex::MILK_CHURN, tex::MAT_GUNMETAL])),
+    part([0.0, 0.45, 0.0], [1.72, 0.16, 1.64], Look::Tex([tex::MEAT_CUT; 3])),
+    part([0.0, 0.61, -0.04], [1.16, 0.16, 1.04], Look::Tex([tex::STEEL; 3])),
+    part([-0.64, 0.61, -0.04], [0.12, 0.12, 0.56], Look::Tex([tex::MAT_GUNMETAL; 3])),
+    part([0.0, -0.34, 0.81], [0.84, 0.66, 0.06], Look::Tex([tex::MAT_GUNMETAL; 3])),
+    part([0.86, -0.34, 0.0], [0.08, 0.42, 0.80], Look::Tex([tex::BONE_MEAL, tex::STEEL, tex::STEEL])),
+    part([0.0, 0.90, -0.04], [0.42, 0.42, 0.42], Look::Product),
+    part([0.66, 0.45, 0.84], [0.14, 0.12, 0.04], Look::Lamp),
 ];

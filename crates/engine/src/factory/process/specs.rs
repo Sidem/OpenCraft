@@ -224,6 +224,8 @@ pub const SPECS: &[ProcessSpec] = &[
     super::food::BAKERY_SPEC,
     super::food::OIL_PRESS_SPEC,
     super::food::GRAIN_SILO_SPEC,
+    super::food::DAIRY_SPEC,
+    super::food::ABATTOIR_SPEC,
     super::farm_depot::FARM_DEPOT_SPEC,
     super::sprinkler::SPRINKLER_SPEC,
     super::grow_light::GROW_LIGHT_SPEC,
