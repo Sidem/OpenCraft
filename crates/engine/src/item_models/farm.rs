@@ -180,6 +180,20 @@ const WOOD_ASH_ICON: [Part; 5] = [
     shapes::cylinder([0.0, 0.23, 0.0], 0.30, 0.10, tex::WOOD_ASH),
 ];
 
+/// Radiant Greenhouse Heater icon: twin cast-iron feet, brushed steel convector body, brass top grille,
+/// status lamp, and 3 glowing orange-amber ceramic heating coil bars (bottom = -0.50).
+const HEATER_ICON: [Part; 9] = [
+    part([-0.30, -0.45, 0.0], [0.18, 0.10, 0.68], tex::MAT_GUNMETAL),
+    part([0.30, -0.45, 0.0], [0.18, 0.10, 0.68], tex::MAT_GUNMETAL),
+    part([0.0, -0.34, 0.0], [0.78, 0.12, 0.58], tex::MAT_GUNMETAL),
+    part([0.0, 0.04, 0.0], [0.74, 0.64, 0.52], tex::STEEL),
+    part([0.0, 0.42, 0.0], [0.68, 0.12, 0.46], tex::MAT_BRASS),
+    part([0.28, 0.28, 0.28], [0.09, 0.09, 0.04], tex::LAMP_GREEN),
+    part([0.0, -0.14, 0.28], [0.54, 0.09, 0.04], tex::LAMP_YELLOW),
+    part([0.0, 0.02, 0.28], [0.54, 0.09, 0.04], tex::LAMP_YELLOW),
+    part([0.0, 0.18, 0.28], [0.54, 0.09, 0.04], tex::LAMP_YELLOW),
+];
+
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     match item {
         item::BARLEY => &BARLEY,
@@ -201,6 +215,7 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::SPRINKLER_ITEM => &SPRINKLER_ICON,
         item::GROW_LIGHT_ITEM => &GROW_LIGHT_ICON,
         item::WOOD_ASH => &WOOD_ASH_ICON,
+        item::HEATER_ITEM => &HEATER_ICON,
         _ => &[],
     }
 }

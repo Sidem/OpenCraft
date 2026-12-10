@@ -216,11 +216,21 @@ pub(super) fn read_stat(f: &Factory, ctx: &LogicWorld<'_>, stat: StatKind, pos: 
         }
         StatKind::ClockHour => Some(((((ctx.tick + START) % DAY_TICKS) * 24) / DAY_TICKS) as i16),
         StatKind::Temperature => {
+            if let Some(fld) = nearest_field(ctx.farms, behind).or_else(|| nearest_field(ctx.farms, pos)) {
+                if fld.enclosed || fld.heat_tenths > 0 {
+                    return Some((fld.air_temp_tenths(ctx.world, ctx.tick) / 10) as i16);
+                }
+            }
             let climate = Climate::at(ctx.world.generator(), pos.x, pos.z);
             Some((climate.day_mean(pos.y, ctx.tick) / 10) as i16)
         }
         StatKind::Humidity => {
             let r = Reading::at(ctx.atmosphere, ctx.world.generator(), pos.x, pos.y, pos.z);
+            if let Some(fld) = nearest_field(ctx.farms, behind).or_else(|| nearest_field(ctx.farms, pos)) {
+                if fld.enclosed {
+                    return Some((fld.air_humidity_permille(r.humidity.max(0) as u32) / 10).clamp(0, 100) as i16);
+                }
+            }
             Some((r.humidity / 10).clamp(0, 100) as i16)
         }
         StatKind::Rain => {
@@ -358,7 +368,7 @@ fn read_town(settlements: &Settlements, cell: IVec3) -> Option<i16> {
     settlements.towns.iter().find(|t| !t.dormant).map(|t| if t.stalled { 0 } else { 100 })
 }
 
-/// Checks if a processor at `cell` can be switched directly by an adjacent sensor (including Sprinklers & Grow Lights).
+/// Checks if a processor at `cell` can be switched directly by an adjacent sensor (Sprinklers, Grow Lights, Heaters).
 pub(super) fn switchable_process(pick: Pick) -> bool {
-    matches!(pick, Pick::Irrigate | Pick::GrowLight)
+    matches!(pick, Pick::Irrigate | Pick::GrowLight | Pick::Heat)
 }

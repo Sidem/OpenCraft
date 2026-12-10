@@ -116,6 +116,8 @@ pub enum Pick {
     Irrigate,
     /// Full-spectrum electric Grow Light illuminating shaded or indoor crops (grow_light.rs).
     GrowLight,
+    /// Electric Greenhouse Heater warming enclosed greenhouses for winter growing (heater.rs).
+    Heat,
 }
 
 impl Pick {
@@ -223,6 +225,7 @@ pub const SPECS: &[ProcessSpec] = &[
     super::farm_depot::FARM_DEPOT_SPEC,
     super::sprinkler::SPRINKLER_SPEC,
     super::grow_light::GROW_LIGHT_SPEC,
+    super::heater::HEATER_SPEC,
     super::basic::SMELTER_SPEC,
     super::basic::CONSTRUCTOR_SPEC,
     super::basic::ASSEMBLER_SPEC,

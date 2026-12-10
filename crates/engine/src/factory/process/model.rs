@@ -72,6 +72,8 @@ pub enum Look {
     Sprinkler,
     /// A horticultural Grow Light's emissive full-spectrum LED diode bar (`grow_light.rs`).
     GrowLight,
+    /// A Greenhouse Heater's glowing ceramic radiant coil bars (`heater.rs`).
+    Heater,
 }
 
 #[derive(Clone, Copy)]
@@ -327,6 +329,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::GrowLight => {
                 super::grow_light::draw_grow_light(p, out, at);
+                continue;
+            }
+            Look::Heater => {
+                super::heater::draw_heater(p, out, at);
                 continue;
             }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],

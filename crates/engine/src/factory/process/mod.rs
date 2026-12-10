@@ -43,6 +43,7 @@ mod grader;
 mod ground;
 mod grow_light;
 mod hangar;
+mod heater;
 mod hoist;
 mod hub;
 mod hydro;
@@ -278,6 +279,7 @@ impl Processor {
                             | Pick::Farm
                             | Pick::Irrigate
                             | Pick::GrowLight
+                            | Pick::Heat
                     ) => {}
             _ => self.work(power, unlocked),
         }
@@ -293,7 +295,7 @@ impl Processor {
             Pick::Pump => return self.pump_wants_power(),
             Pick::Forest => return self.forest_wants_power(),
             Pick::Farm => return self.farm_wants_power(),
-            Pick::GrowLight => return true,
+            Pick::GrowLight | Pick::Heat => return true,
             Pick::Grade => return self.grader_wants_power(),
             Pick::Recycle => return self.recycle_wants_power(),
             Pick::Pods => return self.pod_wants_power(),

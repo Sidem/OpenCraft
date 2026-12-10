@@ -63,6 +63,7 @@ impl Processor {
             | Pick::Bulk
             | Pick::Irrigate
             | Pick::GrowLight
+            | Pick::Heat
             | Pick::Store
             | Pick::Hangar
             | Pick::Load

@@ -49,7 +49,7 @@ fn temperate_wheat_matches_farm_model_at_k6() {
     let climate = Climate::of(0, 0);
     for sow_day in [0u64, 5, 10, 15, 28] {
         let expected = model_wheat_harvest_day(0, sow_day).expect("temperate wheat ripens");
-        let sched = schedule_crop(climate, SEA_LEVEL, sow_day * DAY_TICKS, CropId::Wheat, 1000);
+        let sched = schedule_crop(climate, SEA_LEVEL, sow_day * DAY_TICKS, CropId::Wheat, 1000, 0);
         assert!(sched.can_ripen(), "wheat sown on day {sow_day} must ripen");
         let got_day = sched.ripe_tick / DAY_TICKS;
         assert!(
@@ -66,7 +66,7 @@ fn winter_seed_waits_for_first_warm_day_and_tundra_never_ripens() {
     let winter_day = 30;
     let winter_t = temperate.day_mean(SEA_LEVEL, winter_day * DAY_TICKS + DAY_TICKS / 2);
     assert!(winter_t < CropId::Wheat.spec().sow_above_t, "day 30 must be winter-cold ({winter_t})");
-    let sched = schedule_crop(temperate, SEA_LEVEL, winter_day * DAY_TICKS, CropId::Wheat, 1000);
+    let sched = schedule_crop(temperate, SEA_LEVEL, winter_day * DAY_TICKS, CropId::Wheat, 1000, 0);
     assert!(sched.active_start_tick > winter_day * DAY_TICKS, "winter seed must wait for spring");
     assert!(sched.can_ripen(), "waiting winter seed must ripen in spring");
     assert_eq!(sched.frost_tick, 0, "dormant seed in winter must not be killed by winter frost");
@@ -74,7 +74,7 @@ fn winter_seed_waits_for_first_warm_day_and_tundra_never_ripens() {
     // Tundra (warmth = -500): neither wheat nor maize ever warms enough to ripen.
     let tundra = Climate::of(-500, 0);
     for crop in [CropId::Wheat, CropId::Maize, CropId::Rice, CropId::Soybeans] {
-        let s = schedule_crop(tundra, SEA_LEVEL, 0, crop, 1000);
+        let s = schedule_crop(tundra, SEA_LEVEL, 0, crop, 1000, 0);
         assert!(!s.can_ripen(), "{crop:?} must never ripen in tundra");
     }
 }
@@ -84,16 +84,16 @@ fn frost_kills_late_sown_warm_crop_and_shade_slows_or_blocks_growth() {
     // Warm climate: maize sown in late autumn emerges while > 12 °C then hits frost before ripening, or check cool climate.
     let cool = Climate::of(-200, 0);
     let summer_day = 13;
-    let full_sun = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 1000);
-    let shaded = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 400);
-    let dark = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 0);
+    let full_sun = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 1000, 0);
+    let shaded = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 400, 0);
+    let dark = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 0, 0);
     assert!(full_sun.can_ripen() && shaded.can_ripen());
     assert!(shaded.ripe_tick > full_sun.ripe_tick, "partial canopy shade must slow ripening");
     assert!(!dark.can_ripen(), "solid roof (0 sky exposure) must block ripening");
 
     // Find a late warm day where maize germinates but frost arrives before 1,500 °C·d completes.
     let late_maize = (0..YEAR_DAYS).find_map(|d| {
-        let s = schedule_crop(cool, SEA_LEVEL, d * DAY_TICKS, CropId::Maize, 1000);
+        let s = schedule_crop(cool, SEA_LEVEL, d * DAY_TICKS, CropId::Maize, 1000, 0);
         (s.frost_tick > 0).then_some(s)
     });
     assert!(late_maize.is_some(), "maize in cool climate should frost when summer is too short");
@@ -400,7 +400,7 @@ fn village_bread_upkeep_fits_spec_land_area_and_winter_silo() {
     let year_ticks = YEAR_DAYS * DAY_TICKS;
     let mut harvests = 0u64;
     while tick < year_ticks {
-        let plan = schedule_crop(climate, SEA_LEVEL, tick, CropId::Wheat, 1000);
+        let plan = schedule_crop(climate, SEA_LEVEL, tick, CropId::Wheat, 1000, 0);
         if !plan.can_ripen() || plan.ripe_tick > year_ticks {
             break;
         }
@@ -792,7 +792,8 @@ fn clock_and_light_logic_gate_drives_grow_lights_via_power_breaker() {
     assert!(sim.factory.channels[5], "AND gate ON when both clock & low-light are active");
     assert_eq!(sim.factory.breaker_state(breaker), Some((true, 5)));
     assert!(sim.factory.processor_at(lamp, GROW_LIGHT).speed > 0, "grow light powered through closed breaker");
-    assert_eq!(sim.farms.field_at(plot).expect("lit plot").sky_exposure, 1000, "grow light restores full daylight");
+    let lit_f = sim.farms.field_at(plot).expect("lit plot");
+    assert!(lit_f.grow_lit && lit_f.effective_light() == 1000, "grow light restores full effective daylight");
 }
 
 #[test]
@@ -1043,4 +1044,164 @@ fn farm_wild_ruin_harvest_zero_state_and_harbour_seed_fallback() {
         assert!(sim.settlements.offers(item), "Harbour offers starter seed {:?}", spec.id);
         assert!(crate::settlements::harbour::price(item).is_some());
     }
+}
+
+#[test]
+fn farm_glass_freeform_enclosure_passive_warmth_winter_heater_and_power_cut() {
+    use crate::block::{
+        AIR, COAL_ORE, DIRT, GENERATOR, GLASS, GROW_LIGHT, HEATER, POLE, POWER_BREAKER, SENSOR, STONE, WOOD_DOOR,
+    };
+    use crate::bytes::{ByteReader, ByteWriter};
+    use crate::factory::{LogicOp, SensorConfig, StatKind};
+
+    let mut sim = Sim::new(77, 1);
+    let y = 80;
+    // Build a flat 5×5 dirt floor with a 3×3 farmland plot at the centre (x in -1..=1, z in -1..=1),
+    // walls at x = ±2, z = ±2 (y+1..=y+3), and a glass roof at y+4 — leaving ONE roof pane open first!
+    for z in -2..=2 {
+        for x in -2..=2 {
+            sim.world.set_block_anywhere(IVec3::new(x, y, z), DIRT);
+            for dy in 1..=6 {
+                sim.world.set_block_anywhere(IVec3::new(x, y + dy, z), AIR);
+            }
+        }
+    }
+    let plot = IVec3::new(0, y, 0);
+    sim.farms.till(&mut sim.world, plot);
+    // Start in mid-winter (day 30): outside is freezing cold.
+    sim.tick = 30 * DAY_TICKS + DAY_TICKS / 2;
+    assert!(sim.farms.commit_sow(&mut sim.world, plot, CropId::Wheat, sim.tick));
+    let outside_t = sim.farms.field_at(plot).unwrap().air_temp_tenths(&sim.world, sim.tick);
+    assert!(!sim.farms.field_at(plot).unwrap().enclosed, "outdoors before building greenhouse");
+    assert_eq!(sim.farms.field_at(plot).unwrap().status, FieldStatus::Waiting, "outdoor winter wheat waits for spring");
+
+    // Enclose walls with glass + one wooden door, and roof with glass EXCEPT (0, y+4, 0) left open.
+    for z in -2..=2 {
+        for x in -2..=2 {
+            let edge = x == -2 || x == 2 || z == -2 || z == 2;
+            if edge {
+                for dy in 1..=3 {
+                    let b = if x == 0 && z == -2 && dy <= 2 { WOOD_DOOR } else { GLASS };
+                    sim.world.set_block_anywhere(IVec3::new(x, y + dy, z), b);
+                }
+            }
+            if x != 0 || z != 0 {
+                sim.world.set_block_anywhere(IVec3::new(x, y + 4, z), GLASS);
+            }
+        }
+    }
+    sim.farms.block_changed(&mut sim.world, IVec3::new(1, y + 4, 0), sim.tick);
+    assert!(!sim.farms.field_at(plot).unwrap().enclosed, "missing 1 roof pane leaves greenhouse open");
+
+    // Seal the final glass roof pane -> event-driven detection immediately seals greenhouse & warms air +8°C!
+    let final_pane = IVec3::new(0, y + 4, 0);
+    sim.world.set_block_anywhere(final_pane, GLASS);
+    sim.farms.block_changed(&mut sim.world, final_pane, sim.tick);
+    let f = sim.farms.field_at(plot).unwrap();
+    assert!(f.enclosed, "placing final glass pane seals greenhouse immediately");
+    assert!(f.glass_permille >= 500, "mostly glass glazing (got {}‰)", f.glass_permille);
+    assert_eq!(f.passive_warmth_tenths(), 80, "glazed greenhouse adds +8.0 °C passively");
+    assert_eq!(f.air_temp_tenths(&sim.world, sim.tick), outside_t + 80);
+    assert!(f.air_humidity_permille(500) > 700, "sealed greenhouse raises interior humidity");
+    assert_eq!(f.sky_exposure, 1000, "glass roof transmits full sunlight");
+
+    // LOGIC-CTRL Temperature & Humidity sensors inside greenhouse read boosted interior °C & % RH!
+    let t_sensor = IVec3::new(-1, y + 1, 0);
+    sim.factory.place(&mut sim.world, SENSOR, t_sensor, 0, IVec3::new(-1, y, 0), 0);
+    sim.factory.configure_sensor(
+        t_sensor,
+        SensorConfig {
+            stat: StatKind::Temperature,
+            op: LogicOp::Threshold,
+            on_at: ((outside_t + 90) / 10) as i16,
+            off_at: ((outside_t + 160) / 10) as i16,
+            out_ch: 4,
+            in_a: 1,
+            in_b: 2,
+        },
+    );
+    sim.step();
+    assert!(sim.factory.channels[4], "temp sensor triggers below heated winter setpoint");
+
+    // Wire a powered Greenhouse Heater (via a Power Breaker) inside the greenhouse (explicit wiring, no auto-wire).
+    sim.factory.by_hand = true;
+    let gen = IVec3::new(11, y + 1, 0);
+    let pole = IVec3::new(9, y + 1, 0);
+    let breaker = IVec3::new(5, y + 1, 0);
+    let sub_pole = IVec3::new(3, y + 1, 0);
+    let heater = IVec3::new(1, y + 1, 0);
+    sim.factory.place(&mut sim.world, GENERATOR, gen, 0, IVec3::new(11, y, 0), 0);
+    sim.factory.insert(gen, COAL_ORE.into(), 50);
+    sim.factory.place(&mut sim.world, POLE, pole, 0, IVec3::new(9, y, 0), 0);
+    sim.factory.place(&mut sim.world, POWER_BREAKER, breaker, 0x80, IVec3::new(5, y, 0), 0);
+    sim.factory.place(&mut sim.world, POLE, sub_pole, 0x80, IVec3::new(3, y, 0), 0);
+    sim.factory.place(&mut sim.world, HEATER, heater, 0, IVec3::new(1, y, 0), 0);
+    sim.factory.set_breaker(breaker, 0, true);
+    sim.factory.connect(pole, gen);
+    sim.factory.connect(pole, breaker);
+    sim.factory.connect(breaker, sub_pole);
+    sim.factory.connect(sub_pole, heater);
+    for _ in 0..4 {
+        sim.step();
+    }
+    let f = sim.farms.field_at(plot).unwrap();
+    assert_eq!(f.heat_tenths, 180, "powered heater adds +18.0 °C inside sealed greenhouse");
+    assert_eq!(f.air_temp_tenths(&sim.world, sim.tick), outside_t + 260, "passive +8°C + active +18°C = +26°C");
+    assert_eq!(f.status, FieldStatus::Growing, "winter wheat actively grows at normal k=6 inside heated greenhouse");
+    assert!(f.ripe_tick > sim.tick && f.ripe_tick < sim.tick + 12 * DAY_TICKS, "winter crop ripens in winter");
+    assert!(!sim.factory.channels[4], "temp sensor sees heated interior >= off_at and turns OFF");
+
+    // Multi-floor opaque indoor grow room test: swap glass roof to solid STONE + add powered GROW_LIGHT!
+    for z in -2..=2 {
+        for x in -2..=2 {
+            sim.world.set_block_anywhere(IVec3::new(x, y + 4, z), STONE);
+        }
+    }
+    sim.farms.block_changed(&mut sim.world, final_pane, sim.tick);
+    let f = sim.farms.field_at(plot).unwrap();
+    assert!(f.enclosed && f.sky_exposure == 0, "solid roof blocks natural sky light");
+    assert_eq!(f.status, FieldStatus::Waiting, "unlit indoor room pauses crop growth immediately");
+
+    // Add powered Grow Light inside the opaque indoor room -> crop resumes growing immediately!
+    let lamp = IVec3::new(0, y + 3, 0);
+    sim.factory.place(&mut sim.world, GROW_LIGHT, lamp, 0, IVec3::new(0, y + 2, 0), 0);
+    sim.factory.connect(sub_pole, lamp);
+    for _ in 0..4 {
+        sim.step();
+    }
+    let f = sim.farms.field_at(plot).unwrap();
+    assert!(f.grow_lit && f.effective_light() == 1000, "powered grow light restores full indoor daylight");
+    assert_eq!(f.status, FieldStatus::Growing, "heated + grow-lit indoor winter crop grows at normal k=6");
+
+    // Cut power via Power Breaker -> both Heater and Grow Light lose power -> winter/indoor growth STOPS!
+    sim.factory.set_breaker(breaker, 0, false);
+    for _ in 0..4 {
+        sim.step();
+    }
+    let f = sim.farms.field_at(plot).unwrap();
+    assert_eq!(f.heat_tenths, 0, "unpowered heater drops heat immediately");
+    assert!(!f.grow_lit, "unpowered grow light drops light immediately");
+    assert_eq!(f.status, FieldStatus::Waiting, "crop stops growing when unpowered");
+
+    // Restore power and round-trip v110 save!
+    sim.factory.set_breaker(breaker, 0, true);
+    for _ in 0..4 {
+        sim.step();
+    }
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    let mut back = Sim::new(77, 1);
+    back.read_state(&mut r).expect("v110 save loads cleanly");
+    let before = sim.farms.field_at(plot).unwrap();
+    let after = back.farms.field_at(plot).unwrap();
+    assert_eq!(
+        (before.enclosed, before.glass_permille, before.heat_tenths, before.grow_lit),
+        (after.enclosed, after.glass_permille, after.heat_tenths, after.grow_lit)
+    );
+
+    // Breaking a wall pane immediately unseals the enclosure (event-driven, zero per-tick flood-fill)!
+    sim.world.set_block_anywhere(IVec3::new(2, y + 2, 0), AIR);
+    sim.farms.block_changed(&mut sim.world, IVec3::new(2, y + 2, 0), sim.tick);
+    assert!(!sim.farms.field_at(plot).unwrap().enclosed, "breaking a greenhouse pane immediately opens enclosure");
 }

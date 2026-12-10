@@ -106,7 +106,8 @@ impl Processor {
             | Pick::Bulk
             | Pick::Farm
             | Pick::Irrigate
-            | Pick::GrowLight => Err(Status::NoInput),
+            | Pick::GrowLight
+            | Pick::Heat => Err(Status::NoInput),
         }
     }
 

@@ -276,7 +276,7 @@ pub use power_belt::{POWER_BELT, POWER_BELT_COUNT};
 /// Farmland, food-processing & automation blocks, ids 290–298 (`farm.rs`).
 mod farm;
 pub use farm::{
-    BAKERY, FARMLAND, FARM_COUNT, FARM_DEPOT, GRAIN_SILO, GROW_LIGHT, MILL, OIL_PRESS, POWER_BREAKER, SPRINKLER,
+    BAKERY, FARMLAND, FARM_COUNT, FARM_DEPOT, GRAIN_SILO, GROW_LIGHT, HEATER, MILL, OIL_PRESS, POWER_BREAKER, SPRINKLER,
 };
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT

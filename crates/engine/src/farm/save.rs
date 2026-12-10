@@ -48,6 +48,12 @@ impl Farms {
             w.f32(f.pending_fym_t);
             w.u8(f.last_limit as u8);
             w.u16(f.harvest_soil_factor);
+            w.bool(f.enclosed);
+            w.u16(f.glass_permille);
+            w.u16(f.heat_tenths as u16);
+            w.bool(f.grow_lit);
+            w.u64(f.heat_tick);
+            w.u64(f.light_tick);
         }
     }
 
@@ -122,6 +128,11 @@ impl Farms {
             } else {
                 (Soil::virgin_grassland(), 0.0, 0.0, 0.0, 0.0, 0.0, Limiting::Climate, 0)
             };
+            let (enclosed, glass_permille, heat_tenths, grow_lit, heat_tick, light_tick) = if r.version >= 110 {
+                (r.bool()?, r.u16()?, r.u16()? as i16, r.bool()?, r.u64()?, r.u64()?)
+            } else {
+                (false, 0, 0, false, 0, 0)
+            };
             if width == 0 || depth == 0 || width > 64 || depth > 64 {
                 return None;
             }
@@ -153,6 +164,12 @@ impl Farms {
                 pending_fym_t,
                 last_limit,
                 harvest_soil_factor,
+                enclosed,
+                glass_permille,
+                heat_tenths,
+                grow_lit,
+                heat_tick,
+                light_tick,
             });
         }
         Some(Farms { fields, next_id })

@@ -8,8 +8,8 @@
 use crate::block::{GLASS, LOG, PIPE, PLANKS, STONE};
 use crate::item::{
     BAKERY_ITEM, BARLEY, BRAN, BREAD, COPPER_WIRE, FARM_DEPOT_ITEM, FLOUR, GEAR, GRAIN_SILO_ITEM, GROW_LIGHT_ITEM,
-    IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, POWER_BREAKER_ITEM, RICE, SOYBEANS, SOYMEAL,
-    SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH,
+    HEATER_ITEM, IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, POWER_BREAKER_ITEM, RICE,
+    SOYBEANS, SOYMEAL, SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH,
 };
 
 use super::Category::{Baking, Milling, Pressing, PressingOil};
@@ -95,6 +95,16 @@ pub const WOOD_ASH_RECIPE: Recipe = Recipe {
     inputs: &[(b(LOG), 2)],
     blurb: "Potash-rich wood ash burned from logs (K₂O + trace P₂O₅). Right-click farmland or load into a Farm Depot \
             to replenish soil potassium and phosphate.",
+};
+
+pub const HEATER_RECIPE: Recipe = Recipe {
+    output: HEATER_ITEM,
+    group: Group::Production,
+    count: 1,
+    inputs: &[(IRON_PLATE, 4), (COPPER_WIRE, 4), (IRON_ROD, 2)],
+    blurb:
+        "A 15 kW electric greenhouse convector heater. Warms enclosed glass greenhouses by +18°C within 6 blocks for \
+            winter growing; pair with a Temperature Sensor to automate.",
 };
 
 /// Food processing & soil fertiliser machine recipes appended after `REFIT_POWER_BELT` (rows 243–248).

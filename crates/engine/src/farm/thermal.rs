@@ -39,8 +39,15 @@ impl CropSchedule {
 }
 
 /// Computes the emergence, ripening, or frost tick for `crop` sown at `sow_tick` at elevation `y` in `climate`,
-/// with cached overhead light/sky exposure `sky_exposure` (`0..=1000`).
-pub fn schedule_crop(climate: Climate, y: i32, sow_tick: u64, crop: CropId, sky_exposure: u16) -> CropSchedule {
+/// with cached overhead light/sky exposure `sky_exposure` (`0..=1000`) and greenhouse/heater warmth `temp_boost_tenths`.
+pub fn schedule_crop(
+    climate: Climate,
+    y: i32,
+    sow_tick: u64,
+    crop: CropId,
+    sky_exposure: u16,
+    temp_boost_tenths: i32,
+) -> CropSchedule {
     if sky_exposure < MIN_SKY_EXPOSURE {
         return CropSchedule::NEVER;
     }
@@ -49,7 +56,7 @@ pub fn schedule_crop(climate: Climate, y: i32, sow_tick: u64, crop: CropId, sky_
     // Step 1: find the first day warm enough for germination within one full game year.
     let mut start_day = None;
     for d in sow_day..sow_day + YEAR_DAYS {
-        let mean = climate.day_mean(y, d * DAY_TICKS + DAY_TICKS / 2);
+        let mean = climate.day_mean(y, d * DAY_TICKS + DAY_TICKS / 2) + temp_boost_tenths;
         if mean >= spec.sow_above_t {
             start_day = Some(d);
             break;
@@ -65,7 +72,7 @@ pub fn schedule_crop(climate: Climate, y: i32, sow_tick: u64, crop: CropId, sky_
     let sky = u64::from(sky_exposure.min(1000));
     let mut sum: u64 = 0;
     for d in start..start + YEAR_DAYS {
-        let mean = climate.day_mean(y, d * DAY_TICKS + DAY_TICKS / 2);
+        let mean = climate.day_mean(y, d * DAY_TICKS + DAY_TICKS / 2) + temp_boost_tenths;
         if mean < spec.frost_t {
             return CropSchedule { active_start_tick, ripe_tick: 0, frost_tick: d * DAY_TICKS };
         }

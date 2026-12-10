@@ -8,7 +8,6 @@
 
 use crate::block::FARMLAND;
 use crate::daytime::DAY_TICKS;
-use crate::item::ItemId;
 use crate::math::IVec3;
 use crate::weather::{Atmosphere, Climate};
 use crate::world::World;
@@ -17,8 +16,9 @@ use super::crops::CropId;
 use super::env::{
     column_sky_exposure, has_water_seepage, is_water_block, next_day_moisture, SKY_SCAN_HEIGHT, WATER_SEEP_RADIUS,
 };
-use super::soil::{fertiliser_of_item, items_to_ha_inputs, Limiting, Soil, SoilInputs, REAL_PARAMS};
-use super::thermal::{harvest_yield, schedule_crop};
+use super::greenhouse::{detect_enclosure, passive_warmth_tenths, GH_MAX_HEIGHT, GH_PAD_XZ};
+use super::soil::{Limiting, Soil};
+use super::thermal::{schedule_crop, MIN_SKY_EXPOSURE};
 
 /// Maximum horizontal span of a player-tilled hand plot (8 × 8 cells).
 pub const MAX_HAND_SPAN: i32 = 8;
@@ -110,6 +110,18 @@ pub struct Field {
     pub last_limit: Limiting,
     /// Cached stepped soil factor (`0..=1000`, `0` = not yet stepped) while hand-harvesting cells of one ripe crop.
     pub harvest_soil_factor: u16,
+    /// True when this field sits inside a sealed player-built enclosure (`FARM-GLASS`, event-driven).
+    pub enclosed: bool,
+    /// Glazing share (`0..=1000`) of the enclosure's wall and roof faces (`FARM-GLASS`).
+    pub glass_permille: u16,
+    /// Active electric heater warming currently applied (tenths of °C; expires if heater loses power).
+    pub heat_tenths: i16,
+    /// True while a powered Grow Light is illuminating this field (expires if lamp loses power).
+    pub grow_lit: bool,
+    /// Last tick a powered Greenhouse Heater heated this field.
+    pub heat_tick: u64,
+    /// Last tick a powered Grow Light lit this field.
+    pub light_tick: u64,
 }
 
 impl Field {
@@ -142,52 +154,52 @@ impl Field {
             pending_fym_t: 0.0,
             last_limit: Limiting::Climate,
             harvest_soil_factor: 0,
+            enclosed: false,
+            glass_permille: 0,
+            heat_tenths: 0,
+            grow_lit: false,
+            heat_tick: 0,
+            light_tick: 0,
         }
     }
 
-    /// Pending fertiliser inputs queued on this field for the next harvest step.
-    pub fn pending_inputs(&self) -> SoilInputs {
-        SoilInputs {
-            n: f64::from(self.pending_n),
-            fresh_n: f64::from(self.pending_fresh_n),
-            p: f64::from(self.pending_p),
-            k: f64::from(self.pending_k),
-            fym_t: f64::from(self.pending_fym_t),
-            straw_off: true,
+    /// Passive greenhouse solar / indoor thermal warming (tenths of °C).
+    #[inline]
+    pub fn passive_warmth_tenths(&self) -> i16 {
+        passive_warmth_tenths(self.enclosed, self.glass_permille)
+    }
+
+    /// Total interior temperature boost above outdoor climate (tenths of °C): passive solar + active heater.
+    #[inline]
+    pub fn temp_boost_tenths(&self) -> i16 {
+        self.passive_warmth_tenths().saturating_add(self.heat_tenths)
+    }
+
+    /// Effective light (`0..=1000`) used for crop growth: full daylight while a powered Grow Light is active.
+    #[inline]
+    pub fn effective_light(&self) -> u16 {
+        if self.grow_lit {
+            1000
+        } else {
+            self.sky_exposure
         }
     }
 
-    /// Spreads `count` items of a fertiliser onto this field, adding their kg/ha nutrient load to pending inputs.
-    pub fn apply_fertiliser(&mut self, item: ItemId, count: u32) -> bool {
-        let Some(spec) = fertiliser_of_item(item) else { return false };
-        if count == 0 {
-            return false;
+    /// Current interior air temperature (tenths of °C) for HUD and `LOGIC-CTRL` temperature sensors.
+    pub fn air_temp_tenths(&self, world: &World, tick: u64) -> i32 {
+        let c = self.center();
+        let climate = Climate::at(world.generator(), c.x, c.z);
+        climate.day_mean(c.y, tick) + i32::from(self.temp_boost_tenths())
+    }
+
+    /// Current interior relative humidity (`0..=1000` permille) from outdoor ATMOS humidity + greenhouse trapping.
+    #[inline]
+    pub fn air_humidity_permille(&self, outside_humidity: u32) -> u32 {
+        if !self.enclosed {
+            return outside_humidity.min(1000);
         }
-        let add = items_to_ha_inputs(spec, count, self.cells.max(1));
-        self.pending_n = (self.pending_n + add.n as f32).min(2000.0);
-        self.pending_fresh_n = (self.pending_fresh_n + add.fresh_n as f32).min(4000.0);
-        self.pending_p = (self.pending_p + add.p as f32).min(2000.0);
-        self.pending_k = (self.pending_k + add.k as f32).min(4000.0);
-        true
-    }
-
-    /// Live `(N%, P%, K%, limiting)` soil adequacy bars (`0..=100` each) for HUD and `LOGIC-CTRL` sensors.
-    pub fn soil_bars(&self) -> (u8, u8, u8, Limiting) {
-        self.soil.preview_bars(self.crop, self.pending_inputs(), &REAL_PARAMS)
-    }
-
-    /// Steps the 7-pool Broadbalk soil once for `crop`, consuming pending inputs and returning yield factor (`0..=1000`).
-    pub fn step_harvest_soil(&mut self, crop: CropId) -> u32 {
-        let inp = self.pending_inputs();
-        self.pending_n = 0.0;
-        self.pending_fresh_n = 0.0;
-        self.pending_p = 0.0;
-        self.pending_k = 0.0;
-        self.pending_fym_t = 0.0;
-        let yr = self.soil.step_crop(crop.spec(), inp, &REAL_PARAMS);
-        self.last_limit = yr.limit;
-        let ymax_t = (f64::from(crop.spec().ymax_kg_ha) / 1000.0).max(0.001);
-        ((yr.yield_t / ymax_t) * 1000.0).round().clamp(50.0, 1000.0) as u32
+        let lift = if self.moisture >= 400 { 250 } else { 150 };
+        (outside_humidity + lift).min(950)
     }
 
     #[inline]
@@ -210,22 +222,22 @@ impl Field {
             && pos.z <= self.max_z()
     }
 
-    /// True if a block edit at `pos` could affect this field's cells, water channels, or overhead shade.
+    /// True if a block edit at `pos` could affect this field's cells, water channels, shade, or greenhouse envelope.
     #[inline]
     pub fn affected_by(&self, pos: IVec3) -> bool {
         if pos.y == self.min.y {
-            return pos.x >= self.min.x - WATER_SEEP_RADIUS
-                && pos.x <= self.max_x() + WATER_SEEP_RADIUS
-                && pos.z >= self.min.z - WATER_SEEP_RADIUS
-                && pos.z <= self.max_z() + WATER_SEEP_RADIUS;
+            return pos.x >= self.min.x - WATER_SEEP_RADIUS.max(GH_PAD_XZ)
+                && pos.x <= self.max_x() + WATER_SEEP_RADIUS.max(GH_PAD_XZ)
+                && pos.z >= self.min.z - WATER_SEEP_RADIUS.max(GH_PAD_XZ)
+                && pos.z <= self.max_z() + WATER_SEEP_RADIUS.max(GH_PAD_XZ);
         }
-        if pos.y == self.min.y + 1 {
-            return pos.x >= self.min.x - 1
-                && pos.x <= self.max_x() + 1
-                && pos.z >= self.min.z - 1
-                && pos.z <= self.max_z() + 1;
+        if pos.y > self.min.y && pos.y <= self.min.y + GH_MAX_HEIGHT {
+            return pos.x >= self.min.x - GH_PAD_XZ
+                && pos.x <= self.max_x() + GH_PAD_XZ
+                && pos.z >= self.min.z - GH_PAD_XZ
+                && pos.z <= self.max_z() + GH_PAD_XZ;
         }
-        pos.y > self.min.y
+        pos.y > self.min.y + GH_MAX_HEIGHT
             && pos.y <= self.min.y + SKY_SCAN_HEIGHT
             && pos.x >= self.min.x
             && pos.x <= self.max_x()
@@ -331,13 +343,21 @@ impl Field {
         self.cells = cells;
         self.water_edges = water_edges;
         self.sky_exposure = if cells > 0 { (sky_sum / u32::from(cells)) as u16 } else { 0 };
+        let enc = if cells > 0 {
+            detect_enclosure(world, self.min, self.width, self.depth)
+        } else {
+            super::greenhouse::Enclosure::OPEN
+        };
+        self.enclosed = enc.enclosed;
+        self.glass_permille = enc.glass_permille;
     }
 
     /// Sows `crop` on this field at `tick`, immediately scheduling thermal emergence, ripening, or frost.
     pub fn sow(&mut self, world: &World, crop: CropId, tick: u64) {
         let c = self.center();
         let climate = Climate::at(world.generator(), c.x, c.z);
-        let sched = schedule_crop(climate, c.y, tick, crop, self.sky_exposure);
+        let sched =
+            schedule_crop(climate, c.y, tick, crop, self.effective_light(), i32::from(self.temp_boost_tenths()));
         self.crop = Some(crop);
         self.sown_tick = tick;
         self.active_start_tick = sched.active_start_tick;
@@ -353,16 +373,38 @@ impl Field {
         };
     }
 
-    /// Recomputes thermal schedule after overhead sky exposure changes while a crop is waiting or growing.
-    pub fn reschedule_for_light(&mut self, world: &World, tick: u64) {
+    /// Recomputes thermal schedule after overhead sky exposure, greenhouse enclosure, heater, or grow light changes.
+    pub fn reschedule_for_env(&mut self, world: &World, tick: u64) {
         let Some(crop) = self.crop else { return };
         if !matches!(self.status, FieldStatus::Waiting | FieldStatus::Growing) {
             return;
         }
+        let eff_light = self.effective_light();
+        let boost = i32::from(self.temp_boost_tenths());
+        if eff_light < MIN_SKY_EXPOSURE {
+            self.active_start_tick = 0;
+            self.ripe_tick = 0;
+            self.frost_tick = 0;
+            self.status = FieldStatus::Waiting;
+            return;
+        }
         let c = self.center();
         let climate = Climate::at(world.generator(), c.x, c.z);
-        let base_tick = if self.status == FieldStatus::Waiting { self.sown_tick } else { self.active_start_tick };
-        let sched = schedule_crop(climate, c.y, base_tick, crop, self.sky_exposure);
+        let now_temp = climate.day_mean(c.y, tick) + boost;
+        let spec = crop.spec();
+        if self.status == FieldStatus::Growing && now_temp < spec.frost_t {
+            self.frost_tick = tick;
+            self.ripe_tick = 0;
+            self.status = FieldStatus::Frosted;
+            return;
+        }
+        let base_tick = if self.status == FieldStatus::Waiting || self.active_start_tick == 0 || now_temp <= spec.base_t
+        {
+            tick
+        } else {
+            self.active_start_tick
+        };
+        let sched = schedule_crop(climate, c.y, base_tick, crop, eff_light, boost);
         self.active_start_tick = sched.active_start_tick;
         self.ripe_tick = sched.ripe_tick;
         self.frost_tick = sched.frost_tick;
@@ -408,98 +450,21 @@ impl Field {
             return;
         }
         self.last_day = day;
-        self.moisture =
-            next_day_moisture(world, atmosphere, self.center(), tick, self.moisture, self.cells, self.water_edges);
+        self.moisture = next_day_moisture(
+            world,
+            atmosphere,
+            self.center(),
+            tick,
+            self.moisture,
+            self.cells,
+            self.water_edges,
+            self.enclosed,
+        );
         if self.status == FieldStatus::Growing {
             if let Some(crop) = self.crop {
                 self.moisture_sum += crop.spec().moisture_factor(self.moisture);
                 self.moisture_days = self.moisture_days.saturating_add(1);
             }
         }
-    }
-
-    /// Active piped sprinkler irrigation (`FARM-HARVEST`): raises soil moisture toward optimal capacity without
-    /// waterlogging dryland crops (850 max for dryland, 980 for paddy rice).
-    pub fn irrigate(&mut self, gain: u16) -> bool {
-        let cap = if self.crop.is_some_and(|c| c.spec().paddy) { 980 } else { 850 };
-        if self.moisture >= cap {
-            return false;
-        }
-        self.moisture = self.moisture.saturating_add(gain).min(cap);
-        true
-    }
-
-    /// Computes full-field 100%-recovery machine harvest yield for a ripe (or frosted) field without mutating soil.
-    pub fn machine_yield(&self) -> Option<(CropId, u32, u32)> {
-        let crop = self.crop?;
-        if self.cells == 0 {
-            return None;
-        }
-        match self.status {
-            FieldStatus::Ripe => {
-                let mf = if self.moisture_days > 0 {
-                    self.moisture_sum / u32::from(self.moisture_days)
-                } else {
-                    crop.spec().moisture_factor(self.moisture)
-                };
-                let sf = self.soil.preview_yield_factor(crop, self.pending_inputs(), &REAL_PARAMS).max(50);
-                let (main, straw) = harvest_yield(crop, self.cells, mf, sf, 100);
-                Some((crop, main, straw))
-            }
-            FieldStatus::Frosted => Some((crop, 0, 0)),
-            _ => None,
-        }
-    }
-
-    /// Resets a harvested or cleared machine field back to fallow (stepping soil pools if `step_soil` is true).
-    pub fn clear_to_fallow(&mut self) {
-        if self.status == FieldStatus::Ripe {
-            if let Some(crop) = self.crop {
-                self.step_harvest_soil(crop);
-            }
-        }
-        self.crop = None;
-        self.status = FieldStatus::Fallow;
-        self.sown_tick = 0;
-        self.active_start_tick = 0;
-        self.ripe_tick = 0;
-        self.frost_tick = 0;
-        self.moisture_sum = 0;
-        self.moisture_days = 0;
-        self.harvest_soil_factor = 0;
-    }
-
-    /// Harvests one planted cell at `pos` on a ripe (or frosted) field, returning `(crop, main_items, straw_items)`.
-    pub fn harvest_cell(&mut self, pos: IVec3, recovery_pct: u64) -> Option<(CropId, u32, u32)> {
-        let crop = self.crop?;
-        let bit = self.cell_bit(pos)?;
-        if self.kind == FieldKind::Hand && (self.planted_mask & bit) == 0 {
-            return None;
-        }
-        let out = match self.status {
-            FieldStatus::Ripe => {
-                let mf = if self.moisture_days > 0 {
-                    self.moisture_sum / u32::from(self.moisture_days)
-                } else {
-                    crop.spec().moisture_factor(self.moisture)
-                };
-                let sf = if self.harvest_soil_factor > 0 {
-                    u32::from(self.harvest_soil_factor)
-                } else {
-                    let s = self.step_harvest_soil(crop);
-                    self.harvest_soil_factor = s as u16;
-                    s
-                };
-                let (main, straw) = harvest_yield(crop, 1, mf, sf, recovery_pct);
-                Some((crop, main, straw))
-            }
-            FieldStatus::Frosted => Some((crop, 0, 0)),
-            _ => None,
-        }?;
-        if self.kind == FieldKind::Hand {
-            self.planted_mask &= !bit;
-            self.cells = self.planted_mask.count_ones() as u16;
-        }
-        Some(out)
     }
 }

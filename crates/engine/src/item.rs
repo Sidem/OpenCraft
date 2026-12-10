@@ -236,7 +236,7 @@ pub fn stack_size(id: ItemId) -> u32 {
 
 /// Blocks with ids of 256 and up and the item each is. Item ids stay dense (the tables are `0..ITEM_COUNT`), so
 /// such an item is an ordinary `EXTRA` row whose `places` is the block; list the pair here, in block order.
-pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 37] = [
+pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 38] = [
     (block::GAS_WELL, GAS_WELL_ITEM),
     (block::WELLHEAD_SEPARATOR, WELLHEAD_SEPARATOR_ITEM),
     (block::GAS_PLANT, GAS_PLANT_ITEM),
@@ -274,12 +274,13 @@ pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 37] = [
     (block::SPRINKLER, SPRINKLER_ITEM),
     (block::POWER_BREAKER, POWER_BREAKER_ITEM),
     (block::GROW_LIGHT, GROW_LIGHT_ITEM),
+    (block::HEATER, HEATER_ITEM),
 ];
 
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 247] = [
+const EXTRA: [ItemDef; 248] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -537,6 +538,7 @@ const EXTRA: [ItemDef; 247] = [
     wide_machine("Power Breaker", [tex::MAT_BRASS, tex::MAT_GUNMETAL, tex::FRAME], block::POWER_BREAKER),
     wide_machine("Grow Light", [tex::STEEL, tex::GROW_DIODE, tex::GROW_DIODE], block::GROW_LIGHT),
     part("Wood Ash", tex::WOOD_ASH, [0.64, 0.56, 0.64]),
+    wide_machine("Greenhouse Heater", [tex::MAT_BRASS, tex::STEEL, tex::MAT_GUNMETAL], block::HEATER),
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

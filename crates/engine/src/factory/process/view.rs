@@ -50,6 +50,7 @@ impl Processor {
             .or_else(|| self.farm_text())
             .or_else(|| self.sprinkler_text())
             .or_else(|| self.grow_light_text())
+            .or_else(|| self.heater_text())
             .or_else(|| self.laser_text());
         if let Some(text) = special.or_else(|| self.pump_text()) {
             return text;
@@ -213,6 +214,7 @@ impl Processor {
             .or_else(|| self.farm_text())
             .or_else(|| self.sprinkler_text())
             .or_else(|| self.grow_light_text())
+            .or_else(|| self.heater_text())
             .or_else(|| self.laser_text())
             .or_else(|| self.pump_text());
         if let Some(text) = special {

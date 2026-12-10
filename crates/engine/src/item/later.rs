@@ -220,3 +220,5 @@ pub const POWER_BREAKER_ITEM: ItemId = ItemId(500);
 pub const GROW_LIGHT_ITEM: ItemId = ItemId(501);
 /// Wood Ash (`FARM-SOIL`): potash-rich early fertiliser burned from logs (apply to farmland or load in Farm Depot).
 pub const WOOD_ASH: ItemId = ItemId(502);
+/// Greenhouse Heater (`FARM-GLASS`): places `block::HEATER`, electric convector heater warming enclosed greenhouses.
+pub const HEATER_ITEM: ItemId = ItemId(503);

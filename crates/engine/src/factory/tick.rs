@@ -148,6 +148,7 @@ impl Factory {
                 m.step_sprinkler(farms);
             }
             m.step_grow_light(world, farms, tick);
+            m.step_heater(world, farms, tick);
         }
     }
 

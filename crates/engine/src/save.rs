@@ -45,7 +45,8 @@ use crate::Game;
 /// 107 = Agricultural fields and crops (`farm/`, with per-cell `planted_mask`) end the core (older saves start empty).
 /// 108 = Universal `LOGIC-CTRL` sensor stat/op/dials/channels & Power Breakers (`factory/sensor.rs`, `factory/pole.rs`).
 /// 109 = 7-pool Broadbalk soil N/P/K state & pending fertiliser inputs on `Field` (`farm/soil.rs`).
-pub const SAVE_VERSION: u32 = 109;
+/// 110 = Freeform glass greenhouse enclosure, active heater boost, and grow-light lease on `Field` (`farm/greenhouse.rs`).
+pub const SAVE_VERSION: u32 = 110;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

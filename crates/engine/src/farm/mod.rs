@@ -16,6 +16,8 @@ use crate::world::World;
 pub mod crops;
 mod env;
 pub mod field;
+pub mod greenhouse;
+mod harvest;
 mod save;
 pub mod soil;
 pub mod thermal;
@@ -101,11 +103,11 @@ impl Farms {
         }
         if let Some(idx) = self.find_mergeable_hand_patch(pos, crop, tick) {
             let f = &mut self.fields[idx];
-            let old_sky = f.sky_exposure;
+            let old_env = (f.sky_exposure, f.enclosed, f.glass_permille);
             f.insert_hand_cell(pos);
             f.refresh_caches(world);
-            if f.sky_exposure != old_sky {
-                f.reschedule_for_light(world, tick);
+            if (f.sky_exposure, f.enclosed, f.glass_permille) != old_env {
+                f.reschedule_for_env(world, tick);
             }
             return true;
         }
@@ -286,8 +288,9 @@ impl Farms {
         watered
     }
 
-    /// Active full-spectrum Grow Light (`LOGIC-CTRL`): lifts shaded or indoor fields within `radius` horizontally
-    /// (up to `max_drop` blocks below `origin`) to full effective light (`1000`), rescheduling growth if light rose.
+    /// Active full-spectrum Grow Light (`LOGIC-CTRL` & `FARM-GLASS`): lifts shaded or indoor fields within `radius`
+    /// horizontally (up to `max_drop` blocks below `origin`) to full effective light (`1000`) while powered;
+    /// automatically expires if the Grow Light loses power.
     pub fn apply_grow_light(&mut self, world: &World, origin: IVec3, radius: i32, max_drop: i32, tick: u64) -> u32 {
         let mut lit = 0u32;
         for f in &mut self.fields {
@@ -297,9 +300,10 @@ impl Farms {
             let hit_x = f.max_x() >= origin.x - radius && f.min.x <= origin.x + radius;
             let hit_z = f.max_z() >= origin.z - radius && f.min.z <= origin.z + radius;
             if hit_x && hit_z {
-                if f.sky_exposure < 1000 {
-                    f.sky_exposure = 1000;
-                    f.reschedule_for_light(world, tick);
+                f.light_tick = tick;
+                if !f.grow_lit {
+                    f.grow_lit = true;
+                    f.reschedule_for_env(world, tick);
                 }
                 lit += 1;
             }
@@ -307,10 +311,50 @@ impl Farms {
         lit
     }
 
-    /// Advances all fields by one simulation tick: O(N) fast check for status transitions plus staggered daily weather.
+    /// Active electric Greenhouse Heater (`FARM-GLASS`): warms fields within `radius` horizontally (`±max_vert`
+    /// vertically) by `+18.0 °C` inside a sealed enclosure (`+2.0 °C` outdoors); automatically expires when unpowered.
+    pub fn apply_heater(&mut self, world: &World, origin: IVec3, radius: i32, max_vert: i32, tick: u64) -> u32 {
+        let mut warmed = 0u32;
+        for f in &mut self.fields {
+            if (f.min.y - origin.y).abs() > max_vert {
+                continue;
+            }
+            let hit_x = f.max_x() >= origin.x - radius && f.min.x <= origin.x + radius;
+            let hit_z = f.max_z() >= origin.z - radius && f.min.z <= origin.z + radius;
+            if hit_x && hit_z {
+                let boost = if f.enclosed {
+                    greenhouse::ACTIVE_HEATER_ENCLOSED_TENTHS
+                } else {
+                    greenhouse::ACTIVE_HEATER_OPEN_TENTHS
+                };
+                f.heat_tick = tick;
+                if f.heat_tenths != boost {
+                    f.heat_tenths = boost;
+                    f.reschedule_for_env(world, tick);
+                }
+                warmed += 1;
+            }
+        }
+        warmed
+    }
+
+    /// Advances all fields by one simulation tick: O(N) fast check for status transitions, active heater/grow-light
+    /// power leases, plus staggered daily weather. Zero per-tick flood-fill.
     pub fn step(&mut self, world: &World, atmosphere: &Atmosphere, tick: u64) {
         let phase = tick % DAY_TICKS;
         for f in &mut self.fields {
+            let mut env_changed = false;
+            if f.heat_tenths > 0 && tick > f.heat_tick.saturating_add(1) {
+                f.heat_tenths = 0;
+                env_changed = true;
+            }
+            if f.grow_lit && tick > f.light_tick.saturating_add(1) {
+                f.grow_lit = false;
+                env_changed = true;
+            }
+            if env_changed {
+                f.reschedule_for_env(world, tick);
+            }
             f.step_status(tick);
             if u64::from(f.id) % DAY_TICKS == phase {
                 f.step_day(world, atmosphere, tick);
@@ -318,20 +362,21 @@ impl Farms {
         }
     }
 
-    /// Reacts to any core block change at `pos`: updates affected fields' cell count, water channels, and shade.
-    /// Removes empty hand plots with zero planted cells remaining.
+    /// Reacts to any core block change at `pos`: updates affected fields' cell count, water channels, shade, and
+    /// event-driven greenhouse enclosure. Removes empty hand plots with zero planted cells remaining.
     pub fn block_changed(&mut self, world: &mut World, pos: IVec3, tick: u64) {
         let mut i = 0;
         while i < self.fields.len() {
             if self.fields[i].affected_by(pos) {
-                let old_sky = self.fields[i].sky_exposure;
+                let old_env = (self.fields[i].sky_exposure, self.fields[i].enclosed, self.fields[i].glass_permille);
                 self.fields[i].refresh_caches(world);
                 if self.fields[i].cells == 0 && self.fields[i].kind == FieldKind::Hand {
                     self.fields.remove(i);
                     continue;
                 }
-                if self.fields[i].sky_exposure != old_sky {
-                    self.fields[i].reschedule_for_light(world, tick);
+                let new_env = (self.fields[i].sky_exposure, self.fields[i].enclosed, self.fields[i].glass_permille);
+                if new_env != old_env {
+                    self.fields[i].reschedule_for_env(world, tick);
                 }
             }
             i += 1;
@@ -354,7 +399,20 @@ impl Farms {
             return "Fallow (RMB with seed to sow)".to_string();
         };
         let moist_pct = u32::from(f.moisture) / 10;
-        let light_pct = u32::from(f.sky_exposure) / 10;
+        let light_pct = u32::from(f.effective_light()) / 10;
+        let gh_chip = if f.enclosed {
+            let boost_c = f.temp_boost_tenths() / 10;
+            if f.glass_permille > 0 {
+                format!(" · Greenhouse +{boost_c}°C")
+            } else {
+                format!(" · Indoor +{boost_c}°C")
+            }
+        } else if f.heat_tenths > 0 {
+            format!(" · Heated +{}°C", f.heat_tenths / 10)
+        } else {
+            String::new()
+        };
+        let light_chip = if f.grow_lit { " · LED" } else { "" };
         let status = match f.crop {
             Some(c) => {
                 let spec = c.spec();
@@ -400,7 +458,7 @@ impl Farms {
         let tp = bar_tone(p_pct, limit == Limiting::Phosphorus);
         let tk = bar_tone(k_pct, limit == Limiting::Potassium);
         format!(
-            "{status}\nMoisture {moist_pct}% · Light {light_pct}% · {} {unit}\n@bar|N|{n_pct}|100|{n_pct}%|{tn}\n@bar|P|{p_pct}|100|{p_pct}%|{tp}\n@bar|K|{k_pct}|100|{k_pct}%|{tk}",
+            "{status}\nMoisture {moist_pct}% · Light {light_pct}%{light_chip}{gh_chip} · {} {unit}\n@bar|N|{n_pct}|100|{n_pct}%|{tn}\n@bar|P|{p_pct}|100|{p_pct}%|{tp}\n@bar|K|{k_pct}|100|{k_pct}%|{tk}",
             f.cells
         )
     }

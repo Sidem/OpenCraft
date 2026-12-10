@@ -41,7 +41,12 @@ pub(super) fn column_sky_exposure(world: &mut World, p: IVec3) -> u32 {
     let mut exposure = 1000u32;
     for y in (p.y + 1)..=top {
         let b = world.block_anywhere_or_generate(IVec3::new(p.x, y, p.z));
-        if b == block::AIR || block::is_glass(b) || is_water_block(b) || block::PLANT[b as usize] {
+        if b == block::AIR
+            || super::greenhouse::is_glazing(b)
+            || is_water_block(b)
+            || block::PLANT[b as usize]
+            || matches!(b, block::GROW_LIGHT | block::HEATER | block::SPRINKLER)
+        {
             continue;
         }
         if block::is_leaves(b) {
@@ -53,7 +58,9 @@ pub(super) fn column_sky_exposure(world: &mut World, p: IVec3) -> u32 {
     exposure
 }
 
-/// Computes next daily soil moisture (`50..=1000`) from ATMOS weather, evapotranspiration, and channel/paddy water.
+/// Computes next daily soil moisture (`50..=1000`) from ATMOS weather, evapotranspiration, greenhouse enclosure,
+/// and channel/paddy water. Enclosed greenhouses block outdoor rain and halve evapotranspiration.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn next_day_moisture(
     world: &World,
     atmosphere: &Atmosphere,
@@ -62,14 +69,18 @@ pub(super) fn next_day_moisture(
     moisture: u16,
     cells: u16,
     water_edges: u16,
+    enclosed: bool,
 ) -> u16 {
     let reading = Reading::at(atmosphere, world.generator(), center.x, center.y, center.z);
     let climate = Climate::at(world.generator(), center.x, center.z);
     let temp_t = climate.day_mean(center.y, tick).max(0);
-    // Evapotranspiration increases with warmth and dry air (0..1000 humidity).
+    // Evapotranspiration increases with warmth and dry air (0..1000 humidity); halved inside sealed greenhouses.
     let dry = (1000 - reading.humidity.clamp(100, 1000)) as u32;
-    let evap = (20 + (temp_t as u32) / 3) * (300 + dry) / 800;
-    let rain_gain = if !reading.snow && reading.sky.precip > 0 {
+    let raw_evap = (20 + (temp_t as u32) / 3) * (300 + dry) / 800;
+    let evap = if enclosed { raw_evap / 2 } else { raw_evap };
+    let rain_gain = if enclosed {
+        0
+    } else if !reading.snow && reading.sky.precip > 0 {
         60 + (reading.sky.precip.min(1000) * 180) / 1000
     } else if !reading.snow && climate.moisture > 0 {
         // Baseline humid-biome dew/showers before ATMOS rains directly overhead.
