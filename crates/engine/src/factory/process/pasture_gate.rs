@@ -21,7 +21,7 @@ pub(super) const PASTURE_GATE_SPEC: ProcessSpec = ProcessSpec {
     pick: Pick::Pasture,
     buffers: [2, 0, 2],
     side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 0 }],
+    tiers: &[ProcessTier { energy: Energy::Recipe, speed: 1000, fuel: 0, power: 0 }],
     footprint: SINGLE,
     verb: "Grazing",
     products: "milk, eggs, wool, crates & manure",

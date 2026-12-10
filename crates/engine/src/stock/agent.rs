@@ -197,6 +197,7 @@ impl Animal {
         let (mut kin_ang, mut kin_cls) = (0i16, 0i16);
         let mut best_mate_score = 0i32;
         let mut best_kin_dist = i32::MAX;
+        let min_sep_dm = personal_radius_mm(self.species, self.growth_permille()) / 100;
 
         for peer in peers {
             if peer.id == self.id {
@@ -226,6 +227,7 @@ impl Animal {
                 && self.gestation_ticks == 0
                 && !peer.pregnant
                 && self.repro_cooldown == 0
+                && dist >= min_sep_dm
             {
                 let score = i32::from(closeness) * i32::from(peer.courtship_mul) / 1000;
                 if score > best_mate_score {
@@ -235,20 +237,25 @@ impl Animal {
                 }
             }
 
-            // Kin sensor: juveniles strongly track their mother; mothers track own offspring; others gently flock.
+            // Kin sensor: juveniles track their mother until comfortably beside her; adults avoid crowding peers.
             let is_direct_kin =
                 (!mature && self.mother_id != 0 && peer.id == self.mother_id) || (mature && peer.mother_id == self.id);
+            let comfort_dm = if is_direct_kin { (min_sep_dm * 12) / 10 } else { min_sep_dm * 2 };
+            if dist < comfort_dm {
+                continue;
+            }
             let eff_dist = if is_direct_kin { dist / 3 } else { dist };
             if eff_dist < best_kin_dist {
                 best_kin_dist = eff_dist;
                 kin_ang = angle_norm;
-                kin_cls = if is_direct_kin { closeness.max(450) } else { closeness / 2 };
+                kin_cls = if is_direct_kin { closeness.max(450) } else { closeness / 3 };
             }
         }
 
-        // 2. Food sight: grazers check grass right underfoot + trough; grain feeders steer toward feed trough.
+        // 2. Food sight: grazers sense edible grass right underfoot (`350..=1000` above residual floor);
+        // grain feeders (and grazers on bare turf) steer toward the pasture gate feed trough.
         let (food_ang, food_cls) = if spec.grazes_grass && env.cover_kg_ha > 1500 {
-            let grass_q = ((i32::from(env.cover_kg_ha) - 1500) * 1000 / 3500).clamp(150, 1000) as i16;
+            let grass_q = (350 + (i32::from(env.cover_kg_ha) - 1500) * 650 / 3500).clamp(350, 1000) as i16;
             (0i16, grass_q)
         } else if env.has_trough_feed {
             let dx = env.trough_x_mm - self.x_mm;
@@ -256,7 +263,7 @@ impl Animal {
             let dist_sq = (dx / 100) * (dx / 100) + (dz / 100) * (dz / 100);
             let dist = isqrt(dist_sq).max(1);
             let right = (-(dx / 10) * sin_y + (dz / 10) * cos_y) / (dist * 10);
-            let cls = (1000 - (dist * 1000) / 160).clamp(0, 1000) as i16;
+            let cls = (1000 - (dist * 1000) / 160).clamp(250, 1000) as i16;
             (right.clamp(-1000, 1000) as i16, cls)
         } else {
             (0, 0)
@@ -317,7 +324,7 @@ impl Animal {
             self.action = AnimalAction::Excrete;
         } else if brain.rest >= 300 && (self.tiredness >= 500 || env.night_or_rain >= 500) {
             self.action = AnimalAction::Rest;
-        } else if brain.graze >= 200 && food_cls >= 250 && self.hunger >= 280 {
+        } else if brain.graze >= 160 && food_cls >= 180 && self.hunger >= 280 {
             self.action = AnimalAction::Graze;
         } else if brain.court_follow >= 220 && (mate_cls >= 150 || kin_cls >= 200) {
             self.action = AnimalAction::Court;
@@ -441,8 +448,59 @@ impl Animal {
                 self.yaw_mrad = (self.yaw_mrad + 220).rem_euclid(TAU_MRAD);
             }
         }
+
+        // Gentle deterministic boids personal-space separation so herds spread naturally without clipping together.
+        let sep_mm = personal_radius_mm(self.species, self.growth_permille());
+        let (mut push_x, mut push_z) = (0i32, 0i32);
+        for peer in peers {
+            if peer.id == self.id {
+                continue;
+            }
+            let dx = self.x_mm - peer.x_mm;
+            let dz = self.z_mm - peer.z_mm;
+            if dx.abs() >= sep_mm || dz.abs() >= sep_mm {
+                continue;
+            }
+            let d2 = (dx / 10) * (dx / 10) + (dz / 10) * (dz / 10); // cm²
+            let sep_cm = sep_mm / 10;
+            if d2 >= sep_cm * sep_cm {
+                continue;
+            }
+            if d2 == 0 {
+                // Deterministic tie-breaker when two animals spawn on identical coordinates.
+                let angle = ((self.id as i32) * 1973).rem_euclid(TAU_MRAD);
+                let (s, c) = sincos_mrad(angle);
+                push_x += c / 80;
+                push_z += s / 80;
+            } else {
+                let d_cm = isqrt(d2).max(1);
+                let strength = ((sep_cm - d_cm) * 18) / sep_cm.max(1);
+                push_x += (dx / 10) * strength / d_cm;
+                push_z += (dz / 10) * strength / d_cm;
+            }
+        }
+        if push_x != 0 || push_z != 0 {
+            let nx = self.x_mm + push_x.clamp(-14, 14);
+            let nz = self.z_mm + push_z.clamp(-14, 14);
+            if contains_cell(nx.div_euclid(1000), nz.div_euclid(1000)) {
+                self.x_mm = nx;
+                self.z_mm = nz;
+            }
+        }
         res
     }
+}
+
+/// Minimum comfortable center-to-center spacing (mm) between two animals so sculpted silhouettes never overlap.
+#[inline]
+fn personal_radius_mm(species: Species, growth_permille: u16) -> i32 {
+    let adult_mm = match species {
+        Species::Cattle => 1500,
+        Species::Sheep => 1050,
+        Species::Pig => 1050,
+        Species::Chicken => 680,
+    };
+    (adult_mm * (550 + i32::from(growth_permille) * 450 / 1000)) / 1000
 }
 
 /// Deterministic integer square root.
