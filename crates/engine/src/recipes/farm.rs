@@ -5,14 +5,14 @@
 //!   - Bakery: 20 Flour (+ 2 water) → 29 Bread (exact 1.45 kg bread per kg flour).
 //!   - Oil Press: 5 Soybeans → 1 Soy Oil + 4 Soymeal (20% oil / 80% high-protein meal).
 
-use crate::block::{GLASS, PIPE, PLANKS, STONE};
+use crate::block::{GLASS, LOG, PIPE, PLANKS, STONE};
 use crate::item::{
     BAKERY_ITEM, BARLEY, BRAN, BREAD, COPPER_WIRE, FARM_DEPOT_ITEM, FLOUR, GEAR, GRAIN_SILO_ITEM, GROW_LIGHT_ITEM,
     IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, POWER_BREAKER_ITEM, RICE, SOYBEANS, SOYMEAL,
-    SOY_OIL, SPRINKLER_ITEM, WHEAT,
+    SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH,
 };
 
-use super::Category::{Baking, Milling, PressingOil};
+use super::Category::{Baking, Milling, Pressing, PressingOil};
 use super::{b, Group, MachineRecipe, Recipe};
 
 pub const MILL_RECIPE: Recipe = Recipe {
@@ -88,7 +88,16 @@ pub const GROW_LIGHT_RECIPE: Recipe = Recipe {
             daylight; pair with clock & light sensors to run only when needed.",
 };
 
-/// Food processing machine recipes appended after `REFIT_POWER_BELT` (rows 243–247).
+pub const WOOD_ASH_RECIPE: Recipe = Recipe {
+    output: WOOD_ASH,
+    group: Group::Materials,
+    count: 2,
+    inputs: &[(b(LOG), 2)],
+    blurb: "Potash-rich wood ash burned from logs (K₂O + trace P₂O₅). Right-click farmland or load into a Farm Depot \
+            to replenish soil potassium and phosphate.",
+};
+
+/// Food processing & soil fertiliser machine recipes appended after `REFIT_POWER_BELT` (rows 243–248).
 pub const FOOD_MACHINES: &[MachineRecipe] = &[
     // Row 243: 4 Wheat (40 kg) → 3 Flour (30 kg, 75%) + 1 Bran (10 kg, 25%)
     MachineRecipe { category: Milling, inputs: &[(WHEAT, 4)], outputs: &[(FLOUR, 3), (BRAN, 1)], seconds: 4.0 },
@@ -105,4 +114,6 @@ pub const FOOD_MACHINES: &[MachineRecipe] = &[
         outputs: &[(SOY_OIL, 1), (SOYMEAL, 4)],
         seconds: 5.0,
     },
+    // Row 248: 2 Log → 2 Wood Ash (potash fertiliser from Forester timber in a Constructor).
+    MachineRecipe { category: Pressing, inputs: &[(b(LOG), 2)], outputs: &[(WOOD_ASH, 2)], seconds: 3.0 },
 ];

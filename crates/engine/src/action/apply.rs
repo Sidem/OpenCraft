@@ -324,6 +324,18 @@ impl Sim {
                     self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::FARMLAND });
                 }
             }
+            Action::Fertilize { pos, slot } => {
+                let stack = inv.slots.get(usize::from(slot)).copied().unwrap_or_default();
+                if stack.is_empty() || !crate::farm::is_fertiliser(stack.item) {
+                    return;
+                }
+                if self.farms.fertilize(&mut self.world, pos, stack.item, 1, self.tick) {
+                    if self.mode != crate::mode::Mode::Creative {
+                        inv.remove(stack.item, 1);
+                    }
+                    self.events.push(SimEvent::Consumed { item: stack.item, count: 1 });
+                }
+            }
         }
     }
 }

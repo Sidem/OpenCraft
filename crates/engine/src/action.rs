@@ -545,6 +545,11 @@ pub enum Action {
         channel: u8,
         closed: bool,
     },
+    /// Spreads 1 unit of the fertiliser held in hotbar `slot` onto the farmland field at `pos` (`FARM-SOIL`).
+    Fertilize {
+        pos: IVec3,
+        slot: u8,
+    },
 }
 
 mod apply;

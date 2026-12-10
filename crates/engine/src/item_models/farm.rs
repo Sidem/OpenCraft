@@ -171,6 +171,15 @@ const SPRINKLER_ICON: [Part; 9] = [
     part([0.42, 0.36, -0.22], [0.12, 0.12, 0.12], tex::PIPE_WATER),
 ];
 
+/// Iron-hooped wooden bucket heaped with pale silver-grey potash wood ash (bottom = -0.28).
+const WOOD_ASH_ICON: [Part; 5] = [
+    shapes::cylinder([0.0, -0.09, 0.0], 0.56, 0.38, tex::PLANKS),
+    shapes::cylinder([0.0, -0.20, 0.0], 0.59, 0.05, tex::MAT_GUNMETAL),
+    shapes::cylinder([0.0, 0.04, 0.0], 0.59, 0.05, tex::MAT_GUNMETAL),
+    shapes::cylinder([0.0, 0.14, 0.0], 0.50, 0.14, tex::WOOD_ASH),
+    shapes::cylinder([0.0, 0.23, 0.0], 0.30, 0.10, tex::WOOD_ASH),
+];
+
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     match item {
         item::BARLEY => &BARLEY,
@@ -191,6 +200,7 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::FARM_DEPOT_ITEM => &FARM_DEPOT_ICON,
         item::SPRINKLER_ITEM => &SPRINKLER_ICON,
         item::GROW_LIGHT_ITEM => &GROW_LIGHT_ICON,
+        item::WOOD_ASH => &WOOD_ASH_ICON,
         _ => &[],
     }
 }

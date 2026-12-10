@@ -17,6 +17,7 @@ pub mod crops;
 mod env;
 pub mod field;
 mod save;
+pub mod soil;
 pub mod thermal;
 
 #[cfg(test)]
@@ -25,6 +26,7 @@ mod tests;
 pub use crops::{crop_of_item, CropId, HAND_RECOVERY_PCT};
 use field::MAX_HAND_SPAN;
 pub use field::{Field, FieldKind, FieldStatus};
+pub use soil::{is_fertiliser, Limiting, Soil};
 
 /// World-wide collection of agricultural field records (`Sim::farms`).
 #[derive(Default, Clone, Debug)]
@@ -34,9 +36,17 @@ pub struct Farms {
 }
 
 impl Farms {
-    /// Finds the planted field owning `pos`, if any.
+    /// Finds the field owning `pos`, preferring an actively planted field over a fallow soil record.
     pub fn field_at(&self, pos: IVec3) -> Option<&Field> {
-        self.fields.iter().find(|f| f.has_cell(pos))
+        self.fields
+            .iter()
+            .find(|f| f.crop.is_some() && f.has_cell(pos))
+            .or_else(|| self.fields.iter().find(|f| f.has_cell(pos)))
+    }
+
+    /// Finds an actively planted field owning `pos`, if any.
+    fn planted_field_at(&self, pos: IVec3) -> Option<&Field> {
+        self.fields.iter().find(|f| f.crop.is_some() && f.has_cell(pos))
     }
 
     /// Whether `b` is flat natural soil/turf that can be tilled into `FARMLAND`.
@@ -45,7 +55,7 @@ impl Farms {
     }
 
     /// Tills `pos` into `FARMLAND` if it is tillable ground with replaceable space above it.
-    /// Fallow farmland needs no core field record (0 bytes saved until sown).
+    /// Fallow farmland needs no core field record until sown or fertilised (0 bytes saved).
     pub fn till(&mut self, world: &mut World, pos: IVec3) -> Option<BlockId> {
         let old = world.block_anywhere_or_generate(pos);
         if !Self::tillable_ground(old) {
@@ -61,17 +71,33 @@ impl Farms {
 
     /// Seed items needed to sow one farmland cell at `pos` (`None` if not fallow `FARMLAND`).
     pub fn sow_seed_cost(&self, world: &mut World, pos: IVec3, crop: CropId) -> Option<u32> {
-        if world.block_anywhere_or_generate(pos) != FARMLAND || self.field_at(pos).is_some() {
+        if world.block_anywhere_or_generate(pos) != FARMLAND || self.planted_field_at(pos).is_some() {
             return None;
         }
         Some(crop.spec().seed_items(1))
     }
 
-    /// Sows `crop` onto the single farmland cell `pos` at `tick`, merging into an adjacent same-crop hand patch
-    /// sown recently (≤8×8) so sweeping RMB stays compact while each click plants only one cell.
+    /// Sows `crop` onto the single farmland cell `pos` at `tick`, preserving any existing fallow soil pools on `pos`
+    /// and merging into an adjacent same-crop hand patch sown recently (≤8×8).
     pub fn commit_sow(&mut self, world: &mut World, pos: IVec3, crop: CropId, tick: u64) -> bool {
-        if world.block_anywhere_or_generate(pos) != FARMLAND || self.field_at(pos).is_some() {
+        if world.block_anywhere_or_generate(pos) != FARMLAND || self.planted_field_at(pos).is_some() {
             return false;
+        }
+        // Carry over existing depleted/fertilised soil pools from any fallow hand plot covering `pos`.
+        let mut carried: Option<(Soil, f32, f32, f32, f32, f32, u16)> = None;
+        if let Some(fi) =
+            self.fields.iter().position(|f| f.kind == FieldKind::Hand && f.crop.is_none() && f.has_cell(pos))
+        {
+            let f = &mut self.fields[fi];
+            carried =
+                Some((f.soil, f.pending_n, f.pending_fresh_n, f.pending_p, f.pending_k, f.pending_fym_t, f.moisture));
+            if let Some(bit) = f.cell_bit(pos) {
+                f.planted_mask &= !bit;
+                f.cells = f.planted_mask.count_ones() as u16;
+            }
+            if f.planted_mask == 0 {
+                self.fields.remove(fi);
+            }
         }
         if let Some(idx) = self.find_mergeable_hand_patch(pos, crop, tick) {
             let f = &mut self.fields[idx];
@@ -85,6 +111,15 @@ impl Farms {
         }
         let id = self.alloc_id();
         let mut f = Field::new(id, pos, 1, 1, FieldKind::Hand, tick);
+        if let Some((soil, pn, pfn, pp, pk, pfym, moist)) = carried {
+            f.soil = soil;
+            f.pending_n = pn;
+            f.pending_fresh_n = pfn;
+            f.pending_p = pp;
+            f.pending_k = pk;
+            f.pending_fym_t = pfym;
+            f.moisture = moist;
+        }
         f.planted_mask = 1;
         f.refresh_caches(world);
         f.sow(world, crop, tick);
@@ -92,12 +127,61 @@ impl Farms {
         true
     }
 
+    /// Applies `count` items of a fertiliser (`WOOD_ASH`, `STRAW`, `SOYMEAL`) to the farmland field at `pos`,
+    /// creating a fallow hand soil record if `pos` is freshly tilled `FARMLAND`.
+    pub fn fertilize(&mut self, world: &mut World, pos: IVec3, item: ItemId, count: u32, tick: u64) -> bool {
+        if !is_fertiliser(item) || count == 0 || world.block_anywhere_or_generate(pos) != FARMLAND {
+            return false;
+        }
+        if let Some(idx) = self
+            .fields
+            .iter()
+            .position(|f| f.crop.is_some() && f.has_cell(pos))
+            .or_else(|| self.fields.iter().position(|f| f.has_cell(pos)))
+        {
+            return self.fields[idx].apply_fertiliser(item, count);
+        }
+        let id = self.alloc_id();
+        let mut f = Field::new(id, pos, 1, 1, FieldKind::Hand, tick);
+        f.planted_mask = 1;
+        f.refresh_caches(world);
+        let ok = f.apply_fertiliser(item, count);
+        self.fields.push(f);
+        ok
+    }
+
     /// Hand-harvests one ripe (or clears one frosted) cell at `pos`, returning `(main_item, main_count, straw_count)`.
+    /// Retains depleted soil pools as a fallow field record once the last cell is harvested so N/P/K persists across crops.
     pub fn harvest(&mut self, world: &mut World, pos: IVec3, recovery_pct: u64) -> Option<(ItemId, u32, u32)> {
-        let idx = self.fields.iter().position(|f| f.has_cell(pos))?;
+        let idx = self.fields.iter().position(|f| f.crop.is_some() && f.has_cell(pos))?;
         let (crop, main, straw) = self.fields[idx].harvest_cell(pos, recovery_pct)?;
         if self.fields[idx].kind == FieldKind::Hand && self.fields[idx].planted_mask == 0 {
-            self.fields.remove(idx);
+            let f = &mut self.fields[idx];
+            // Restore all remaining FARMLAND cells in the patch as a fallow soil record so Broadbalk N/P/K persists!
+            let mut mask = 0u64;
+            for dz in 0..i32::from(f.depth.min(8)) {
+                for dx in 0..i32::from(f.width.min(8)) {
+                    let p = IVec3::new(f.min.x + dx, f.min.y, f.min.z + dz);
+                    if world.block_anywhere_or_generate(p) == FARMLAND {
+                        mask |= 1u64 << ((dz as u32) * 8 + (dx as u32));
+                    }
+                }
+            }
+            if mask == 0 {
+                self.fields.remove(idx);
+            } else {
+                f.crop = None;
+                f.status = FieldStatus::Fallow;
+                f.sown_tick = 0;
+                f.active_start_tick = 0;
+                f.ripe_tick = 0;
+                f.frost_tick = 0;
+                f.moisture_sum = 0;
+                f.moisture_days = 0;
+                f.harvest_soil_factor = 0;
+                f.planted_mask = mask;
+                f.refresh_caches(world);
+            }
         } else {
             self.fields[idx].refresh_caches(world);
         }
@@ -242,7 +326,25 @@ impl Farms {
             None => "Fallow (RMB with seed to sow)".to_string(),
         };
         let unit = if f.cells == 1 { "cell" } else { "cells" };
-        format!("{status}\nMoisture {moist_pct}% · Light {light_pct}% · {} {unit}", f.cells)
+        let (n_pct, p_pct, k_pct, limit) = f.soil_bars();
+        let bar_tone = |pct: u8, is_lim: bool| -> &'static str {
+            if is_lim && pct < 95 {
+                "err"
+            } else if pct >= 70 {
+                "ok"
+            } else if pct >= 35 {
+                "warn"
+            } else {
+                "err"
+            }
+        };
+        let tn = bar_tone(n_pct, limit == Limiting::Nitrogen);
+        let tp = bar_tone(p_pct, limit == Limiting::Phosphorus);
+        let tk = bar_tone(k_pct, limit == Limiting::Potassium);
+        format!(
+            "{status}\nMoisture {moist_pct}% · Light {light_pct}% · {} {unit}\n@bar|N|{n_pct}|100|{n_pct}%|{tn}\n@bar|P|{p_pct}|100|{p_pct}%|{tp}\n@bar|K|{k_pct}|100|{k_pct}%|{tk}",
+            f.cells
+        )
     }
 
     fn alloc_id(&mut self) -> u32 {

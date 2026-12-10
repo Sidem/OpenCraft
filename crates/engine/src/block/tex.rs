@@ -389,7 +389,9 @@ pub const GRAIN_SILO_ROOF: u16 = GRAIN_SILO_STEEL + 1;
 pub const TRACTOR_GREEN: u16 = GRAIN_SILO_ROOF + 1;
 /// Full-spectrum horticultural LED strip texture (`LOGIC-CTRL`, `textures/farm.rs`).
 pub const GROW_DIODE: u16 = TRACTOR_GREEN + 1;
-pub const COUNT: usize = GROW_DIODE as usize + 1;
+/// Powdery pale-grey wood ash potash fertiliser (`FARM-SOIL`, `textures/farm.rs`).
+pub const WOOD_ASH: u16 = GROW_DIODE + 1;
+pub const COUNT: usize = WOOD_ASH as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

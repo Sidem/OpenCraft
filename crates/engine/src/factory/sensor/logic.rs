@@ -70,9 +70,12 @@ pub enum StatKind {
     BatteryCharge = 10,
     PowerGrid = 11,
     TownSupplied = 12,
+    SoilN = 13,
+    SoilP = 14,
+    SoilK = 15,
 }
 
-pub const STAT_COUNT: usize = 13;
+pub const STAT_COUNT: usize = 16;
 
 impl StatKind {
     pub const fn from_u8(v: u8) -> Option<StatKind> {
@@ -90,6 +93,9 @@ impl StatKind {
             10 => Some(StatKind::BatteryCharge),
             11 => Some(StatKind::PowerGrid),
             12 => Some(StatKind::TownSupplied),
+            13 => Some(StatKind::SoilN),
+            14 => Some(StatKind::SoilP),
+            15 => Some(StatKind::SoilK),
             _ => None,
         }
     }
@@ -109,6 +115,9 @@ impl StatKind {
             StatKind::BatteryCharge => "Battery Charge",
             StatKind::PowerGrid => "Power Grid",
             StatKind::TownSupplied => "Town Upkeep",
+            StatKind::SoilN => "Soil N",
+            StatKind::SoilP => "Soil P",
+            StatKind::SoilK => "Soil K",
         }
     }
 
@@ -223,6 +232,9 @@ pub(super) fn read_stat(f: &Factory, ctx: &LogicWorld<'_>, stat: StatKind, pos: 
         StatKind::BatteryCharge => read_battery(f, behind),
         StatKind::PowerGrid => read_power_grid(f, behind),
         StatKind::TownSupplied => read_town(ctx.settlements, behind),
+        StatKind::SoilN => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().0)),
+        StatKind::SoilP => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().1)),
+        StatKind::SoilK => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().2)),
     }
 }
 

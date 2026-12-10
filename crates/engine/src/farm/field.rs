@@ -8,6 +8,7 @@
 
 use crate::block::FARMLAND;
 use crate::daytime::DAY_TICKS;
+use crate::item::ItemId;
 use crate::math::IVec3;
 use crate::weather::{Atmosphere, Climate};
 use crate::world::World;
@@ -16,7 +17,8 @@ use super::crops::CropId;
 use super::env::{
     column_sky_exposure, has_water_seepage, is_water_block, next_day_moisture, SKY_SCAN_HEIGHT, WATER_SEEP_RADIUS,
 };
-use super::thermal::{harvest_yield, schedule_crop, BASE_SOIL_PCT};
+use super::soil::{fertiliser_of_item, items_to_ha_inputs, Limiting, Soil, SoilInputs, REAL_PARAMS};
+use super::thermal::{harvest_yield, schedule_crop};
 
 /// Maximum horizontal span of a player-tilled hand plot (8 × 8 cells).
 pub const MAX_HAND_SPAN: i32 = 8;
@@ -65,8 +67,8 @@ impl FieldStatus {
     }
 }
 
-/// One compact agricultural field record (~56 bytes saved).
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One compact agricultural field record.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Field {
     pub id: u32,
     /// Minimum `(x, y, z)` cell corner of the flat field bounding rectangle.
@@ -96,6 +98,18 @@ pub struct Field {
     pub moisture_days: u16,
     /// Last game day on which daily weather/moisture ran.
     pub last_day: u64,
+    /// 7-pool Broadbalk soil nutrient state (`FARM-SOIL`, kg/ha).
+    pub soil: Soil,
+    /// Pending fertiliser applied before the next harvest (kg/ha and fresh tonnes FYM/ha).
+    pub pending_n: f32,
+    pub pending_fresh_n: f32,
+    pub pending_p: f32,
+    pub pending_k: f32,
+    pub pending_fym_t: f32,
+    /// Last Liebig-limiting factor recorded at harvest (`FARM-SOIL`).
+    pub last_limit: Limiting,
+    /// Cached stepped soil factor (`0..=1000`, `0` = not yet stepped) while hand-harvesting cells of one ripe crop.
+    pub harvest_soil_factor: u16,
 }
 
 impl Field {
@@ -120,7 +134,60 @@ impl Field {
             moisture_sum: 0,
             moisture_days: 0,
             last_day: tick / DAY_TICKS,
+            soil: Soil::virgin_grassland(),
+            pending_n: 0.0,
+            pending_fresh_n: 0.0,
+            pending_p: 0.0,
+            pending_k: 0.0,
+            pending_fym_t: 0.0,
+            last_limit: Limiting::Climate,
+            harvest_soil_factor: 0,
         }
+    }
+
+    /// Pending fertiliser inputs queued on this field for the next harvest step.
+    pub fn pending_inputs(&self) -> SoilInputs {
+        SoilInputs {
+            n: f64::from(self.pending_n),
+            fresh_n: f64::from(self.pending_fresh_n),
+            p: f64::from(self.pending_p),
+            k: f64::from(self.pending_k),
+            fym_t: f64::from(self.pending_fym_t),
+            straw_off: true,
+        }
+    }
+
+    /// Spreads `count` items of a fertiliser onto this field, adding their kg/ha nutrient load to pending inputs.
+    pub fn apply_fertiliser(&mut self, item: ItemId, count: u32) -> bool {
+        let Some(spec) = fertiliser_of_item(item) else { return false };
+        if count == 0 {
+            return false;
+        }
+        let add = items_to_ha_inputs(spec, count, self.cells.max(1));
+        self.pending_n = (self.pending_n + add.n as f32).min(2000.0);
+        self.pending_fresh_n = (self.pending_fresh_n + add.fresh_n as f32).min(4000.0);
+        self.pending_p = (self.pending_p + add.p as f32).min(2000.0);
+        self.pending_k = (self.pending_k + add.k as f32).min(4000.0);
+        true
+    }
+
+    /// Live `(N%, P%, K%, limiting)` soil adequacy bars (`0..=100` each) for HUD and `LOGIC-CTRL` sensors.
+    pub fn soil_bars(&self) -> (u8, u8, u8, Limiting) {
+        self.soil.preview_bars(self.crop, self.pending_inputs(), &REAL_PARAMS)
+    }
+
+    /// Steps the 7-pool Broadbalk soil once for `crop`, consuming pending inputs and returning yield factor (`0..=1000`).
+    pub fn step_harvest_soil(&mut self, crop: CropId) -> u32 {
+        let inp = self.pending_inputs();
+        self.pending_n = 0.0;
+        self.pending_fresh_n = 0.0;
+        self.pending_p = 0.0;
+        self.pending_k = 0.0;
+        self.pending_fym_t = 0.0;
+        let yr = self.soil.step_crop(crop.spec(), inp, &REAL_PARAMS);
+        self.last_limit = yr.limit;
+        let ymax_t = (f64::from(crop.spec().ymax_kg_ha) / 1000.0).max(0.001);
+        ((yr.yield_t / ymax_t) * 1000.0).round().clamp(50.0, 1000.0) as u32
     }
 
     #[inline]
@@ -362,7 +429,7 @@ impl Field {
         true
     }
 
-    /// Computes full-field 100%-recovery machine harvest yield for a ripe (or frosted) field without clearing it.
+    /// Computes full-field 100%-recovery machine harvest yield for a ripe (or frosted) field without mutating soil.
     pub fn machine_yield(&self) -> Option<(CropId, u32, u32)> {
         let crop = self.crop?;
         if self.cells == 0 {
@@ -375,7 +442,8 @@ impl Field {
                 } else {
                     crop.spec().moisture_factor(self.moisture)
                 };
-                let (main, straw) = harvest_yield(crop, self.cells, mf, (BASE_SOIL_PCT * 10) as u32, 100);
+                let sf = self.soil.preview_yield_factor(crop, self.pending_inputs(), &REAL_PARAMS).max(50);
+                let (main, straw) = harvest_yield(crop, self.cells, mf, sf, 100);
                 Some((crop, main, straw))
             }
             FieldStatus::Frosted => Some((crop, 0, 0)),
@@ -383,8 +451,13 @@ impl Field {
         }
     }
 
-    /// Resets a harvested or cleared machine field back to fallow while keeping moisture and spatial caches.
+    /// Resets a harvested or cleared machine field back to fallow (stepping soil pools if `step_soil` is true).
     pub fn clear_to_fallow(&mut self) {
+        if self.status == FieldStatus::Ripe {
+            if let Some(crop) = self.crop {
+                self.step_harvest_soil(crop);
+            }
+        }
         self.crop = None;
         self.status = FieldStatus::Fallow;
         self.sown_tick = 0;
@@ -393,6 +466,7 @@ impl Field {
         self.frost_tick = 0;
         self.moisture_sum = 0;
         self.moisture_days = 0;
+        self.harvest_soil_factor = 0;
     }
 
     /// Harvests one planted cell at `pos` on a ripe (or frosted) field, returning `(crop, main_items, straw_items)`.
@@ -409,7 +483,14 @@ impl Field {
                 } else {
                     crop.spec().moisture_factor(self.moisture)
                 };
-                let (main, straw) = harvest_yield(crop, 1, mf, (BASE_SOIL_PCT * 10) as u32, recovery_pct);
+                let sf = if self.harvest_soil_factor > 0 {
+                    u32::from(self.harvest_soil_factor)
+                } else {
+                    let s = self.step_harvest_soil(crop);
+                    self.harvest_soil_factor = s as u16;
+                    s
+                };
+                let (main, straw) = harvest_yield(crop, 1, mf, sf, recovery_pct);
                 Some((crop, main, straw))
             }
             FieldStatus::Frosted => Some((crop, 0, 0)),

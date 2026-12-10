@@ -15,8 +15,6 @@ use super::crops::{CropId, BIOLOGY_SPEED, CELL_M2, ITEM_KG};
 const REAL_DAYS: u64 = 365;
 /// Minimum sky/light exposure (thousandths) needed for a crop to accumulate growth.
 pub const MIN_SKY_EXPOSURE: u16 = 150;
-/// Virgin soil baseline fertility factor before `FARM-SOIL` (75% of max yield → 6.0 t/ha for 8.0 t/ha wheat).
-pub const BASE_SOIL_PCT: u64 = 75;
 
 /// Predicted outcome computed immediately at sowing (or when shade changes significantly).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

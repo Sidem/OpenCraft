@@ -44,6 +44,7 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::GRAIN_SILO_ROOF => grain_silo_roof(x, y),
         tex::TRACTOR_GREEN => tractor_green(x, y),
         tex::GROW_DIODE => grow_diode(x, y),
+        tex::WOOD_ASH => wood_ash(x, y),
         _ => [255, 0, 255, 255],
     }
 }
@@ -155,5 +156,15 @@ fn grow_diode(x: i32, y: i32) -> [u8; 4] {
         }
     } else {
         [188, 148, 196, 255]
+    }
+}
+
+/// Pale silver-grey wood ash with fine dark charcoal flecks (`FARM-SOIL` potash fertiliser).
+fn wood_ash(x: i32, y: i32) -> [u8; 4] {
+    let n = noise(723, x, y);
+    if n < 0.12 {
+        [72, 74, 78, 255]
+    } else {
+        shade([196, 198, 202], ((n - 0.5) * 34.0) as i32)
     }
 }

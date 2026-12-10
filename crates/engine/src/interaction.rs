@@ -369,6 +369,9 @@ impl Game {
             if !held.is_empty() && crate::farm::crop_of_item(held.item).is_some() {
                 return Some(Action::Sow { pos: hit.block, slot: inv.selected as u8 });
             }
+            if !held.is_empty() && crate::farm::is_fertiliser(held.item) {
+                return Some(Action::Fertilize { pos: hit.block, slot: inv.selected as u8 });
+            }
         }
         if hit.normal.y > 0 && crate::farm::Farms::tillable_ground(hit.id) {
             let holding_seed = !held.is_empty() && crate::farm::crop_of_item(held.item).is_some();

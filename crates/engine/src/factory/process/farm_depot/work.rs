@@ -2,7 +2,7 @@
 //! tilling flat ground, sowing crops in `Sim::farms`, and harvesting 100%-recovery crop + straw into `out` / `side`.
 
 use crate::block::{BlockId, FARMLAND};
-use crate::farm::{crop_of_item, CropId, Farms, FieldStatus, STRAW_ITEM};
+use crate::farm::{crop_of_item, is_fertiliser, CropId, Farms, FieldStatus, STRAW_ITEM};
 use crate::math::IVec3;
 use crate::sim::SimEvent;
 use crate::world::World;
@@ -154,6 +154,20 @@ fn poll_idle(
             let cost = spec.seed_items(cells);
             if input.count(spec.item) < cost {
                 return Status::NoInput;
+            }
+            // Automatically spread any held fertiliser (Wood Ash, Straw, Soymeal) across the field before sowing!
+            for s in input.slots.iter_mut() {
+                if !s.is_empty() && is_fertiliser(s.item) {
+                    let take = s.count.min(32);
+                    if field.apply_fertiliser(s.item, take) {
+                        let it = s.item;
+                        s.count -= take;
+                        if s.count == 0 {
+                            s.item = crate::item::ItemId::NONE;
+                        }
+                        events.push(SimEvent::Consumed { item: it, count: take });
+                    }
+                }
             }
             input.remove(spec.item, cost);
             events.push(SimEvent::Consumed { item: spec.item, count: cost });

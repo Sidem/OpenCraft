@@ -7,6 +7,7 @@ use crate::bytes::{ByteReader, ByteWriter};
 
 use super::crops::CropId;
 use super::field::{Field, FieldKind, FieldStatus};
+use super::soil::{Limiting, Soil};
 use super::Farms;
 
 impl Farms {
@@ -33,6 +34,20 @@ impl Farms {
             w.u32(f.moisture_sum);
             w.u16(f.moisture_days);
             w.u64(f.last_day);
+            w.f64(f.soil.humus_n);
+            w.f64(f.soil.fresh_n);
+            w.f64(f.soil.mineral_n);
+            w.f64(f.soil.p);
+            w.f64(f.soil.k);
+            w.f64(f.soil.reserve_p);
+            w.f64(f.soil.reserve_k);
+            w.f32(f.pending_n);
+            w.f32(f.pending_fresh_n);
+            w.f32(f.pending_p);
+            w.f32(f.pending_k);
+            w.f32(f.pending_fym_t);
+            w.u8(f.last_limit as u8);
+            w.u16(f.harvest_soil_factor);
         }
     }
 
@@ -77,6 +92,36 @@ impl Farms {
             let moisture_sum = r.u32()?;
             let moisture_days = r.u16()?;
             let last_day = r.u64()?;
+            let (
+                soil,
+                pending_n,
+                pending_fresh_n,
+                pending_p,
+                pending_k,
+                pending_fym_t,
+                last_limit,
+                harvest_soil_factor,
+            ) = if r.version >= 109 {
+                let soil = Soil {
+                    humus_n: r.f64()?,
+                    fresh_n: r.f64()?,
+                    mineral_n: r.f64()?,
+                    p: r.f64()?,
+                    k: r.f64()?,
+                    reserve_p: r.f64()?,
+                    reserve_k: r.f64()?,
+                };
+                let pending_n = r.f32()?;
+                let pending_fresh_n = r.f32()?;
+                let pending_p = r.f32()?;
+                let pending_k = r.f32()?;
+                let pending_fym_t = r.f32()?;
+                let last_limit = Limiting::from_u8(r.u8()?)?;
+                let harvest_soil_factor = r.u16()?;
+                (soil, pending_n, pending_fresh_n, pending_p, pending_k, pending_fym_t, last_limit, harvest_soil_factor)
+            } else {
+                (Soil::virgin_grassland(), 0.0, 0.0, 0.0, 0.0, 0.0, Limiting::Climate, 0)
+            };
             if width == 0 || depth == 0 || width > 64 || depth > 64 {
                 return None;
             }
@@ -100,6 +145,14 @@ impl Farms {
                 moisture_sum,
                 moisture_days,
                 last_day,
+                soil,
+                pending_n,
+                pending_fresh_n,
+                pending_p,
+                pending_k,
+                pending_fym_t,
+                last_limit,
+                harvest_soil_factor,
             });
         }
         Some(Farms { fields, next_id })

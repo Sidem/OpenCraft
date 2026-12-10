@@ -159,7 +159,8 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || tools::tool(it).is_some()
             || tools::device(it).is_some()
             || crate::equipment::gear(it).is_some()
-            || crate::farm::crop_of_item(it).is_some();
+            || crate::farm::crop_of_item(it).is_some()
+            || crate::farm::is_fertiliser(it);
         if !used && !end && !NO_USE_YET.contains(&it) {
             errors.push(format!("{} has no use", item::name(each)));
         }

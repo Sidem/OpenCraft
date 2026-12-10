@@ -58,7 +58,7 @@ impl Processor {
             Pick::ByInput => self.spec.recipe_using(item, unlocked).is_some(),
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
-            Pick::Farm => crate::farm::crop_of_item(item).is_some(),
+            Pick::Farm => crate::farm::crop_of_item(item).is_some() || crate::farm::is_fertiliser(item),
             Pick::Grade
             | Pick::Bulk
             | Pick::Irrigate

@@ -81,6 +81,16 @@ pub struct CropSpec {
     pub paddy: bool,
     /// True for legumes (soybeans, clover) that fix atmospheric nitrogen (`FARM-SOIL`).
     pub fixes_n: bool,
+    /// Whole-crop nutrient uptake per tonne of main product (kg N, kg P₂O₅, kg K₂O) (`FARM-SOIL`).
+    pub n_per_t: f64,
+    pub p_per_t: f64,
+    pub k_per_t: f64,
+    /// Share of whole-crop N carried away in the harvested product (remainder stays in straw/stubble).
+    pub n_in_product: f64,
+    /// Atmospheric nitrogen fixed per crop cycle (kg N/ha; >0 for legumes & cover crop).
+    pub fixes_n_kg: f64,
+    /// Multiplier on winter mineral-N leaching (`1.0` normal, `0.5` for Cover Crop halving leaching).
+    pub leach_scale: f64,
     /// Visual canopy height in blocks at full maturity (hundredths of a block, for GPU crop renderer).
     pub height_cm: u16,
 }
@@ -101,6 +111,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 850,
         paddy: false,
         fixes_n: false,
+        n_per_t: 32.0,
+        p_per_t: 7.0,
+        k_per_t: 10.5,
+        n_in_product: 25.0 / 32.0,
+        fixes_n_kg: 0.0,
+        leach_scale: 1.0,
         height_cm: 82,
     },
     CropSpec {
@@ -118,6 +134,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 850,
         paddy: false,
         fixes_n: false,
+        n_per_t: 32.0,
+        p_per_t: 7.0,
+        k_per_t: 10.5,
+        n_in_product: 25.0 / 32.0,
+        fixes_n_kg: 0.0,
+        leach_scale: 1.0,
         height_cm: 95,
     },
     CropSpec {
@@ -135,6 +157,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 850,
         paddy: false,
         fixes_n: false,
+        n_per_t: 22.0,
+        p_per_t: 8.0,
+        k_per_t: 18.0,
+        n_in_product: 0.65,
+        fixes_n_kg: 0.0,
+        leach_scale: 1.0,
         height_cm: 165,
     },
     CropSpec {
@@ -152,6 +180,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 1000,
         paddy: true,
         fixes_n: false,
+        n_per_t: 24.0,
+        p_per_t: 7.5,
+        k_per_t: 14.0,
+        n_in_product: 0.70,
+        fixes_n_kg: 0.0,
+        leach_scale: 1.0,
         height_cm: 92,
     },
     CropSpec {
@@ -169,6 +203,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 850,
         paddy: false,
         fixes_n: true,
+        n_per_t: 0.0,
+        p_per_t: 12.0,
+        k_per_t: 22.0,
+        n_in_product: 0.0,
+        fixes_n_kg: 110.0,
+        leach_scale: 1.0,
         height_cm: 72,
     },
     CropSpec {
@@ -186,6 +226,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 850,
         paddy: false,
         fixes_n: false,
+        n_per_t: 18.0,
+        p_per_t: 6.0,
+        k_per_t: 26.0,
+        n_in_product: 0.80,
+        fixes_n_kg: 0.0,
+        leach_scale: 1.0,
         height_cm: 58,
     },
     CropSpec {
@@ -203,6 +249,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 900,
         paddy: false,
         fixes_n: true,
+        n_per_t: 0.0,
+        p_per_t: 6.0,
+        k_per_t: 25.0,
+        n_in_product: 0.0,
+        fixes_n_kg: 150.0,
+        leach_scale: 1.0,
         height_cm: 42,
     },
     CropSpec {
@@ -220,6 +272,12 @@ pub const CROPS: [CropSpec; CROP_COUNT] = [
         opt_moisture_max: 900,
         paddy: false,
         fixes_n: false,
+        n_per_t: 0.0,
+        p_per_t: 2.0,
+        k_per_t: 4.0,
+        n_in_product: 0.0,
+        fixes_n_kg: 25.0,
+        leach_scale: 0.5,
         height_cm: 52,
     },
 ];

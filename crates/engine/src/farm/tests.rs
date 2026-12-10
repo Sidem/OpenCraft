@@ -181,11 +181,14 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
     assert_eq!(sim.farms.fields[0].cells, 3, "harvesting 1 cell leaves the other 3 standing");
     assert!(!sim.farms.fields[0].has_cell(base));
 
-    // Harvest the remaining 3 cells → hand field cleans up to 0 records (fallow farmland).
+    // Harvest the remaining 3 cells → hand field turns Fallow while retaining its depleted Broadbalk soil pools.
     for (dx, dz) in [(1, 0), (0, 1), (1, 1)] {
         sim.apply(P, Action::Harvest { pos: IVec3::new(base.x + dx, base.y, base.z + dz) });
     }
-    assert!(sim.farms.fields.is_empty(), "harvesting all cells leaves fallow farmland with 0 field records");
+    assert_eq!(sim.farms.fields.len(), 1, "fallow soil record persists after harvest");
+    assert_eq!(sim.farms.fields[0].status, FieldStatus::Fallow);
+    assert_eq!(sim.farms.fields[0].crop, None);
+    assert!(sim.farms.fields[0].soil.humus_n < 6000.0, "harvested crop stepped soil humus pool");
 }
 
 #[test]
@@ -510,7 +513,12 @@ fn farm_depot_tills_sows_grows_and_harvests_100_percent_with_zero_idle_power() {
         .and_then(|f| f.machine_yield())
         .expect("ripe machine field yield");
     assert_eq!(expected.0, CropId::Wheat);
-    assert!(expected.1 > 3000, "5.76 ha wheat at 100% recovery should exceed 3,000 items, got {}", expected.1);
+    // Virgin grassland (~3.4 t/ha unfertilised Broadbalk) over 5.76 ha at 100% recovery ≈ 1,970 items (19.7 t).
+    assert!(
+        (1600..=2600).contains(&expected.1),
+        "5.76 ha unfertilised virgin wheat at 100% recovery should yield ~3.4 t/ha (~1,970 items), got {}",
+        expected.1
+    );
 
     let (mut produced_wheat, mut produced_straw) = (0u32, 0u32);
     for _ in 0..8000 {
@@ -824,4 +832,164 @@ fn cyclic_timer_and_old_v107_sensor_migration_work_cleanly() {
     let s = back.factory.sensor(s_pos).expect("sensor restored");
     assert_eq!((s.op, s.on_at, s.off_at, s.out_ch), (LogicOp::Timer, 2, 3, 1));
     assert_eq!(back.factory.breaker_state(b_pos), Some((true, 1)));
+}
+
+#[test]
+fn broadbalk_soil_rows_match_floor_npk_manure_leaching_and_conserve_nitrogen() {
+    use super::soil::{Limiting, Soil, SoilInputs, SoilYear, REAL_PARAMS};
+
+    let run = |plan: &dyn Fn(usize) -> (CropId, SoilInputs), years: usize| {
+        let mut s = Soil::arable();
+        let n0 = s.total_n();
+        let (mut add, mut rem, mut leach) = (0.0, 0.0, 0.0);
+        let mut ys: Vec<(CropId, SoilYear)> = Vec::with_capacity(years);
+        for y in 0..years {
+            let (crop, inp) = plan(y);
+            let out = s.step_crop(crop.spec(), inp, &REAL_PARAMS);
+            add += out.added_n;
+            rem += out.removed_n;
+            leach += out.leached_n;
+            ys.push((crop, out));
+        }
+        let balance_err = (n0 + add - rem - leach - s.total_n()).abs();
+        (ys, balance_err, s)
+    };
+    let tail_wheat = |ys: &[(CropId, SoilYear)], k: usize| -> f64 {
+        let v: Vec<f64> =
+            ys.iter().rev().filter(|(c, _)| *c == CropId::Wheat).take(k).map(|(_, y)| y.yield_t).collect();
+        v.iter().sum::<f64>() / v.len() as f64
+    };
+
+    let none = SoilInputs { straw_off: true, ..SoilInputs::default() };
+    let npk = SoilInputs { n: 192.0, p: 65.0, k: 90.0, straw_off: true, ..SoilInputs::default() };
+    let fym = SoilInputs { fym_t: 35.0, straw_off: true, ..SoilInputs::default() };
+    let n_only = SoilInputs { n: 192.0, straw_off: true, ..SoilInputs::default() };
+
+    let (y_none, b0, _) = run(&|_| (CropId::Wheat, none), 170);
+    let (y_npk, b1, _) = run(&|_| (CropId::Wheat, npk), 170);
+    let (y_fym, b2, _) = run(&|_| (CropId::Wheat, fym), 170);
+    let (y_rot, b3, _) = run(&|y| if y % 2 == 0 { (CropId::Clover, none) } else { (CropId::Wheat, none) }, 170);
+    let (y_n, b4, _) = run(&|_| (CropId::Wheat, n_only), 170);
+
+    // 1. Unfertilised Broadbalk continuous wheat floor (~1.00 t/ha ± 5%).
+    let c_none = tail_wheat(&y_none, 20);
+    assert!((c_none - 1.0).abs() <= 0.05, "unfertilised floor should be ~1.0 t/ha (got {c_none:.3})");
+
+    // 2. NPK continuous wheat (Broadbalk 6-7 t/ha, model emergent ~5.94 t/ha).
+    let c_npk = tail_wheat(&y_npk, 20);
+    assert!((5.2..=7.8).contains(&c_npk), "NPK continuous wheat should be ~5.94 t/ha (got {c_npk:.3})");
+
+    // 3. Farmyard manure (35 t/ha) continuous wheat (Broadbalk 6-7 t/ha, model emergent ~6.21 t/ha).
+    let c_fym = tail_wheat(&y_fym, 20);
+    assert!((5.2..=7.8).contains(&c_fym), "FYM continuous wheat should be ~6.21 t/ha (got {c_fym:.3})");
+
+    // 4. N-only falls from ~6 t/ha early to P-limited < 2.2 t/ha in late years.
+    let n_early: f64 = y_n[0..5].iter().map(|(_, y)| y.yield_t).sum::<f64>() / 5.0;
+    let n_late = tail_wheat(&y_n, 20);
+    assert!(n_early > 5.0 && n_late < 2.2, "N-only should slide from {n_early:.2} to P-limited {n_late:.2}");
+    assert_eq!(y_n.last().unwrap().1.limit, Limiting::Phosphorus);
+
+    // 5. Clover-wheat rotation lifts wheat above unfertilised continuous wheat.
+    let c_rot = tail_wheat(&y_rot, 10);
+    assert!(c_rot > c_none * 1.15, "clover rotation ({c_rot:.2}) should lift wheat over continuous ({c_none:.2})");
+
+    // 6. N leaching under NPK sits inside real lysimeter range (10..52 kg N/ha/yr, emergent ~41).
+    let leach_npk: f64 = y_npk[150..].iter().map(|(_, y)| y.leached_n).sum::<f64>() / 20.0;
+    assert!((10.0..=52.0).contains(&leach_npk), "NPK leaching should be 10..52 kg/ha/yr (got {leach_npk:.1})");
+
+    // 7. Cover crop halves winter N leaching relative to bare/normal cereal leaching.
+    let mut s_norm = Soil { mineral_n: 80.0, ..Soil::arable() };
+    let mut s_cover = Soil { mineral_n: 80.0, ..Soil::arable() };
+    let yr_soy = s_norm.step_crop(CropId::Soybeans.spec(), none, &REAL_PARAMS);
+    let yr_cov = s_cover.step_crop(CropId::CoverCrop.spec(), none, &REAL_PARAMS);
+    assert!(
+        yr_cov.leached_n < yr_soy.leached_n * 0.6,
+        "cover crop should roughly halve winter N leaching ({:.1} vs {:.1})",
+        yr_cov.leached_n,
+        yr_soy.leached_n
+    );
+
+    // 8. Strict nitrogen mass conservation across all 5 170-year plans (< 1e-9 kg/ha).
+    let worst = [b0, b1, b2, b3, b4].into_iter().fold(0.0_f64, f64::max);
+    assert!(worst < 1e-9, "N budget conservation drift too high: {worst:.2e} kg/ha");
+
+    // 9. Virgin grassland (6,000 kg humus N) starts rich (~3.5 t/ha) and slides toward the ~1 t/ha floor.
+    let mut virgin = Soil::virgin_grassland();
+    let first = virgin.step_crop(CropId::Wheat.spec(), none, &REAL_PARAMS).yield_t;
+    let mut last = first;
+    for _ in 1..170 {
+        last = virgin.step_crop(CropId::Wheat.spec(), none, &REAL_PARAMS).yield_t;
+    }
+    assert!(first > 3.0 && last < 1.3, "virgin grassland should slide from {first:.2} to {last:.2} t/ha");
+}
+
+#[test]
+fn fertilisers_hud_bars_npk_sensors_and_v109_save_work_end_to_end() {
+    use crate::block::{FARMLAND, SENSOR};
+    use crate::bytes::{ByteReader, ByteWriter};
+    use crate::factory::{LogicOp, SensorConfig, StatKind};
+    use crate::item::{SOYMEAL, STRAW, WOOD_ASH};
+
+    let mut sim = Sim::new(77, 2);
+    let y = 80;
+    let plot = IVec3::new(0, y, 0);
+    for z in -2..=2 {
+        for x in -2..=2 {
+            sim.world.set_block_anywhere(IVec3::new(x, y, z), GRASS);
+            sim.world.set_block_anywhere(IVec3::new(x, y + 1, z), AIR);
+        }
+    }
+    sim.farms.till(&mut sim.world, plot);
+    sim.farms.commit_sow(&mut sim.world, plot, CropId::Wheat, 10 * DAY_TICKS);
+
+    // Exhaust soil N/P/K artificially so K becomes the Liebig limiting bar in red!
+    {
+        let f = sim.farms.fields.iter_mut().find(|f| f.has_cell(plot)).expect("field");
+        f.soil.humus_n = 12_000.0;
+        f.soil.p = 400.0;
+        f.soil.k = 30.0;
+    }
+    let desc_low_k = sim.farms.describe_at(plot, 10 * DAY_TICKS);
+    assert!(desc_low_k.contains("@bar|N|"), "HUD shows N bar: {desc_low_k}");
+    assert!(desc_low_k.contains("@bar|P|"), "HUD shows P bar: {desc_low_k}");
+    assert!(desc_low_k.contains("@bar|K|") && desc_low_k.contains("|err"), "short K bar highlights red: {desc_low_k}");
+
+    // LOGIC-CTRL Soil K sensor reads low K (< 50%) and flips ON!
+    let s_pos = IVec3::new(1, y + 1, 0);
+    sim.factory.place(&mut sim.world, SENSOR, s_pos, 1, IVec3::new(1, y, 0), 0);
+    sim.factory.configure_sensor(
+        s_pos,
+        SensorConfig {
+            stat: StatKind::SoilK,
+            op: LogicOp::Threshold,
+            on_at: 50,
+            off_at: 85,
+            out_ch: 6,
+            in_a: 1,
+            in_b: 2,
+        },
+    );
+    sim.step();
+    assert!(sim.factory.channels[6], "Soil K sensor fires on low potassium");
+
+    // Apply Wood Ash + Straw + Soymeal fertilisers; K bar climbs right up to 100% and sensor switches OFF!
+    assert!(sim.farms.fertilize(&mut sim.world, plot, WOOD_ASH, 2, sim.tick));
+    assert!(sim.farms.fertilize(&mut sim.world, plot, STRAW, 1, sim.tick));
+    assert!(sim.farms.fertilize(&mut sim.world, plot, SOYMEAL, 1, sim.tick));
+    let (_, _, k_after, _) = sim.farms.field_at(plot).expect("field").soil_bars();
+    assert!(k_after >= 90, "wood ash + straw should restore soil K to >= 90% (got {k_after}%)");
+    sim.step();
+    assert!(!sim.factory.channels[6], "Soil K sensor switches OFF once potash is replenished");
+
+    // Round-trip v109 save preserves all 7 soil pools and pending fertiliser!
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    let mut back = Sim::new(77, 2);
+    back.read_state(&mut r).expect("v109 save loads cleanly");
+    let before_f = sim.farms.field_at(plot).expect("before");
+    let after_f = back.farms.field_at(plot).expect("after");
+    assert_eq!(before_f.soil, after_f.soil, "all 7 soil pools round-trip bit-exact");
+    assert!((before_f.pending_k - after_f.pending_k).abs() < 1e-4, "pending K round-trips cleanly");
+    assert_eq!(back.world.block_anywhere_or_generate(plot), FARMLAND);
 }

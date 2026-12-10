@@ -218,3 +218,5 @@ pub const SPRINKLER_ITEM: ItemId = ItemId(499);
 pub const POWER_BREAKER_ITEM: ItemId = ItemId(500);
 /// Grow Light (`LOGIC-CTRL`): places `block::GROW_LIGHT`, electric full-spectrum LED lamp lighting indoor/shaded crops.
 pub const GROW_LIGHT_ITEM: ItemId = ItemId(501);
+/// Wood Ash (`FARM-SOIL`): potash-rich early fertiliser burned from logs (apply to farmland or load in Farm Depot).
+pub const WOOD_ASH: ItemId = ItemId(502);
