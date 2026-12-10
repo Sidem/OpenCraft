@@ -59,6 +59,7 @@ impl Processor {
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
             Pick::Farm => crate::farm::crop_of_item(item).is_some() || crate::farm::is_fertiliser(item),
+            Pick::Pasture => crate::stock::is_livestock_crate(item) || crate::stock::is_feed_item(item),
             Pick::Grade
             | Pick::Bulk
             | Pick::Irrigate

@@ -127,8 +127,10 @@ pub struct Sim {
     pub codex: Codex,
     /// Speedrunning progression milestone timestamps in simulation ticks (`milestones/`, save 102).
     pub milestones: Milestones,
-    /// Agricultural fields and crops (`farm/`, save 106).
+    /// Agricultural fields and crops (`farm/`, save 107).
     pub farms: crate::farm::Farms,
+    /// Autonomous livestock pens and grazing pastures (`stock/`, save 111).
+    pub stock: crate::stock::Stock,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
     /// Trees that came down since the last drain, for the host to draw falling; not state.
@@ -183,6 +185,7 @@ impl Sim {
             codex: Codex::default(),
             milestones: Milestones::default(),
             farms: crate::farm::Farms::default(),
+            stock: crate::stock::Stock::default(),
             paint: crate::colour::PaintCharges::default(),
             fallen: Vec::new(),
             hints_reached: 0,
@@ -246,6 +249,7 @@ impl Sim {
         self.factory.step_logic(&crate::factory::LogicWorld {
             world: &self.world,
             farms: &self.farms,
+            stock: &self.stock,
             atmosphere: &self.atmosphere,
             settlements: &self.settlements,
             tick: self.tick,
@@ -281,9 +285,16 @@ impl Sim {
         }
     }
 
-    /// Runs Farm Depots (mobile tractor/combine) and Piped Sprinklers against `self.farms` (`FARM-HARVEST`).
+    /// Runs Farm Depots, Sprinklers, Grow Lights, Heaters, and Pasture Gates against `farms` & `stock`.
     fn step_farm_machines(&mut self) {
-        self.factory.step_farm_machines(&mut self.world, &mut self.farms, self.tick, &mut self.events);
+        self.factory.step_farm_machines(
+            &mut self.world,
+            &mut self.farms,
+            &mut self.stock,
+            &self.atmosphere,
+            self.tick,
+            &mut self.events,
+        );
     }
 
     /// Fingerprint of the core state (including the world's generator layers). Two cores with equal

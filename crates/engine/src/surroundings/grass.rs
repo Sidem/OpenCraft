@@ -28,7 +28,8 @@ const GREEN_SKY: u8 = 8;
 const TOP_FACE_BIT: u8 = 1 << 2;
 
 /// Collects nearby lit, open, non-cleared, grown turf blocks around `eye` for the instanced grass pass.
-pub fn grass_cells(world: &mut World, eye: Vec3) -> Vec<u32> {
+/// Inside grazed livestock pens (`stock`), blade density scales down smoothly with pasture cover (0 chunk remeshes).
+pub fn grass_cells(world: &mut World, stock: &crate::stock::Stock, eye: Vec3) -> Vec<u32> {
     let center = eye.floor();
     let (ox, oy, oz) = (center.x - 32, center.y - 32, center.z - 32);
     let min_x = center.x - RADIUS;
@@ -104,6 +105,11 @@ pub fn grass_cells(world: &mut World, eye: Vec3) -> Vec<u32> {
                     }
                     if has_bares && chunk.get_bare(lx, ly, lz) & TOP_FACE_BIT != 0 {
                         continue;
+                    }
+                    if let Some(scale) = stock.grass_height_scale_at(wx, wy, wz) {
+                        if scale < 250 && (crate::math::hash3(911, wx, wy, wz) & 255) as u8 >= scale {
+                            continue;
+                        }
                     }
                     let tone = tone_of(b, world.generator().biome_at(wx, wz, wy));
                     raw.push((wx, wy, wz, tone));

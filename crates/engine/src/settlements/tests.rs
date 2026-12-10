@@ -146,7 +146,7 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 97]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 105]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;
@@ -537,9 +537,11 @@ fn town_food_upkeep_activates_only_once_made_and_splits_by_kind() {
     use crate::factory::Buffer;
     use crate::item::{BREAD, MILLED_RICE, SOY_OIL};
 
-    // Every food in FOOD is made by a machine so `Settlements::made` can activate it.
-    let made_by_machine =
-        |item: ItemId| crate::recipes::MACHINE_RECIPES.iter().any(|r| r.outputs.iter().any(|o| o.0 == item));
+    // Every food in FOOD is made by a machine or livestock pasture so `Settlements::made` can activate it.
+    let made_by_machine = |item: ItemId| {
+        crate::recipes::MACHINE_RECIPES.iter().any(|r| r.outputs.iter().any(|o| o.0 == item))
+            || crate::stock::species::STOCK_PRODUCTS.contains(&item)
+    };
     for (kind, lines) in FOOD.iter().enumerate() {
         assert!(!lines.is_empty(), "{} has no food lines", KINDS[kind].name);
         for &(item, _) in *lines {

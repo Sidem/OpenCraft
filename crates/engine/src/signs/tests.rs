@@ -216,6 +216,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.ghosts.write_setups(&mut setups);
         let mut farms = ByteWriter::default();
         sim.farms.write_state(&mut farms);
+        let mut stock = ByteWriter::default();
+        sim.stock.write_state(&mut stock);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -234,6 +236,7 @@ fn signs_are_saved_and_older_saves_have_none() {
             &milestones.bytes,
             &setups.bytes,
             &farms.bytes,
+            &stock.bytes,
         ]
         .concat();
         assert!(
@@ -248,7 +251,7 @@ fn signs_are_saved_and_older_saves_have_none() {
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
     // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes), empty milestones (1 byte), no ghost setups (5 bytes) and empty farms (8 bytes), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 92];
+    let old = &cut[..cut.len() - 100];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

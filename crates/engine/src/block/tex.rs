@@ -391,7 +391,13 @@ pub const TRACTOR_GREEN: u16 = GRAIN_SILO_ROOF + 1;
 pub const GROW_DIODE: u16 = TRACTOR_GREEN + 1;
 /// Powdery pale-grey wood ash potash fertiliser (`FARM-SOIL`, `textures/farm.rs`).
 pub const WOOD_ASH: u16 = GROW_DIODE + 1;
-pub const COUNT: usize = WOOD_ASH as usize + 1;
+/// Livestock & grazing pasture textures (`FARM-STOCK`, `textures/farm.rs`).
+pub const WOOD_FENCE: u16 = WOOD_ASH + 1;
+pub const MILK_CHURN: u16 = WOOD_FENCE + 1;
+pub const EGG_SHELL: u16 = MILK_CHURN + 1;
+pub const WOOL_FLEECE: u16 = EGG_SHELL + 1;
+pub const MANURE_FYM: u16 = WOOL_FLEECE + 1;
+pub const COUNT: usize = MANURE_FYM as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

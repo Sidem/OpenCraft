@@ -29,6 +29,7 @@ mod gas;
 mod grader;
 mod icon_frame;
 mod kiln;
+mod livestock;
 mod machines;
 mod machines_plant;
 mod placed;
@@ -395,6 +396,7 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 components::parts,
                 wear::parts,
                 farm::parts,
+                livestock::parts,
                 fire::parts,
                 fixtures::parts,
                 craft::parts,

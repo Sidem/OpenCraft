@@ -311,6 +311,10 @@ pub const FERTILISERS: &[FertiliserSpec] = &[
     FertiliserSpec { item: item::STRAW, n_kg_t: 0.0, fresh_n_kg_t: 55.0, p_kg_t: 20.0, k_kg_t: 120.0 },
     // Soymeal organic N-rich press cake (~7% N, 1.5% P2O5, 2.2% K2O → strong N + P + K boost).
     FertiliserSpec { item: item::SOYMEAL, n_kg_t: 120.0, fresh_n_kg_t: 220.0, p_kg_t: 60.0, k_kg_t: 90.0 },
+    // Farmyard Manure FYM (`FARM-STOCK`): balanced complete N + humus + P + K organic fertiliser (Broadbalk Row 4).
+    FertiliserSpec { item: item::MANURE, n_kg_t: 80.0, fresh_n_kg_t: 260.0, p_kg_t: 110.0, k_kg_t: 180.0 },
+    // Raw Sheep Wool fleece mulch/pellets (`FARM-STOCK`): real slow-release keratin nitrogen + potash mulch.
+    FertiliserSpec { item: item::WOOL, n_kg_t: 40.0, fresh_n_kg_t: 240.0, p_kg_t: 15.0, k_kg_t: 65.0 },
 ];
 
 /// Returns the fertiliser nutrient profile for `item`, if it can be spread onto farmland.

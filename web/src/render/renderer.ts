@@ -7,6 +7,7 @@
 // and a `gpu.mark` before it.
 
 import { BoxPipeline } from './boxes';
+import { AnimalPass } from './animals';
 import { ChunkMeshes, chunkKey, CHUNK, type ChunkMesh } from './chunk-meshes';
 import { CropPass } from './crops';
 import { FirePipeline } from './fire';
@@ -88,6 +89,7 @@ export class Renderer {
   readonly precip: PrecipPass; // rain, snow and the ground's wet or snowy look (precip.ts)
   readonly grass: GrassPass; // lush seasonal 3D grass blades around the camera (grass.ts)
   readonly crops: CropPass; // instanced 3D crops over planted farmland (crops.ts, 0 remeshes)
+  readonly animals: AnimalPass; // smooth sculpted non-voxel autonomous livestock (animals.ts, FARM-STOCK)
   readonly farTerrain: FarTerrainPass; // coarse distant terrain past render distance (far-terrain.ts, GFX-FAR)
   readonly voxelRt: VoxelTracePass; // experimental 3D occupancy tracing (voxel-rt.ts, GFX-VOXEL)
   private grassQuality: 0 | 1 | 2 = 2;
@@ -148,6 +150,7 @@ export class Renderer {
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl, this.linearOn);
     this.crops = new CropPass(gl, this.linearOn);
+    this.animals = new AnimalPass(gl, this.linearOn);
     this.farTerrain = new FarTerrainPass(gl, this.linearOn);
     this.voxelRt = new VoxelTracePass(gl);
     this.overlays = new Overlays(gl);
@@ -188,6 +191,7 @@ export class Renderer {
   pollGrass(eye: [number, number, number], now: number): void {
     this.grass.poll(eye, this.grassQuality, now);
     this.crops.poll(eye, now);
+    this.animals.poll();
     this.farTerrain.poll(eye, this.viewRadius, this.farTerrainOn);
     this.voxelRt.poll(eye, this.voxelTraceOn);
   }
@@ -393,6 +397,7 @@ export class Renderer {
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];
     drawCalls += this.crops.draw(this.viewProj, f.eye, sky, fog, ground, wv)[0];
+    drawCalls += this.animals.draw(this.viewProj, f.eye, sky, fog, now)[0];
     let depthResolved = false;
     if (this.ssaoOn && this.post.depthTex && this.post.drawFbo) {
       t.mark('ssao');

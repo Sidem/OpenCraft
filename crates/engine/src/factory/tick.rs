@@ -133,11 +133,13 @@ impl Factory {
         belt_step(belts, &mut sinks, order, TICK, tick);
     }
 
-    /// Runs Farm Depots (mobile tractor/combine) and Piped Sprinklers against `farms` right after `update`.
+    /// Runs Farm Depots, Sprinklers, Grow Lights, Heaters, and Pasture Gates against `farms` & `stock` right after `update`.
     pub fn step_farm_machines(
         &mut self,
         world: &mut World,
         farms: &mut crate::farm::Farms,
+        stock: &mut crate::stock::Stock,
+        atmosphere: &crate::weather::Atmosphere,
         tick: u64,
         events: &mut Vec<SimEvent>,
     ) {
@@ -149,6 +151,7 @@ impl Factory {
             }
             m.step_grow_light(world, farms, tick);
             m.step_heater(world, farms, tick);
+            m.step_pasture_gate(world, stock, atmosphere, tick, events);
         }
     }
 

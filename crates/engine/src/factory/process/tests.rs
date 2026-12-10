@@ -62,6 +62,7 @@ fn every_spec_has_a_row_per_tier_and_fitting_buffers() {
                         | Pick::Irrigate
                         | Pick::GrowLight
                         | Pick::Heat
+                        | Pick::Pasture
                 )
                 || (input > 0 || s.pick.stores()) && out > 0,
             "block {}",

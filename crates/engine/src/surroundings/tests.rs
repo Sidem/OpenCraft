@@ -206,23 +206,26 @@ fn grass_cells_finds_open_lit_turf_and_skips_cleared_bare_and_covered() {
         })
     };
 
-    let initial = grass::grass_cells(&mut g.sim.world, eye);
+    let initial = grass::grass_cells(&mut g.sim.world, &g.sim.stock, eye);
     assert!(initial.len() > 200, "spawn meadow should yield many turf cells (got {})", initial.len() - 3);
     assert!(has(&initial, here), "open lit grass under the player should be included");
 
     // Covering grass with stone excludes it.
     g.sim.world.set_block_anywhere(here + IVec3::new(0, 1, 0), STONE);
-    assert!(!has(&grass::grass_cells(&mut g.sim.world, eye), here), "covered grass must be excluded");
+    assert!(!has(&grass::grass_cells(&mut g.sim.world, &g.sim.stock, eye), here), "covered grass must be excluded");
     g.sim.world.set_block_anywhere(here + IVec3::new(0, 1, 0), crate::block::AIR);
 
     // Marking the top face bare (freshly dug sod) excludes it.
     g.sim.world.set_bare_anywhere(here, 1 << 2);
-    assert!(!has(&grass::grass_cells(&mut g.sim.world, eye), here), "bare-top sod must be excluded");
+    assert!(!has(&grass::grass_cells(&mut g.sim.world, &g.sim.stock, eye), here), "bare-top sod must be excluded");
     g.sim.world.set_bare_anywhere(here, 0);
 
     // Sickle-clearing the column excludes it.
     g.sim.world.clear_column(here.x, here.z);
-    assert!(!has(&grass::grass_cells(&mut g.sim.world, eye), here), "sickle-cleared column must be excluded");
+    assert!(
+        !has(&grass::grass_cells(&mut g.sim.world, &g.sim.stock, eye), here),
+        "sickle-cleared column must be excluded"
+    );
 }
 
 #[test]
@@ -230,7 +233,11 @@ fn a_camera_far_outside_the_world_reads_empty_surroundings() {
     let mut g = world();
     for y in [WORLD_HEIGHT + 74, WORLD_HEIGHT + 1000, -100, -1000] {
         let eye = Vec3::new(0.5, f64::from(y) + 0.5, 0.5);
-        assert_eq!(grass::grass_cells(&mut g.sim.world, eye).len(), 3, "only the origin, no grass, from y {y}");
+        assert_eq!(
+            grass::grass_cells(&mut g.sim.world, &g.sim.stock, eye).len(),
+            3,
+            "only the origin, no grass, from y {y}"
+        );
         assert_eq!(roof::roof_grid(&g.sim.world, eye).len(), 2 + roof::SIDE * roof::SIDE, "a whole grid from y {y}");
         let r = read(&g, eye);
         assert_eq!((r[FRESH], r[TREES], r[DIN]), (0.0, 0.0, 0.0), "nothing near to hear from y {y}");

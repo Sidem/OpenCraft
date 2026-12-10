@@ -15,7 +15,7 @@ export const ENGINE_LAYERS = {
     'crafting', 'take_apart', 'perks', 'mode', 'tools', 'inventory', 'equipment', 'tool_belt',
     'offhand', 'left_hand', 'line_hook', 'research', 'codex', 'milestones', 'ghosts', 'drones',
     'lifters', 'helpers', 'blueprint', 'signs', 'led', 'street', 'satellites', 'pods', 'opening',
-    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm',
+    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm', 'stock',
   ],
   factory: ['factory'],
   content: ['block', 'item', 'wood', 'recipes', 'item_models', 'textures'],
@@ -42,7 +42,7 @@ export const ENGINE_LAYERS = {
 export const CORE = [
   'sim', 'action', 'bytes', 'join', 'math', 'deposits', 'daytime', 'inventory', 'equipment', 'offhand', 'tools',
   'crafting', 'perks', 'mode', 'research', 'codex', 'milestones', 'ghosts', 'drones', 'helpers', 'blueprint',
-  'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'block', 'item', 'recipes',
+  'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'stock', 'block', 'item', 'recipes',
   'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters',
 ];
 

@@ -46,7 +46,8 @@ use crate::Game;
 /// 108 = Universal `LOGIC-CTRL` sensor stat/op/dials/channels & Power Breakers (`factory/sensor.rs`, `factory/pole.rs`).
 /// 109 = 7-pool Broadbalk soil N/P/K state & pending fertiliser inputs on `Field` (`farm/soil.rs`).
 /// 110 = Freeform glass greenhouse enclosure, active heater boost, and grow-light lease on `Field` (`farm/greenhouse.rs`).
-pub const SAVE_VERSION: u32 = 110;
+/// 111 = Autonomous livestock pens, Mendelian genomes & grazing pastures (`stock/`, older saves start empty).
+pub const SAVE_VERSION: u32 = 111;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

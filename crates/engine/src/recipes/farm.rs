@@ -8,8 +8,8 @@
 use crate::block::{GLASS, LOG, PIPE, PLANKS, STONE};
 use crate::item::{
     BAKERY_ITEM, BARLEY, BRAN, BREAD, COPPER_WIRE, FARM_DEPOT_ITEM, FLOUR, GEAR, GRAIN_SILO_ITEM, GROW_LIGHT_ITEM,
-    HEATER_ITEM, IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, POWER_BREAKER_ITEM, RICE,
-    SOYBEANS, SOYMEAL, SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH,
+    HEATER_ITEM, IRON_PLATE, IRON_ROD, MILLED_RICE, MILL_ITEM, MOTOR, OIL_PRESS_ITEM, PASTURE_GATE_ITEM,
+    POWER_BREAKER_ITEM, RICE, SOYBEANS, SOYMEAL, SOY_OIL, SPRINKLER_ITEM, WHEAT, WOOD_ASH, WOOD_FENCE_ITEM,
 };
 
 use super::Category::{Baking, Milling, Pressing, PressingOil};
@@ -105,6 +105,23 @@ pub const HEATER_RECIPE: Recipe = Recipe {
     blurb:
         "A 15 kW electric greenhouse convector heater. Warms enclosed glass greenhouses by +18°C within 6 blocks for \
             winter growing; pair with a Temperature Sensor to automate.",
+};
+
+pub const PASTURE_GATE_RECIPE: Recipe = Recipe {
+    output: PASTURE_GATE_ITEM,
+    group: Group::Production,
+    count: 1,
+    inputs: &[(b(PLANKS), 8), (b(LOG), 4), (IRON_PLATE, 4)],
+    blurb: "Anchors a fenced livestock grazing pasture. Takes starter livestock crates and grain/hay feed in, grazes \
+            enclosed grass blocks, and outputs milk, eggs, wool, surplus crates, and manure (right port).",
+};
+
+pub const WOOD_FENCE_RECIPE: Recipe = Recipe {
+    output: WOOD_FENCE_ITEM,
+    group: Group::Building,
+    count: 4,
+    inputs: &[(b(PLANKS), 2), (b(LOG), 1)],
+    blurb: "Split-rail timber pasture fence. Enclose open grass around a Pasture Gate to build a grazing paddock.",
 };
 
 /// Food processing & soil fertiliser machine recipes appended after `REFIT_POWER_BELT` (rows 243–248).

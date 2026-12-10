@@ -57,6 +57,7 @@ mod model;
 mod nuclear;
 mod optimizer;
 mod parts;
+mod pasture_gate;
 mod pods;
 mod port_mouth;
 mod press_view;
@@ -280,6 +281,7 @@ impl Processor {
                             | Pick::Irrigate
                             | Pick::GrowLight
                             | Pick::Heat
+                            | Pick::Pasture
                     ) => {}
             _ => self.work(power, unlocked),
         }
@@ -296,6 +298,7 @@ impl Processor {
             Pick::Forest => return self.forest_wants_power(),
             Pick::Farm => return self.farm_wants_power(),
             Pick::GrowLight | Pick::Heat => return true,
+            Pick::Pasture => return false,
             Pick::Grade => return self.grader_wants_power(),
             Pick::Recycle => return self.recycle_wants_power(),
             Pick::Pods => return self.pod_wants_power(),

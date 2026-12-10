@@ -76,6 +76,7 @@ impl Sim {
         self.milestones.write_state(w);
         self.ghosts.write_setups(w);
         self.farms.write_state(w);
+        self.stock.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -173,6 +174,7 @@ impl Sim {
             self.ghosts.read_setups(r)?;
         }
         self.farms = if r.version >= 107 { crate::farm::Farms::read_state(r)? } else { Default::default() };
+        self.stock = if r.version >= 111 { crate::stock::Stock::read_state(r)? } else { Default::default() };
         Some(())
     }
 }

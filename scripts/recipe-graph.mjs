@@ -87,7 +87,14 @@ function pull() {
   const usesOf = (id) => pairs(g.item_uses(id)).map(([m, r]) => (m ? inMachine.get(r) : hand[r]));
   const isMachine = (id) => g.item_facts(id) !== '' || g.item_tier(id) >= 0;
   // Spent by a building or field outside every recipe and fuel slot: Drop Pods (`pods.rs`) and soil fertilisers (`farm/soil.rs`).
-  const spent = new Set([byName.get('Drop Pod'), byName.get('Wood Ash'), byName.get('Straw'), byName.get('Soymeal')]);
+  const spent = new Set([
+    byName.get('Drop Pod'),
+    byName.get('Wood Ash'),
+    byName.get('Straw'),
+    byName.get('Soymeal'),
+    byName.get('Manure'),
+    byName.get('Wool'),
+  ]);
   const own = (id) => {
     const w = [];
     if (spent.has(id)) w.push('spent');

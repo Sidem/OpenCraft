@@ -105,6 +105,9 @@ impl Sim {
                 self.farms.remove_machine_field(min);
             }
         }
+        if id == block::PASTURE_GATE {
+            self.stock.remove_pen(pos);
+        }
         // A town's own block drops nothing: its drones put it back for free.
         let town_block = self.settlements.broken(pos, id);
         let belt =

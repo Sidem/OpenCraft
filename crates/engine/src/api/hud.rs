@@ -158,9 +158,12 @@ impl Game {
         self.belt_line_label()
     }
 
-    /// Whether a block, train car, or parked lifter is aimed at.
+    /// Whether a block, train car, parked lifter, or autonomous animal is aimed at.
     pub fn has_target(&self) -> bool {
-        self.target.is_some() || self.target_car.is_some() || self.target_lifter.is_some()
+        self.target.is_some()
+            || self.target_car.is_some()
+            || self.target_lifter.is_some()
+            || self.aimed_animal().is_some()
     }
 
     pub fn target_x(&self) -> i32 {
@@ -186,6 +189,9 @@ impl Game {
         }
         if let Some(car) = self.target_car {
             return self.sim.factory.car_name(car);
+        }
+        if let Some((title, _)) = self.aimed_animal() {
+            return title;
         }
         let Some(t) = self.target else { return String::new() };
         let f = &self.sim.factory;
@@ -267,6 +273,9 @@ impl Game {
         if let Some(car) = self.target_car {
             return self.sim.factory.car_report(car);
         }
+        if let Some((_, detail)) = self.aimed_animal() {
+            return detail;
+        }
         let Some(hit) = self.target else { return String::new() };
         if block::is_tree_wood(hit.id) {
             return if self.chop_too_high() { CHOP_LOWER } else { CHOP_HOW }.to_string();
@@ -278,6 +287,15 @@ impl Game {
             let text = match self.town_line(hit.block) {
                 Some(town) => format!("{town}\n{text}"),
                 None => text,
+            };
+            let text = if hit.id == block::PASTURE_GATE {
+                if let Some(pen) = self.sim.stock.pen_at(hit.block) {
+                    format!("{}\n{text}", pen.describe())
+                } else {
+                    text
+                }
+            } else {
+                text
             };
             let mut lines = vec![text, self.efficiency_line(hit.block)];
             lines.extend(self.stuck_lines(hit.block));
@@ -442,6 +460,18 @@ pub(crate) fn block_controls(id: BlockId) -> String {
         (Some(l), None) => factory::hud_keys(&[("LMB", l)]),
         (None, Some(r)) => factory::hud_keys(&[("RMB", r)]),
         (None, None) => String::new(),
+    }
+}
+
+impl Game {
+    /// Inspects an autonomous animal under the crosshair (up to 16 blocks away, closer than any targeted block).
+    fn aimed_animal(&self) -> Option<(String, String)> {
+        if self.sim.stock.pens.is_empty() {
+            return None;
+        }
+        let dir = if self.strategy.active() { self.strategy.cursor_ray() } else { self.body().look_dir() };
+        let max_d = self.target.map_or(16.0, |t| (t.block.as_vec3() - self.render_eye).length().min(16.0));
+        self.sim.stock.describe_animal_near(self.render_eye, dir, max_d)
     }
 }
 

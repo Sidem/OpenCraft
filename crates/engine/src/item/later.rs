@@ -222,3 +222,20 @@ pub const GROW_LIGHT_ITEM: ItemId = ItemId(501);
 pub const WOOD_ASH: ItemId = ItemId(502);
 /// Greenhouse Heater (`FARM-GLASS`): places `block::HEATER`, electric convector heater warming enclosed greenhouses.
 pub const HEATER_ITEM: ItemId = ItemId(503);
+/// Pasture Gate (`FARM-STOCK`): places `block::PASTURE_GATE`, anchors a fenced livestock grazing pen & feed trough.
+pub const PASTURE_GATE_ITEM: ItemId = ItemId(504);
+/// Wood Fence (`FARM-STOCK`): places `block::WOOD_FENCE`, split-rail timber fence enclosing pastures.
+pub const WOOD_FENCE_ITEM: ItemId = ItemId(505);
+/// Raw Milk churn (`FARM-STOCK`, 20 kg crate): milked daily from lactating cattle; feeds Dairy & River Towns.
+pub const MILK: ItemId = ItemId(506);
+/// Egg Tray (`FARM-STOCK`, 30 eggs): laid daily by hens; feeds towns directly.
+pub const EGGS: ItemId = ItemId(507);
+/// Raw Wool fleece bale (`FARM-STOCK`): sheared from grazing sheep; wool insulation & town textiles.
+pub const WOOL: ItemId = ItemId(508);
+/// Farmyard Manure FYM (`FARM-STOCK` & `FARM-SOIL`): full N+P+K organic fertiliser from livestock pens.
+pub const MANURE: ItemId = ItemId(509);
+/// Livestock transport crates (`FARM-STOCK`): starter herds bought at Harbours or surplus mature animals from pens.
+pub const CATTLE_CRATE: ItemId = ItemId(510);
+pub const SHEEP_CRATE: ItemId = ItemId(511);
+pub const PIG_CRATE: ItemId = ItemId(512);
+pub const CHICKEN_CRATE: ItemId = ItemId(513);

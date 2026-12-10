@@ -133,6 +133,7 @@ mod site_hands;
 mod sound;
 mod stall_lesson;
 mod static_boxes;
+pub mod stock;
 mod strategy;
 pub mod street;
 mod surroundings;

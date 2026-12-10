@@ -145,6 +145,7 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         g.sim.milestones.write_state(&mut tail_w);
         g.sim.ghosts.write_setups(&mut tail_w);
         g.sim.farms.write_state(&mut tail_w);
+        g.sim.stock.write_state(&mut tail_w);
         let mut core_w = ByteWriter::default();
         g.sim.write_state(&mut core_w);
         let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");

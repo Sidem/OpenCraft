@@ -45,6 +45,11 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::TRACTOR_GREEN => tractor_green(x, y),
         tex::GROW_DIODE => grow_diode(x, y),
         tex::WOOD_ASH => wood_ash(x, y),
+        tex::WOOD_FENCE => wood_fence(x, y),
+        tex::MILK_CHURN => grain(x, y, [224, 232, 238], [244, 248, 252], 724),
+        tex::EGG_SHELL => grain(x, y, [218, 186, 152], [240, 212, 180], 725),
+        tex::WOOL_FLEECE => grain(x, y, [226, 222, 210], [248, 246, 238], 726),
+        tex::MANURE_FYM => manure_fym(x, y),
         _ => [255, 0, 255, 255],
     }
 }
@@ -166,5 +171,29 @@ fn wood_ash(x: i32, y: i32) -> [u8; 4] {
         [72, 74, 78, 255]
     } else {
         shade([196, 198, 202], ((n - 0.5) * 34.0) as i32)
+    }
+}
+
+/// Cutout split-rail timber fence texture: vertical end/centre posts with two horizontal cedar rails & clear open gaps.
+fn wood_fence(x: i32, y: i32) -> [u8; 4] {
+    let px = x.rem_euclid(16);
+    let py = y.rem_euclid(16);
+    let post = px <= 2 || px >= 13 || (7..=8).contains(&px);
+    let rail = (3..=5).contains(&py) || (10..=12).contains(&py);
+    if !post && !rail {
+        return [0, 0, 0, 0];
+    }
+    let n = noise(727, x, y);
+    let d = ((n - 0.5) * 28.0) as i32 + if post { -14 } else { 8 };
+    shade([148, 108, 66], d)
+}
+
+/// Rich composted farmyard manure (`FARM-STOCK` FYM fertiliser: dark organic humus laced with golden straw bits).
+fn manure_fym(x: i32, y: i32) -> [u8; 4] {
+    let n = noise(728, x, y);
+    if n > 0.84 {
+        shade([198, 162, 78], ((n - 0.9) * 80.0) as i32)
+    } else {
+        shade([84, 58, 36], ((n - 0.5) * 30.0) as i32)
     }
 }

@@ -118,6 +118,8 @@ pub enum Pick {
     GrowLight,
     /// Electric Greenhouse Heater warming enclosed greenhouses for winter growing (heater.rs).
     Heat,
+    /// Livestock Pasture Gate anchoring a fenced grazing pen & feed trough (pasture_gate.rs).
+    Pasture,
 }
 
 impl Pick {
@@ -226,6 +228,7 @@ pub const SPECS: &[ProcessSpec] = &[
     super::sprinkler::SPRINKLER_SPEC,
     super::grow_light::GROW_LIGHT_SPEC,
     super::heater::HEATER_SPEC,
+    super::pasture_gate::PASTURE_GATE_SPEC,
     super::basic::SMELTER_SPEC,
     super::basic::CONSTRUCTOR_SPEC,
     super::basic::ASSEMBLER_SPEC,

@@ -38,11 +38,16 @@ pub fn price(item: ItemId) -> Option<&'static Price> {
 fn build() -> Vec<Option<Price>> {
     let mut seed_price = vec![(ItemId::block(STONE), 2), (ItemId::block(LOG), 2)];
     seed_price.sort_by_key(|&(id, _)| id.0);
+    let mut crate_price = vec![(ItemId::block(STONE), 4), (ItemId::block(LOG), 6)];
+    crate_price.sort_by_key(|&(id, _)| id.0);
     (0..ITEM_COUNT)
         .map(|i| {
             let item = ItemId(i as u16);
             if crate::farm::crop_of_item(item).is_some() {
                 return Some(seed_price.clone());
+            }
+            if crate::stock::is_livestock_crate(item) {
+                return Some(crate_price.clone());
             }
             let content = content(item)?;
             let tool = TOOLS.iter().any(|t| t.item == item);

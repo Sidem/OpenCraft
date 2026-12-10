@@ -9,6 +9,7 @@ use crate::daytime::{sunlight, DAY_TICKS, START};
 use crate::farm::{Farms, Field, FieldStatus};
 use crate::math::IVec3;
 use crate::settlements::Settlements;
+use crate::stock::{Stock, MAX_COVER_KG_HA, MAX_PEN_AGENTS};
 use crate::weather::{Atmosphere, Climate, Reading};
 use crate::world::World;
 use crate::TICK_RATE;
@@ -73,9 +74,11 @@ pub enum StatKind {
     SoilN = 13,
     SoilP = 14,
     SoilK = 15,
+    PastureCover = 16,
+    HerdCount = 17,
 }
 
-pub const STAT_COUNT: usize = 16;
+pub const STAT_COUNT: usize = 18;
 
 impl StatKind {
     pub const fn from_u8(v: u8) -> Option<StatKind> {
@@ -96,6 +99,8 @@ impl StatKind {
             13 => Some(StatKind::SoilN),
             14 => Some(StatKind::SoilP),
             15 => Some(StatKind::SoilK),
+            16 => Some(StatKind::PastureCover),
+            17 => Some(StatKind::HerdCount),
             _ => None,
         }
     }
@@ -118,6 +123,8 @@ impl StatKind {
             StatKind::SoilN => "Soil N",
             StatKind::SoilP => "Soil P",
             StatKind::SoilK => "Soil K",
+            StatKind::PastureCover => "Pasture Grass",
+            StatKind::HerdCount => "Herd Count",
         }
     }
 
@@ -125,6 +132,7 @@ impl StatKind {
         match self {
             StatKind::ClockHour => "h",
             StatKind::Temperature => "°C",
+            StatKind::HerdCount => "",
             _ => "%",
         }
     }
@@ -133,6 +141,7 @@ impl StatKind {
         match self {
             StatKind::ClockHour => (0, 23),
             StatKind::Temperature => (-30, 50),
+            StatKind::HerdCount => (0, MAX_PEN_AGENTS as i16),
             _ => (0, 100),
         }
     }
@@ -188,6 +197,7 @@ impl LogicOp {
 pub struct LogicWorld<'a> {
     pub world: &'a World,
     pub farms: &'a Farms,
+    pub stock: &'a Stock,
     pub atmosphere: &'a Atmosphere,
     pub settlements: &'a Settlements,
     pub tick: u64,
@@ -245,6 +255,16 @@ pub(super) fn read_stat(f: &Factory, ctx: &LogicWorld<'_>, stat: StatKind, pos: 
         StatKind::SoilN => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().0)),
         StatKind::SoilP => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().1)),
         StatKind::SoilK => nearest_field(ctx.farms, behind).map(|fld| i16::from(fld.soil_bars().2)),
+        StatKind::PastureCover => ctx
+            .stock
+            .pen_near(behind, 6)
+            .or_else(|| ctx.stock.pen_near(pos, 6))
+            .map(|p| ((u32::from(p.cover_kg_ha) * 100) / u32::from(MAX_COVER_KG_HA)).min(100) as i16),
+        StatKind::HerdCount => ctx
+            .stock
+            .pen_near(behind, 6)
+            .or_else(|| ctx.stock.pen_near(pos, 6))
+            .map(|p| p.animals.len().min(MAX_PEN_AGENTS) as i16),
     }
 }
 

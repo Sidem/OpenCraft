@@ -109,6 +109,14 @@ const GATHERED: &[ItemId] = &[
     item::CLOVER,
     item::COVER_SEED,
     item::STRAW,
+    item::MILK,
+    item::EGGS,
+    item::WOOL,
+    item::MANURE,
+    item::CATTLE_CRATE,
+    item::SHEEP_CRATE,
+    item::PIG_CRATE,
+    item::CHICKEN_CRATE,
 ];
 /// Known exceptions: none.
 const NO_USE_YET: &[ItemId] = &[];
@@ -160,7 +168,8 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || tools::device(it).is_some()
             || crate::equipment::gear(it).is_some()
             || crate::farm::crop_of_item(it).is_some()
-            || crate::farm::is_fertiliser(it);
+            || crate::farm::is_fertiliser(it)
+            || crate::stock::is_livestock_crate(it);
         if !used && !end && !NO_USE_YET.contains(&it) {
             errors.push(format!("{} has no use", item::name(each)));
         }

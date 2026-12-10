@@ -190,8 +190,9 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
     // no waterlogged cells (+4, save 91), the air, unstarted until the first tick (+12, save 92), the Meteorology tech (+4)
     // and the Site Grading tech (+4), the box's lock count (+1, save 98), empty lifters (+8, save 100), empty
     // milestones (+1, save 102), no ghost setups (+5, save 104), 144 extra 6-byte inventory slots per player
-    // (+864 * players, save 106), and empty farms (+8, save 107).
-    let added = 8 + 4 + 1 + 4 + 4 + 4 + 12 + 12 + 4 + 20 + 12 + 4 + 4 + 1 + 8 + 1 + 5 + 8;
+    // (+864 * players, save 106), empty farms (+8, save 107), Settlements::made bitset crossing 512 items (+8),
+    // and empty livestock pens (+8, save 111).
+    let added = 8 + 4 + 1 + 4 + 4 + 4 + 12 + 12 + 4 + 20 + 12 + 4 + 4 + 1 + 8 + 1 + 5 + 8 + 8 + 8;
     assert_eq!(saved.len(), V76_SAVE.len() + (2 + 864) * players - 31 + added + leds + codex_bytes);
     let back = Game::load(&saved, 2).expect("the new format loads");
     assert_eq!(back.sim.state_hash(), g.sim.state_hash());

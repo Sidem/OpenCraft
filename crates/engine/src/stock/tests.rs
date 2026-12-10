@@ -1,0 +1,283 @@
+use crate::block::{AIR, GRASS, PASTURE_GATE, SENSOR, WOOD_FENCE};
+use crate::bytes::{ByteReader, ByteWriter};
+use crate::daytime::DAY_TICKS;
+use crate::factory::{LogicOp, SensorConfig, StatKind};
+use crate::item::{CATTLE_CRATE, CHICKEN_CRATE, EGGS, MANURE, MILK, PIG_CRATE, SHEEP_CRATE, WHEAT, WOOL};
+use crate::math::{IVec3, Vec3};
+use crate::sim::Sim;
+
+use super::agent::{AnimalAction, PenEnv};
+use super::brain::{eval_brain, Inputs};
+use super::genetics::{Genome, L_COAT_BASE, L_COAT_DENSITY, L_GROWTH_IGF1, L_HORN_CREST, L_NEURAL_CREST};
+use super::pen::{MAX_COVER_KG_HA, MIN_GRAZE_COVER};
+use super::species::Species;
+
+#[test]
+fn mendelian_crossover_phenotypes_and_pleiotropy_follow_genetics() {
+    // Homozygous parent A: solid coat (nc=0), small/lithe (igf=0), thin coat (coat=0), polled dominant (horn=0).
+    let mom = Genome {
+        loci: [
+            Genome::pack(2, 2),
+            Genome::pack(0, 0),
+            Genome::pack(0, 0),
+            Genome::pack(0, 0),
+            Genome::pack(0, 0),
+            Genome::pack(4, 4),
+            Genome::pack(6, 6),
+            Genome::pack(8, 8),
+        ],
+    };
+    // Homozygous parent B: spotted/calm (nc=15), large/+yield (igf=15), thick fleece (coat=15), horned recessive (horn=15).
+    let dad = Genome {
+        loci: [
+            Genome::pack(14, 14),
+            Genome::pack(15, 15),
+            Genome::pack(15, 15),
+            Genome::pack(15, 15),
+            Genome::pack(15, 15),
+            Genome::pack(12, 12),
+            Genome::pack(14, 14),
+            Genome::pack(12, 12),
+        ],
+    };
+
+    let pm = mom.phenotype(Species::Cattle, false);
+    let pd = dad.phenotype(Species::Cattle, true);
+    // Pleiotropy checks:
+    assert!(pd.spot_amount > 200 && pd.docility_mul > pm.docility_mul, "neural-crest spotting linked to docility");
+    assert!(
+        pd.body_scale_pct > pm.body_scale_pct
+            && pd.yield_mul > pm.yield_mul
+            && pd.hunger_rate_mul > pm.hunger_rate_mul
+            && pd.speed_mul < pm.speed_mul,
+        "IGF-1 growth linked to higher yield, higher hunger, and slower sprint speed"
+    );
+    assert!(
+        pd.fleece_thickness > pm.fleece_thickness
+            && pd.wool_mul > pm.wool_mul
+            && pd.cold_bonus_t > pm.cold_bonus_t
+            && pd.heat_penalty_t > pm.heat_penalty_t,
+        "coat density linked to higher wool/cold hardiness and higher heat penalty"
+    );
+    assert!(pm.horn_size == 0 && pd.horn_size > 200, "homozygous polled vs homozygous horned");
+
+    // F1 cross (mom × dad): heterozygotes get 1 allele from mom & 1 from dad -> polled dominates over horned!
+    let mut rng = 42u64;
+    let mut polled_f1 = 0;
+    let mut mid_growth_f1 = 0;
+    for _ in 0..40 {
+        let f1 = Genome::crossover(mom, dad, &mut rng);
+        let p = f1.phenotype(Species::Cattle, true);
+        if p.horn_size <= 25 {
+            polled_f1 += 1;
+        }
+        if (95..=112).contains(&p.body_scale_pct) {
+            mid_growth_f1 += 1;
+        }
+        // Every F1 locus receives one allele near mom (0..=3) and one near dad (13..=15) (allowing rare ±1 mutation).
+        let (a, b) = f1.alleles(L_COAT_BASE);
+        assert!(a <= 3 && b >= 13, "F1 coat alleles ({a}, {b}) must inherit one from each parent");
+    }
+    assert!(polled_f1 >= 34, "polled allele dominates horned in F1 heterozygotes ({polled_f1}/40)");
+    assert!(mid_growth_f1 >= 34, "incomplete dominance yields intermediate F1 body size ({mid_growth_f1}/40)");
+
+    // F2 cross (F1 × F1): recessive horned phenotype re-emerges in ~25% of offspring!
+    let f1_clean = Genome {
+        loci: [
+            Genome::pack(2, 14),
+            Genome::pack(0, 15),
+            Genome::pack(0, 15),
+            Genome::pack(0, 15),
+            Genome::pack(0, 15),
+            Genome::pack(4, 12),
+            Genome::pack(6, 14),
+            Genome::pack(8, 12),
+        ],
+    };
+    let mut horned_f2 = 0;
+    for _ in 0..200 {
+        let f2 = Genome::crossover(f1_clean, f1_clean, &mut rng);
+        if f2.phenotype(Species::Cattle, true).horn_size >= 180 {
+            horned_f2 += 1;
+        }
+    }
+    assert!((25..=80).contains(&horned_f2), "F2 recessive horned segregation ~25% (got {horned_f2}/200)");
+    let _ = (L_NEURAL_CREST, L_GROWTH_IGF1, L_COAT_DENSITY, L_HORN_CREST);
+}
+
+#[test]
+fn fixed_point_neural_net_responds_to_needs_sight_and_fences() {
+    // 1. Hungry & standing on lush grass -> strong graze drive!
+    let hungry_on_grass: Inputs = [850, 100, 100, 100, 0, -400, 0, 900, 0, 0, 0, 0, 0, 0];
+    let o = eval_brain(&hungry_on_grass, 0, 1000);
+    assert!(o.graze > 400 && o.graze > o.rest, "hungry on grass grazes: {o:?}");
+
+    // 2. Tired at night -> strong rest drive & low speed!
+    let tired_night: Inputs = [200, 880, 400, 100, 0, 850, 0, 500, 0, 0, 0, 0, 0, 0];
+    let o = eval_brain(&tired_night, 0, 1000);
+    assert!(o.rest > 400 && o.speed < 200, "tired at night rests: {o:?}");
+
+    // 3. Full bowel -> strong excrete drive!
+    let full_bowel: Inputs = [200, 150, 500, 920, 0, -400, 0, 400, 0, 0, 0, 0, 0, 0];
+    let o = eval_brain(&full_bowel, 0, 1000);
+    assert!(o.excrete > 400, "full bowel triggers excretion: {o:?}");
+
+    // 4. Receptive adult seeing mate to the right -> turns right & courts!
+    let sees_mate_right: Inputs = [150, 150, 400, 100, 850, -400, 0, 400, 800, 750, 0, 0, 0, 0];
+    let o = eval_brain(&sees_mate_right, 0, 1000);
+    assert!(o.court_follow > 300 && o.turn > 150, "receptive animal steers toward visible mate: {o:?}");
+
+    // 5. Fence feeler on the left -> steers right to stay inside pen!
+    let fence_left: Inputs = [300, 150, 300, 100, 0, -400, 0, 300, 0, 0, 0, 0, 1000, 0];
+    let o = eval_brain(&fence_left, 0, 1000);
+    assert!(o.turn > 300, "left fence feeler turns right: {o:?}");
+}
+
+#[test]
+fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
+    let mut sim = Sim::new(77, 1);
+    let y = 80;
+    // Build a flat 9×9 grass pasture at y-1 with Wood Fence around perimeter (x in -4..=4, z in -4..=4)
+    // and Pasture Gate on the south edge (0, y, 4).
+    for z in -5..=5 {
+        for x in -5..=5 {
+            sim.world.set_block_anywhere(IVec3::new(x, y - 1, z), GRASS);
+            for dy in 0..=3 {
+                sim.world.set_block_anywhere(IVec3::new(x, y + dy, z), AIR);
+            }
+        }
+    }
+    let gate = IVec3::new(0, y, 4);
+    for z in -4..=4 {
+        for x in -4..=4 {
+            let edge = x == -4 || x == 4 || z == -4 || z == 4;
+            if edge && (x, z) != (0, 4) {
+                sim.world.set_block_anywhere(IVec3::new(x, y, z), WOOD_FENCE);
+            }
+        }
+    }
+    sim.world.set_block_anywhere(gate, PASTURE_GATE);
+    sim.factory.place(&mut sim.world, PASTURE_GATE, gate, 0, IVec3::new(0, y - 1, 4), 0);
+    sim.step();
+
+    let pen = sim.stock.pen_at(gate).expect("pasture gate creates pen");
+    assert!(pen.enclosed, "fenced grass paddock is detected as enclosed");
+    assert_eq!(pen.grass_cells, 49, "7×7 interior grass cells counted");
+    assert_eq!(pen.total_cells, 49);
+
+    // Stock a starter Cattle Crate + Wheat feed into the Pasture Gate -> spawns a breeding pair (♂ + ♀)!
+    assert_eq!(sim.factory.insert(gate, CATTLE_CRATE, 1), 1);
+    assert_eq!(sim.factory.insert(gate, WHEAT, 20), 20);
+    for _ in 0..5 {
+        sim.step();
+    }
+    let pen = sim.stock.pen_at(gate).unwrap();
+    assert_eq!(pen.species, Some(Species::Cattle));
+    assert_eq!(pen.animals.len(), 2, "starter crate spawns a breeding pair");
+    assert!(pen.trough_dm_tenths > 0, "wheat feed filled the trough");
+
+    // Visible GPU animal packer returns 2 × 12 floats!
+    let packed = sim.stock.pack_visible_animals(&mut sim.world, Vec3::new(0.0, f64::from(y + 2), 0.0));
+    assert_eq!(packed.len(), 24, "2 visible animals × 12 floats");
+
+    // LOGIC-CTRL PastureCover & HerdCount sensors read real pasture stats!
+    let s_grass = IVec3::new(1, y, 4);
+    let s_herd = IVec3::new(-1, y, 4);
+    sim.factory.place(&mut sim.world, SENSOR, s_grass, 0, IVec3::new(1, y - 1, 4), 0);
+    sim.factory.place(&mut sim.world, SENSOR, s_herd, 0, IVec3::new(-1, y - 1, 4), 0);
+    sim.factory.configure_sensor(
+        s_grass,
+        SensorConfig {
+            stat: StatKind::PastureCover,
+            op: LogicOp::Threshold,
+            on_at: 80,
+            off_at: 95,
+            out_ch: 1,
+            in_a: 1,
+            in_b: 2,
+        },
+    );
+    sim.factory.configure_sensor(
+        s_herd,
+        SensorConfig {
+            stat: StatKind::HerdCount,
+            op: LogicOp::Threshold,
+            on_at: 2,
+            off_at: 0,
+            out_ch: 2,
+            in_a: 1,
+            in_b: 2,
+        },
+    );
+    sim.step();
+    assert!(sim.factory.channels[1], "PastureCover sensor reads initial ~68% <= 80%");
+    assert!(sim.factory.channels[2], "HerdCount sensor reads 2 >= 2");
+
+    // Simulate autonomous grazing, excretion, and daily Milk + Manure production over several game days!
+    let start_cover = sim.stock.pen_at(gate).unwrap().cover_kg_ha;
+    {
+        let p = sim.stock.pen_at_mut(gate).unwrap();
+        // Make animals hungry & close to each other so they actively graze and mate!
+        for a in &mut p.animals {
+            a.hunger = 780;
+            a.x_mm = 0;
+            a.z_mm = 0;
+        }
+    }
+    for _ in 0..120 {
+        sim.step();
+    }
+    let pen = sim.stock.pen_at(gate).unwrap();
+    assert!(
+        pen.cover_kg_ha < start_cover && pen.cover_kg_ha >= MIN_GRAZE_COVER,
+        "grazing lowers pasture cover cleanly"
+    );
+
+    // Jump 2 game days forward -> daily production emits Milk & Manure out of the Pasture Gate!
+    for d in 1..=3 {
+        sim.tick = d * DAY_TICKS + 10;
+        sim.step();
+    }
+    let gate_proc = sim.factory.processor_at(gate, PASTURE_GATE);
+    assert!(gate_proc.out.count(MILK) >= 2, "dairy cattle yield Milk daily (got {})", gate_proc.out.count(MILK));
+    assert!(gate_proc.side.count(MANURE) >= 1, "livestock yield Farmyard Manure on side port");
+
+    // Manure is accepted by FARM-SOIL as a complete N+P+K fertiliser!
+    assert!(crate::farm::is_fertiliser(MANURE));
+
+    // Verify all 4 starter livestock crates are offered at Harbours for old/new worlds!
+    for cr in [CATTLE_CRATE, SHEEP_CRATE, PIG_CRATE, CHICKEN_CRATE] {
+        assert!(sim.settlements.offers(cr), "Harbour offers starter crate {cr:?}");
+    }
+    let _ = (
+        EGGS,
+        WOOL,
+        MAX_COVER_KG_HA,
+        AnimalAction::Graze,
+        PenEnv {
+            cover_kg_ha: 3000,
+            has_trough_feed: true,
+            trough_x_mm: 0,
+            trough_z_mm: 0,
+            night_or_rain: 0,
+            temp_tenths: 150,
+        },
+    );
+
+    // Round-trip v111 save preserves all pens, bitset masks, grass cover, animals, and diploid genomes!
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    let mut back = Sim::new(77, 1);
+    back.read_state(&mut r).expect("v111 save loads cleanly");
+    let before = sim.stock.pen_at(gate).unwrap();
+    let after = back.stock.pen_at(gate).unwrap();
+    assert_eq!(before.animals, after.animals, "every autonomous animal & diploid genome round-trips bit-exact");
+    assert_eq!(before.mask, after.mask, "pasture O(1) cell bitset round-trips bit-exact");
+    assert_eq!(before.cover_kg_ha, after.cover_kg_ha);
+
+    // Breaking a fence block unseals the pasture immediately (event-driven)!
+    sim.world.set_block_anywhere(IVec3::new(4, y, 0), AIR);
+    sim.stock.block_changed(&mut sim.world, IVec3::new(4, y, 0));
+    assert!(!sim.stock.pen_at(gate).unwrap().enclosed, "breaking a fence block opens the pasture");
+}

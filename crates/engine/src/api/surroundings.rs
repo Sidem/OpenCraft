@@ -22,12 +22,18 @@ impl Game {
     /// Nearby lit, open turf cells around the camera for GPU-instanced 3D grass blades (`surroundings/grass.rs`):
     /// origin `(ox, oy, oz)` as `i32` bits, then packed `u32` grass cells.
     pub fn grass_cells(&mut self) -> Vec<u32> {
-        surroundings::grass::grass_cells(&mut self.sim.world, self.render_eye)
+        surroundings::grass::grass_cells(&mut self.sim.world, &self.sim.stock, self.render_eye)
     }
 
     /// Nearby planted farmland cells around the camera for GPU-instanced 3D crops (`surroundings/crops.rs`):
     /// origin `(ox, oy, oz)` as `i32` bits, then 2 `u32` words per planted cell (0 remeshes while growing).
     pub fn crop_cells(&mut self) -> Vec<u32> {
         surroundings::crops::crop_cells(&mut self.sim.world, &self.sim.farms, self.sim.tick, self.render_eye)
+    }
+
+    /// Nearby autonomous non-voxel livestock instances around the camera (`stock/mod.rs`), 12 `f32` per animal
+    /// consumed by `web/src/render/animals.ts`.
+    pub fn visible_animals(&mut self) -> Vec<f32> {
+        self.sim.stock.pack_visible_animals(&mut self.sim.world, self.render_eye)
     }
 }

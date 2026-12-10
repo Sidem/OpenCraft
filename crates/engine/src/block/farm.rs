@@ -9,9 +9,11 @@
 //! - `POWER_BREAKER` (297): 1×1×1 controllable power switchgear that opens/closes a sub-grid from sensors/channels.
 //! - `GROW_LIGHT` (298): 1×1×1 full-spectrum horticultural LED lamp (10 kW) lighting shaded or indoor crops.
 //! - `HEATER` (299): 1×1×1 electric greenhouse convector heater (15 kW) warming enclosed greenhouses (+18°C).
+//! - `PASTURE_GATE` (300): 1×1×1 livestock pasture gate-post anchoring a fenced grazing pen, feed trough, and product chute.
+//! - `WOOD_FENCE` (301): solid see-through split-rail timber fence enclosing livestock grazing pastures.
 
-use super::make::{cube, machine, pillar};
-use super::{sound, tex, BlockDef, BlockId, DIRT};
+use super::make::{all, cube, machine, pillar};
+use super::{sound, tex, BlockDef, BlockId, Render, DIRT};
 
 /// Tilled farmland soil block (drops `DIRT`, not directly placeable).
 pub const FARMLAND: BlockId = 290;
@@ -33,8 +35,12 @@ pub const POWER_BREAKER: BlockId = 297;
 pub const GROW_LIGHT: BlockId = 298;
 /// 1×1×1 electric Greenhouse Heater (`factory/process/heater.rs`, paired with `HEATER_ITEM`).
 pub const HEATER: BlockId = 299;
+/// 1×1×1 livestock Pasture Gate (`factory/process/pasture_gate.rs`, paired with `PASTURE_GATE_ITEM`).
+pub const PASTURE_GATE: BlockId = 300;
+/// Solid split-rail Wood Fence (`FARM-STOCK`, paired with `WOOD_FENCE_ITEM`).
+pub const WOOD_FENCE: BlockId = 301;
 
-pub const FARM_COUNT: usize = 10;
+pub const FARM_COUNT: usize = 12;
 
 pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     BlockDef {
@@ -76,5 +82,14 @@ pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     BlockDef {
         sound: sound::METAL,
         ..machine("Greenhouse Heater", true, 0.6, pillar(tex::STEEL, tex::MAT_BRASS, tex::MAT_GUNMETAL), HEATER)
+    },
+    BlockDef {
+        sound: sound::WOOD,
+        ..machine("Pasture Gate", true, 0.6, pillar(tex::PLANKS, tex::MAT_BRASS, tex::FRAME), PASTURE_GATE)
+    },
+    BlockDef {
+        render: Render::Cutout,
+        solid: true,
+        ..cube("Wood Fence", 0.5, all(tex::WOOD_FENCE), WOOD_FENCE, sound::WOOD)
     },
 ];

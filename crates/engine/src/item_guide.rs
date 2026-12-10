@@ -14,8 +14,9 @@
 use crate::block::{self, BlockId};
 use crate::factory::{first_maker, tenths, tenths_a_minute, tiers};
 use crate::item::{
-    ItemId, BARLEY, CHARCOAL, CLOVER, COIN, COVER_SEED, CRUDE_BARREL, DIESEL_BARREL, LPG_BARREL, MAIZE, METHANE_BARREL,
-    POTATO, RAW_GAS_BARREL, RICE, SCRAP_METAL, SOYBEANS, STRAW, WHEAT,
+    ItemId, BARLEY, CATTLE_CRATE, CHARCOAL, CHICKEN_CRATE, CLOVER, COIN, COVER_SEED, CRUDE_BARREL, DIESEL_BARREL, EGGS,
+    LPG_BARREL, MAIZE, MANURE, METHANE_BARREL, MILK, PIG_CRATE, POTATO, RAW_GAS_BARREL, RICE, SCRAP_METAL, SHEEP_CRATE,
+    SOYBEANS, STRAW, WHEAT, WOOL,
 };
 use crate::recipes::{Category, MACHINE_RECIPES, RECIPES};
 use crate::research::{Research, Unlock, TECHS};
@@ -278,6 +279,14 @@ const FOUND: &[(ItemId, &str)] = &[
     (MAIZE, "Grown on tilled farmland in warm climates; high-yield grain crop."),
     (RICE, "Grown in warm, flooded or irrigated farmland paddies; harvests into rice grain and straw."),
     (SOYBEANS, "Warm-climate nitrogen-fixing legume grown on tilled farmland."),
+    (MILK, "Milked daily from Cattle grazing in a fenced Pasture Gate pen."),
+    (EGGS, "Laid daily by Chickens fed grain or bran in a Pasture Gate pen."),
+    (WOOL, "Sheared from Sheep grazing in a fenced Pasture Gate pen."),
+    (MANURE, "Farmyard manure collected from the right side of any Pasture Gate; rich N+P+K fertiliser for farmland."),
+    (CATTLE_CRATE, "Starter breeding Cattle traded at a Harbour, or surplus mature head from a Cattle pasture."),
+    (SHEEP_CRATE, "Starter breeding Sheep traded at a Harbour, or surplus mature head from a Sheep pasture."),
+    (PIG_CRATE, "Starter breeding Pigs traded at a Harbour, or surplus mature head from a Pig pasture."),
+    (CHICKEN_CRATE, "Starter breeding Chickens traded at a Harbour, or surplus mature head from a Chicken pasture."),
     (POTATO, "Cool-climate root crop grown on tilled farmland."),
     (CLOVER, "Nitrogen-fixing legume ley grown on tilled farmland to replenish soil fertility."),
     (COVER_SEED, "Hardy mustard/rye cover crop grown on tilled farmland to protect soil over winter."),
