@@ -308,8 +308,15 @@ fn waterlogged_belt_draws_water_and_merges_across_neighbours_and_chunk_borders()
     let border = Mesher::new().mesh(&refs, &DAYLIGHT, None);
     assert_eq!(border.liquid_quads, 5, "+X liquid face culled by water in neighbour chunk");
 
-    // Submerged power cables, poles, routers and power belts merge cleanly with surrounding water (no enclosing walls).
-    for id in [crate::block::CABLE, crate::block::POLE, crate::block::SPLITTER, crate::block::POWER_BELT] {
+    // Submerged power cables, poles, routers, power belts, pipes and pumps merge cleanly with surrounding water.
+    for id in [
+        crate::block::CABLE,
+        crate::block::POLE,
+        crate::block::SPLITTER,
+        crate::block::POWER_BELT,
+        crate::block::PIPE,
+        crate::block::PUMP,
+    ] {
         let pair_util = mesh_single(|c| {
             c.set(5, 5, 5, id);
             c.set_wet(5, 5, 5, WET_SOURCE);

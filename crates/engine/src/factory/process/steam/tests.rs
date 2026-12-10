@@ -45,42 +45,44 @@ fn put_facing(sim: &mut Sim, block: BlockId, pos: IVec3, facing: u8) {
 
 const LOADS: [(i32, i32); 9] = [(12, 8), (14, 8), (16, 8), (12, 10), (16, 10), (12, 12), (14, 12), (16, 12), (14, 14)];
 
-/// A pump in the sea (or a four-block pond) at (3, 60, 5), piped up and across to the boiler at (6, 63, 5)'s west
-/// water inlet; steam piped from its two front outlets to the inlets of a turbine west of the pipe (3, 63, 7) and
-/// another east of it (11, 63, 7); coal from a box by a belt into its back; three poles; and `LOADS`: Mk3
-/// constructors, each with 64 ingots to press. The pump starts with its two blocks of water in hand: a real plant
-/// is started by a generator on the same grid.
+/// A pump in the sea (or a four-block pond above sea level) at `(3, 60 + dy, 5)`, piped up and across to the boiler
+/// at `(6, 63 + dy, 5)`'s west water inlet; steam piped from its two front outlets to the inlets of a turbine west of
+/// the pipe `(3, 63 + dy, 7)` and another east of it `(11, 63 + dy, 7)`; coal from a box by a belt into its back;
+/// three poles; and `LOADS`: Mk3 constructors, each with 64 ingots to press. The pump starts with its two blocks of
+/// water in hand: a real plant is started by a generator on the same grid.
 fn plant(pond: bool) -> Sim {
     let mut sim = Sim::new(1337, 2);
-    fill(&mut sim, at(0, 50, 0), at(40, L, 30), STONE);
-    fill(&mut sim, at(0, L + 1, 0), at(40, L + 12, 30), AIR);
+    // Finite ponds sit above `SEA_LEVEL`; below sea level, connected water cells refill as the infinite ocean.
+    let dy = if pond { 10 } else { 0 };
+    fill(&mut sim, at(0, 50 + dy, 0), at(40, L + dy, 30), STONE);
+    fill(&mut sim, at(0, L + 1 + dy, 0), at(40, L + 12 + dy, 30), AIR);
     if pond {
-        fill(&mut sim, at(3, 60, 5), at(3, L, 5), AIR);
-        fill(&mut sim, at(2, 60, 5), at(2, 61, 5), WATER);
-        fill(&mut sim, at(4, 60, 5), at(4, 61, 5), WATER);
+        fill(&mut sim, at(3, 60 + dy, 5), at(3, L + dy, 5), AIR);
+        fill(&mut sim, at(2, 60 + dy, 5), at(2, 61 + dy, 5), WATER);
+        fill(&mut sim, at(4, 60 + dy, 5), at(4, 61 + dy, 5), WATER);
     } else {
         fill(&mut sim, at(1, 55, 1), at(5, L, 9), WATER);
     }
-    put(&mut sim, PUMP, at(3, 60, 5));
+    put(&mut sim, PUMP, at(3, 60 + dy, 5));
     for (x, y, z) in [(3, 61, 5), (3, 62, 5), (3, 63, 5), (3, 63, 4), (4, 63, 4), (5, 63, 4)] {
-        put(&mut sim, PIPE, at(x, y, z));
+        put(&mut sim, PIPE, at(x, y + dy, z));
     }
-    put(&mut sim, BOILER, at(6, 63, 5));
+    put(&mut sim, BOILER, at(6, 63 + dy, 5));
     for (x, z) in [(6, 6), (6, 7), (7, 7), (8, 7)] {
-        put(&mut sim, PIPE, at(x, 63, z));
+        put(&mut sim, PIPE, at(x, 63 + dy, z));
     }
-    put(&mut sim, TURBINE, at(3, 63, 7));
-    put_facing(&mut sim, TURBINE, at(11, 63, 7), 2);
+    put(&mut sim, TURBINE, at(3, 63 + dy, 7));
+    put_facing(&mut sim, TURBINE, at(11, 63 + dy, 7), 2);
     for (x, z) in [(2, 6), (8, 9), (14, 10)] {
-        put(&mut sim, POLE, at(x, 63, z));
+        put(&mut sim, POLE, at(x, 63 + dy, z));
     }
     let f = &mut sim.factory;
-    f.add_storage(at(6, 63, 1));
-    f.stock(at(6, 63, 1), COAL_ORE.into(), COAL);
-    f.add_belt(at(6, 63, 2), 2);
-    f.add_belt(at(6, 63, 3), 2);
+    f.add_storage(at(6, 63 + dy, 1));
+    f.stock(at(6, 63 + dy, 1), COAL_ORE.into(), COAL);
+    f.add_belt(at(6, 63 + dy, 2), 2);
+    f.add_belt(at(6, 63 + dy, 3), 2);
     for (x, z) in LOADS {
-        let pos = at(x, 63, z);
+        let pos = at(x, 63 + dy, z);
         f.place(&mut sim.world, CONSTRUCTOR, pos, 0, pos, 2);
         assert!(f.set_recipe(pos, Some(recipe_for(IRON_ROD))).is_some());
         assert_eq!(f.insert(pos, IRON_INGOT, 64), 64);
@@ -89,8 +91,8 @@ fn plant(pond: bool) -> Sim {
     sim
 }
 
-fn rods(sim: &Sim) -> Vec<u32> {
-    LOADS.iter().map(|&(x, z)| sim.factory.constructor_at(at(x, 63, z)).out.count(IRON_ROD)).collect()
+fn rods(sim: &Sim, dy: i32) -> Vec<u32> {
+    LOADS.iter().map(|&(x, z)| sim.factory.constructor_at(at(x, 63 + dy, z)).out.count(IRON_ROD)).collect()
 }
 
 /// Coal not yet burnt: in the box, on the belt and in the boiler.
@@ -118,7 +120,7 @@ fn a_sea_pump_feeds_a_boiler_and_two_turbines_at_400_kw() {
     }
     assert!((405..=452).contains(&peak), "nine Mk3 constructors and a 3-block-lift pump: {peak} kW");
     assert_eq!(best, [240, 212], "the first turbine gives all it can, the second the rest of 405 kW and the pump's 47");
-    assert_eq!(rods(&sim), [64; 9], "every constructor finished its stack");
+    assert_eq!(rods(&sim, 0), [64; 9], "every constructor finished its stack");
     // 405 kW for 43 s is 17,400 kJ: about 32 coal at 540 kJ, and two coal's steam still in the boiler.
     let burnt = COAL - coal_left(&sim);
     assert!((30..=38).contains(&burnt), "{burnt} coal burnt");
@@ -148,12 +150,13 @@ fn bench_plant() {
 #[test]
 fn a_pond_fed_plant_runs_dry_and_says_so() {
     let mut sim = plant(true);
+    let dy = 10;
     (0..60 * crate::TICK_RATE).for_each(|_| sim.step());
-    let boiler = sim.factory.processor_at(at(6, 63, 5), BOILER);
+    let boiler = sim.factory.processor_at(at(6, 63 + dy, 5), BOILER);
     assert_eq!(boiler.status, Status::NoWater);
     assert_eq!(boiler.status_text(), "Out of water: pipe a water inlet to a pump with water in reach");
-    assert!(rods(&sim).iter().all(|&n| n < 64), "the pond's 6 blocks (12,000 kJ) can't press 43 s of 405 kW");
-    let turbine = sim.factory.describe(at(3, 63, 7)).unwrap();
+    assert!(rods(&sim, dy).iter().all(|&n| n < 64), "the pond's 6 blocks (12,000 kJ) can't press 43 s of 405 kW");
+    let turbine = sim.factory.describe(at(3, 63 + dy, 7)).unwrap();
     assert!(turbine.contains("No steam"), "{turbine}");
 }
 

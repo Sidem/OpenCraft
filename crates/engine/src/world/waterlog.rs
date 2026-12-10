@@ -8,7 +8,7 @@
 //!
 //! To allow another block to be waterlogged: add its id to `block::WATERLOGGABLE` (`block/mod.rs`), nothing more.
 
-use crate::block::{waterloggable, LIQUID, WET_SOURCE};
+use crate::block::{block_of_wet, waterloggable, BlockId, LIQUID, WET_SOURCE};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::chunk::{Chunk, CHUNK_VOLUME};
 use crate::math::{sort_small_by_key, IVec3};
@@ -78,17 +78,27 @@ impl World {
         true
     }
 
+    /// Effective liquid block at a loaded cell `p` (a liquid block, or the liquid held by a waterlogged block).
+    #[inline]
+    pub fn water_block(&self, p: IVec3) -> Option<BlockId> {
+        if !(0..WORLD_HEIGHT).contains(&p.y) {
+            return None;
+        }
+        let e = self.chunks.get(&chunk_of(p))?;
+        let (lx, ly, lz) = local_of(p);
+        let b = e.chunk.get(lx, ly, lz);
+        if LIQUID[b as usize] {
+            Some(b)
+        } else {
+            let w = e.chunk.get_wet(lx, ly, lz);
+            (w != 0).then(|| block_of_wet(w))
+        }
+    }
+
     /// Whether a loaded cell holds water (a liquid block or a waterlogged block; bodies swim and items float in it).
     #[inline]
     pub fn is_water(&self, x: i32, y: i32, z: i32) -> bool {
-        let p = IVec3::new(x, y, z);
-        if !(0..WORLD_HEIGHT).contains(&p.y) {
-            return false;
-        }
-        self.chunks.get(&chunk_of(p)).is_some_and(|e| {
-            let (lx, ly, lz) = local_of(p);
-            LIQUID[e.chunk.get(lx, ly, lz) as usize] || e.chunk.get_wet(lx, ly, lz) != 0
-        })
+        self.water_block(IVec3::new(x, y, z)).is_some()
     }
 
     /// Canonical bytes of every chunk with waterlogged cells, sorted by chunk coord then cell index.

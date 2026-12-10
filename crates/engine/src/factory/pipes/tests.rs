@@ -43,7 +43,7 @@ fn water_mass(sim: &mut Sim, lo: IVec3, hi: IVec3) -> u32 {
     for y in lo.y..=hi.y {
         for z in lo.z..=hi.z {
             for x in lo.x..=hi.x {
-                n += u32::from(crate::block::wet_of(sim.world.block_anywhere_or_generate(IVec3::new(x, y, z))));
+                n += u32::from(sim.water_mass(IVec3::new(x, y, z)));
             }
         }
     }
@@ -103,9 +103,12 @@ fn pit_over_a_cliff(fuelled: bool) -> Sim {
 #[test]
 fn a_pump_drains_a_pit_over_a_cliff() {
     let mut sim = pit_over_a_cliff(true);
-    assert_eq!(water_mass(&mut sim, PIT.0, PIT.1), 72 * 8, "75 less the pump and two pipes");
+    assert_eq!(water_mass(&mut sim, PIT.0, PIT.1), 75 * 8, "all 75 blocks preserved: pump and pipes are waterlogged");
+    for y in 98..=100 {
+        assert_eq!(sim.world.wet_anywhere(at(2, y, 2)), crate::block::WET_SOURCE, "pipework at y={y} starts wet");
+    }
     run(&mut sim, 10);
-    let pumped = 72 * 8 - water_mass(&mut sim, PIT.0, PIT.1);
+    let pumped = 75 * 8 - water_mass(&mut sim, PIT.0, PIT.1);
     assert!((14 * 8..=18 * 8).contains(&pumped), "about 1.62 a second at 3-block lift (81% pressure): {pumped}/8");
 
     // A save made mid-drain carries on identically.
@@ -113,16 +116,19 @@ fn a_pump_drains_a_pit_over_a_cliff() {
     sim.write_state(&mut w);
     let mut again = Sim::new(1337, 2);
     again.read_state(&mut ByteReader::new(&w.bytes)).expect("reads back");
-    for _ in 0..55 * crate::TICK_RATE {
+    for _ in 0..60 * crate::TICK_RATE {
         sim.step();
         again.step();
     }
     assert_eq!(sim.state_hash(), again.state_hash());
 
-    assert_eq!(water_mass(&mut sim, PIT.0, PIT.1), 0, "the pit is empty");
+    assert_eq!(water_mass(&mut sim, PIT.0, PIT.1), 0, "the pit is empty, including the pump and pipes");
+    assert_eq!(sim.world.block_anywhere_or_generate(at(2, 98, 2)), PUMP, "pump survived draining its own cell");
+    assert_eq!(sim.world.block_anywhere_or_generate(at(2, 99, 2)), PIPE, "pipe survived draining its own cell");
+    assert_eq!(sim.world.block_anywhere_or_generate(at(2, 100, 2)), PIPE, "upper pipe survived draining its own cell");
     assert!((PIT.0.y..=PIT.1.y)
         .all(|y| (2..=6).all(|x| !crate::block::LIQUID[sim.world.block_anywhere_or_generate(at(x, y, 4)) as usize])));
-    assert_eq!(water_mass(&mut sim, FOOT.0, FOOT.1), 72 * 8, "every eighth landed at the cliff's foot");
+    assert_eq!(water_mass(&mut sim, FOOT.0, FOOT.1), 75 * 8, "every eighth landed at the cliff's foot");
     let pump = &sim.factory.pipework[0];
     assert_eq!((pump.part, pump.flow, pump.held), (Part::Pump, Flow::NoWater, 0));
 }
@@ -232,7 +238,7 @@ fn pipe_height_reduces_pressure_increases_power_and_stalls_above_max_head() {
         put(&mut sim, POLE, at(1, 101, 7), 0);
         (0..tier).for_each(|_| assert!(sim.factory.upgrade(pump_pos)));
         run(&mut sim, 10);
-        let pumped = 72 * 8 - water_mass(&mut sim, PIT.0, PIT.1);
+        let pumped = 75 * 8 - water_mass(&mut sim, PIT.0, PIT.1);
         let pump = &sim.factory.pipework[0];
         let outlet = sim.factory.pipework.iter().find(|p| p.part == Part::Outlet).unwrap();
         (pump.pressure, pump.power_kw(), pump.flow, outlet.flow, pumped)
@@ -267,9 +273,41 @@ fn outlet_creates_a_live_falling_stream_that_dries_when_pump_stops() {
     );
 
     // Once the pit runs dry, the outlet stops and the falling waterfall dries back to air.
-    run(&mut sim, 55);
+    run(&mut sim, 60);
     assert_eq!(sim.world.block_anywhere_or_generate(front), AIR, "spout stream dried up");
     assert_eq!(sim.world.block_anywhere_or_generate(at(12, 99, 2)), AIR, "falling column dried up");
+}
+
+#[test]
+fn submerged_pump_and_pipes_keep_water_around_them_and_outlet_pours_around_pipes() {
+    use crate::block::WET_SOURCE;
+    let mut sim = Sim::new(1337, 2);
+    fill(&mut sim, at(0, 50, 0), at(40, SEA_LEVEL, 20), STONE);
+    fill(&mut sim, at(0, SEA_LEVEL + 1, 0), at(40, SEA_LEVEL + 6, 20), AIR);
+    fill(&mut sim, at(1, 58, 1), at(10, SEA_LEVEL, 10), WATER);
+    // Walled 3 × 3 basin with a dry pipe standing right in front of the outlet spout.
+    fill(&mut sim, at(20, SEA_LEVEL + 1, 3), at(24, SEA_LEVEL + 1, 7), STONE);
+    fill(&mut sim, at(21, SEA_LEVEL + 1, 4), at(23, SEA_LEVEL + 1, 6), AIR);
+    sim.world.set_block_anywhere(at(20, SEA_LEVEL + 1, 5), AIR);
+    put(&mut sim, PIPE, at(21, SEA_LEVEL + 1, 5), 0);
+
+    pipeline(&mut sim, at(5, 60, 5), at(5, SEA_LEVEL + 1, 5), at(20, SEA_LEVEL + 1, 5), at(5, SEA_LEVEL + 1, 3), true);
+    for y in 60..=SEA_LEVEL {
+        assert_eq!(sim.world.wet_anywhere(at(5, y, 5)), WET_SOURCE, "submerged pipework at y={y} is surrounded");
+    }
+    run(&mut sim, 20);
+    for y in 60..=SEA_LEVEL {
+        assert_eq!(sim.world.wet_anywhere(at(5, y, 5)), WET_SOURCE, "sea stayed full around pipework at y={y}");
+    }
+    assert_eq!(sim.world.block_anywhere_or_generate(at(21, SEA_LEVEL + 1, 5)), PIPE, "pipe in front of outlet stayed");
+    assert_eq!(sim.world.wet_anywhere(at(21, SEA_LEVEL + 1, 5)), WET_SOURCE, "outlet waterlogged pipe in basin");
+    assert_eq!(
+        water_mass(&mut sim, at(21, SEA_LEVEL + 1, 4), at(23, SEA_LEVEL + 1, 6)),
+        9 * 8,
+        "all 9 basin cells full"
+    );
+    let outlet = sim.factory.pipework.iter().find(|p| p.part == Part::Outlet).unwrap();
+    assert_eq!(outlet.flow, Flow::Blocked);
 }
 
 #[test]

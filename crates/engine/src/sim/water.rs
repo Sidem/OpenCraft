@@ -183,7 +183,7 @@ impl Sim {
     /// actively fed by `FLOW_7`/`WATER` above or `WATER` beside it. Steady falls hold their column without triggering
     /// runaway draining across downstream rivers, and dry up cleanly as soon as their feed is dammed or drains away.
     fn is_steady_fall(&mut self, pos: IVec3) -> bool {
-        if self.block(pos) != FLOW_7 || pos.y <= 0 {
+        if self.water_at(pos) != FLOW_7 || pos.y <= 0 {
             return false;
         }
         let below = self.water_at(pos - UP);

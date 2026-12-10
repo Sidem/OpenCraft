@@ -5,14 +5,14 @@
 //! To allow another block to be waterlogged: append its `BlockId` to [`WATERLOGGABLE`], nothing more.
 
 use super::{
-    BlockId, AIR, BELT, CABLE, FAST_BELT, FILTER, FLOW_1, FLOW_7, LIFT, LONG_POLE, MERGER, POLE, POWER_BELT, RAMP_DOWN,
-    RAMP_UP, SPLITTER, UNDERPASS_IN, UNDERPASS_OUT, WATER,
+    BlockId, AIR, BELT, CABLE, FAST_BELT, FILTER, FLOW_1, FLOW_7, LIFT, LONG_POLE, MERGER, PIPE, POLE, POWER_BELT,
+    PUMP, RAMP_DOWN, RAMP_UP, SPLITTER, UNDERPASS_IN, UNDERPASS_OUT, WATER,
 };
 
-/// Blocks that can hold water alongside themselves: belts/lifts/underpasses/routers and power lines/poles.
-/// Water-handling machines (`PIPE`, `PUMP`, `OUTLET`, `WATER_WHEEL`) are allowed in water without waterlogging so
-/// outlets/pipes keep sealing walls and pumps drain ponds cleanly (`factory::cell_free_for`). Dry machines are refused
-/// in water. To waterlog another block, append its id here.
+/// Blocks that can hold water alongside themselves: belts/lifts/underpasses/routers, power lines/poles, pipes and
+/// pumps. Outlets and water wheels (`OUTLET`, `WATER_WHEEL`) are allowed in water without waterlogging so outlets keep
+/// sealing basin walls (`factory::cell_free_for`). Dry machines are refused in water. To waterlog another block, append
+/// its id here.
 const WATERLOGGABLE: &[BlockId] = &[
     BELT,
     FAST_BELT,
@@ -28,6 +28,8 @@ const WATERLOGGABLE: &[BlockId] = &[
     POLE,
     CABLE,
     LONG_POLE,
+    PIPE,
+    PUMP,
 ];
 
 /// Whether `id` can hold water in the same cell (`world/waterlog.rs`).

@@ -17,7 +17,7 @@ use std::collections::VecDeque;
 
 use rustc_hash::FxHashSet;
 
-use crate::block::{block_of_wet, flow_level, wet_of, BlockId, AIR, ICE, LIQUID, WATER};
+use crate::block::{block_of_wet, waterloggable, wet_of, BlockId, AIR, ICE, LIQUID};
 use crate::math::IVec3;
 use crate::world::World;
 use crate::worldgen::SEA_LEVEL;
@@ -138,7 +138,7 @@ pub(super) fn step_pipework(
             continue;
         }
         let front = pieces[o].pos + DIRS[pieces[o].facing as usize];
-        if can_pour_into(world, front) {
+        if find_pour_cell(world, front).is_some() {
             can_pour[o] = true;
             open_outlets[pieces[o].net as usize] += 1;
         }
@@ -223,9 +223,7 @@ pub(super) fn step_pipework(
                 };
                 pieces[pi].held -= 1;
             }
-            let new_b = block_of_wet(cur_m + emit);
-            world.set_block_anywhere_later(dst, new_b);
-            changed.push((dst, cur_b));
+            set_cell_mass(world, dst, cur_b, cur_m, cur_m + emit, changed);
             let done_e = prev_e + u32::from(emit);
             let out = &mut pieces[o];
             out.progress = if done_e >= 8 {
@@ -262,27 +260,23 @@ enum Intake {
 /// cells). If fewer than 8 eighths remain in total, clears the final dregs cleanly without adding a phantom unit to
 /// `held`. A single frozen `ICE` cap directly below the pump still lets it reach liquid underneath.
 fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, BlockId)>) -> Intake {
-    let mut starts: Vec<IVec3> = FACES.iter().map(|&f| pos + f).collect();
+    let mut starts: Vec<IVec3> =
+        if cell_mass(world, pos).1 > 0 { vec![pos] } else { FACES.iter().map(|&f| pos + f).collect() };
     if world.block_anywhere_or_generate(pos - UP) == ICE {
         starts.push(pos - UP - UP);
     }
     let mut cells: Vec<WaterCell> = Vec::new();
     let mut total = 0u32;
-    search(world, &starts, |c, b, dist| {
-        let m = wet_of(b);
-        if m > 0 {
-            let key = (-c.y, u32::MAX - dist, [c.x, c.y, c.z]);
-            cells.push((key, c, b, m));
-            total += u32::from(m);
-        }
+    search(world, &starts, |c, b, m, dist| {
+        cells.push(((-c.y, u32::MAX - dist, [c.x, c.y, c.z]), c, b, m));
+        total += u32::from(m);
     });
     if total == 0 {
         return Intake::Empty;
     }
     if total < 8 {
-        for (_, c, old_b, _) in cells {
-            world.set_block_anywhere_later(c, AIR);
-            changed.push((c, old_b));
+        for (_, c, old_b, m) in cells {
+            set_cell_mass(world, c, old_b, m, 0, changed);
         }
         return Intake::Dregs;
     }
@@ -293,99 +287,113 @@ fn take_water_unit(world: &mut World, pos: IVec3, changed: &mut Vec<(IVec3, Bloc
             break;
         }
         let take = need.min(m);
-        world.set_block_anywhere_later(c, block_of_wet(m - take));
-        changed.push((c, old_b));
+        set_cell_mass(world, c, old_b, m, m - take, changed);
         need -= take;
     }
     Intake::Full
 }
 
-/// Whether an outlet facing `front` has somewhere safe to pour.
-fn can_pour_into(world: &mut World, front: IVec3) -> bool {
-    find_pour_cell(world, front).is_some()
-}
-
 /// Finds the cell to inject pumped eighths into: `front` itself whenever it has room (`< 8`), or when submerged
-/// (`front == WATER`), the lowest/nearest connected basin cell within `POUR_REACH` sideways at `y <= front.y` that
+/// (`front` full), the lowest/nearest connected basin cell within `POUR_REACH` sideways at `y <= front.y` that
 /// still has room (`< 8`). Refuses to start a source in dry air at or below `SEA_LEVEL`.
 fn find_pour_cell(world: &mut World, front: IVec3) -> Option<(IVec3, BlockId, u8)> {
-    let b = world.block_anywhere_or_generate(front);
-    if b != AIR && !LIQUID[b as usize] {
+    let (b, m) = cell_mass(world, front);
+    if !can_hold(b) {
         return None;
     }
     // Trace straight down through air/partial water to check the dry-air below SEA_LEVEL safety guard.
     let mut c = front;
-    while c.y > 0 && fillable(world.block_anywhere_or_generate(c - UP)) {
+    while c.y > 0 && {
+        let (db, dm) = cell_mass(world, c - UP);
+        can_hold(db) && dm < 8
+    } {
         c = c - UP;
     }
     if c.y <= SEA_LEVEL
-        && world.block_anywhere_or_generate(c - UP) != WATER
-        && !FACES.iter().any(|&f| f.y >= 0 && world.block_anywhere_or_generate(c + f) == WATER)
+        && cell_mass(world, c - UP).1 < 8
+        && !FACES.iter().any(|&f| f.y >= 0 && cell_mass(world, c + f).1 == 8)
     {
         return None;
     }
-    let m = wet_of(b);
     if m < 8 {
         return Some((front, b, m));
     }
-    // Submerged outlet (`front == WATER`): hydraulic pressure pushes water into the lowest/nearest `< 8` cell
-    // reachable in the basin within `POUR_REACH` sideways at `y <= front.y`.
+    // Submerged outlet: hydraulic pressure pushes water into the lowest/nearest `< 8` cell in the basin.
     let mut best: Option<WaterCell> = None;
-    let mut consider = |p: IVec3, pb: BlockId, dist: u32| {
-        if (p.x - front.x).abs() > POUR_REACH || (p.z - front.z).abs() > POUR_REACH || p.y > front.y {
-            return;
-        }
-        if !fillable(pb) {
+    let mut consider = |p: IVec3, pb: BlockId, pm: u8, dist: u32| {
+        if (p.x - front.x).abs() > POUR_REACH
+            || (p.z - front.z).abs() > POUR_REACH
+            || p.y > front.y
+            || !can_hold(pb)
+            || pm >= 8
+        {
             return;
         }
         let key = (p.y, dist, [p.x, p.y, p.z]);
         if best.is_none_or(|b| key < b.0) {
-            best = Some((key, p, pb, wet_of(pb)));
+            best = Some((key, p, pb, pm));
         }
     };
     let mut visited = Vec::new();
-    search(world, &[front], |p, pb, dist| {
+    search(world, &[front], |p, pb, pm, dist| {
         if (p.x - front.x).abs() <= POUR_REACH && (p.z - front.z).abs() <= POUR_REACH && p.y <= front.y {
-            consider(p, pb, dist);
+            consider(p, pb, pm, dist);
             visited.push((p, dist));
         }
     });
     for (p, dist) in visited {
         for f in FACES {
             let n = p + f;
-            let nb = world.block_anywhere_or_generate(n);
-            consider(n, nb, dist + 1);
+            let (nb, nm) = cell_mass(world, n);
+            consider(n, nb, nm, dist + 1);
         }
     }
     best.map(|(_, p, pb, pm)| (p, pb, pm))
 }
 
-/// Visits every liquid cell reachable from `starts` through liquid within `PUMP_RANGE` steps, in
-/// breadth-first order: `visit(cell, block, steps)`.
-fn search(world: &mut World, starts: &[IVec3], mut visit: impl FnMut(IVec3, BlockId, u32)) {
+/// Visits every liquid or wet waterlogged cell reachable from `starts` through liquid within `PUMP_RANGE` steps.
+fn search(world: &mut World, starts: &[IVec3], mut visit: impl FnMut(IVec3, BlockId, u8, u32)) {
     let mut seen: FxHashSet<IVec3> = FxHashSet::default();
     let mut queue = VecDeque::new();
     for &s in starts {
-        if LIQUID[world.block_anywhere_or_generate(s) as usize] && seen.insert(s) {
-            queue.push_back((s, 0));
+        let (b, m) = cell_mass(world, s);
+        if m > 0 && seen.insert(s) {
+            queue.push_back((s, b, m, 0));
         }
     }
-    while let Some((c, dist)) = queue.pop_front() {
-        visit(c, world.block_anywhere_or_generate(c), dist);
+    while let Some((c, b, m, dist)) = queue.pop_front() {
+        visit(c, b, m, dist);
         if dist == PUMP_RANGE {
             continue;
         }
         for f in FACES {
             let n = c + f;
-            if !seen.contains(&n) && LIQUID[world.block_anywhere_or_generate(n) as usize] {
-                seen.insert(n);
-                queue.push_back((n, dist + 1));
+            if !seen.contains(&n) {
+                let (nb, nm) = cell_mass(world, n);
+                if nm > 0 {
+                    seen.insert(n);
+                    queue.push_back((n, nb, nm, dist + 1));
+                }
             }
         }
     }
 }
 
-/// Air or flowing water (`< 8` eighths): a cell with liquid room.
-fn fillable(b: BlockId) -> bool {
-    b == AIR || flow_level(b).is_some()
+fn can_hold(b: BlockId) -> bool {
+    b == AIR || LIQUID[b as usize] || waterloggable(b)
+}
+
+fn cell_mass(world: &mut World, p: IVec3) -> (BlockId, u8) {
+    let b = world.block_anywhere_or_generate(p);
+    (b, if waterloggable(b) { world.wet_anywhere(p) } else { wet_of(b) })
+}
+
+fn set_cell_mass(world: &mut World, p: IVec3, raw: BlockId, old_m: u8, new_m: u8, changed: &mut Vec<(IVec3, BlockId)>) {
+    if waterloggable(raw) {
+        if world.set_wet_anywhere_later(p, new_m) {
+            changed.push((p, block_of_wet(old_m)));
+        }
+    } else if world.set_block_anywhere_later(p, block_of_wet(new_m)) {
+        changed.push((p, raw));
+    }
 }

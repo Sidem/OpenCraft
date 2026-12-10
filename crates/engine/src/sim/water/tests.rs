@@ -643,7 +643,7 @@ fn sea_level_trench_with_belts_fills_completely() {
 
 #[test]
 fn breaking_a_wet_belt_leaves_water_and_dry_placement_is_not_wet() {
-    use crate::block::{BELT, PIPE, WET_SOURCE};
+    use crate::block::{BELT, OUTLET, PIPE, PUMP, WET_SOURCE};
     use crate::item::ItemId;
     use crate::sim::PlayerId;
 
@@ -658,14 +658,16 @@ fn breaking_a_wet_belt_leaves_water_and_dry_placement_is_not_wet() {
     assert_eq!(sim.block(dry), AIR);
     assert_eq!(sim.world.wet_anywhere(dry), 0);
 
-    // Belt in full water: wet (8), and breaking leaves WATER.
-    let src = at(2, 100, 15);
-    assert_eq!(sim.block(src), WATER);
-    assert!(sim.put_block(PlayerId(0), src, ItemId::block(BELT), 0, src - UP));
-    assert_eq!(sim.world.wet_anywhere(src), WET_SOURCE);
-    assert!(sim.dismantle(PlayerId(0), src, false).is_some());
-    assert_eq!(sim.block(src), WATER, "breaking a full-wet belt leaves WATER");
-    assert_eq!(sim.world.wet_anywhere(src), 0);
+    // Belt, pipe and pump in full water stay wet (8), and breaking each leaves WATER.
+    for (i, block) in [BELT, PIPE, PUMP].into_iter().enumerate() {
+        let src = at(2, 100, 14 + i as i32);
+        assert_eq!(sim.block(src), WATER);
+        assert!(sim.put_block(PlayerId(0), src, ItemId::block(block), 0, src - UP));
+        assert_eq!(sim.world.wet_anywhere(src), WET_SOURCE, "submerged block {block} is waterlogged");
+        assert!(sim.dismantle(PlayerId(0), src, false).is_some());
+        assert_eq!(sim.block(src), WATER, "breaking a full-wet block {block} leaves WATER");
+        assert_eq!(sim.world.wet_anywhere(src), 0);
+    }
 
     // Belt in partial flow: wet with exact flow level, and breaking leaves that exact flow block.
     let stream = at(10, 90, 15);
@@ -676,11 +678,11 @@ fn breaking_a_wet_belt_leaves_water_and_dry_placement_is_not_wet() {
     assert_eq!(sim.block(stream), flow(5), "breaking a flow-wet belt leaves its flow");
     assert_eq!(sim.world.wet_anywhere(stream), 0);
 
-    // Out-of-scope blocks (pipes, poles, etc.) are not waterlogged.
-    let pipe_at = at(3, 100, 15);
-    assert_eq!(sim.block(pipe_at), WATER);
-    assert!(sim.put_block(PlayerId(0), pipe_at, ItemId::block(PIPE), 0, pipe_at - UP));
-    assert_eq!(sim.world.wet_anywhere(pipe_at), 0, "pipes are not waterlogged");
+    // Outlets are not waterlogged so they keep sealing basin walls.
+    let outlet_at = at(3, 100, 15);
+    assert_eq!(sim.block(outlet_at), WATER);
+    assert!(sim.put_block(PlayerId(0), outlet_at, ItemId::block(OUTLET), 0, outlet_at - UP));
+    assert_eq!(sim.world.wet_anywhere(outlet_at), 0, "outlets are not waterlogged");
 }
 
 #[test]

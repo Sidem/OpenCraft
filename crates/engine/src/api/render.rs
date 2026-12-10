@@ -165,7 +165,7 @@ impl Game {
     pub fn eye_in_water(&self) -> bool {
         let e = self.render_eye;
         let p = IVec3::new(e.x.floor() as i32, e.y.floor() as i32, e.z.floor() as i32);
-        let at = |p| self.sim.world.get_block(p).filter(|&b| block::LIQUID[b as usize]);
+        let at = |p| self.sim.world.water_block(p);
         at(p).is_some_and(|b| {
             e.y - f64::from(p.y) < f64::from(crate::mesher::water_height(b)) / 16.0
                 || at(p + IVec3::new(0, 1, 0)).is_some()

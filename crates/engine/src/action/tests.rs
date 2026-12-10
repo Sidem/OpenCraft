@@ -147,8 +147,8 @@ fn solid_blocks_and_waterloggable_utilities_place_in_water_while_dry_machines_ar
     assert_eq!(sim.factory.count(Kind::Storage), 0);
     assert_eq!(sim.factory.count(Kind::Miner), 0);
 
-    // Underwater logistics & power utilities place in water and remain waterlogged.
-    for (i, wet_ok) in [BELT, LIFT, POWER_BELT, POLE, CABLE].into_iter().enumerate() {
+    // Underwater logistics, power utilities, pipes and pumps place in water and remain waterlogged.
+    for (i, wet_ok) in [BELT, LIFT, POWER_BELT, POLE, CABLE, PIPE, PUMP].into_iter().enumerate() {
         let p = base + IVec3::new(6 + i as i32, 0, 0);
         sim.apply(P, Action::Give { item: wet_ok.into(), count: 1 });
         let slot = (0..9).find(|&s| inv(&sim).slots[s].item == wet_ok.into()).unwrap() as u8;
@@ -157,15 +157,13 @@ fn solid_blocks_and_waterloggable_utilities_place_in_water_while_dry_machines_ar
         assert_eq!(sim.world.wet_anywhere(p), WET_SOURCE, "utility {wet_ok} is waterlogged");
     }
 
-    // Water-handling machines (pipe, pump, outlet) place in water without waterlogging so dams/basins stay sealed.
-    for (i, hydro) in [PIPE, PUMP, OUTLET].into_iter().enumerate() {
-        let p = base + IVec3::new(11 + i as i32, 0, 0);
-        sim.apply(P, Action::Give { item: hydro.into(), count: 1 });
-        let slot = (0..9).find(|&s| inv(&sim).slots[s].item == hydro.into()).unwrap() as u8;
-        sim.apply(P, Action::PlaceBlock { pos: p, slot, facing: 0, against: p - IVec3::new(0, 1, 0) });
-        assert_eq!(sim.world.block_anywhere(p), Some(hydro), "water machine {hydro} placed underwater");
-        assert_eq!(sim.world.wet_anywhere(p), 0, "water machine {hydro} is not waterlogged");
-    }
+    // Outlets place in water without waterlogging so basin walls stay sealed.
+    let p = base + IVec3::new(13, 0, 0);
+    sim.apply(P, Action::Give { item: OUTLET.into(), count: 1 });
+    let slot = (0..9).find(|&s| inv(&sim).slots[s].item == OUTLET.into()).unwrap() as u8;
+    sim.apply(P, Action::PlaceBlock { pos: p, slot, facing: 0, against: p - IVec3::new(0, 1, 0) });
+    assert_eq!(sim.world.block_anywhere(p), Some(OUTLET), "outlet placed underwater");
+    assert_eq!(sim.world.wet_anywhere(p), 0, "outlet is not waterlogged");
 }
 
 #[test]
