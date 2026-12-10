@@ -12,7 +12,7 @@ use crate::math::IVec3;
 use crate::sim::{PlayerId, SimEvent};
 use crate::TICK_RATE;
 
-use super::{Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DWELL, RANGE, SPEED};
+use super::{read_slot, Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DWELL, RANGE, SPEED};
 
 /// Most stops one trip may hold in a save.
 const MAX_STOPS: usize = 64;
@@ -25,7 +25,7 @@ pub struct Stop {
     pub item: ItemId,
     pub count: u32,
     pub tick: u32,
-    pub slot: u8,
+    pub slot: u16,
 }
 
 /// A flight in progress.
@@ -89,7 +89,7 @@ impl Trip {
             w.item(s.item);
             w.u32(s.count);
             w.u32(s.tick);
-            w.u8(s.slot);
+            w.u16(s.slot);
         }
         w.u8(self.hold.len() as u8);
         self.hold.iter().for_each(|s| s.write_state(w));
@@ -103,7 +103,7 @@ impl Trip {
             return None;
         }
         let stop = |r: &mut ByteReader| {
-            Some(Stop { at: r.ivec3()?, item: r.item()?, count: r.u32()?, tick: r.u32()?, slot: r.u8()? })
+            Some(Stop { at: r.ivec3()?, item: r.item()?, count: r.u32()?, tick: r.u32()?, slot: read_slot(r)? })
         };
         let stops = (0..n).map(|_| stop(r)).collect::<Option<Vec<_>>>()?;
         let n = r.u8()? as usize;
@@ -180,7 +180,7 @@ impl Planner<'_> {
         inv: &Inventory,
         item: ItemId,
         count: u32,
-        slot: u8,
+        slot: u16,
         note: &mut impl FnMut(Note, ItemId),
     ) -> Left {
         let stack = item::stack_size(item).max(1);
@@ -223,7 +223,7 @@ impl Planner<'_> {
         inv: &mut Inventory,
         item: ItemId,
         count: u32,
-        slot: u8,
+        slot: u16,
         put_away: bool,
         note: &mut impl FnMut(Note, ItemId),
     ) -> Left {

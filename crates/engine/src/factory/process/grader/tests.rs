@@ -150,6 +150,14 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         let tail_at = core_at + core_w.bytes.len() - tail_w.bytes.len();
         v3.drain(tail_at..tail_at + tail_w.bytes.len());
     }
+    // Inventories grew from 135 to 279 slots in save 106: shrink each player's inventory back for save 92.
+    for p in g.sim.players.iter().flatten() {
+        let (mut cur, mut old) = (ByteWriter::default(), ByteWriter::default());
+        p.inventory.write_state(&mut cur);
+        p.inventory.write_state_v104(&mut old);
+        let at = v3.windows(cur.bytes.len()).position(|b| b == cur.bytes.as_slice()).expect("inv bytes");
+        v3.splice(at..at + cur.bytes.len(), old.bytes);
+    }
     // Boxes wrote no lock count before save 98 (`box_locks.rs`): drop it from each box's bytes.
     for s in &g.sim.factory.storages {
         let mut w = ByteWriter::default();

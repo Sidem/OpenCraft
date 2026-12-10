@@ -189,7 +189,9 @@ export class Hud {
         const item = g.slot_item(i);
         const n = g.slot_count(i);
         s.root.classList.toggle('selected', i === selected);
-        s.root.title = n > 0 ? g.item_name(item) : '';
+        s.root.dataset.item = n > 0 ? String(item) : '';
+        s.root.dataset.count = n > 0 ? String(n) : '';
+        s.root.title = '';
         if (item !== s.item || n !== s.n) {
           const ctx = s.icon.getContext('2d')!;
           ctx.clearRect(0, 0, ICON_PX, ICON_PX);

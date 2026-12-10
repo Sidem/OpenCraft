@@ -208,7 +208,7 @@ fn the_action_travels_and_comes_back() {
 fn old_tools_become_a_worn_belt_when_a_version_86_save_loads() {
     let load = |inv: &Inventory| {
         let mut w = ByteWriter::default();
-        inv.write_state(&mut w);
+        inv.write_state_v104(&mut w);
         let mut r = ByteReader::new(&w.bytes);
         r.version = 86;
         let back = Inventory::read_state(&mut r).expect("a version 86 inventory reads");

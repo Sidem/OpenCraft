@@ -399,7 +399,7 @@ fn shift_right_click_moves_every_stack_of_an_item_until_the_target_is_full() {
     sim.apply(P, Action::QuickMoveAll { slot: 1 });
     assert_eq!(inv(&sim).slots[..4].iter().map(|s| s.count).collect::<Vec<_>>(), [0, 0, 0, 5]);
     assert_eq!(inv(&sim).slots[HOTBAR_SLOTS..HOTBAR_SLOTS + 3].iter().map(|s| s.count).sum::<u32>(), 3 * MAX_STACK);
-    sim.apply(P, Action::QuickMoveAll { slot: HOTBAR_SLOTS as u8 + 2 });
+    sim.apply(P, Action::QuickMoveAll { slot: HOTBAR_SLOTS as u16 + 2 });
     assert_eq!(inv(&sim).slots[..3].iter().map(|s| s.count).sum::<u32>(), 3 * MAX_STACK, "and back again");
 
     // Into the box and out again, all stacks at once.
@@ -693,7 +693,7 @@ fn damaged_action_bytes_fail_cleanly() {
         assert_eq!(Action::read(&mut ByteReader::new(&[tag, 0, 0, 0, 0, 0, 0, 0, 0])), None);
     }
     let mut bad_bool = encode(&Action::ClickSlot { slot: 1, shift: true });
-    bad_bool[2] = 2;
+    bad_bool[3] = 2;
     assert_eq!(Action::read(&mut ByteReader::new(&bad_bool)), None);
     let mut bad_item = encode(&Action::Give { item: STONE.into(), count: 1 });
     bad_item[1..3].copy_from_slice(&60_000u16.to_le_bytes());

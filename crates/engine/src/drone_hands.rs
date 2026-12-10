@@ -51,7 +51,7 @@ impl Game {
         let d = at - p.helpers.drone.home;
         let far = d.x.abs().max(d.y.abs()).max(d.z.abs()) > FOLLOW_STEP;
         let follow = far && !p.helpers.drone.idle();
-        let (held, hand) = (p.inventory.selected_stack(), p.inventory.selected as u8);
+        let (held, hand) = (p.inventory.selected_stack(), p.inventory.selected as u16);
         let last = std::mem::replace(&mut self.drone_hands.held, held);
         let stack = item::stack_size(last.item);
         // Used up a little at a time; a whole stack moved away at once (into a box, say) is not restocked.
@@ -190,7 +190,7 @@ impl Game {
         let Some(p) = self.sim.player(self.local) else { return Vec::new() };
         let drone = &p.helpers.drone;
         let mut rows: Vec<u32> = Vec::new();
-        let mut add = |slot: u8, store: bool, item: ItemId, flying: [u32; 3]| {
+        let mut add = |slot: u16, store: bool, item: ItemId, flying: [u32; 3]| {
             if slot != ANY_SLOT && !rows.chunks(6).any(|r| r[0] == u32::from(slot)) {
                 rows.extend([u32::from(slot), u32::from(store), u32::from(item.0)]);
                 rows.extend(flying);

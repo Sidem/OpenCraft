@@ -73,12 +73,12 @@ impl Game {
     }
 
     /// Box-screen shift-click on inventory slot `slot`: moves its stack into the box.
-    pub fn store_slot(&mut self, x: i32, y: i32, z: i32, slot: u8) {
+    pub fn store_slot(&mut self, x: i32, y: i32, z: i32, slot: u16) {
         self.act(Action::StoreSlot { pos: IVec3::new(x, y, z), slot });
     }
 
     /// Box-screen shift-right-click on inventory slot `slot`: moves every stack of its item into the box.
-    pub fn store_all(&mut self, x: i32, y: i32, z: i32, slot: u8) {
+    pub fn store_all(&mut self, x: i32, y: i32, z: i32, slot: u16) {
         self.act(Action::StoreAll { pos: IVec3::new(x, y, z), slot });
     }
 

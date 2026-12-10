@@ -121,13 +121,13 @@ impl Game {
             return;
         }
         if let Some(empty) = inv.slots[..HOTBAR_SLOTS].iter().position(|s| s.is_empty()) {
-            self.act(Action::ClickSlot { slot: slot as u8, shift: true });
+            self.act(Action::ClickSlot { slot: slot as u16, shift: true });
             self.act(Action::SelectSlot { slot: empty as u8 });
         } else if inv.cursor.is_empty() {
-            let sel = inv.selected as u8;
-            self.act(Action::ClickSlot { slot: slot as u8, shift: false });
+            let sel = inv.selected as u16;
+            self.act(Action::ClickSlot { slot: slot as u16, shift: false });
             self.act(Action::ClickSlot { slot: sel, shift: false });
-            self.act(Action::ClickSlot { slot: slot as u8, shift: false });
+            self.act(Action::ClickSlot { slot: slot as u16, shift: false });
         }
     }
 

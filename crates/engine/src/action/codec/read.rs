@@ -6,6 +6,14 @@ use crate::bytes::ByteReader;
 use crate::factory::{Job, Setup};
 use crate::helpers::drone::{DroneOrder, Job as DroneJob};
 
+fn read_inv_slot(r: &mut ByteReader) -> Option<u16> {
+    if r.version >= 106 {
+        r.u16()
+    } else {
+        r.u8().map(u16::from)
+    }
+}
+
 impl Action {
     pub fn read(r: &mut ByteReader) -> Option<Action> {
         Some(match r.u8()? {
@@ -17,9 +25,9 @@ impl Action {
             5 => Action::SetResearch { tech: r.u8()? },
             6 => Action::Insert { pos: r.ivec3()?, item: r.item()? },
             7 => Action::Craft { recipe: r.u16()?, times: r.u32()? },
-            8 => Action::ClickSlot { slot: r.u8()?, shift: r.bool()? },
+            8 => Action::ClickSlot { slot: read_inv_slot(r)?, shift: r.bool()? },
             9 => Action::ClickBox { pos: r.ivec3()?, slot: r.u8()?, shift: r.bool()? },
-            10 => Action::StoreSlot { pos: r.ivec3()?, slot: r.u8()? },
+            10 => Action::StoreSlot { pos: r.ivec3()?, slot: read_inv_slot(r)? },
             11 => Action::CloseInventory,
             12 => Action::SelectSlot { slot: r.u8()? },
             13 => Action::ScrollSlot { delta: r.u8()? as i8 },
@@ -43,8 +51,8 @@ impl Action {
             26 => Action::CancelCraft { order: r.u16()? },
             27 => Action::Connect { pole: r.ivec3()?, to: r.ivec3()? },
             28 => Action::Disconnect { pole: r.ivec3()?, to: r.ivec3()? },
-            29 => Action::QuickMoveAll { slot: r.u8()? },
-            30 => Action::StoreAll { pos: r.ivec3()?, slot: r.u8()? },
+            29 => Action::QuickMoveAll { slot: read_inv_slot(r)? },
+            30 => Action::StoreAll { pos: r.ivec3()?, slot: read_inv_slot(r)? },
             31 => Action::TakeAll { pos: r.ivec3()?, slot: r.u8()? },
             32 => Action::SetSensor { pos: r.ivec3()?, rule: r.u8()? },
             60 => Action::SetChannel { pos: r.ivec3()?, channel: r.u8()? },
@@ -86,13 +94,13 @@ impl Action {
             45 => Action::Hover { on: r.bool()? },
             46 => Action::Charge { pole: r.ivec3()?, on: r.bool()? },
             47 => Action::SetRoute { from: r.ivec3()?, to: r.ivec3()?, clear: r.bool()? },
-            48 => Action::RightClickSlot { slot: r.u8()?, shift: r.bool()? },
+            48 => Action::RightClickSlot { slot: read_inv_slot(r)?, shift: r.bool()? },
             49 => Action::RightClickBox { pos: r.ivec3()?, slot: r.u8()?, shift: r.bool()? },
             50 => Action::ThrowCursor,
             51 => Action::QueueResearch { tech: r.u8()? },
             52 => Action::UnqueueResearch { tech: r.u8()? },
             53 => Action::UpgradeGear { slot: 0 },
-            54 => Action::TakeOneSlot { slot: r.u8()? },
+            54 => Action::TakeOneSlot { slot: read_inv_slot(r)? },
             55 => Action::TakeOneBox { pos: r.ivec3()?, slot: r.u8()? },
             56 => Action::TakeMachineSlot { pos: r.ivec3()?, slot: r.u8()? },
             57 => Action::InsertCursor { pos: r.ivec3()? },

@@ -118,18 +118,18 @@ impl Game {
     /// Inventory screen click (applied at the next tick; watch `inventory_version`). `shift` moves the
     /// stack between hotbar and backpack.
     pub fn click_slot(&mut self, slot: u32, shift: bool) {
-        self.act(Action::ClickSlot { slot: slot.min(u8::MAX as u32) as u8, shift });
+        self.act(Action::ClickSlot { slot: slot.min(u32::from(u16::MAX)) as u16, shift });
     }
 
     /// Right-click on an inventory slot (next tick): takes half of it onto the cursor, or half of what is left onto a
     /// cursor holding the same item. With `place`, the shift-right-click while holding a stack: puts one item in.
     pub fn right_click_slot(&mut self, slot: u32, place: bool) {
-        self.act(Action::RightClickSlot { slot: slot.min(u8::MAX as u32) as u8, shift: place });
+        self.act(Action::RightClickSlot { slot: slot.min(u32::from(u16::MAX)) as u16, shift: place });
     }
 
     /// Ctrl-click on an inventory slot: takes one item of it onto the cursor (a tool whole).
     pub fn take_one_slot(&mut self, slot: u32) {
-        self.act(Action::TakeOneSlot { slot: slot.min(u8::MAX as u32) as u8 });
+        self.act(Action::TakeOneSlot { slot: slot.min(u32::from(u16::MAX)) as u16 });
     }
 
     /// Shift-right-click outside the inventory screen while holding a stack: throws one item out.
@@ -144,7 +144,7 @@ impl Game {
 
     /// Shift-right-click on an inventory slot: moves every stack of its item between hotbar and backpack.
     pub fn quick_move_all(&mut self, slot: u32) {
-        self.act(Action::QuickMoveAll { slot: slot.min(u8::MAX as u32) as u8 });
+        self.act(Action::QuickMoveAll { slot: slot.min(u32::from(u16::MAX)) as u16 });
     }
 
     /// Sorts the backpack (next tick; the hotbar keeps its layout).
@@ -167,6 +167,38 @@ impl Game {
 
     pub fn item_total(&self, item: u16) -> u32 {
         self.inventory().count_like(ItemId(item))
+    }
+
+    /// Exact count of `item` in the player's inventory (hotbar, backpack, cursor, offhand, and worn gear).
+    /// Tools count as one item per occupied slot rather than summing their remaining durability.
+    pub fn item_inventory_count(&self, item: u16) -> u32 {
+        let id = ItemId(item);
+        if id == ItemId::NONE {
+            return 0;
+        }
+        let inv = self.inventory();
+        let is_tool = crate::tools::tool(id).is_some();
+        let stack_n = |s: crate::inventory::Stack| -> u32 {
+            if s.item == id && !s.is_empty() {
+                if is_tool {
+                    1
+                } else {
+                    s.count
+                }
+            } else {
+                0
+            }
+        };
+        let mut total: u32 = inv.open().iter().map(|&s| stack_n(s)).sum();
+        total += stack_n(inv.cursor);
+        total += stack_n(inv.offhand);
+        total += inv.worn.iter().filter(|&&w| w == id).count() as u32;
+        total
+    }
+
+    /// Total count of `item` stored across all storage boxes, silos, docks, landing pads, and train wagons.
+    pub fn item_storage_count(&self, item: u16) -> u32 {
+        self.sim.factory.storage_total(ItemId(item))
     }
 
     /// Pops the next pickup notification; read it with `pickup_item` / `pickup_count`.

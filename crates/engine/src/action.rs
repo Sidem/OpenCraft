@@ -352,7 +352,7 @@ pub enum Action {
     },
     /// Inventory-screen click; `shift` moves the stack between hotbar and backpack (gear goes on instead).
     ClickSlot {
-        slot: u8,
+        slot: u16,
         shift: bool,
     },
     /// Box-screen click on the box's `slot`: like `ClickSlot` with the cursor stack; `shift` moves the
@@ -365,17 +365,17 @@ pub enum Action {
     /// Box-screen shift-click on inventory `slot`: moves the stack into the box (what doesn't fit stays).
     StoreSlot {
         pos: IVec3,
-        slot: u8,
+        slot: u16,
     },
     /// Shift-right-click on inventory `slot`: moves every stack of its item between hotbar and backpack
     /// (until the other side is full).
     QuickMoveAll {
-        slot: u8,
+        slot: u16,
     },
     /// Box-screen shift-right-click on inventory `slot`: moves every stack of its item into the box.
     StoreAll {
         pos: IVec3,
-        slot: u8,
+        slot: u16,
     },
     /// Box-screen shift-right-click on the box's `slot`: moves every stack of its item into the inventory.
     TakeAll {
@@ -386,7 +386,7 @@ pub enum Action {
     /// or half of what is left onto a cursor holding the same item. With `shift` (the cursor holds a stack): puts one
     /// item of the cursor into the slot.
     RightClickSlot {
-        slot: u8,
+        slot: u16,
         shift: bool,
     },
     /// The same right-click on the box's `slot`.
@@ -397,7 +397,7 @@ pub enum Action {
     },
     /// Ctrl-click on inventory `slot`: takes one item of it onto the cursor (empty, or holding the same item).
     TakeOneSlot {
-        slot: u8,
+        slot: u16,
     },
     /// The same ctrl-click on the box's `slot`.
     TakeOneBox {

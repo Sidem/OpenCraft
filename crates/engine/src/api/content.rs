@@ -49,6 +49,28 @@ impl Game {
         item::name(ItemId(id)).to_string()
     }
 
+    /// Maximum stack size of `id` (1 for tools/gear/devices, 64 for most items).
+    pub fn item_stack_size(&self, id: u16) -> u32 {
+        item::stack_size(ItemId(id))
+    }
+
+    /// Sort kind label of `id` ("Buildings", "Tools", "Building blocks", "Ingredients", "Raw materials", "Natural blocks").
+    pub fn item_kind_name(&self, id: u16) -> String {
+        let k = crate::inventory::kinds::kind_of(ItemId(id)) as usize;
+        crate::inventory::kinds::KINDS.get(k).copied().unwrap_or_default().to_string()
+    }
+
+    /// Fuel energy of `id` in kJ (0 if not burnable fuel).
+    pub fn item_fuel_kj(&self, id: u16) -> u32 {
+        crate::recipes::fuel_energy(ItemId(id)).unwrap_or(0)
+    }
+
+    /// Short description of `id` from its hand recipe, if any ("" otherwise).
+    pub fn item_blurb(&self, id: u16) -> String {
+        let item = ItemId(id);
+        crate::recipes::RECIPES.iter().find(|r| r.output == item).map_or_else(String::new, |r| r.blurb.to_string())
+    }
+
     /// The kinds the backpack and box sort orders by, in their order, lower case and comma-separated
     /// (`inventory/kinds.rs`).
     pub fn sort_kinds(&self) -> String {

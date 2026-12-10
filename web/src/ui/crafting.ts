@@ -73,7 +73,7 @@ export class BuildMenu {
   onCraft: () => void = () => {};
   readonly el = h('section', 'inv-build');
   readonly guide: ItemGuide;
-  private readonly search = h('input', 'craft-search');
+  private query = '';
   private readonly filterButtons = new Map<Filter, HTMLButtonElement>();
   private readonly groupNames: string[] = [];
   private readonly tiles: Tile[] = [];
@@ -104,14 +104,6 @@ export class BuildMenu {
     private readonly icon: (item: number) => HTMLCanvasElement,
     private readonly todo?: TodoList,
   ) {
-    this.search.type = 'search';
-    this.search.placeholder = 'Search any item or material';
-    this.search.setAttribute('aria-label', 'Search any item or material');
-    this.search.addEventListener('input', () => {
-      this.pager.page = 0;
-      this.applyFilter();
-    });
-    this.search.addEventListener('keydown', (e) => this.searchKey(e));
     const filters = h('div', 'craft-filters');
     filters.setAttribute('role', 'group');
     filters.setAttribute('aria-label', 'Show recipes');
@@ -127,7 +119,7 @@ export class BuildMenu {
       filters.append(b);
     }
     const head = h('div', 'craft-head');
-    head.append(h('h3', '', 'Build'), this.search);
+    head.append(h('h3', '', 'Build'));
 
     for (let g = 0; g < game.recipe_group_count(); g++) this.groupNames.push(game.recipe_group_name(g));
     for (let r = 0; r < game.recipe_count(); r++) this.tiles.push(this.makeTile(r));
@@ -264,8 +256,15 @@ export class BuildMenu {
     this.guide.open(item);
   }
 
+  /** Sets the active search query from the unified inventory header search bar. */
+  setSearch(query: string): void {
+    this.query = query;
+    this.pager.page = 0;
+    this.applyFilter();
+  }
+
   /** Enter opens the best match's page; the down arrow moves into the results. */
-  private searchKey(e: KeyboardEvent): void {
+  handleSearchKey(e: KeyboardEvent): void {
     if (e.key === 'Enter' && this.best) {
       e.preventDefault();
       this.openGuide(this.best.item);
@@ -278,7 +277,7 @@ export class BuildMenu {
   /** Finds the tiles that match the search and filter (counts per filter go on its button) and pages them; a search
    * ranks them by name. */
   private applyFilter(): void {
-    const words = this.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words = this.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const counts: Record<Filter, number> = { unlocked: 0, all: 0, ready: 0, short: 0, locked: 0 };
     const visible: Tile[] = [];
     for (const t of this.tiles) {
@@ -339,7 +338,7 @@ export class BuildMenu {
   }
 
   private sectionName(section: number): string {
-    return section === RESULTS ? `Results for “${this.search.value.trim()}”` : this.groupNames[section];
+    return section === RESULTS ? `Results for “${this.query.trim()}”` : this.groupNames[section];
   }
 
   /** One tab per section that has a page; clicking jumps to the section's first page. */

@@ -52,6 +52,26 @@ pub struct Home {
 }
 
 impl Factory {
+    /// Total count of `item` across all storage boxes, silos, docks, landing pads and train wagons in the world.
+    /// Tools count as one item per occupied slot rather than summing their remaining durability.
+    pub fn storage_total(&self, item: ItemId) -> u32 {
+        if item == ItemId::NONE {
+            return 0;
+        }
+        let is_tool = crate::tools::tool(item).is_some();
+        let in_buf = |b: &crate::factory::Buffer| -> u32 {
+            if is_tool {
+                b.slots.iter().filter(|s| s.item == item && !s.is_empty()).count() as u32
+            } else {
+                b.count(item)
+            }
+        };
+        let boxes: u32 = self.storages.iter().map(|s| in_buf(&s.buf)).sum();
+        let stores: u32 = self.processors.iter().filter(|p| p.spec.pick.stores()).map(|p| in_buf(&p.out)).sum();
+        let wagons: u32 = self.trains.iter().map(|t| in_buf(&t.cargo)).sum();
+        boxes + stores + wagons
+    }
+
     /// Every box and machine within `range` blocks of `from` holding `item`: storage, line boxes, then machines,
     /// nearest first within each.
     pub fn stock_near(&self, from: IVec3, item: ItemId, range: i32) -> Vec<Source> {

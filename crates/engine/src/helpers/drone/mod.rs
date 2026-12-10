@@ -44,7 +44,17 @@ pub const SPEED: f64 = 16.0;
 /// Ticks it hovers over each box while it loads or unloads.
 pub const DWELL: u32 = TICK_RATE / 2;
 /// A fetch or store tied to no pack slot.
-pub const ANY_SLOT: u8 = u8::MAX;
+pub const ANY_SLOT: u16 = u16::MAX;
+
+/// Reads a pack slot index (16-bit since save 106, 8-bit before with `u8::MAX` as `ANY_SLOT`).
+pub(super) fn read_slot(r: &mut ByteReader) -> Option<u16> {
+    if r.version >= 106 {
+        r.u16()
+    } else {
+        let s = r.u8()?;
+        Some(if s == u8::MAX { ANY_SLOT } else { u16::from(s) })
+    }
+}
 
 /// One errand waiting in the queue.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,13 +63,13 @@ pub enum Job {
     Fetch {
         item: ItemId,
         count: u32,
-        slot: u8,
+        slot: u16,
     },
     /// `slot`: the pack slot it takes them from ([`ANY_SLOT`]: anywhere, last slots first).
     Store {
         item: ItemId,
         count: u32,
-        slot: u8,
+        slot: u16,
     },
     PutAway,
     Craft {
@@ -178,7 +188,7 @@ impl Job {
                 w.u8(u8::from(matches!(self, Job::Store { .. })));
                 w.item(item);
                 w.u32(count);
-                w.u8(slot);
+                w.u16(slot);
             }
             Job::PutAway => w.u8(2),
             Job::Craft { recipe, times } => {
@@ -191,8 +201,8 @@ impl Job {
 
     fn read(r: &mut ByteReader) -> Option<Job> {
         Some(match r.u8()? {
-            0 => Job::Fetch { item: r.item()?, count: r.u32()?, slot: r.u8()? },
-            1 => Job::Store { item: r.item()?, count: r.u32()?, slot: r.u8()? },
+            0 => Job::Fetch { item: r.item()?, count: r.u32()?, slot: read_slot(r)? },
+            1 => Job::Store { item: r.item()?, count: r.u32()?, slot: read_slot(r)? },
             2 => Job::PutAway,
             3 => Job::Craft { recipe: r.u16()?, times: r.u16()? },
             _ => return None,

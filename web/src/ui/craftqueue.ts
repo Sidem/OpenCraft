@@ -53,7 +53,8 @@ export class CraftQueueView {
       for (let i = 0; i <= last; i++) {
         const item = s[i * 3];
         const chip = h('div', i === last ? 'craftq-chip' : 'craftq-chip part');
-        chip.title = `${g.item_name(item)}${i === last ? '' : ' (a part, made first)'}`;
+        chip.dataset.item = String(item);
+        chip.dataset.count = String(s[i * 3 + 1]);
         const canvas = h('canvas');
         canvas.width = canvas.height = ICON_PX;
         canvas.getContext('2d')!.drawImage(this.icon(item), 0, 0);

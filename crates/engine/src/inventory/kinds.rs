@@ -27,7 +27,6 @@ pub const KINDS: [&str; 6] =
     ["Buildings", "Tools", "Building blocks", "Ingredients", "Raw materials", "Natural blocks"];
 
 /// The kind (an index into [`KINDS`]) of `item`.
-#[cfg(test)]
 pub fn kind_of(item: ItemId) -> u8 {
     place_of(item).0
 }

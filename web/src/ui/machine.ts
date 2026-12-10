@@ -222,6 +222,8 @@ export class MachinePanel implements Beside {
     for (const [item, n] of this.inventoryTotals()) {
       if (!g.machine_wants(...this.pos, item)) continue;
       const b = button('secondary-btn mp-insert', '', () => g.insert_into_machine(...this.pos, item));
+      b.dataset.item = String(item);
+      b.dataset.count = String(n);
       b.append(this.iconCanvas(item, 'mp-chip-icon'), `${g.item_name(item)} ×${n}`);
       buttons.push(b);
     }
@@ -236,9 +238,9 @@ export class MachinePanel implements Beside {
     const slot = h('div', 'slot mp-takeable');
     slot.dataset.slot = 'machine'; // for the inventory screen's controls bar
     slot.dataset.item = n > 0 ? String(item) : '';
+    slot.dataset.count = n > 0 ? String(n) : '';
     if (n > 0) {
       slot.append(this.iconCanvas(item, ''), h('span', 'count', n > 1 ? String(n) : ''));
-      slot.title = this.game.item_name(item);
     }
     slot.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;

@@ -17,13 +17,12 @@ export interface SlotView {
 /** The icon epoch each slot was last drawn in: a new tier palette (`hud.repaintLayers`) redraws every slot. */
 const drawn = new WeakMap<SlotView, number>();
 
-/** Shows `n` of `item` (nothing when `n` is 0) in slot `s`; `data-item` tells the controls bar what it holds. */
+/** Shows `n` of `item` (nothing when `n` is 0) in slot `s`; `data-item` and `data-count` feed the controls bar and
+ * the rich hover info box (`item-tooltip.ts`). */
 export function drawSlot(game: Game, icon: (item: number) => HTMLCanvasElement, s: SlotView, item: number, n: number): void {
-  const uses = game.tool_uses(item);
-  const amount = uses > 0 ? ` (${n} of ${uses} uses left)` : n > 1 ? ` ×${n}` : '';
-  const effect = n > 0 ? game.gear_blurb(item) : '';
-  s.root.title = n > 0 ? `${game.item_name(item)}${amount}${effect ? `: ${effect}` : ''}` : '';
+  s.root.title = '';
   s.root.dataset.item = n > 0 ? String(item) : '';
+  s.root.dataset.count = n > 0 ? String(n) : '';
   if (item === s.item && n === s.n && drawn.get(s) === iconEpoch.n) return;
   drawn.set(s, iconEpoch.n);
   const ctx = s.icon.getContext('2d')!;

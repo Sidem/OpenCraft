@@ -36,7 +36,7 @@ fn a_hauler_pack_opens_rows_and_stays_on_while_they_hold_things() {
     assert_eq!(inv.capacity(), INVENTORY_SLOTS);
     inv.slots[0] = Stack { item: HAULER_PACK, count: 1 };
     assert!(inv.wear_from(0));
-    assert_eq!((inv.worn[0], inv.capacity(), inv.slots[0].is_empty()), (HAULER_PACK, INVENTORY_SLOTS + 27, true));
+    assert_eq!((inv.worn[0], inv.capacity(), inv.slots[0].is_empty()), (HAULER_PACK, INVENTORY_SLOTS + 45, true));
 
     // The new rows take items, so the pack cannot come off.
     fill(&mut inv, INVENTORY_SLOTS + 1);
@@ -56,24 +56,24 @@ fn replacing_a_pack_puts_the_old_one_in_the_inventory() {
     inv.worn[0] = HAULER_PACK;
     inv.slots[3] = Stack { item: HAULER_PACK_MK2, count: 1 };
     assert!(inv.wear_from(3));
-    assert_eq!((inv.worn[0], inv.count(HAULER_PACK), inv.capacity()), (HAULER_PACK_MK2, 1, INVENTORY_SLOTS + 45));
+    assert_eq!((inv.worn[0], inv.count(HAULER_PACK), inv.capacity()), (HAULER_PACK_MK2, 1, INVENTORY_SLOTS + 90));
     inv.slots.iter_mut().for_each(|s| *s = Stack::default());
 
     // Back to the smaller pack is refused while the big one's rows are in use, and nothing changes.
-    inv.slots[INVENTORY_SLOTS + 30] = Stack { item: STONE.into(), count: 5 };
+    inv.slots[INVENTORY_SLOTS + 50] = Stack { item: STONE.into(), count: 5 };
     inv.slots[3] = Stack { item: HAULER_PACK, count: 1 };
     assert!(!inv.wear_from(3));
     assert_eq!((inv.worn[0], inv.slots[3].item), (HAULER_PACK_MK2, HAULER_PACK));
-    assert_eq!(inv.slots[INVENTORY_SLOTS + 30].count, 5);
+    assert_eq!(inv.slots[INVENTORY_SLOTS + 50].count, 5);
 }
 
 #[test]
-fn every_pack_tier_opens_eighteen_more_slots_than_the_one_below() {
+fn every_pack_tier_opens_one_full_page_of_forty_five_more_slots() {
     let slots = |pack: ItemId| gear(pack).unwrap().effect.pack;
-    assert_eq!(PACKS.map(slots), [27, 45, 63, 81, 99]);
+    assert_eq!(PACKS.map(slots), [45, 90, 135, 180, 225]);
     assert_eq!(MAX_SLOTS, INVENTORY_SLOTS + slots(PACKS[4]));
     for w in PACKS.windows(2) {
-        assert_eq!(slots(w[1]) - slots(w[0]), 18);
+        assert_eq!(slots(w[1]) - slots(w[0]), 45);
     }
 }
 
@@ -82,14 +82,14 @@ fn a_full_pack_is_raised_in_place_with_kits_and_only_when_unlocked() {
     use crate::item::{BLUE_KIT, GREEN_KIT};
     let mut inv = Inventory::default();
     inv.worn[0] = HAULER_PACK;
-    fill(&mut inv, INVENTORY_SLOTS + 27);
+    fill(&mut inv, INVENTORY_SLOTS + 45);
     // Not even a free slot for the kits: take stacks out first, as a player would.
     inv.slots[0] = Stack { item: GREEN_KIT, count: PACK_KITS };
     assert!(!inv.upgrade_worn(0, |_| false), "the tech has not unlocked it");
     assert_eq!(inv.worn[0], HAULER_PACK);
     assert!(inv.upgrade_worn(0, |_| true));
-    assert_eq!((inv.worn[0], inv.capacity(), inv.slots[0].is_empty()), (HAULER_PACK_MK2, INVENTORY_SLOTS + 45, true));
-    assert!(inv.slots[INVENTORY_SLOTS..INVENTORY_SLOTS + 27].iter().all(|s| !s.is_empty()), "nothing moved");
+    assert_eq!((inv.worn[0], inv.capacity(), inv.slots[0].is_empty()), (HAULER_PACK_MK2, INVENTORY_SLOTS + 90, true));
+    assert!(inv.slots[INVENTORY_SLOTS..INVENTORY_SLOTS + 45].iter().all(|s| !s.is_empty()), "nothing moved");
 
     // The next step wants kits of the next colour, and as many as the recipe says.
     inv.slots[0] = Stack { item: GREEN_KIT, count: PACK_KITS };
@@ -121,10 +121,11 @@ fn every_ladders_recipes_are_the_tier_below_plus_its_upgrade_step() {
 
 #[test]
 fn saves_from_before_the_bigger_packs_read_their_eighteen_rows() {
+    use crate::inventory::LEGACY_INVENTORY_SLOTS;
     let mut w = ByteWriter::default();
     let none = Stack::default();
     let stone = Stack { item: STONE.into(), count: 9 };
-    (0..INVENTORY_SLOTS).for_each(|i| if i == 5 { stone } else { none }.write_state(&mut w));
+    (0..LEGACY_INVENTORY_SLOTS).for_each(|i| if i == 5 { stone } else { none }.write_state(&mut w));
     none.write_state(&mut w);
     w.u8(0);
     (0..18).for_each(|i| if i == 17 { stone } else { none }.write_state(&mut w));
@@ -132,12 +133,13 @@ fn saves_from_before_the_bigger_packs_read_their_eighteen_rows() {
     let mut r = ByteReader::new(&w.bytes);
     r.version = 41;
     let back = Inventory::read_state(&mut r).expect("reads");
-    assert_eq!((back.slots[5].count, back.slots[INVENTORY_SLOTS + 17].count), (9, 9));
+    assert_eq!((back.slots[5].count, back.slots[LEGACY_INVENTORY_SLOTS + 17].count), (9, 9));
     assert_eq!((back.worn[0], r.u8().is_none()), (HAULER_PACK_MK2, true), "all of it was read, and no more");
 }
 
 #[test]
 fn the_jetpack_works_only_while_worn_and_an_old_pack_jetpack_goes_on_when_a_save_loads() {
+    use crate::inventory::LEGACY_INVENTORY_SLOTS;
     let mut inv = Inventory::default();
     inv.add(JETPACK, 1);
     assert!(!inv.has_jetpack(), "in the pack it does nothing");
@@ -147,7 +149,7 @@ fn the_jetpack_works_only_while_worn_and_an_old_pack_jetpack_goes_on_when_a_save
 
     let mut w = ByteWriter::default();
     let none = Stack::default();
-    (0..INVENTORY_SLOTS)
+    (0..LEGACY_INVENTORY_SLOTS)
         .for_each(|i| if i == 2 { Stack { item: JETPACK, count: 1 } } else { none }.write_state(&mut w));
     none.write_state(&mut w);
     w.u8(0);
@@ -163,10 +165,11 @@ fn the_jetpack_works_only_while_worn_and_an_old_pack_jetpack_goes_on_when_a_save
 fn saves_from_before_the_gloves_slot_read_five_slots() {
     let mut w = ByteWriter::default();
     let none = Stack::default();
-    (0..INVENTORY_SLOTS).for_each(|_| none.write_state(&mut w));
+    (0..crate::inventory::LEGACY_INVENTORY_SLOTS).for_each(|_| none.write_state(&mut w));
     none.write_state(&mut w);
     w.u8(0);
-    (0..MAX_SLOTS - INVENTORY_SLOTS).for_each(|_| none.write_state(&mut w));
+    (0..crate::inventory::LEGACY_MAX_SLOTS - crate::inventory::LEGACY_INVENTORY_SLOTS)
+        .for_each(|_| none.write_state(&mut w));
     (0..JETPACK_SLOTS).for_each(|i| w.item(if i == 4 { JETPACK } else { ItemId::NONE }));
     let mut r = ByteReader::new(&w.bytes);
     r.version = 43;
@@ -222,7 +225,7 @@ fn a_version_77_inventory_has_six_slots_and_loads_with_the_head_slot_empty() {
     let mut inv = Inventory::default();
     inv.worn[GLOVES] = CRAFT_GLOVES;
     let mut w = ByteWriter::default();
-    inv.write_state(&mut w);
+    inv.write_state_v104(&mut w);
     // Version 77 wrote six worn items and then the left-hand stack: take the seventh item out before the stack.
     let hand = {
         let mut h = ByteWriter::default();
@@ -268,7 +271,7 @@ fn gear_rides_the_actions_and_the_save() {
     }
     assert_eq!((inv(&sim).worn[0], inv(&sim).worn[1]), (HAULER_PACK, SPRING_BOOTS));
     assert_eq!(inv(&sim).count(HAULER_PACK), 0, "worn gear is not in the pack");
-    sim.apply(P, Action::Give { item: STONE.into(), count: 64 * 40 });
+    sim.apply(P, Action::Give { item: STONE.into(), count: 64 * (INVENTORY_SLOTS as u32 + 4) });
     assert!(inv(&sim).slots[INVENTORY_SLOTS..].iter().any(|s| !s.is_empty()), "the pack's rows fill up");
 
     let mut w = ByteWriter::default();
@@ -437,4 +440,28 @@ fn gear_ladders_give_each_tier_a_chip_and_a_colour_and_the_left_hand_devices_a_m
     assert_eq!(count, crate::factory::tiers::FAMILIES.len() + LADDERS.len());
     assert!(g.item_left_hand(SCANNER.0) && g.item_left_hand(crate::item::TELESCOPE.0));
     assert!(!g.item_left_hand(TOOL_BELT.0));
+}
+
+#[test]
+fn mk5_hauler_pack_page_six_slots_round_trip_through_actions_and_saves() {
+    let mut g = crate::Game::new(42, 2);
+    crate::tests::run_until_ready(&mut g);
+    g.act(Action::Give { item: HAULER_PACK_MK5, count: 1 });
+    g.act(Action::ClickSlot { slot: 0, shift: true });
+    g.act(Action::Give { item: STONE.into(), count: 10 });
+    g.act(Action::ClickSlot { slot: 0, shift: false });
+    g.act(Action::ClickSlot { slot: 270, shift: false });
+    g.run_ticks(2);
+    assert_eq!(g.inventory_size(), MAX_SLOTS as u32);
+    assert_eq!((g.slot_item(270), g.slot_count(270)), (ItemId::from(STONE).0, 10));
+    assert_eq!(g.item_inventory_count(ItemId::from(STONE).0), 10);
+
+    // Tools report 1 item per occupied slot instead of summing durability.
+    g.act(Action::Give { item: crate::item::IRON_PICKAXE, count: 1 });
+    g.run_ticks(1);
+    assert_eq!(g.item_inventory_count(crate::item::IRON_PICKAXE.0), 1);
+
+    let saved = g.save();
+    let back = crate::Game::load(&saved, 2).expect("v105 save with page-6 slot loads");
+    assert_eq!((back.slot_item(270), back.slot_count(270)), (ItemId::from(STONE).0, 10));
 }

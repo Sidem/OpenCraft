@@ -65,7 +65,7 @@ impl Action {
             }
             Action::ClickSlot { slot, shift } => {
                 w.u8(8);
-                w.u8(slot);
+                w.u16(slot);
                 w.bool(shift);
             }
             Action::ClickBox { pos, slot, shift } => {
@@ -77,7 +77,7 @@ impl Action {
             Action::StoreSlot { pos, slot } => {
                 w.u8(10);
                 w.ivec3(pos);
-                w.u8(slot);
+                w.u16(slot);
             }
             Action::CloseInventory => w.u8(11),
             Action::SelectSlot { slot } => {
@@ -174,12 +174,12 @@ impl Action {
             }
             Action::QuickMoveAll { slot } => {
                 w.u8(29);
-                w.u8(slot);
+                w.u16(slot);
             }
             Action::StoreAll { pos, slot } => {
                 w.u8(30);
                 w.ivec3(pos);
-                w.u8(slot);
+                w.u16(slot);
             }
             Action::TakeAll { pos, slot } => {
                 w.u8(31);
@@ -290,7 +290,7 @@ impl Action {
             }
             Action::RightClickSlot { slot, shift } => {
                 w.u8(48);
-                w.u8(slot);
+                w.u16(slot);
                 w.bool(shift);
             }
             Action::RightClickBox { pos, slot, shift } => {
@@ -302,7 +302,7 @@ impl Action {
             Action::ThrowCursor => w.u8(50),
             Action::TakeOneSlot { slot } => {
                 w.u8(54);
-                w.u8(slot);
+                w.u16(slot);
             }
             Action::TakeOneBox { pos, slot } => {
                 w.u8(55);

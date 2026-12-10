@@ -142,6 +142,7 @@ export class FilterSection {
 
   private chip(item: number, out: number): HTMLElement {
     const chip = h('span', 'fp-chip');
+    chip.dataset.item = String(item);
     const name = this.game.item_name(item);
     const others = this.waysOf(item).filter((o) => o !== out);
     const remove = button('fp-chip-x', '×', () => this.game.filter_unpick(...this.pos, item, out));
@@ -208,6 +209,7 @@ export class FilterSection {
     const ways = this.waysOf(item);
     const here = ways.includes(this.target);
     const row = button('fp-result', '', () => this.game.filter_pick(...this.pos, item, this.target));
+    row.dataset.item = String(item);
     row.append(this.iconCanvas(item), h('span', 'fp-result-name', name));
     if (here) row.disabled = true;
     const also = ways.map((o) => NAMES[o].toLowerCase()).join(' and ');

@@ -34,9 +34,10 @@ export class OffhandSlot {
     showAmount(this.game, this.root, this.count, item, n);
     const uses = this.game.left_use() !== 0;
     this.use.classList.toggle('hidden', !uses);
-    const name = this.game.item_name(item);
+    this.root.dataset.item = n > 0 ? String(item) : '';
+    this.root.dataset.count = n > 0 ? String(n) : '';
     this.root.title = n > 0
-      ? `${name} in the left hand (J swaps${uses ? ', G uses it' : ''})`
+      ? ''
       : 'Left hand: holds tools (scanner, drill, telescope, line hook) or lights · J swaps';
     this.item = item;
     this.n = n;

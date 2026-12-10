@@ -1,22 +1,12 @@
-// Inventory and build screen (E): every slot (36, up to 135 with a hauler pack) with a held stack on the cursor, the
-// backpack in pages of 27 (never scrolled: the equipment and hotbar stay in view), the equipment slots (Shift-click gear in the pack to wear it; buttons raise the worn pack, belt or gloves a tier,
-// `gear-upgrade.ts`), and the build menu
-// (`crafting.ts`; creative worlds add the item picker, `creative.ts`). Opened on a storage box (right-click), it shows the box's slots above the inventory
-// instead of the build menu, like a chest: clicks move stacks with the cursor, shift-clicks move whole
-// stacks between the box and the inventory. Right-click takes half of a stack (again: half of what is left, added to
-// the held stack); Ctrl-click takes one item onto the cursor and Ctrl-right-click puts one down (so a stack can be
-// built or split a single item at a time); Shift-right-click with a stack held puts one item down too (outside the
-// screen: throws one out), and with an empty hand moves every stack of that item. Pressing a stack and letting go
-// outside the panel (a drag) throws the whole stack. Opened with a `Beside` (a machine's
-// panel, `machine.ts`), that panel takes the build menu's place and Shift-click puts a stack into it.
-// The clicks are taught by the controls bar along the bottom (`slot-controls.ts`): it shows what applies to the
-// hovered slot (`data-slot`, `data-item`) and the held stack, so the screen needs no wall of instructions.
-// The Drone button picks slots for the personal drone to empty into storage or fill (`drone-slots.ts`). Mk2 boxes and up
-// lock slots against belts with a padlock on each slot (`box-locks.ts`).
+// Inventory and build screen (E): 9 hotbar + 45-slot backpack pages (5×9, up to 279 with a Mk5 hauler pack),
+// equipment slots, unified auto-focused search (filters backpack, hotbar, box, build & creative menus), rich hover
+// tooltips (`item-tooltip.ts`), storage box / machine panels (`Beside`), controls bar (`slot-controls.ts`),
+// personal drone orders (`drone-slots.ts`), and box slot locks (`box-locks.ts`).
 
 import './inventory.css';
 import type { Game } from '../wasm/engine.js';
 import { BuildMenu } from './crafting';
+import { hasWord, relatedWords } from './craft-terms';
 import { CreativeMenu, withCreativeTabs } from './creative';
 import { DragThrow } from './drag-throw';
 import { BoxLabel } from './box-label';
@@ -25,14 +15,15 @@ import { MachineUpgrade } from './machine-upgrade';
 import { button, h } from './dom';
 import { GearFigure } from './gear-figure';
 import { GearUpgrades } from './gear-upgrade';
+import { ItemTooltip } from './item-tooltip';
 import { Pager } from './pager';
 import { type SlotContext, SlotControls } from './slot-controls';
 import { drawSlot, ICON_PX, type SlotView } from './slot-view';
 import { DroneSlots } from './drone-slots';
 import type { TodoList } from './todo';
 
-/** Backpack slots on a page: three rows of nine, so the equipment and hotbar never scroll out of view. */
-const PAGE_SLOTS = 27;
+/** Backpack slots on a page: five rows of nine (45 slots per page). */
+const PAGE_SLOTS = 45;
 
 /** A panel shown beside the inventory in place of the build menu (a machine's: `machine.ts`). */
 export interface Beside {
@@ -66,7 +57,13 @@ export class InventoryPanel {
   private readonly cursor: SlotView;
   private version = -1;
   private readonly title = h('h2', '', 'Inventory & build');
+  private readonly search = h('input', 'inv-search') as HTMLInputElement;
+  private readonly packMatch = h('span', 'inv-match-note hidden');
   private readonly menu: BuildMenu;
+  private readonly creative: CreativeMenu | null;
+  private readonly tooltip: ItemTooltip;
+  private readonly wordCache = new Map<number, string>();
+  private boxTotals: Map<number, number> | null = null;
   /** The column beside the backpack: the build menu, with the item picker's tabs in a creative world. */
   private readonly right: HTMLElement;
   private readonly boxSection = h('section', 'inv-box hidden');
@@ -105,11 +102,24 @@ export class InventoryPanel {
     const head = h('div', 'inv-head');
     const title = this.title;
     title.id = 'inv-title';
+    this.search.type = 'search';
+    this.search.placeholder = 'Search inventory & build…';
+    this.search.setAttribute('aria-label', 'Search inventory and build');
+    this.search.addEventListener('input', () => this.applySearch());
+    this.search.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.search.value) {
+        e.preventDefault();
+        this.search.value = '';
+        this.applySearch();
+      } else if (!this.box && !this.beside) {
+        this.menu.handleSearchKey(e);
+      }
+    });
     const close = h('button', 'close-btn', '×');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close inventory');
     close.addEventListener('click', () => this.close(true));
-    head.append(title, close);
+    head.append(title, this.search, close);
 
     // Backpack (slots 9..35) above the hotbar (0..8), as in the HUD.
     const size = game.inventory_max_size(), hotbar = game.hotbar_size();
@@ -130,7 +140,7 @@ export class InventoryPanel {
       slot.root.dataset.slot = i < hotbar ? 'hotbar' : 'pack';
       this.slots.push(slot);
     }
-    const pack = h('div', 'inv-grid');
+    const pack = h('div', 'inv-grid inv-pack');
     pack.append(...this.slots.slice(hotbar).map((s) => s.root));
     const bar = h('div', 'inv-grid inv-hotbar');
     bar.append(...this.slots.slice(0, hotbar).map((s) => s.root));
@@ -163,7 +173,7 @@ export class InventoryPanel {
     sortPack.title = `Merge stacks and order the backpack by kind: ${game.sort_kinds()} (the hotbar stays as you set it)`;
     const packHead = h('div', 'inv-box-head');
     const drone = new DroneSlots(game, icon, this.slots.map((s) => s.root));
-    packHead.append(h('h3', '', 'Backpack'), this.packPager.el, drone.button, sortPack);
+    packHead.append(h('h3', '', 'Backpack'), this.packMatch, this.packPager.el, drone.button, sortPack);
     this.packPager.onChange = () => this.showPackPage();
     this.packPager.wheel(pack);
     this.gearUpgrades = new GearUpgrades(game, icon);
@@ -173,8 +183,11 @@ export class InventoryPanel {
 
     this.menu = new BuildMenu(game, icon, todo);
     this.menu.onCraft = () => this.onCraft();
+    this.creative = game.is_creative() ? new CreativeMenu(game, icon) : null;
     // A creative world adds an "All items" tab beside the build menu.
-    this.right = game.is_creative() ? withCreativeTabs(this.menu.el, new CreativeMenu(game, icon)) : this.menu.el;
+    this.right = this.creative ? withCreativeTabs(this.menu.el, this.creative) : this.menu.el;
+    this.tooltip = new ItemTooltip(game, icon);
+    this.tooltip.setBoxTotals(() => this.boxTotals);
 
     this.body.append(items, this.right, this.boxSection);
     this.dialog.append(head, this.body, this.controls.el);
@@ -230,11 +243,20 @@ export class InventoryPanel {
     this.right.classList.toggle('hidden', !!box || !!beside);
     this.dialog.classList.toggle('inv-with-box', !!box || !!beside);
     this.title.textContent = beside ? beside.title : box ? 'Storage box' : 'Inventory & build';
+    this.search.placeholder = box
+      ? 'Search inventory & storage box…'
+      : beside
+        ? 'Search inventory…'
+        : 'Search inventory & build…';
+    this.search.value = '';
+    this.menu.setSearch('');
+    this.creative?.setSearch('');
     this.backdrop.classList.remove('hidden');
     this.version = -1;
     this.boxKey = '';
     this.update();
-    this.dialog.focus();
+    this.search.focus();
+    queueMicrotask(() => this.isOpen && this.search.focus());
   }
 
   /** Makes the box grid `n` slots long. Slots are kept between boxes; a smaller box hides the extras, and an upgraded
@@ -265,6 +287,7 @@ export class InventoryPanel {
   close(resume: boolean): void {
     if (!this.isOpen) return;
     this.backdrop.classList.add('hidden');
+    this.tooltip.hide();
     this.menu.close();
     this.beside?.el.remove();
     this.beside?.closed();
@@ -296,7 +319,17 @@ export class InventoryPanel {
     this.version = v;
     this.boxKey = boxKey;
     if (boxData) {
-      for (let i = 0; i < boxData.length / 2; i++) this.drawSlot(this.boxSlots[i], boxData[i * 2], boxData[i * 2 + 1]);
+      this.boxTotals = new Map();
+      for (let i = 0; i < boxData.length / 2; i++) {
+        const item = boxData[i * 2], n = boxData[i * 2 + 1];
+        this.drawSlot(this.boxSlots[i], item, n);
+        if (n > 0) {
+          const add = g.tool_uses(item) > 0 ? 1 : n;
+          this.boxTotals.set(item, (this.boxTotals.get(item) ?? 0) + add);
+        }
+      }
+    } else {
+      this.boxTotals = null;
     }
 
     const selected = g.selected_slot();
@@ -304,7 +337,6 @@ export class InventoryPanel {
       this.drawSlot(s, g.slot_item(i), g.slot_count(i));
       s.root.classList.toggle('selected', i === selected);
     });
-    this.showPackPage();
     this.gear.forEach((s, i) => {
       const item = g.worn_item(i);
       this.drawSlot(s, item, item ? 1 : 0);
@@ -312,6 +344,7 @@ export class InventoryPanel {
     });
     this.drawSlot(this.offhand, g.offhand_item(), g.offhand_count());
     if (!g.offhand_count()) this.offhand.root.title = 'Left hand: tools (scanner, drill, telescope, line hook) or lights · J swaps';
+    this.showPackPage();
     this.figure.update([...this.gear.map((_, i) => g.worn_item(i) !== 0), g.offhand_count() > 0]);
     this.gearUpgrades.update();
     this.drawSlot(this.cursor, g.cursor_item(), g.cursor_count());
@@ -319,6 +352,7 @@ export class InventoryPanel {
 
     if (!this.box && !this.beside) this.menu.update();
     this.showControls();
+    this.tooltip.refresh();
   }
 
   /** The controls bar for the slot under the pointer (looked up every frame: machine slots are rebuilt as they change)
@@ -341,14 +375,68 @@ export class InventoryPanel {
     return kind === 'hotbar' ? 'Move to backpack' : 'Move to hotbar';
   }
 
-  /** Shows the backpack slots of the current page (the pack grows with a hauler pack, so pages come and go). */
+  private applySearch(): void {
+    const q = this.search.value;
+    this.packPager.page = 0;
+    this.showPackPage();
+    this.menu.setSearch(q);
+    this.creative?.setSearch(q);
+  }
+
+  private matchesItem(item: number, words: string[]): boolean {
+    if (!item) return false;
+    let text = this.wordCache.get(item);
+    if (text === undefined) {
+      const name = this.game.item_name(item);
+      text = `${name} ${this.game.item_kind_name(item)} ${this.game.gear_blurb(item)} ${relatedWords(name)}`.toLowerCase();
+      this.wordCache.set(item, text);
+    }
+    return words.every((w) => hasWord(text!, w));
+  }
+
+  /** Shows the backpack slots of the current page, or all matching backpack slots across every page while searching. */
   private showPackPage(): void {
     const hotbar = this.game.hotbar_size(), open = this.game.inventory_size();
+    const words = this.search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const filtering = words.length > 0;
+    const mark = (s: SlotView) => {
+      const hit = filtering && s.n > 0 && this.matchesItem(s.item, words);
+      s.root.classList.toggle('inv-match', hit);
+      s.root.classList.toggle('inv-dim', filtering && !hit);
+    };
+    for (let i = 0; i < hotbar; i++) mark(this.slots[i]);
+    for (const s of this.gear) mark(s);
+    mark(this.offhand);
+    for (let i = 0; i < this.boxShown; i++) mark(this.boxSlots[i]);
+
+    if (filtering) {
+      const hits: number[] = [];
+      for (let i = hotbar; i < open; i++) {
+        if (this.slots[i].n > 0 && this.matchesItem(this.slots[i].item, words)) hits.push(i);
+      }
+      const pages = Math.max(1, Math.ceil(hits.length / PAGE_SLOTS));
+      this.packPager.set(Array.from({ length: pages }, (_, i) => ({ title: `Matches page ${i + 1} of ${pages}` })));
+      const pageHits = new Set(hits.slice(this.packPager.page * PAGE_SLOTS, (this.packPager.page + 1) * PAGE_SLOTS));
+      this.slots.forEach((s, i) => {
+        if (i < hotbar) return;
+        const show = pageHits.has(i);
+        s.root.classList.toggle('hidden', !show);
+        s.root.classList.toggle('inv-match', show);
+        s.root.classList.remove('inv-dim');
+      });
+      this.packMatch.textContent = hits.length === 0 ? 'No matches' : hits.length === 1 ? '1 match' : `${hits.length} matches`;
+      this.packMatch.classList.remove('hidden');
+      return;
+    }
+
+    this.packMatch.classList.add('hidden');
     const pages = Math.max(1, Math.ceil((open - hotbar) / PAGE_SLOTS));
     this.packPager.set(Array.from({ length: pages }, (_, i) => ({ title: `Backpack page ${i + 1} of ${pages}` })));
     const first = hotbar + this.packPager.page * PAGE_SLOTS;
     this.slots.forEach((s, i) => {
-      if (i >= hotbar) s.root.classList.toggle('hidden', i >= open || i < first || i >= first + PAGE_SLOTS);
+      if (i < hotbar) return;
+      s.root.classList.toggle('hidden', i >= open || i < first || i >= first + PAGE_SLOTS);
+      s.root.classList.remove('inv-match', 'inv-dim');
     });
   }
 

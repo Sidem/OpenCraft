@@ -1,5 +1,5 @@
-//! Player inventory: a 9-slot hotbar (slots 0..9) plus a 27-slot backpack (more with a worn hauler pack:
-//! `capacity`, `equipment.rs`, which also owns the `worn` gear), and the stack held by
+//! Player inventory: a 9-slot hotbar (slots 0..9) plus a 45-slot backpack page (5 rows of 9; more with a worn hauler
+//! pack: `capacity`, `equipment.rs`, which also owns the `worn` gear), and the stack held by
 //! the mouse cursor while the inventory screen is open. `version` increments on every change so
 //! the UI redraws only when needed. The stack operations shared with storage boxes (`add_to_slots`,
 //! `click_stack`, `split_stack`, `place_one`, `sort_stacks`) are in `inventory/stacks.rs`.
@@ -11,10 +11,13 @@ use crate::tools;
 use crate::wood;
 
 pub const HOTBAR_SLOTS: usize = 9;
-/// Slots without gear; a hauler pack opens up to `MAX_SLOTS - INVENTORY_SLOTS` more.
-pub const INVENTORY_SLOTS: usize = 36;
-/// The base slots and the Mk5 pack's 99 (`equipment::GEAR`; a test checks the two agree).
-pub const MAX_SLOTS: usize = 135;
+/// Slots without gear: 9 hotbar + 45 backpack (5 rows of 9). A hauler pack opens up to `MAX_SLOTS - INVENTORY_SLOTS` more.
+pub const INVENTORY_SLOTS: usize = 54;
+/// The base slots and the Mk5 pack's 225 (+45 per pack tier, 6 backpack pages of 45; a test checks the two agree).
+pub const MAX_SLOTS: usize = 279;
+/// Base and max slots saves before version 106 held (9 hotbar + 27 base + 99 pack).
+pub(crate) const LEGACY_INVENTORY_SLOTS: usize = 36;
+pub(crate) const LEGACY_MAX_SLOTS: usize = 135;
 /// The pack rows saves before version 42 held (the Mk2 pack's 18).
 const LEGACY_PACK_ROWS: usize = 18;
 
@@ -101,16 +104,40 @@ impl Inventory {
         self.offhand.write_state(w);
     }
 
+    /// Writes the pre-save-106 layout (36 base + 99 pack slots) for legacy-save migration tests.
+    #[cfg(test)]
+    pub(crate) fn write_state_v104(&self, w: &mut ByteWriter) {
+        for s in &self.slots[..LEGACY_INVENTORY_SLOTS] {
+            s.write_state(w);
+        }
+        self.cursor.write_state(w);
+        w.u8(self.selected as u8);
+        for s in &self.slots[LEGACY_INVENTORY_SLOTS..LEGACY_MAX_SLOTS] {
+            s.write_state(w);
+        }
+        for &item in &self.worn {
+            w.item(item);
+        }
+        self.offhand.write_state(w);
+    }
+
     pub fn read_state(r: &mut ByteReader) -> Option<Inventory> {
         let mut inv = Inventory::default();
-        for s in &mut inv.slots[..INVENTORY_SLOTS] {
+        let base = if r.version >= 106 { INVENTORY_SLOTS } else { LEGACY_INVENTORY_SLOTS };
+        for s in &mut inv.slots[..base] {
             *s = Stack::read_state(r)?;
         }
         inv.cursor = Stack::read_state(r)?;
         inv.selected = r.u8()? as usize;
         if r.version >= 29 {
-            let rows = if r.version >= 42 { MAX_SLOTS - INVENTORY_SLOTS } else { LEGACY_PACK_ROWS };
-            for s in &mut inv.slots[INVENTORY_SLOTS..INVENTORY_SLOTS + rows] {
+            let rows = if r.version >= 106 {
+                MAX_SLOTS - INVENTORY_SLOTS
+            } else if r.version >= 42 {
+                LEGACY_MAX_SLOTS - LEGACY_INVENTORY_SLOTS
+            } else {
+                LEGACY_PACK_ROWS
+            };
+            for s in &mut inv.slots[base..base + rows] {
                 *s = Stack::read_state(r)?;
             }
             // Four slots before version 43 (the jetpack slot came after them), five before version 44 (gloves), six

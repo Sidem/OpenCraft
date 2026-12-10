@@ -1,0 +1,138 @@
+/* Rich hover info box for items in any slot (item-tooltip.ts). */
+
+.itip {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 25;
+  width: 300px;
+  max-width: calc(100vw - 16px);
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(14, 16, 22, 0.98);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.58);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.itip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.itip-icon {
+  width: 34px;
+  height: 34px;
+  flex: none;
+}
+
+.itip-title-wrap {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itip-title {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.itip-tier {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.itip-kind {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.itip-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.itip-stat {
+  flex: 1 1 78px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.itip-stat-label {
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.itip-stat-val {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.itip-stat.accent .itip-stat-val {
+  color: var(--accent);
+}
+
+.itip-highlight {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--accent);
+}
+
+.itip-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.itip-blurb {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.itip-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.itip-sec-label {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.itip-line {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.itip-muted {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}

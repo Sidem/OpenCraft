@@ -1,9 +1,9 @@
 //! Equipment: what a player wears. Seven slots (`SLOT_NAMES`), kept in the [`Inventory`] (`worn`, saved since
 //! version 29, so a player who leaves keeps them), each taking the gear made for it ([`GEAR`], data).
 //!
-//! - **Back** (hauler packs) opens more backpack rows: [`Inventory::capacity`] is the base 36 slots plus the
-//!   pack's. A pack comes off only while the rows it opens are empty, so no stack is ever stranded. The packs are
-//!   five tiers ([`PACKS`]: 27 slots, then 18 more each).
+//! - **Back** (hauler packs) opens more backpack pages: [`Inventory::capacity`] is the base 54 slots (9 hotbar + 45
+//!   backpack) plus the pack's. A pack comes off only while the pages it opens are empty, so no stack is ever stranded.
+//!   The packs are five tiers ([`PACKS`]: +45 slots per tier, one 5×9 page each).
 //! - **Boots** change the body's walking and jumping, and servo boots step up a whole block ([`Inventory::boost`], read
 //!   by `authority.rs` into the body each tick). Bodies are not core state, so this never reaches the hash.
 //! - **Torso** (the exo frame) lengthens the hands' reach ([`Inventory::reach`]), read where the hands aim.
@@ -87,7 +87,7 @@ pub struct Gear {
 /// Jumping 1.32 blocks becomes about 2: the speed scales by the square root of the heights.
 const SPRING_JUMP: f64 = 1.23;
 
-/// The hauler packs, Mk1 first: Mk1 opens 27 backpack slots and each tier above 18 more (the last fills `MAX_SLOTS`).
+/// The hauler packs, Mk1 first: each tier adds one full 5×9 backpack page (+45 slots, up to +225 at Mk5).
 pub const PACKS: [ItemId; 5] = [HAULER_PACK, HAULER_PACK_MK2, HAULER_PACK_MK3, HAULER_PACK_MK4, HAULER_PACK_MK5];
 /// The work gloves, Mk1 first: +25% hand-crafting speed per tier, up to +125% at Mk5 (`CRAFT_GLOVES`).
 pub const GLOVES_TIERS: [ItemId; 5] = [WORK_GLOVES, WORK_GLOVES_MK2, WORK_GLOVES_MK3, WORK_GLOVES_MK4, CRAFT_GLOVES];
@@ -95,11 +95,31 @@ pub const GLOVES_TIERS: [ItemId; 5] = [WORK_GLOVES, WORK_GLOVES_MK2, WORK_GLOVES
 pub const PACK_KITS: u32 = 4;
 
 pub const GEAR: [Gear; 22] = [
-    Gear { item: HAULER_PACK, slot: BACK, effect: Effect { pack: 27, ..NONE }, blurb: "+27 backpack slots" },
-    Gear { item: HAULER_PACK_MK2, slot: BACK, effect: Effect { pack: 45, ..NONE }, blurb: "+45 backpack slots" },
-    Gear { item: HAULER_PACK_MK3, slot: BACK, effect: Effect { pack: 63, ..NONE }, blurb: "+63 backpack slots" },
-    Gear { item: HAULER_PACK_MK4, slot: BACK, effect: Effect { pack: 81, ..NONE }, blurb: "+81 backpack slots" },
-    Gear { item: HAULER_PACK_MK5, slot: BACK, effect: Effect { pack: 99, ..NONE }, blurb: "+99 backpack slots" },
+    Gear { item: HAULER_PACK, slot: BACK, effect: Effect { pack: 45, ..NONE }, blurb: "+45 backpack slots (1 page)" },
+    Gear {
+        item: HAULER_PACK_MK2,
+        slot: BACK,
+        effect: Effect { pack: 90, ..NONE },
+        blurb: "+90 backpack slots (2 pages)",
+    },
+    Gear {
+        item: HAULER_PACK_MK3,
+        slot: BACK,
+        effect: Effect { pack: 135, ..NONE },
+        blurb: "+135 backpack slots (3 pages)",
+    },
+    Gear {
+        item: HAULER_PACK_MK4,
+        slot: BACK,
+        effect: Effect { pack: 180, ..NONE },
+        blurb: "+180 backpack slots (4 pages)",
+    },
+    Gear {
+        item: HAULER_PACK_MK5,
+        slot: BACK,
+        effect: Effect { pack: 225, ..NONE },
+        blurb: "+225 backpack slots (5 pages)",
+    },
     Gear { item: SPRING_BOOTS, slot: BOOTS, effect: Effect { jump: SPRING_JUMP, ..NONE }, blurb: "Jump 2 blocks high" },
     Gear {
         item: SERVO_BOOTS,
@@ -358,17 +378,25 @@ impl Inventory {
         true
     }
 
-    /// Test helper: this inventory's state bytes as saves before version 78 wrote them, without the seventh worn slot
-    /// (two bytes, just before the left-hand stack that ends the inventory).
+    /// Test helper: this inventory's state bytes as saves before version 78 wrote them (36 base + 99 extra slots,
+    /// without the seventh worn slot, followed by the left-hand stack).
     #[cfg(test)]
     pub(crate) fn state_before_head_slot(&self) -> Vec<u8> {
+        use crate::inventory::{LEGACY_INVENTORY_SLOTS, LEGACY_MAX_SLOTS};
         assert_eq!(self.worn[HEAD], ItemId::NONE, "a save before 78 had no head slot");
         let mut w = crate::bytes::ByteWriter::default();
-        self.write_state(&mut w);
-        let mut hand = crate::bytes::ByteWriter::default();
-        self.offhand.write_state(&mut hand);
-        let at = w.bytes.len() - hand.bytes.len() - 2;
-        w.bytes.drain(at..at + 2);
+        for s in &self.slots[..LEGACY_INVENTORY_SLOTS] {
+            s.write_state(&mut w);
+        }
+        self.cursor.write_state(&mut w);
+        w.u8(self.selected as u8);
+        for s in &self.slots[LEGACY_INVENTORY_SLOTS..LEGACY_MAX_SLOTS] {
+            s.write_state(&mut w);
+        }
+        for &item in &self.worn[..GLOVES_SLOTS] {
+            w.item(item);
+        }
+        self.offhand.write_state(&mut w);
         w.bytes
     }
 

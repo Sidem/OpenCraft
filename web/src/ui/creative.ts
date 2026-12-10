@@ -14,14 +14,11 @@ const ICON_PX = 64;
 
 export class CreativeMenu {
   readonly el = h('section', 'inv-creative');
+  private query = '';
+  private readonly show: () => void;
+  private readonly pager = new Pager();
 
   constructor(game: Game, icon: (item: number) => HTMLCanvasElement) {
-    const search = h('input', 'craft-search');
-    search.type = 'search';
-    search.placeholder = 'Search all items';
-    search.setAttribute('aria-label', 'Search all items');
-    const head = h('div', 'craft-head');
-    head.append(search);
     const grid = h('div', 'craft-grid');
     const tiles: { root: HTMLButtonElement; name: string }[] = [];
     for (const item of game.creative_items()) {
@@ -29,7 +26,7 @@ export class CreativeMenu {
       const root = h('button', 'craft-tile');
       root.type = 'button';
       root.dataset.state = 'ready';
-      root.title = `${name}: click for a stack, Shift-click for one`;
+      root.dataset.item = String(item);
       const canvas = h('canvas', 'craft-icon');
       canvas.width = canvas.height = ICON_PX;
       canvas.getContext('2d')!.drawImage(icon(item), 0, 0);
@@ -37,24 +34,27 @@ export class CreativeMenu {
       root.addEventListener('click', (e) => game.creative_give(item, !e.shiftKey));
       tiles.push({ root, name: name.toLowerCase() });
     }
-    const pager = new Pager();
+    const pager = this.pager;
     // The tiles that match the search, a page of them in the grid.
-    const show = () => {
-      const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    this.show = () => {
+      const words = this.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
       const found = tiles.filter((t) => words.every((w) => t.name.includes(w)));
       const size = tilesPerPage(grid, TILE_H, TILE_GAP);
       if (size === 0) return; // hidden: laid out when the grid gets a size
       pager.set(Array.from({ length: Math.ceil(found.length / size) }, (_, i) => ({ title: `Page ${i + 1}` })));
       grid.replaceChildren(...found.slice(pager.page * size, (pager.page + 1) * size).map((t) => t.root));
     };
-    pager.onChange = show;
+    pager.onChange = this.show;
     pager.wheel(grid);
-    search.addEventListener('input', () => {
-      pager.page = 0;
-      show();
-    });
-    new ResizeObserver(show).observe(grid);
-    this.el.append(head, grid, pager.el);
+    new ResizeObserver(this.show).observe(grid);
+    this.el.append(grid, pager.el);
+  }
+
+  /** Updates the search query from the unified inventory header search bar. */
+  setSearch(query: string): void {
+    this.query = query;
+    this.pager.page = 0;
+    this.show();
   }
 }
 

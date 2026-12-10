@@ -34,7 +34,7 @@ impl Game {
         let held = self.inventory().selected_stack();
         let ready = !held.is_empty() && self.drone_ready();
         if ready {
-            let slot = self.inventory().selected as u8;
+            let slot = self.inventory().selected as u16;
             self.order(Job::Fetch { item: held.item, count: item::stack_size(held.item), slot });
         }
         ready
@@ -43,7 +43,7 @@ impl Game {
     /// Takes the stack in pack slot `slot` to the box holding its item, else an empty box off the belt lines, else a "Misc" box.
     pub fn drone_store_slot(&mut self, slot: u32) {
         let Some(s) = self.inventory().open().get(slot as usize).copied().filter(|s| !s.is_empty()) else { return };
-        self.order(Job::Store { item: s.item, count: s.count, slot: slot.min(254) as u8 });
+        self.order(Job::Store { item: s.item, count: s.count, slot: slot.min(u32::from(ANY_SLOT - 1)) as u16 });
     }
 
     /// Fills pack slot `slot` with a stack of `item` from the boxes and machines in reach (tops it up when it holds
@@ -53,7 +53,7 @@ impl Game {
         let Some(s) = self.inventory().open().get(slot as usize).copied() else { return };
         let count = item::stack_size(item).saturating_sub(s.count);
         if (s.is_empty() || s.item == item) && count > 0 {
-            self.order(Job::Fetch { item, count, slot: slot.min(254) as u8 });
+            self.order(Job::Fetch { item, count, slot: slot.min(u32::from(ANY_SLOT - 1)) as u16 });
         }
     }
 

@@ -105,7 +105,7 @@ fn crafts_take_time_one_after_another_and_deliver_when_done() {
 fn work_gloves_make_crafts_shorter() {
     let mut sim = Sim::new(7, 2);
     give(&mut sim, crate::item::WORK_GLOVES, 1);
-    let slot = (0..crate::inventory::INVENTORY_SLOTS as u8)
+    let slot = (0..crate::inventory::INVENTORY_SLOTS as u16)
         .find(|&s| sim.player(P).unwrap().inventory.slots[s as usize].item == crate::item::WORK_GLOVES)
         .unwrap();
     sim.apply(P, Action::ClickSlot { slot, shift: true });
@@ -140,7 +140,7 @@ fn worn_gloves_shorten_a_craft_and_taking_them_off_restores_the_time() {
     };
     assert_eq!(craft_one(&mut sim), base);
     give(&mut sim, CRAFT_GLOVES, 1);
-    let slot = (0..crate::inventory::INVENTORY_SLOTS as u8)
+    let slot = (0..crate::inventory::INVENTORY_SLOTS as u16)
         .find(|&s| sim.player(P).unwrap().inventory.slots[s as usize].item == CRAFT_GLOVES);
     sim.apply(P, Action::ClickSlot { slot: slot.unwrap(), shift: true });
     assert_eq!(count(&sim, CRAFT_GLOVES), 0, "worn, not carried");

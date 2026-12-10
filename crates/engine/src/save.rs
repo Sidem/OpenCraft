@@ -40,7 +40,9 @@ use crate::Game;
 /// 103 = Power Belt (`Shape::Power`, block 289): belt shape byte accepts index 7 (older saves have shapes 0..=6).
 /// 104 = how the ghosts are to be set up (`factory/setup.rs`) ends the core (older saves have none).
 /// 105 = Site Grader saves a multi-layer `FloorStack` (`STATE_VER = 4`; v1/v2/v3 single-floor graders migrate cleanly).
-pub const SAVE_VERSION: u32 = 105;
+/// 106 = 5×9 backpack pages: 54 base slots (`INVENTORY_SLOTS`), +45 per Hauler Pack tier (`MAX_SLOTS` 279), and `u16`
+/// inventory/drone slot indices (older saves read 36+99 slots and `u8` slot indices).
+pub const SAVE_VERSION: u32 = 106;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

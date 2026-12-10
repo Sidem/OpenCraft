@@ -45,7 +45,11 @@ export class CraftInfo {
     const n = t.id < 0 ? 1 : g.recipe_output_count(t.id);
     if (n > 1 && g.tool_uses(out) === 0) title.append(h('span', 'craft-yield', ` ×${n}`));
     const head = h('div', 'card-head');
-    head.append(this.canvas(out, 'card-icon'), title, h('span', 'card-group', section));
+    const ownedInv = g.item_inventory_count(out);
+    const ownedStore = g.item_storage_count(out);
+    const ownedText =
+      ownedStore > 0 ? `Have ${ownedInv} (+${ownedStore} stored)` : ownedInv > 0 ? `Have ${ownedInv}` : section;
+    head.append(this.canvas(out, 'card-icon'), title, h('span', 'card-group', ownedText));
     if (t.id < 0) {
       const ways = waySummary(g, out).map((line) => h('p', 'craft-way', line));
       const note = h('p', 'craft-status ready', 'Click for how to get it.');

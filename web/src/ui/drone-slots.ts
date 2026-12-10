@@ -195,11 +195,11 @@ export class DroneSlots {
     items.sort((a, b) => b.total - a.total);
     const chips: HTMLElement[] = items.slice(0, MAX_CHOICES).map(({ item, total }) => {
       const b = button('ds-choice', '', () => this.fillWith(item));
+      b.dataset.item = String(item);
       const c = h('canvas');
       c.width = c.height = 32;
       c.getContext('2d')!.drawImage(this.icon(item), 0, 0, 32, 32);
       b.append(c, h('span', '', g.item_name(item)), h('b', '', String(total)));
-      b.title = `${total} in boxes and machines in reach`;
       return b;
     });
     if (chips.length === 0) chips.push(h('span', 'ds-label', query ? 'None of that in reach.' : 'Nothing in reach.'));
