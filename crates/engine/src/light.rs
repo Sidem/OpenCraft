@@ -43,7 +43,7 @@ pub const MARGIN: usize = 32;
 const SKY_MARGIN: usize = 16;
 /// The largest field's size per axis with a wall of one cell around it.
 const MAX_W: usize = 32 + 2 * MARGIN + 2;
-const FULL: u8 = 15;
+pub const FULL: u8 = 15;
 
 /// Per block: bit 0 lets light through, bit 1 also lets the straight sky column through, bit 2 dims it
 /// twice as fast; its `SOURCES` row in the high nibble.

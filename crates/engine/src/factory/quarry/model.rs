@@ -6,7 +6,7 @@
 use std::f32::consts::FRAC_PI_2;
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_angle, anim_sin, Vec3};
 
 use super::super::render::{push_box, push_cone, push_round, Axis};
 use super::super::{tier_mark, DIRS};
@@ -174,11 +174,11 @@ pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     push_round(out, at(Vec3::new(h.x, bridge_y - 0.12, h.z)), 0.0, Axis::Up, [0.30, 0.20, 0.30], 0.85, brass, false);
 
     let working = q.status == QuarryStatus::Digging && q.progress > 0;
-    let dip = if working { 0.06 * (time * 14.0).sin() } else { 0.0 };
+    let dip = if working { 0.06 * anim_sin(time * 14.0) } else { 0.0 };
     let head_top = h.y + 1.32 + dip;
     let chuck = bridge_y - 0.20;
     let len = (chuck - head_top).max(0.1);
-    let spin = if working { (time * 9.0) as f32 } else { 0.0 };
+    let spin = if working { anim_angle(time * 9.0) } else { 0.0 };
     // Cylindrical threaded/fluted drill stem reaching down into the pit.
     push_round(
         out,

@@ -3,7 +3,7 @@
 //   npm run check
 // Steps: rustfmt, clippy (warnings are errors), engine tests, TypeScript (web and the signal Worker),
 // the web tests (web/test, node --test), the music library lint, size budgets, one stylesheet per CSS class, the code
-// map and core layer.
+// map and core layer, doc pointers that lead nowhere (a warning for now).
 // TypeScript needs the generated bindings in web/src/wasm (npm run build:wasm).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -26,6 +26,7 @@ const steps = [
   { name: 'sizes', cmd: 'node', args: ['scripts/check-size.mjs'], summary: (out) => out.trim().split('\n') },
   { name: 'css classes', cmd: 'node', args: ['scripts/check-css.mjs'], summary: (out) => out.trim().split('\n') },
   { name: 'code map', cmd: 'node', args: ['scripts/check-map.mjs'], summary: (out) => out.trim().split('\n') },
+  { name: 'doc pointers', cmd: 'node', args: ['scripts/check-refs.mjs'], summary: (out) => [out.trim().split('\n').pop()] },
   { name: 'plan', cmd: 'node', args: ['scripts/plan.mjs', 'check'], summary: (out) => out.trim().split('\n') },
 ];
 

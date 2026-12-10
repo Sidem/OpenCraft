@@ -5,7 +5,8 @@
 //! An edit made `later` that touches liquid waits here for [`SETTLE`] seconds of frame time (`World::advance_clock`,
 //! from `Game::update`). If the block is back to what the meshes show by then, nothing is marked; otherwise the edit
 //! is passed on as one change from what the meshes show. Render cache only, never core state: the block itself changes
-//! at once, and a remesh of a chunk near a waiting edit passes it on first so a mesh never keeps a half-way state.
+//! at once, and a remesh of a chunk near a waiting edit passes it on first so a mesh never keeps a half-way state. A
+//! chunk queued next to such an edit (growth beside a pump) waits up to [`HOLD`] for the cell to be back first.
 //! To defer another kind of edit: add it to the test in `World::edit_loaded`.
 //!
 //! A plan being built puts down many pieces a second (`ghosts/build.rs`): [`World::share_meshes`] has the chunks they
@@ -27,6 +28,9 @@ use super::{chunk_of, streaming, World};
 const SETTLE: f64 = 0.15;
 /// Seconds a chunk marked only by growth waits before it is meshed again.
 const GROWTH_WAIT: f64 = 3.0;
+/// Seconds a queued chunk waits at most for a liquid edit next to it to be back to what the meshes show (a pumped
+/// hole the sea fills again), instead of passing it on to mesh from the blocks as they are (`hold_for_liquid`).
+const HOLD: f64 = 0.5;
 
 /// A waiting edit: the block the meshes show at the cell, and when the cell last changed.
 struct Waiting {
@@ -42,6 +46,8 @@ pub(super) struct Settling {
     grown: FxHashMap<IVec3, f64>,
     /// Edits made now mesh with the queue (`share_meshes`).
     share: bool,
+    /// Queued chunks next to an open liquid edit (`hold_for_liquid`), with when they began to wait.
+    held: FxHashMap<IVec3, f64>,
 }
 
 impl World {
@@ -59,6 +65,11 @@ impl World {
     #[cfg(test)]
     pub(super) fn settling_count(&self) -> usize {
         self.settling.waiting.len()
+    }
+
+    /// Whether a liquid edit waits to settle where chunk `c`'s light comes from (`lit_pads.rs`).
+    pub(super) fn liquid_waits_over(&self, c: IVec3) -> bool {
+        self.settling.waiting.keys().any(|p| super::lit_pads::reaches(chunk_of(*p), c))
     }
 
     /// The block at `p` went from `old` to something else; `old` is what the meshes show unless an edit is already waiting.
@@ -97,12 +108,38 @@ impl World {
 
     /// Passes on the waiting edits in or next to chunk `c`, which is about to be meshed from the blocks as they are.
     pub(super) fn flush_near(&mut self, c: IVec3) {
-        let near = |p: &IVec3| {
-            let d = chunk_of(*p) - c;
-            d.x.abs() <= 1 && d.y.abs() <= 1 && d.z.abs() <= 1
-        };
-        let ready: Vec<IVec3> = self.settling.waiting.keys().filter(|p| near(p)).copied().collect();
+        let ready: Vec<IVec3> = self.settling.waiting.keys().filter(|p| next_to(c, p)).copied().collect();
         self.flush(ready);
+    }
+
+    /// Takes out of the mesh queue being collected (`begin_work`) the chunks that wait a little: a waiting liquid edit
+    /// next to one isn't back to what the meshes show, and it hasn't waited [`HOLD`] for it. Meshing it now would pass
+    /// the edit on, and a pumped hole would mesh light's whole reach (27 chunks) twice, for the hole and for the sea
+    /// filling it. While any chunk waits, the queue is collected again every frame ([`World::holding`]).
+    pub(super) fn hold_for_liquid(&mut self, queue: &mut Vec<IVec3>) {
+        let (waiting, clock) = (&self.settling.waiting, self.settling.clock);
+        if waiting.is_empty() {
+            self.settling.held.clear();
+            return;
+        }
+        let open: Vec<IVec3> =
+            waiting.iter().filter(|(p, w)| self.get_block(**p) != Some(w.shown)).map(|(p, _)| *p).collect();
+        // Kept while next to an open edit, so one that has waited long enough isn't held again.
+        let (was, mut held) = (std::mem::take(&mut self.settling.held), FxHashMap::default());
+        queue.retain(|&c| {
+            if !open.iter().any(|p| next_to(c, p)) {
+                return true;
+            }
+            let since = was.get(&c).copied().unwrap_or(clock);
+            held.insert(c, since);
+            clock - since >= HOLD
+        });
+        self.settling.held = held;
+    }
+
+    /// Whether a chunk waits for a liquid edit (`hold_for_liquid`).
+    pub(super) fn holding(&self) -> bool {
+        !self.settling.held.is_empty()
     }
 
     /// Marks what the edit `old` to `b` at `p` changes for the render cache: the chunks to mesh again (at once for
@@ -122,8 +159,10 @@ impl World {
         new_shape: u8,
         remesh_now: bool,
     ) {
+        let lit = self.light_reach(p, old, old_shape, b, new_shape);
+        self.lit_pads.forget(&lit); // before the remeshes below light anything
         let near = streaming::chunks_around(p, 1);
-        for c in streaming::chunks_around(p, streaming::mesh_reach(old, b)) {
+        for c in streaming::chunks_around(p, mesh_reach(old, b)) {
             if self.chunks.contains_key(&c) {
                 self.dirty.insert(c);
                 if remesh_now && !self.settling.share && near.contains(&c) {
@@ -131,7 +170,7 @@ impl World {
                 }
             }
         }
-        self.light_changed_shaped(p, old, old_shape, b, new_shape);
+        self.light_changed(&lit);
         self.mesh_queue_stale = true;
     }
 
@@ -169,6 +208,23 @@ impl World {
             }
         }
     }
+}
+
+/// How far, in blocks, an edit from `old` to `new` can change the meshes around it: a cube's faces and corners reach
+/// one block, a tree's drawing further (`mesher::TREE_REACH`).
+fn mesh_reach(old: BlockId, new: BlockId) -> i32 {
+    let tree = |b: BlockId| crate::block::is_leaves(b) || crate::block::is_log(b);
+    if tree(old) || tree(new) {
+        crate::mesher::TREE_REACH as i32
+    } else {
+        1
+    }
+}
+
+/// Whether the cell `p` is in chunk `c` or one next to it.
+fn next_to(c: IVec3, p: &IVec3) -> bool {
+    let d = chunk_of(*p) - c;
+    d.x.abs() <= 1 && d.y.abs() <= 1 && d.z.abs() <= 1
 }
 
 #[cfg(test)]

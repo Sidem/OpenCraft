@@ -11,7 +11,7 @@
 //! The ports themselves are in `specs.rs`. To change the look: the constants below.
 
 use crate::block::tex;
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_cos, anim_sin, IVec3, Vec3};
 
 use super::super::footprint::Role;
 use super::super::render::{mark_beacon_tinted, push_box, push_framed, push_round, Axis, Framed};
@@ -99,7 +99,7 @@ pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Ve
     // Three crossed steel turbine rotor/flywheel blades spinning smoothly around the local X axis.
     for k in 0..3usize {
         let a = angle + k as f64 * (std::f64::consts::PI / 3.0);
-        let (sa, ca) = (super::model::anim_sin(a), super::model::anim_cos(a));
+        let (sa, ca) = (anim_sin(a), anim_cos(a));
         let y_rot = y_base * ca + z_base * sa;
         let z_rot = z_base * ca - y_base * sa;
         push_framed(
@@ -113,7 +113,7 @@ pub(super) fn draw_turbine_dynamic(p: &Processor, out: &mut Vec<f32>, centre: Ve
     }
 
     if working {
-        let pulse = (0.65 + 0.35 * load) * (0.86 + 0.14 * super::model::anim_sin(time * 8.0));
+        let pulse = (0.65 + 0.35 * load) * (0.86 + 0.14 * anim_sin(time * 8.0));
         let r = (0.12 * pulse * 255.0) as u32;
         let g = (0.86 * pulse * 255.0) as u32;
         let b = (0.94 * pulse * 255.0) as u32;

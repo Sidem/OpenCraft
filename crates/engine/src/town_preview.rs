@@ -16,7 +16,7 @@ use crate::block::TOWN_DEPOT;
 use crate::drone_view::push_drone;
 use crate::factory::{fmt_int, smoke};
 use crate::item::name;
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_sin, IVec3, Vec3};
 use crate::settlements::{chimney_mouth, fleet, upkeep, Town, Unfit, KINDS, STAGE_NAMES};
 use crate::{Game, TICK};
 
@@ -133,7 +133,7 @@ impl Game {
                 continue;
             }
             for (k, d) in t.drones.iter().enumerate() {
-                let bob = (time * 6.0 + k as f64).sin() * 0.04;
+                let bob = anim_sin(time * 6.0 + k as f64) * 0.04;
                 let at = d.prev + (d.pos - d.prev) * alpha + Vec3::new(0.0, bob, 0.0);
                 push_drone(&mut self.instances, at - eye, (time * 0.5) as f32, true);
             }

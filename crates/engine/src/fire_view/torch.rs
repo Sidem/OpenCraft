@@ -6,7 +6,7 @@ use super::{push_emitter, push_light, MAX_FIRE_HALOS};
 use crate::block::{AIR, LIQUID};
 use crate::halos::HALO_FLOATS;
 use crate::held_light::FLAME_REACH;
-use crate::math::{hash3, Vec3};
+use crate::math::{anim_sin, hash3, Vec3};
 use crate::raycast::raycast;
 use crate::sim::fire::FLAME_RANGE;
 use crate::sim::PlayerId;
@@ -107,7 +107,7 @@ impl Game {
             return;
         }
         let mid = sum_pos * (1.0 / live as f64);
-        let flicker = 0.93 + 0.07 * ((time * 24.0).sin() as f32);
+        let flicker = 0.93 + 0.07 * (anim_sin(time * 24.0) as f32);
         let ramp = (live as f32 / 14.0).clamp(0.45, 1.0);
         if self.fire_view.halos.len() < MAX_FIRE_HALOS * HALO_FLOATS {
             self.fire_view.halos.extend_from_slice(&[

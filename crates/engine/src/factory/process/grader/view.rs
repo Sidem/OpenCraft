@@ -16,7 +16,7 @@
 use std::f64::consts::TAU;
 
 use crate::block::tex;
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_cos, anim_sin, IVec3, Vec3};
 use crate::TICK;
 
 use super::super::super::power::FULL_SPEED;
@@ -161,7 +161,7 @@ fn draw_turret(out: &mut Vec<f32>, t: &TurretFrame, g: &Grader, working: bool, t
     t.box_part(out, [0.97, 0.96, 0.36], [0.04, 0.46, 0.74], [tex::CAB_GLASS; 3], false);
     t.box_part(out, [0.58, 1.32, 0.40], [0.84, 0.08, 1.12], [DARK; 3], false);
     // Flashing amber warning beacon on cab roof.
-    let beacon = if working && (time * 5.0).sin() > 0.0 { tex::LAMP_YELLOW } else { BUCKET };
+    let beacon = if working && anim_sin(time * 5.0) > 0.0 { tex::LAMP_YELLOW } else { BUCKET };
     t.box_part(out, [0.58, 1.43, 0.36], [0.14, 0.14, 0.14], [beacon; 3], true);
 
     // Rear counterweight boom arms & heavy concrete/hazard ballast slab.
@@ -297,13 +297,13 @@ fn draw_bucket_wheel(
 
     for (k, pt) in ring_pts.iter_mut().enumerate() {
         let a = spin + (k as f64) * TAU / (SPOKES as f64);
-        let radial = fwd * a.cos() + up(a.sin());
+        let radial = fwd * anim_cos(a) + up(anim_sin(a));
         *pt = hub + radial * r;
         // Spoke from hub to rim.
         beam(out, hub + radial * 0.22, *pt, [0.11, 0.14], [STEEL; 3], false);
 
         // Tangential forged digging bucket + hardened steel tooth lip.
-        let tangent = fwd * (-a.sin()) + up(a.cos());
+        let tangent = fwd * (-anim_sin(a)) + up(anim_cos(a));
         let scoop_c = hub + radial * (r + 0.16) + tangent * 0.08;
         push_framed(out, scoop_c, [right, radial, tangent], [0.56, 0.30, 0.34], bucket_tex, look);
         let teeth_c = hub + radial * (r + 0.26) + tangent * 0.26;

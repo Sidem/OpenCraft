@@ -9,7 +9,7 @@ use crate::block::{tex, GENERATOR};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
 use crate::item::ItemId;
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_angle, IVec3, Vec3};
 use crate::recipes::fuel_energy;
 use crate::TICK_RATE;
 
@@ -184,7 +184,7 @@ impl Machine for Generator {
         tier_mark::ring(out, rel + Vec3::new(0.0, -0.41, 0.0), 0.0, [0.47, 0.47], self.tier);
         push_box(out, rel + Vec3::new(-0.08, -0.12, 0.0), 0.0, [0.62, 0.42, 0.72], 0.0, body, false);
         // The flywheel stands in the y-z plane; its two spokes turn about x (the box pitch, slot 12).
-        let spin = if self.running() { (time * 5.0) as f32 } else { 0.0 };
+        let spin = if self.running() { anim_angle(time * 5.0) } else { 0.0 };
         // Different thicknesses, so the crossing spokes never share a face (it would flicker).
         for spoke in [[0.06, 0.62, 0.12], [0.05, 0.12, 0.62]] {
             push_box(out, rel + Vec3::new(0.32, 0.0, 0.05), 0.0, spoke, 0.0, [tex::IRON_PLATE; 3], false);

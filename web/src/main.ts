@@ -1,6 +1,6 @@
 // Entry point: loads the wasm engine, opens the latest world or joins a co-op game (net/session.ts),
 // builds the renderer, HUD, input, sound and panels, wires the pause menu (pause.ts), and runs the frame loop
-// (input â†’ `game.update` â†’ co-op pump â†’ sounds â†’ streaming work â†’ mesh events â†’ render â†’ name tags â†’
+// (input → `game.update` → co-op pump → sounds → streaming work → mesh events → render → name tags →
 // HUD). Keeps no game state of its own; everything lives in the engine.
 
 import './base.css';
@@ -142,7 +142,7 @@ async function main(): Promise<void> {
     const worldsPanel = new WorldsPanel(store, session, opened.notice, upgrade.card);
     upgrade.onStatus = (text) => worldsPanel.say(text);
     worlds.append(worldsPanel.el);
-  } else worlds.append(preview ? 'Controls preview Â· this world is not saved' : noStorage(opened.notice));
+  } else worlds.append(preview ? 'Controls preview · this world is not saved' : noStorage(opened.notice));
 
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const instanceFloats = game.instance_floats();

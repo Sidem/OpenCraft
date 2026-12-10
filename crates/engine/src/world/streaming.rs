@@ -9,7 +9,6 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use crate::block::BlockId;
 use crate::chunk::{Chunk, CHUNK_SHIFT};
 use crate::math::{IVec3, Vec3};
 use crate::mesher::{neighbor_index, Cover, Mesher};
@@ -69,6 +68,7 @@ impl World {
 
         let far: Vec<IVec3> = self.chunks.keys().filter(|p| !keep(p.x, p.z)).copied().collect();
         for p in far {
+            self.lit_pads.forget_around(p); // a neighbour gone (lit as air) changes the light next to it
             let e = self.chunks.remove(&p).expect("key collected above");
             if e.chunk.modified {
                 self.saved.insert(p, e.chunk);
@@ -117,7 +117,7 @@ impl World {
     pub fn begin_work(&mut self) {
         self.light_budget = super::boxlight::LIGHTS_PER_FRAME;
         self.flush_settled();
-        if !self.mesh_queue_stale {
+        if !self.mesh_queue_stale && !self.holding() {
             return;
         }
         self.mesh_queue_stale = false;
@@ -134,6 +134,7 @@ impl World {
                 })
                 .copied(),
         );
+        self.hold_for_liquid(&mut q);
         sort_nearest_last(&mut q, self.focus, &[]);
         self.mesh_queue = q;
     }
@@ -155,12 +156,16 @@ impl World {
             (Some(_), None) => false,
         };
         if mesh {
-            let p = self.mesh_queue.pop().expect("checked above");
-            self.remesh(p);
+            let p = *self.mesh_queue.last().expect("checked above");
+            if !self.light_ahead(p) {
+                self.mesh_queue.pop();
+                self.remesh(p);
+            }
         } else {
             let p = self.gen_queue.pop().expect("checked above");
             let chunk = self.saved.remove(&p).unwrap_or_else(|| self.generator.generate(p));
             self.chunks.insert(p, Entry { chunk, has_mesh: false });
+            self.lit_pads.forget_around(p);
             let before = self.light_cache.len();
             self.light_cache.retain(|_, e| e.lit.is_some()); // what couldn't be lit may be now
             if self.light_cache.len() != before {
@@ -225,12 +230,9 @@ impl World {
         } else {
             let Some((above, count)) = chunks_above(&self.chunks, &self.air, p) else { return false };
             let origin = IVec3::new(p.x << CHUNK_SHIFT, p.y << CHUNK_SHIFT, p.z << CHUNK_SHIFT);
-            self.lighting.light_with_leds(
-                &refs,
-                &std::array::from_fn(|i| &above[i][..count]),
-                origin,
-                &self.led_colours,
-            );
+            let (above, leds) = (std::array::from_fn(|i| &above[i][..count]), &self.led_colours);
+            let settled = !self.liquid_waits_over(p);
+            self.lit_pads.light(p, settled, &mut self.lighting, |l| l.light_with_leds(&refs, &above, origin, leds));
             let biomes = self.generator.biomes(p.x, p.z);
             let cleared = self.cleared.rows(p.x, p.z);
             let (x0, z0) = (p.x << CHUNK_SHIFT, p.z << CHUNK_SHIFT);
@@ -295,17 +297,6 @@ impl World {
         let meshes =
             self.events.drain(..).filter_map(|e| if let Event::Mesh(m) = e { Some(m) } else { None }).collect();
         (at.len() as u32, meshes, secs)
-    }
-}
-
-/// How far, in blocks, an edit from `old` to `new` can change the meshes around it: a cube's faces and corners reach
-/// one block, a tree's drawing further (`mesher::TREE_REACH`).
-pub(super) fn mesh_reach(old: BlockId, new: BlockId) -> i32 {
-    let tree = |b: BlockId| crate::block::is_leaves(b) || crate::block::is_log(b);
-    if tree(old) || tree(new) {
-        crate::mesher::TREE_REACH as i32
-    } else {
-        1
     }
 }
 

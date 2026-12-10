@@ -187,6 +187,6 @@ impl Game {
             return "Selected train: no schedule, it stops at every dock".to_string();
         }
         let named: Vec<String> = stops.iter().map(|d| format!("dock {}, {}", d.x, d.z)).collect();
-        format!("Selected train: {}, then round again", named.join(" â†’ "))
+        format!("Selected train: {}, then round again", named.join(" → "))
     }
 }

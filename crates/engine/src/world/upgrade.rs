@@ -30,6 +30,7 @@ impl World {
         }
         if !changed.is_empty() {
             self.light_cache.clear();
+            self.lit_pads.forget_all();
             self.light_version = self.light_version.wrapping_add(1);
             self.dirty_around_chunks(&changed);
             self.mesh_queue_stale = true;

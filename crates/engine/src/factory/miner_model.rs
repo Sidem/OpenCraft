@@ -15,7 +15,7 @@
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_sin, Vec3};
 
 use super::render::{push_box, INSTANCE_FLOATS, ROUND};
 use super::tier_mark;
@@ -138,7 +138,8 @@ pub(super) fn write(out: &mut Vec<f32>, rel: Vec3, look: &Look, time: f64) {
         } else {
             1.0 - (cyc - 0.65) / 0.35
         };
-        let vib = if (0.30..=0.70).contains(&cyc) { 0.008 * (time * 67.0).sin() } else { 0.002 * (time * 41.0).sin() };
+        let vib =
+            if (0.30..=0.70).contains(&cyc) { 0.008 * anim_sin(time * 67.0) } else { 0.002 * anim_sin(time * 41.0) };
         ((time * 11.0) as f32, (time * 24.0) as f32, (time * 2.8).fract() as f32, (plunge * 0.12) as f32, vib)
     } else {
         (0.0, 0.0, 0.0, 0.0, 0.0)

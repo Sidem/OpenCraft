@@ -10,7 +10,7 @@ use super::{push_emitter, MAX_FIRE_HALOS};
 use crate::block;
 use crate::chunk::CHUNK_SIZE;
 use crate::halos::HALO_FLOATS;
-use crate::math::{hash3, sort_small_by_key, Vec3};
+use crate::math::{anim_cos, anim_sin, hash3, sort_small_by_key, Vec3};
 use crate::Game;
 
 /// Nearest placed torches that receive an animated GLSL flame (farther ones keep their warm halo).
@@ -66,8 +66,8 @@ impl Game {
             let height = (t.width * 4.5).clamp(0.058, 0.36);
             let lean = if t.first_person { held_lean } else { placed_lean };
             let flicker = 0.90
-                + 0.06 * ((time * 11.3 + f64::from(t.seed)).sin() as f32)
-                + 0.04 * ((time * 19.7 + f64::from(t.seed) * 2.1).cos() as f32);
+                + 0.06 * (anim_sin(time * 11.3 + f64::from(t.seed)) as f32)
+                + 0.04 * (anim_cos(time * 19.7 + f64::from(t.seed) * 2.1) as f32);
             // Seat the flame base slightly inside the glowing ember crown so it wraps cleanly around the coals.
             let base = t.rel - Vec3::new(0.0, f64::from(height) * 0.12, 0.0);
             push_emitter(&mut self.fire_view.emitters, base, width, height, t.seed, 0.96, TORCH_FLAME_KIND + lean);

@@ -5,7 +5,7 @@
 //! machine's ports are openings drawn from its footprint (`port_mouth.rs`).
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_sin, Vec3};
 use crate::TICK;
 
 use super::super::footprint::Role;
@@ -380,18 +380,6 @@ fn rate(p: &Processor) -> f64 {
 
 /// Exact `(sin, cos)` for cardinal machine facings (`dir * FRAC_PI_2`), avoiding per-part trig in hot loops.
 pub(super) const DIR_SC: [(f64, f64); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
-
-/// Fast sine/cosine for presentation animations: reduces large `time * freq` values via `fract()` before trig so
-/// multi-hour saves never fall into software `libm::rem_pio2_large`.
-#[inline]
-pub(super) fn anim_sin(x: f64) -> f64 {
-    ((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).sin() as f64
-}
-
-#[inline]
-pub(super) fn anim_cos(x: f64) -> f64 {
-    ((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).cos() as f64
-}
 
 /// Like [`local`], using precomputed `(s, c) = (yaw.sin(), yaw.cos())`.
 #[inline]

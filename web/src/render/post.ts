@@ -2,7 +2,8 @@
 // antialiasing) the world draws into a picture of its own, 16-bit float with Glow and 8-bit without (4× MSAA when Smooth
 // edges is on, resolved by a blit), and
 // `end` adds a bloom of what is brighter than white (lamps, glowing texels, the sun and its glint on water), grades and
-// rolls highlights off onto the canvas. Without Glow `end` only copies (and dithers). Targets follow the canvas size and
+// rolls highlights off onto the canvas, sharpened unless Sharpen is off. Without Glow `end` only copies (and dithers,
+// and sharpens). Targets follow the canvas size and
 // are freed while nothing needs them. Units 6 and 7 are this pass's own. To change the look: post-glsl.ts and `LOOK`.
 
 import { createProgram, uniforms } from './gl';
@@ -36,6 +37,9 @@ export class PostPass {
   private readonly composite;
   private readonly vao: WebGLVertexArrayObject;
   private targets: Targets | null = null;
+  /** Contrast-adaptive sharpening in the composite (the Sharpen setting, ui/quality.ts): harder when the picture is
+   *  drawn smaller than the screen and stretched (render scale under 100%). */
+  sharpen = true;
 
   constructor(private readonly gl: WebGL2RenderingContext) {
     // Float colour targets need this (every desktop GPU has it); without it the picture is 8-bit and can't bloom past white.
@@ -50,7 +54,7 @@ export class PostPass {
     };
     this.down = prog(DOWN_FRAG, ['u_src', 'u_texel', 'u_threshold']);
     this.up = prog(UP_FRAG, ['u_src', 'u_texel']);
-    this.composite = prog(COMPOSITE_FRAG, ['u_scene', 'u_bloom', 'u_post']);
+    this.composite = prog(COMPOSITE_FRAG, ['u_scene', 'u_bloom', 'u_post', 'u_sharpen']);
     this.vao = gl.createVertexArray()!; // the full-screen triangle comes from gl_VertexID
   }
 
@@ -85,13 +89,15 @@ export class PostPass {
   /** True when the GPU supports 16-bit float targets (needed for HDR glow and GFX-LINEAR). */
   get hasFloat(): boolean { return this.hdr === this.gl.RGBA16F; }
 
-  /** Resolves the scene, blooms it if `glow`, and draws it onto the canvas. `linear`: GFX-LINEAR filmic + sRGB encode. */
-  end(glow: boolean, linear = false): number {
+  /** Resolves the scene, blooms it if `glow`, and draws it onto the canvas. `linear`: GFX-LINEAR filmic + sRGB encode;
+   *  `stretched`: the canvas is drawn below the screen's size (render scale under 100%). */
+  end(glow: boolean, linear: boolean, resolved: () => void, stretched: boolean): number {
     const gl = this.gl, t = this.targets!;
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, t.drawFbo);
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, t.scene.fbo);
     gl.blitFramebuffer(0, 0, t.w, t.h, 0, 0, t.w, t.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    resolved(); // the GPU timer's split between the resolve and the bloom (renderer.ts)
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
@@ -133,6 +139,7 @@ export class PostPass {
       glow || linear ? LOOK.grade : 0,
       linear ? 2 : 1,
     );
+    gl.uniform1f(this.composite.u.u_sharpen, this.sharpen ? (stretched ? 0.8 : 0.4) : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
     gl.depthMask(true);

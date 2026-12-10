@@ -13,7 +13,7 @@
 use std::f64::consts::{PI, TAU};
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_sin, Vec3};
 use crate::TICK;
 
 use super::super::super::render::{push_box, push_framed, push_shape, Axis, Form, Framed};
@@ -148,7 +148,7 @@ impl Model<'_> {
                     let spread = (k as f64 - 1.0) * 0.22;
                     let out_x = side_x * (1.36 + 0.28 * phase + 0.06 * (phase * PI).sin());
                     let drop_y = base_y + 0.22 + 0.24 * phase - 1.15 * phase * phase;
-                    let jitter_z = spread + 0.08 * (time * 5.0 + k as f64 * 2.3).sin();
+                    let jitter_z = spread + 0.08 * anim_sin(time * 5.0 + k as f64 * 2.3);
                     let sz = (0.14 * (1.0 - 0.65 * phase)) as f32;
                     let layer = if k == 1 || phase > 0.45 { tex::SMOKE_THIN } else { tex::WATER };
                     let pos = self.point([out_x, drop_y, jitter_z]);

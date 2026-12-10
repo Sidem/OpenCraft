@@ -71,7 +71,7 @@ export class Renderer {
   private readonly water: WaterPass;
   private readonly overlays: Overlays;
   private readonly shadows: ShadowPass;
-  private readonly post: PostPass;
+  readonly post: PostPass;
   private readonly ssao: SsaoPass;
   private readonly shafts: ShaftsPass;
   readonly falling: Falling; // trees coming down (falling.ts); main.ts feeds it from `take_fallen`
@@ -466,8 +466,8 @@ export class Renderer {
     drawCalls += this.overlays.draw(this.viewProj, f, f.eye);
     gl.bindVertexArray(null);
     if (post) {
-      t.mark('post');
-      drawCalls += this.post.end(this.glow, this.linearOn);
+      t.mark('resolve');
+      drawCalls += this.post.end(this.glow, this.linearOn, () => t.mark('post'), this.scale < 0.95);
     }
     t.endFrame();
 
