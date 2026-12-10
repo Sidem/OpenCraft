@@ -14,8 +14,10 @@ use crate::inventory::Stack;
 use crate::item::ItemId;
 use crate::pods::CHANNELS;
 
+use super::bulk::Bulk;
 use super::center::Study;
 use super::depot::Want;
+use super::farm_depot::FarmState;
 use super::forester::Forest;
 use super::grader::Grader;
 use super::hangar::Hangar;
@@ -53,6 +55,10 @@ pub enum Extra {
     Forest(Forest),
     /// A site grader's cut/fill/pave job and earthworks hopper (grader/; saved).
     Grader(Grader),
+    /// A grain silo's single-commodity bulk tonnage store (bulk.rs; saved).
+    Bulk(Bulk),
+    /// A farm depot's mobile tractor/combine pass state (farm_depot/; saved).
+    Farm(FarmState),
 }
 
 impl Extra {
@@ -67,6 +73,8 @@ impl Extra {
             Pick::Eject => Extra::Ejector(Vec::new()),
             Pick::Forest => Extra::Forest(Forest::default()),
             Pick::Grade => Extra::Grader(Grader::default()),
+            Pick::Bulk => Extra::Bulk(Bulk::default()),
+            Pick::Farm => Extra::Farm(FarmState::default()),
             _ if spec.block == LAUNCH_SITE => Extra::Launch { launches: 0, lifted: None },
             _ => Extra::None,
         }
@@ -81,6 +89,8 @@ impl Extra {
             Extra::Channel(channel) => w.u8(*channel),
             Extra::Forest(forest) => forest.write_state(w),
             Extra::Grader(grader) => grader.write_state(w),
+            Extra::Bulk(bulk) => bulk.write_state(w),
+            Extra::Farm(farm) => farm.write_state(w),
             Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
     }
@@ -95,6 +105,8 @@ impl Extra {
             Extra::Channel(channel) if r.version >= CHANNEL_SAVED => *channel = r.u8()? % CHANNELS,
             Extra::Forest(forest) => *forest = Forest::read_state(r)?,
             Extra::Grader(grader) => *grader = Grader::read_state(r)?,
+            Extra::Bulk(bulk) => *bulk = Bulk::read_state(r)?,
+            Extra::Farm(farm) => *farm = FarmState::read_state(r)?,
             Extra::Channel(_) | Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
         Some(())

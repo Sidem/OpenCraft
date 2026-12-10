@@ -123,3 +123,20 @@ fn sensors_survive_a_save_round_trip_and_leave_with_their_block() {
     assert!(g.sensor(at(1)).is_none());
     assert_eq!(g.count(Kind::Sensor), 0);
 }
+
+#[test]
+fn v107_sensor_bytes_migrate_into_threshold_mode() {
+    use crate::bytes::{ByteReader, ByteWriter};
+    let mut old_bytes = ByteWriter::default();
+    old_bytes.ivec3(IVec3::new(5, 80, 5));
+    old_bytes.u8(2);
+    old_bytes.u8(3); // legacy rule 3: on_at 75, off_at 95
+    old_bytes.bool(true);
+    let mut old_r = ByteReader::new(&old_bytes.bytes);
+    old_r.version = 107;
+    let migrated = Sensor::read_state(&mut old_r).expect("v107 sensor migrates cleanly");
+    assert_eq!(
+        (migrated.stat, migrated.op, migrated.on_at, migrated.off_at),
+        (StatKind::Auto, LogicOp::Threshold, 75, 95)
+    );
+}

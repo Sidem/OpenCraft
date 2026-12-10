@@ -22,7 +22,8 @@ impl Processor {
             return super::super::switch::SWITCHED_OFF.to_string();
         }
         let special = self
-            .pods_text()
+            .bulk_status_text()
+            .or_else(|| self.pods_text())
             .or_else(|| self.steam_text())
             .or_else(|| self.solar_text())
             .or_else(|| self.hangar_text())
@@ -46,6 +47,9 @@ impl Processor {
             .or_else(|| self.weather_station_text())
             .or_else(|| self.grader_text())
             .or_else(|| self.forest_text())
+            .or_else(|| self.farm_text())
+            .or_else(|| self.sprinkler_text())
+            .or_else(|| self.grow_light_text())
             .or_else(|| self.laser_text());
         if let Some(text) = special.or_else(|| self.pump_text()) {
             return text;
@@ -126,6 +130,9 @@ impl Processor {
         let store = if self.spec.pick == Pick::Depot { ROLE_STORE } else { ROLE_OUTPUT };
         slots.extend(self.out.slots.iter().map(|&s| (store, s)));
         slots.extend(self.side.slots.iter().map(|&s| (ROLE_OUTPUT, s)));
+        if let Some(s) = self.bulk_panel_slot() {
+            slots.push((ROLE_OUTPUT, s));
+        }
         Panel {
             block: self.spec.block,
             recipe: if chosen { self.recipe } else { self.batch },
@@ -163,6 +170,9 @@ impl Processor {
                 Some(LabStatus::Off) => hud_status("off", super::super::switch::SWITCHED_OFF),
             };
         }
+        if let Some(bar) = self.bulk_hud_line() {
+            return bar;
+        }
         if self.spec.pick == Pick::Store {
             let used = self.out.slots.iter().filter(|s| !s.is_empty()).count();
             let cap = self.out.slots.len();
@@ -176,7 +186,8 @@ impl Processor {
             );
         }
         let special = self
-            .pods_text()
+            .bulk_status_text()
+            .or_else(|| self.pods_text())
             .or_else(|| self.steam_text())
             .or_else(|| self.solar_text())
             .or_else(|| self.hangar_text())
@@ -199,6 +210,9 @@ impl Processor {
             .or_else(|| self.weather_station_text())
             .or_else(|| self.grader_text())
             .or_else(|| self.forest_text())
+            .or_else(|| self.farm_text())
+            .or_else(|| self.sprinkler_text())
+            .or_else(|| self.grow_light_text())
             .or_else(|| self.laser_text())
             .or_else(|| self.pump_text());
         if let Some(text) = special {
@@ -269,6 +283,9 @@ impl Processor {
         lines.extend(hud_items("Fuel", &stacks(&self.fuel)));
         lines.extend(hud_items("Out", &stacks(&self.out)));
         lines.extend(hud_items(side, &stacks(&self.side)));
+        if let Some(held) = self.bulk_stored_item() {
+            lines.extend(hud_items("Stored", &[held]));
+        }
         if self.burn > 0 {
             lines.extend(hud_stats(&[format!("Fire {} s", self.fire_seconds())]));
         }

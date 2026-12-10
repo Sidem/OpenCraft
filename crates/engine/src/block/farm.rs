@@ -1,0 +1,73 @@
+//! Farming, food processing and automation blocks (`FARM-FIELD`..`LOGIC-CTRL`, ids 290–298):
+//! - `FARMLAND` (290): flat tilled loam soil created by tilling dirt or turf (drops `DIRT`, not directly placeable).
+//! - `MILL` (291): 2×2×2 electric grain mill (wheat/barley → 75% flour + 25% bran; rice → milled rice + bran).
+//! - `BAKERY` (292): 2×2×2 brick bread oven (burner + piped water: flour + water → bread at 1.45 kg/kg flour).
+//! - `OIL_PRESS` (293): 2×2×2 electric screw press (soybeans → 20% soy oil + 80% high-protein soymeal).
+//! - `GRAIN_SILO` (294): 2×2×4 galvanized bulk agricultural silo storing up to 1,000 t of a single crop/feed/staple.
+//! - `FARM_DEPOT` (295): 2×2×2 electric farm depot dispatching an animated mobile tractor/combine over a 16×16 field.
+//! - `SPRINKLER` (296): 1×1×1 piped rotary sprinkler irrigating farmland within a 6-block radius.
+//! - `POWER_BREAKER` (297): 1×1×1 controllable power switchgear that opens/closes a sub-grid from sensors/channels.
+//! - `GROW_LIGHT` (298): 1×1×1 full-spectrum horticultural LED lamp (10 kW) lighting shaded or indoor crops.
+
+use super::make::{cube, machine, pillar};
+use super::{sound, tex, BlockDef, BlockId, DIRT};
+
+/// Tilled farmland soil block (drops `DIRT`, not directly placeable).
+pub const FARMLAND: BlockId = 290;
+/// 2×2×2 electric Grain Mill (`factory/process/food.rs`, wide block paired with `MILL_ITEM`).
+pub const MILL: BlockId = 291;
+/// 2×2×2 brick Bakery oven (`factory/process/food.rs`, wide block paired with `BAKERY_ITEM`).
+pub const BAKERY: BlockId = 292;
+/// 2×2×2 electric Oil Press (`factory/process/food.rs`, wide block paired with `OIL_PRESS_ITEM`).
+pub const OIL_PRESS: BlockId = 293;
+/// 2×2×4 galvanized Grain Silo storing tonnes (`factory/process/bulk.rs`, wide block paired with `GRAIN_SILO_ITEM`).
+pub const GRAIN_SILO: BlockId = 294;
+/// 2×2×2 electric Farm Depot with mobile tractor/combine (`factory/process/farm_depot/`, paired with `FARM_DEPOT_ITEM`).
+pub const FARM_DEPOT: BlockId = 295;
+/// 1×1×1 piped rotary Sprinkler (`factory/process/sprinkler.rs`, paired with `SPRINKLER_ITEM`).
+pub const SPRINKLER: BlockId = 296;
+/// 1×1×1 controllable Power Breaker switchgear (`factory/pole.rs`, paired with `POWER_BREAKER_ITEM`).
+pub const POWER_BREAKER: BlockId = 297;
+/// 1×1×1 full-spectrum electric Grow Light (`factory/process/grow_light.rs`, paired with `GROW_LIGHT_ITEM`).
+pub const GROW_LIGHT: BlockId = 298;
+
+pub const FARM_COUNT: usize = 9;
+
+pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
+    BlockDef {
+        placeable: false,
+        ..cube("Farmland", 0.45, pillar(tex::DIRT, tex::FARMLAND_TOP, tex::DIRT), DIRT, sound::DIRT)
+    },
+    BlockDef {
+        sound: sound::STONE,
+        ..machine("Grain Mill", true, 1.0, pillar(tex::MILL_STONE, tex::MILL_STONE, tex::FRAME), MILL)
+    },
+    BlockDef {
+        sound: sound::STONE,
+        ..machine("Bakery", true, 1.0, pillar(tex::BAKERY_BRICK, tex::BAKERY_BRICK, tex::FRAME), BAKERY)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Oil Press", true, 1.0, pillar(tex::PRESS_BRASS, tex::STEEL, tex::FRAME), OIL_PRESS)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Grain Silo", true, 1.2, pillar(tex::GRAIN_SILO_STEEL, tex::GRAIN_SILO_ROOF, tex::FRAME), GRAIN_SILO)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Farm Depot", true, 1.0, pillar(tex::TRACTOR_GREEN, tex::GRAIN_SILO_ROOF, tex::FRAME), FARM_DEPOT)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Sprinkler", true, 0.5, pillar(tex::PIPE_WATER, tex::MAT_BRASS, tex::FRAME), SPRINKLER)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Power Breaker", true, 0.6, pillar(tex::MAT_GUNMETAL, tex::MAT_BRASS, tex::FRAME), POWER_BREAKER)
+    },
+    BlockDef {
+        sound: sound::METAL,
+        ..machine("Grow Light", true, 0.5, pillar(tex::STEEL, tex::GROW_DIODE, tex::GROW_DIODE), GROW_LIGHT)
+    },
+];

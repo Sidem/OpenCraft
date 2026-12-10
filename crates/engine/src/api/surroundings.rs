@@ -24,4 +24,10 @@ impl Game {
     pub fn grass_cells(&mut self) -> Vec<u32> {
         surroundings::grass::grass_cells(&mut self.sim.world, self.render_eye)
     }
+
+    /// Nearby planted farmland cells around the camera for GPU-instanced 3D crops (`surroundings/crops.rs`):
+    /// origin `(ox, oy, oz)` as `i32` bits, then 2 `u32` words per planted cell (0 remeshes while growing).
+    pub fn crop_cells(&mut self) -> Vec<u32> {
+        surroundings::crops::crop_cells(&mut self.sim.world, &self.sim.farms, self.sim.tick, self.render_eye)
+    }
 }

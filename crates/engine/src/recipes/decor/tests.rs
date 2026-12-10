@@ -23,10 +23,22 @@ fn the_decor_rows_are_the_last_of_the_table_where_research_says() {
     let clay = crate::recipes::clay::CLAY_RECIPES.len();
     let lift = crate::recipes::refit::REFIT_LIFT.len();
     let power_belt = crate::recipes::refit::REFIT_POWER_BELT.len();
+    let food = crate::recipes::farm::FOOD_MACHINES.len();
     assert_eq!(
         MACHINE_RECIPES.len(),
-        DECOR_FIRST as usize + DECOR.len() + later + dye + glass + gas + seis + glass_raw + clay + lift + power_belt,
-        "only upgrader, dye, stained glass, gas, seismic refit, raw glass, clay, lift and power belt refit rows follow"
+        DECOR_FIRST as usize
+            + DECOR.len()
+            + later
+            + dye
+            + glass
+            + gas
+            + seis
+            + glass_raw
+            + clay
+            + lift
+            + power_belt
+            + food,
+        "only upgrader, dye, stained glass, gas, seismic refit, raw glass, clay, lift, power belt and food rows follow"
     );
     assert_eq!(MACHINE_RECIPES[DECOR_FIRST as usize - 1].inputs, &[(item::SCRAP_METAL, 3)][..], "the salvage row");
     assert_eq!(

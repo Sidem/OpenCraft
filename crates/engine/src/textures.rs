@@ -21,6 +21,7 @@ mod clay;
 mod compute;
 mod decor;
 mod electronics;
+mod farm;
 mod fire;
 mod flight;
 mod forest;
@@ -287,6 +288,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::GRADER_YELLOW..=tex::GRADER_BUCKET => grader::pixel(layer, x, y),
         tex::KILN_SIDE..=tex::PAINT_SPRAYER => kiln::pixel(layer, x, y),
         tex::CLAY..=tex::AMBER_TILES => clay::pixel(layer, x, y),
+        tex::FARMLAND_TOP..=tex::GROW_DIODE => farm::pixel(layer, x, y),
         l if l >= tex::planks_layer(0) => woods::pixel(layer, x, y),
         tex::RED_CONCRETE..=tex::PANEL_LIGHT => decor::pixel(layer, x, y),
         tex::WOOD_DOOR..=tex::PLASTER => house::pixel(layer, x, y),

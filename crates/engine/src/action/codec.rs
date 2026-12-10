@@ -15,7 +15,7 @@ mod read;
 
 /// Number of tags in use; `read` refuses the rest.
 #[cfg(test)]
-pub const TAG_COUNT: u8 = 103;
+pub const TAG_COUNT: u8 = 108;
 /// Tags only read, never written: 4, the filter's old one item straight on, now a `FilterPick` (tag 73); 38, the
 /// personal drone's old fetch, now an `Action::Drone` (tag 72); 53 and 84, the old pack and gloves upgrades, now an
 /// `UpgradeGear` (tag 85); 89, the single-floor `SetGrader`, now layered (tag 102).
@@ -488,6 +488,36 @@ impl Action {
                 w.u8(99);
                 w.ivec3(target);
                 w.ivec3(from);
+            }
+            Action::Till { pos } => {
+                w.u8(103);
+                w.ivec3(pos);
+            }
+            Action::Sow { pos, slot } => {
+                w.u8(104);
+                w.ivec3(pos);
+                w.u8(slot);
+            }
+            Action::Harvest { pos } => {
+                w.u8(105);
+                w.ivec3(pos);
+            }
+            Action::ConfigureSensor { pos, config } => {
+                w.u8(106);
+                w.ivec3(pos);
+                w.u8(config.stat as u8);
+                w.u8(config.op as u8);
+                w.u16(config.on_at as u16);
+                w.u16(config.off_at as u16);
+                w.u8(config.out_ch);
+                w.u8(config.in_a);
+                w.u8(config.in_b);
+            }
+            Action::SetBreaker { pos, channel, closed } => {
+                w.u8(107);
+                w.ivec3(pos);
+                w.u8(channel);
+                w.bool(closed);
             }
         }
     }

@@ -8,6 +8,7 @@
 
 import { BoxPipeline } from './boxes';
 import { ChunkMeshes, chunkKey, CHUNK, type ChunkMesh } from './chunk-meshes';
+import { CropPass } from './crops';
 import { FirePipeline } from './fire';
 import { GpuTimer } from './gpu-timer';
 import { GrassPass } from './grass';
@@ -86,6 +87,7 @@ export class Renderer {
   readonly weather = new WeatherSky(); // the weather as drawn (`.ease.value`); the rain and snow pass reads it
   readonly precip: PrecipPass; // rain, snow and the ground's wet or snowy look (precip.ts)
   readonly grass: GrassPass; // lush seasonal 3D grass blades around the camera (grass.ts)
+  readonly crops: CropPass; // instanced 3D crops over planted farmland (crops.ts, 0 remeshes)
   readonly farTerrain: FarTerrainPass; // coarse distant terrain past render distance (far-terrain.ts, GFX-FAR)
   readonly voxelRt: VoxelTracePass; // experimental 3D occupancy tracing (voxel-rt.ts, GFX-VOXEL)
   private grassQuality: 0 | 1 | 2 = 2;
@@ -145,6 +147,7 @@ export class Renderer {
     this.water = new WaterPass(gl, this.batch, this.linearOn);
     this.precip = new PrecipPass(gl);
     this.grass = new GrassPass(gl, this.linearOn);
+    this.crops = new CropPass(gl, this.linearOn);
     this.farTerrain = new FarTerrainPass(gl, this.linearOn);
     this.voxelRt = new VoxelTracePass(gl);
     this.overlays = new Overlays(gl);
@@ -184,6 +187,7 @@ export class Renderer {
   /** Refreshes the instanced grass cell buffer, distant horizon ring and 3D occupancy volume before zero-copy views. */
   pollGrass(eye: [number, number, number], now: number): void {
     this.grass.poll(eye, this.grassQuality, now);
+    this.crops.poll(eye, now);
     this.farTerrain.poll(eye, this.viewRadius, this.farTerrainOn);
     this.voxelRt.poll(eye, this.voxelTraceOn);
   }
@@ -388,6 +392,7 @@ export class Renderer {
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll);
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];
+    drawCalls += this.crops.draw(this.viewProj, f.eye, sky, fog, ground, wv)[0];
     let depthResolved = false;
     if (this.ssaoOn && this.post.depthTex && this.post.drawFbo) {
       t.mark('ssao');

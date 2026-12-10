@@ -311,6 +311,10 @@ impl Factory {
             Some(Slot::Storage(i)) => &mut self.storages[*i as usize].buf,
             Some(Slot::Process(i)) => {
                 let p = &mut self.processors[*i as usize];
+                if p.spec.pick == Pick::Bulk {
+                    p.bulk_drain(&mut take);
+                    return true;
+                }
                 p.side.drain(&mut take);
                 if p.spec.pick == Pick::Depot {
                     return true;

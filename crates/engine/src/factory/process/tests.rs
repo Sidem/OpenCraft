@@ -53,7 +53,10 @@ fn every_spec_has_a_row_per_tier_and_fitting_buffers() {
         });
         assert!(
             steam
-                || matches!(s.pick, Pick::Hangar | Pick::Research | Pick::Eject)
+                || matches!(
+                    s.pick,
+                    Pick::Hangar | Pick::Research | Pick::Eject | Pick::Bulk | Pick::Irrigate | Pick::GrowLight
+                )
                 || (input > 0 || s.pick.stores()) && out > 0,
             "block {}",
             s.block

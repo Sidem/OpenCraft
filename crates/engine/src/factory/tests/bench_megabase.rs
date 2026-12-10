@@ -52,7 +52,7 @@ fn outpost(k: i32) -> IVec3 {
 }
 
 fn pole(f: &mut Factory, pos: IVec3, tier: u8) {
-    add_to(&mut f.poles, Pole { pos, tier, wall: 0 }, &mut f.at, Slot::Pole);
+    add_to(&mut f.poles, Pole::new(pos, tier, 0), &mut f.at, Slot::Pole);
 }
 
 fn put(f: &mut Factory, world: &mut World, block: BlockId, pos: IVec3) {

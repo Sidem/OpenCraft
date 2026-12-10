@@ -323,15 +323,6 @@ impl Game {
             self.using = false;
             return;
         }
-        // A sensor has no panel: a click steps to its next rule (crouching places against it, as everywhere).
-        if let Some(hit) = self.target.filter(|h| !self.body().input.crouch && h.id == block::SENSOR) {
-            if let Some(rule) = self.sim.factory.sensor(hit.block).map(|s| s.rule) {
-                let next = (rule as usize + 1) % factory::SENSOR_RULES.len();
-                self.act(Action::SetSensor { pos: hit.block, rule: next as u8 });
-            }
-            self.using = false;
-            return;
-        }
         // A ruin's logbook, a vault's door, a sign or an LED lamp: ask the host to show its page, dials or editor
         // (`api/ruins.rs`, `api/signs.rs`, `api/led.rs`).
         let ruin_block = |id| id == block::LOGBOOK || id == block::VAULT_DOOR || id == block::SIGN || block::is_led(id);
@@ -365,10 +356,29 @@ impl Game {
         if !body.input.crouch && factory::machine(hit.id).is_some_and(|m| m.slots > 0) {
             return Some(Action::TakeContents { pos: hit.block });
         }
+        let inv = self.inventory();
+        let held = inv.selected_stack();
+        // Farmland hand interactions: RMB harvests ripe/frosted crops, sows fallow plots with held seed,
+        // and tills flat dirt/turf when aiming at its top face with seed (or crouching empty-handed).
+        if hit.id == block::FARMLAND && !body.input.crouch {
+            if let Some(f) = self.sim.farms.field_at(hit.block) {
+                if matches!(f.status, crate::farm::FieldStatus::Ripe | crate::farm::FieldStatus::Frosted) {
+                    return Some(Action::Harvest { pos: hit.block });
+                }
+            }
+            if !held.is_empty() && crate::farm::crop_of_item(held.item).is_some() {
+                return Some(Action::Sow { pos: hit.block, slot: inv.selected as u8 });
+            }
+        }
+        if hit.normal.y > 0 && crate::farm::Farms::tillable_ground(hit.id) {
+            let holding_seed = !held.is_empty() && crate::farm::crop_of_item(held.item).is_some();
+            if holding_seed || (body.input.crouch && held.is_empty()) {
+                return Some(Action::Till { pos: hit.block });
+            }
+        }
         if hit.normal == IVec3::ZERO {
             return None;
         }
-        let inv = self.inventory();
         if self.held_footprint().is_some() {
             let (block, pos, facing, cells) = self.footprint_ghost()?;
             let free = cells.iter().all(|c| !c.1);

@@ -40,7 +40,7 @@ impl Factory {
                     LONG_POLE => pole::LONG_TIER,
                     _ => 0,
                 };
-                add_to(&mut self.poles, Pole { pos, tier, wall: 0 }, at, Slot::Pole)
+                add_to(&mut self.poles, Pole::new(pos, tier, 0), at, Slot::Pole)
             }
             Kind::Lab => add_to(&mut self.labs, Lab::new(pos), at, Slot::Lab),
             Kind::Pipe => add_to(&mut self.pipework, Pipework::new(pos, block, facing), at, Slot::Pipe),

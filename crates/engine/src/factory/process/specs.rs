@@ -108,6 +108,14 @@ pub enum Pick {
     Forest,
     /// A telescoping bucket-wheel site grader: levels, fills and optionally paves its site (grader/).
     Grade,
+    /// Bulk agricultural tonnage storage: one `(item, count)` counter up to 1,000 t (bulk.rs).
+    Bulk,
+    /// Farm Depot: takes crop seeds, dispatches a mobile tractor/combine over a 16×16 field (farm_depot/).
+    Farm,
+    /// Piped rotary sprinkler: consumes piped water to irrigate nearby fields (sprinkler.rs).
+    Irrigate,
+    /// Full-spectrum electric Grow Light illuminating shaded or indoor crops (grow_light.rs).
+    GrowLight,
 }
 
 impl Pick {
@@ -208,6 +216,13 @@ pub const SPECS: &[ProcessSpec] = &[
     super::kiln::GLASS_KILN_SPEC,
     super::weather_station::WEATHER_STATION_SPEC,
     super::grader::GRADER_SPEC,
+    super::food::MILL_SPEC,
+    super::food::BAKERY_SPEC,
+    super::food::OIL_PRESS_SPEC,
+    super::food::GRAIN_SILO_SPEC,
+    super::farm_depot::FARM_DEPOT_SPEC,
+    super::sprinkler::SPRINKLER_SPEC,
+    super::grow_light::GROW_LIGHT_SPEC,
     super::basic::SMELTER_SPEC,
     super::basic::CONSTRUCTOR_SPEC,
     super::basic::ASSEMBLER_SPEC,

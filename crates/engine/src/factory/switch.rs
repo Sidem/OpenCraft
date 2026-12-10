@@ -41,7 +41,7 @@ impl Factory {
             Some(Slot::Miner(_) | Slot::Generator(_) | Slot::Lab(_) | Slot::Quarry(_)) => true,
             Some(&Slot::Process(i)) => {
                 let p = &self.processors[i as usize];
-                !matches!(p.spec.pick, Pick::Store | Pick::Load | Pick::Unload | Pick::Land | Pick::Depot)
+                !matches!(p.spec.pick, Pick::Store | Pick::Bulk | Pick::Load | Pick::Unload | Pick::Land | Pick::Depot)
                     && p.energy() != Energy::Beam
             }
             _ => false,

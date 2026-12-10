@@ -22,6 +22,7 @@ use crate::item::{
 mod belts;
 mod components;
 mod craft;
+mod farm;
 mod fire;
 mod fixtures;
 mod gas;
@@ -393,6 +394,7 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 stock::parts,
                 components::parts,
                 wear::parts,
+                farm::parts,
                 fire::parts,
                 fixtures::parts,
                 craft::parts,

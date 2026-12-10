@@ -236,7 +236,7 @@ pub fn stack_size(id: ItemId) -> u32 {
 
 /// Blocks with ids of 256 and up and the item each is. Item ids stay dense (the tables are `0..ITEM_COUNT`), so
 /// such an item is an ordinary `EXTRA` row whose `places` is the block; list the pair here, in block order.
-pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 29] = [
+pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 37] = [
     (block::GAS_WELL, GAS_WELL_ITEM),
     (block::WELLHEAD_SEPARATOR, WELLHEAD_SEPARATOR_ITEM),
     (block::GAS_PLANT, GAS_PLANT_ITEM),
@@ -266,12 +266,20 @@ pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 29] = [
     (block::PLACED_EUCALYPTUS_LOG, ItemId(FIRST_WOOD_LOG.0 + 7)),
     (block::PLACED_BAMBOO, ItemId(FIRST_WOOD_LOG.0 + 8)),
     (block::POWER_BELT, POWER_BELT_ITEM),
+    (block::MILL, MILL_ITEM),
+    (block::BAKERY, BAKERY_ITEM),
+    (block::OIL_PRESS, OIL_PRESS_ITEM),
+    (block::GRAIN_SILO, GRAIN_SILO_ITEM),
+    (block::FARM_DEPOT, FARM_DEPOT_ITEM),
+    (block::SPRINKLER, SPRINKLER_ITEM),
+    (block::POWER_BREAKER, POWER_BREAKER_ITEM),
+    (block::GROW_LIGHT, GROW_LIGHT_ITEM),
 ];
 
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 223] = [
+const EXTRA: [ItemDef; 246] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -505,6 +513,29 @@ const EXTRA: [ItemDef; 223] = [
     machine("Power Belt Mk2", [tex::FAST_BELT_TOP, tex::COPPER_WIRE, tex::FRAME]),
     machine("Power Belt Mk3", [tex::BELT_MK3_TOP, tex::COPPER_WIRE, tex::FRAME]),
     machine("Power Belt Mk4", [tex::BELT_MK4_TOP, tex::COPPER_WIRE, tex::FRAME]),
+    part("Barley", tex::BARLEY_GRAIN, [0.84, 0.40, 0.62]),
+    part("Wheat", tex::WHEAT_GRAIN, [0.56, 0.84, 0.56]),
+    part("Maize", tex::MAIZE_GRAIN, [0.75, 0.48, 0.5]),
+    part("Rice", tex::RICE_GRAIN, [0.68, 0.54, 0.68]),
+    part("Soybeans", tex::SOYBEANS, [0.76, 0.42, 0.62]),
+    part("Potatoes", tex::POTATO, [0.68, 0.52, 0.54]),
+    part("Clover Seed", tex::CLOVER_SEED, [0.62, 0.68, 0.62]),
+    part("Cover Seed", tex::COVER_SEED, [0.56, 0.72, 0.56]),
+    part("Straw", tex::STRAW, [0.84, 0.58, 0.58]),
+    wide_machine("Grain Mill", [tex::MILL_STONE, tex::PLANKS, tex::FRAME], block::MILL),
+    wide_machine("Bakery", [tex::BAKERY_BRICK, tex::BAKERY_BRICK, tex::FRAME], block::BAKERY),
+    wide_machine("Oil Press", [tex::STEEL, tex::PRESS_BRASS, tex::FRAME], block::OIL_PRESS),
+    part("Flour", tex::FLOUR, [0.60, 0.68, 0.60]),
+    part("Bran", tex::BRAN, [0.68, 0.46, 0.68]),
+    part("Bread", tex::BREAD_CRUST, [0.82, 0.44, 0.50]),
+    part("Milled Rice", tex::RICE_GRAIN, [0.66, 0.58, 0.54]),
+    part("Soy Oil", tex::SOY_OIL, [0.46, 0.78, 0.46]),
+    part("Soymeal", tex::SOYMEAL, [0.74, 0.46, 0.58]),
+    wide_machine("Grain Silo", [tex::GRAIN_SILO_ROOF, tex::GRAIN_SILO_STEEL, tex::FRAME], block::GRAIN_SILO),
+    wide_machine("Farm Depot", [tex::GRAIN_SILO_ROOF, tex::TRACTOR_GREEN, tex::FRAME], block::FARM_DEPOT),
+    wide_machine("Sprinkler", [tex::MAT_BRASS, tex::PIPE_WATER, tex::FRAME], block::SPRINKLER),
+    wide_machine("Power Breaker", [tex::MAT_BRASS, tex::MAT_GUNMETAL, tex::FRAME], block::POWER_BREAKER),
+    wide_machine("Grow Light", [tex::STEEL, tex::GROW_DIODE, tex::GROW_DIODE], block::GROW_LIGHT),
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

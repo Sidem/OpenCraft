@@ -292,6 +292,9 @@ impl Game {
         if let Some(text) = ore_guide::stain_reading(self.sim.world.generator(), hit.block, hit.id) {
             return with_keys(text);
         }
+        if hit.id == block::FARMLAND {
+            return with_keys(self.sim.farms.describe_at(hit.block, self.sim.tick));
+        }
         if !block::is_ore(hit.id) && hit.id != SPENT_ROCK {
             return keys;
         }

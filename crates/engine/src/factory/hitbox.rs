@@ -45,7 +45,7 @@ impl Factory {
         let below = cell - IVec3::new(0, 1, 0);
         let Some(&Slot::Pole(i)) = self.at.get(&below) else { return None };
         let pole = &self.poles[i as usize];
-        (!pole.is_cable() && !pole.is_long()).then_some(below)
+        (!pole.is_cable() && !pole.is_long() && !pole.is_breaker()).then_some(below)
     }
 
     /// The hit boxes of the upper half of the pole below `cell`, seen from `cell`.

@@ -101,6 +101,8 @@ impl Sim {
             Action::SetHarbourProduct { pos, item } => self.settlements.set_product(pos, item),
             Action::OpenVault { pos, dials } => self.open_vault(player, pos, dials),
             Action::SetSensor { pos, rule } => self.factory.set_sensor(pos, rule),
+            Action::ConfigureSensor { pos, config } => self.factory.configure_sensor(pos, config),
+            Action::SetBreaker { pos, channel, closed } => self.factory.set_breaker(pos, channel, closed),
             Action::SetChannel { pos, channel } => self.factory.set_channel(pos, channel),
             Action::LabelBox { pos, label } => self.factory.set_box_label(pos, label),
             Action::LockBoxSlot { pos, slot, on } => self.factory.lock_box_slot(pos, slot as usize, on),
@@ -279,6 +281,49 @@ impl Sim {
             }
             Action::Flame { origin, dir } => self.flame_cast(player, origin, dir),
             Action::PaintFace { pos, face, colour } => self.paint_face(player, pos, face, colour),
+            Action::Till { pos } => {
+                if let Some(old) = self.farms.till(&mut self.world, pos) {
+                    self.block_changed(pos, old);
+                    self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::FARMLAND });
+                }
+            }
+            Action::Sow { pos, slot } => {
+                let stack = inv.slots.get(usize::from(slot)).copied().unwrap_or_default();
+                let Some(crop) = crate::farm::crop_of_item(stack.item).filter(|_| !stack.is_empty()) else {
+                    return;
+                };
+                let Some(cost) = self.farms.sow_seed_cost(&mut self.world, pos, crop) else { return };
+                let free = self.mode == crate::mode::Mode::Creative;
+                if !free && inv.count(stack.item) < cost {
+                    return;
+                }
+                if self.farms.commit_sow(&mut self.world, pos, crop, self.tick) {
+                    if !free {
+                        inv.remove(stack.item, cost);
+                    }
+                    self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::FARMLAND });
+                }
+            }
+            Action::Harvest { pos } => {
+                if let Some((item, main, straw)) =
+                    self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT)
+                {
+                    for (it, qty) in [(item, main), (crate::farm::STRAW_ITEM, straw)] {
+                        if qty == 0 {
+                            continue;
+                        }
+                        let left = inv.add(it, qty);
+                        if left < qty {
+                            self.codex.record(it);
+                            self.events.push(SimEvent::Gained { player, item: it, count: qty - left });
+                        }
+                        if left > 0 {
+                            self.events.push(SimEvent::Thrown { player, item: it, count: left });
+                        }
+                    }
+                    self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::FARMLAND });
+                }
+            }
         }
     }
 }

@@ -127,6 +127,8 @@ pub struct Sim {
     pub codex: Codex,
     /// Speedrunning progression milestone timestamps in simulation ticks (`milestones/`, save 102).
     pub milestones: Milestones,
+    /// Agricultural fields and crops (`farm/`, save 106).
+    pub farms: crate::farm::Farms,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
     /// Trees that came down since the last drain, for the host to draw falling; not state.
@@ -180,6 +182,7 @@ impl Sim {
             atmosphere: crate::weather::Atmosphere::default(),
             codex: Codex::default(),
             milestones: Milestones::default(),
+            farms: crate::farm::Farms::default(),
             paint: crate::colour::PaintCharges::default(),
             fallen: Vec::new(),
             hints_reached: 0,
@@ -240,7 +243,15 @@ impl Sim {
         self.run_timers();
         self.run_water();
         let made_from = self.events.len();
+        self.factory.step_logic(&crate::factory::LogicWorld {
+            world: &self.world,
+            farms: &self.farms,
+            atmosphere: &self.atmosphere,
+            settlements: &self.settlements,
+            tick: self.tick,
+        });
         self.factory.update(&mut self.world, self.tick, &mut self.events);
+        self.step_farm_machines();
         for (pos, old) in std::mem::take(&mut self.factory.changed) {
             self.block_changed(pos, old);
         }
@@ -253,6 +264,7 @@ impl Sim {
         self.step_tips();
         self.run_felling();
         self.run_fire();
+        self.farms.step(&self.world, &self.atmosphere, self.tick);
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
@@ -267,6 +279,11 @@ impl Sim {
         if self.atmosphere.tick != before || self.factory.sun.is_empty() {
             self.factory.sun = self.atmosphere.sun_grid();
         }
+    }
+
+    /// Runs Farm Depots (mobile tractor/combine) and Piped Sprinklers against `self.farms` (`FARM-HARVEST`).
+    fn step_farm_machines(&mut self) {
+        self.factory.step_farm_machines(&mut self.world, &mut self.farms, self.tick, &mut self.events);
     }
 
     /// Fingerprint of the core state (including the world's generator layers). Two cores with equal

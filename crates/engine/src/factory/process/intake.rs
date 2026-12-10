@@ -35,6 +35,9 @@ impl Processor {
         if self.spec.pick == Pick::Depot {
             return self.depot_room(item);
         }
+        if self.spec.pick == Pick::Bulk {
+            return self.bulk_room(item);
+        }
         if self.spec.pick.stores() {
             return self.out.space_for(item);
         }
@@ -55,7 +58,11 @@ impl Processor {
             Pick::ByInput => self.spec.recipe_using(item, unlocked).is_some(),
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
+            Pick::Farm => crate::farm::crop_of_item(item).is_some(),
             Pick::Grade
+            | Pick::Bulk
+            | Pick::Irrigate
+            | Pick::GrowLight
             | Pick::Store
             | Pick::Hangar
             | Pick::Load
@@ -84,6 +91,12 @@ impl Processor {
     /// Hands the stack in panel slot `i` (inputs, then fuel, then outputs and byproducts: `Processor::panel`) to
     /// `take(item, count)`, which returns how many it accepted; the rest stays. Lets a player clear a stuck input.
     pub fn take_slot(&mut self, i: usize, mut take: impl FnMut(ItemId, u32) -> u32) {
+        if self.spec.pick == Pick::Bulk {
+            if i == 0 {
+                self.bulk_drain(take);
+            }
+            return;
+        }
         let buffers = [&mut self.input, &mut self.fuel, &mut self.out, &mut self.side];
         let mut i = i;
         for buf in buffers {
@@ -101,6 +114,9 @@ impl Processor {
 
     /// Puts up to `n` of `item` where it belongs; returns how many went in.
     pub fn insert(&mut self, item: ItemId, n: u32, unlocked: &[bool]) -> u32 {
+        if self.spec.pick == Pick::Bulk {
+            return self.bulk_insert(item, n);
+        }
         let put = n.min(self.room_for(item, unlocked));
         let buf = match () {
             _ if self.is_fuel(item) => &mut self.fuel,

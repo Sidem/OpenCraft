@@ -66,6 +66,12 @@ pub enum Look {
     Smelter,
     /// A constructor's reciprocating hydraulic ram, clamping jaws, live workpiece, and impact sparks (`press_view.rs`).
     Constructor,
+    /// A farm depot's mobile articulated tractor / combine harvester and 16×16 field markers (`farm_depot/view.rs`).
+    FarmRig,
+    /// A piped sprinkler's rotating twin-arm brass nozzle and water spray droplets (`sprinkler.rs`).
+    Sprinkler,
+    /// A horticultural Grow Light's emissive full-spectrum LED diode bar (`grow_light.rs`).
+    GrowLight,
 }
 
 #[derive(Clone, Copy)]
@@ -309,6 +315,18 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Constructor => {
                 super::press_view::draw_constructor(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::FarmRig => {
+                super::farm_depot::draw_farm_rig(p, out, rel, time);
+                continue;
+            }
+            Look::Sprinkler => {
+                super::sprinkler::draw_sprinkler(p, out, at, time);
+                continue;
+            }
+            Look::GrowLight => {
+                super::grow_light::draw_grow_light(p, out, at);
                 continue;
             }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],

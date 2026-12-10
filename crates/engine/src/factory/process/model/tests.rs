@@ -196,6 +196,9 @@ fn boxed(p: &Part) -> bool {
             | Look::ResearchCenter
             | Look::Smelter
             | Look::Constructor
+            | Look::FarmRig
+            | Look::Sprinkler
+            | Look::GrowLight
     )
 }
 

@@ -102,7 +102,11 @@ impl Processor {
             | Pick::Depot
             | Pick::Eject
             | Pick::Forest
-            | Pick::Grade => Err(Status::NoInput),
+            | Pick::Grade
+            | Pick::Bulk
+            | Pick::Farm
+            | Pick::Irrigate
+            | Pick::GrowLight => Err(Status::NoInput),
         }
     }
 

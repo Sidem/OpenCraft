@@ -81,7 +81,9 @@ mod wiring;
 
 use rustc_hash::FxHashMap;
 
-use crate::block::{BlockId, CABLE, COAL_MINER, FACE_BOTTOM, FAST_BELT, LONG_POLE, MINER_MK2, POLE, SOLID};
+use crate::block::{
+    BlockId, CABLE, COAL_MINER, FACE_BOTTOM, FAST_BELT, LONG_POLE, MINER_MK2, POLE, POWER_BREAKER, SOLID,
+};
 use crate::deposits::{DepositKey, Deposits};
 use crate::inventory::Stack;
 #[cfg(test)]
@@ -111,6 +113,8 @@ use pipes::Pipework;
 use pole::Pole;
 use power::Power;
 use process::Processor;
+#[cfg(test)]
+pub use process::GRAIN_SILO_CAP;
 pub use process::{
     FloorStack, GraderInfo, GRADER_DEFAULT_DEPTH, GRADER_DEFAULT_WIDTH, GRADER_FLOORS, GRADER_HOPPER_CAP,
     GRADER_MAX_DEPTH, GRADER_MAX_FLOOR_DEPTH, GRADER_MAX_FLOOR_LAYERS, GRADER_MAX_OFFSET, GRADER_MAX_WIDTH,
@@ -165,7 +169,10 @@ pub use render::{
     is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed, push_round,
     push_shape, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
 };
-pub use sensor::RULES as SENSOR_RULES;
+pub use sensor::{
+    channel_colour as logic_channel_colour, channel_name as logic_channel_name, LogicOp, LogicWorld, SensorConfig,
+    StatKind, CHANNEL_COUNT as LOGIC_CHANNELS, OP_COUNT as LOGIC_OPS, STAT_COUNT as LOGIC_STATS,
+};
 pub use setup::Setup;
 pub use sites::{cut_takes, survey_site, survey_tunnel, touches_water, Job, Site, SiteSurvey, Sites, Tunnel, SECTIONS};
 pub(crate) use static_view::{bin_boxes, ChunkIndex, ChunkMembers};
@@ -237,6 +244,10 @@ pub struct Factory {
     /// Belt indices, downstream first.
     order: Vec<u32>,
     dirty: bool,
+    /// Live 8-channel logic bus (`1..=8`, derived each tick by `step_logic`, never saved).
+    pub channels: [bool; 9],
+    /// Tick on which `step_logic` last ran (`None` if never; prevents fallback `step_sensors` overwrite).
+    logic_tick: Option<u64>,
     /// Bumped on any structural or static-visual change (derived, not saved or hashed: `static_boxes`).
     pub(crate) layout_gen: u64,
     pub deposits: Deposits,
@@ -305,6 +316,7 @@ impl Factory {
         self.remove(pos);
         let tier = match block {
             LONG_POLE => pole::LONG_TIER,
+            POWER_BREAKER => pole::BREAKER_TIER,
             COAL_MINER => miner_burner::COAL_TIER,
             _ => tier,
         };
@@ -332,6 +344,7 @@ impl Factory {
                 let tier = match block {
                     CABLE => pole::CABLE_TIER,
                     LONG_POLE => pole::LONG_TIER,
+                    POWER_BREAKER => pole::BREAKER_TIER,
                     _ => 0,
                 };
                 let wall = if block == POLE {
@@ -339,7 +352,7 @@ impl Factory {
                 } else {
                     0
                 };
-                add_to(&mut self.poles, Pole { pos, tier, wall }, at, Slot::Pole)
+                add_to(&mut self.poles, Pole::new(pos, tier, wall), at, Slot::Pole)
             }
             Kind::Lab => add_to(&mut self.labs, Lab::new(pos), at, Slot::Lab),
             Kind::Pipe => add_to(&mut self.pipework, Pipework::new(pos, block, facing), at, Slot::Pipe),
@@ -353,7 +366,7 @@ impl Factory {
         }
         self.dirty = true;
         self.layout_gen = self.layout_gen.wrapping_add(1);
-        if (block == POLE || block == LONG_POLE) && facing & pole::POLE_UNLINKED == 0 {
+        if (block == POLE || block == LONG_POLE || block == POWER_BREAKER) && facing & pole::POLE_UNLINKED == 0 {
             self.hook_new_pole(pos, tier);
         }
     }

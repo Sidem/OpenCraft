@@ -19,6 +19,7 @@ pub mod content;
 mod decor;
 pub mod dye;
 mod electronics;
+pub(crate) mod farm;
 mod first;
 pub(crate) mod gas;
 mod gear;
@@ -53,6 +54,10 @@ use aluminium::*;
 use chemistry::*;
 use compute::*;
 use electronics::*;
+use farm::{
+    BAKERY_RECIPE, FARM_DEPOT_RECIPE, GRAIN_SILO_RECIPE, GROW_LIGHT_RECIPE, MILL_RECIPE, OIL_PRESS_RECIPE,
+    POWER_BREAKER_RECIPE, SPRINKLER_RECIPE,
+};
 use first::*;
 use gas::{GAS_PLANT_RECIPE, GAS_TURBINE_RECIPE, GAS_WELL_RECIPE, STEAM_REFORMER_RECIPE, WELLHEAD_SEPARATOR_RECIPE};
 use gear::*;
@@ -304,6 +309,14 @@ pub const RECIPES: &[Recipe] = &[
     POWER_BELT_MK2_RECIPE,
     POWER_BELT_MK3_RECIPE,
     POWER_BELT_MK4_RECIPE,
+    MILL_RECIPE,
+    BAKERY_RECIPE,
+    OIL_PRESS_RECIPE,
+    GRAIN_SILO_RECIPE,
+    FARM_DEPOT_RECIPE,
+    SPRINKLER_RECIPE,
+    POWER_BREAKER_RECIPE,
+    GROW_LIGHT_RECIPE,
 ];
 
 /// The item that is block `id`, to keep the tables short.

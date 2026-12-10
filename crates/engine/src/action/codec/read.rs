@@ -152,6 +152,22 @@ impl Action {
                 depth: r.u8()?,
                 offset: r.u8()? as i8,
             },
+            103 => Action::Till { pos: r.ivec3()? },
+            104 => Action::Sow { pos: r.ivec3()?, slot: r.u8()? },
+            105 => Action::Harvest { pos: r.ivec3()? },
+            106 => Action::ConfigureSensor {
+                pos: r.ivec3()?,
+                config: crate::factory::SensorConfig {
+                    stat: crate::factory::StatKind::from_u8(r.u8()?)?,
+                    op: crate::factory::LogicOp::from_u8(r.u8()?)?,
+                    on_at: r.u16()? as i16,
+                    off_at: r.u16()? as i16,
+                    out_ch: r.u8()?,
+                    in_a: r.u8()?,
+                    in_b: r.u8()?,
+                },
+            },
+            107 => Action::SetBreaker { pos: r.ivec3()?, channel: r.u8()?, closed: r.bool()? },
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

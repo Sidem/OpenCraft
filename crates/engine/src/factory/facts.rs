@@ -22,7 +22,7 @@ use super::tiers::placed_by;
 use super::underpass::UNDERPASS_SPAN;
 use crate::block::{
     BELT, CABLE, COAL_MINER, FAST_BELT, FILTER, GENERATOR, LAB, LIFT, LONG_POLE, MERGER, MINER, MINER_MK2, OUTLET,
-    PIPE, POLE, POWER_BELT, PUMP, QUARRY, SENSOR, SPLITTER, STORAGE, UNDERPASS_IN,
+    PIPE, POLE, POWER_BELT, POWER_BREAKER, PUMP, QUARRY, SENSOR, SPLITTER, STORAGE, UNDERPASS_IN,
 };
 use crate::item::{self, ItemId};
 use crate::recipes::FUELS;
@@ -154,6 +154,11 @@ pub fn facts(item: ItemId) -> Option<Facts> {
             f.stat("Connections", LONG_STATS.slots.to_string());
         }
         CABLE => f.stat("Powers machines", format!("within {} blocks", CABLE_STATS.reach)),
+        POWER_BREAKER => {
+            f.stat("Links poles", format!("within {} blocks", super::pole::BREAKER_STATS.link));
+            f.stat("Powers machines", format!("within {} blocks", super::pole::BREAKER_STATS.reach));
+            f.stat("Control", "Sensors, timers, logic channels or manual toggle");
+        }
         LAB => {
             let t = &LAB_TIERS[tier.min(LAB_TIERS.len() - 1)];
             f.uses = Some(t.power);
@@ -169,7 +174,10 @@ pub fn facts(item: ItemId) -> Option<Facts> {
             f.stat("Speed", format!("{} blocks/s", 60 / t.dig_ticks));
             f.stat("Digs", format!("a {MAX_WIDTH}×{MAX_WIDTH} pit at most, down to bedrock"));
         }
-        SENSOR => f.stat("Reads", "The box, silo or belt behind it"),
+        SENSOR => {
+            f.stat("Reads", "Moisture, growth, light, clock, weather, storage, pipe, power or town");
+            f.stat("Modes", "Hysteresis dials, cyclic timer & AND/OR/NOT/XOR gates over 8 channels");
+        }
         _ => return None,
     }
     Some(f)

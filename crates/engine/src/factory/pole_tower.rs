@@ -22,6 +22,9 @@ impl Pole {
         if self.is_long() {
             return long_model(out, rel + LONG_FOOTPRINT.centre(0));
         }
+        if self.is_breaker() {
+            return breaker_static(out, rel);
+        }
         if self.wall == 0 {
             push_box(out, rel + Vec3::new(0.0, -0.42, 0.0), 0.0, [0.38, 0.15, 0.38], 0.0, [tex::FRAME; 3], false);
         } else {
@@ -43,11 +46,44 @@ impl Pole {
         }
     }
 
-    /// Near-camera Mk collars on an ordinary pole.
+    /// Near-camera Mk collars on an ordinary pole, or live knife-switch lever & status lamp on a Power Breaker.
     pub(super) fn write_dynamic(&self, out: &mut Vec<f32>, rel: Vec3) {
+        if self.is_breaker() {
+            breaker_dynamic(out, rel, self.breaker_closed, self.breaker_ch);
+            return;
+        }
         if !self.is_cable() && !self.is_long() {
             tier_mark::collars(out, rel + Vec3::new(0.0, -0.08, 0.0), 0.13, self.tier);
         }
+    }
+}
+
+/// Static heavy-duty switchgear cabinet for `POWER_BREAKER`: steel base, side housing, copper busbars, twin ceramic insulators.
+fn breaker_static(out: &mut Vec<f32>, rel: Vec3) {
+    let dark = [tex::MAT_GUNMETAL; 3];
+    let steel = [tex::STEEL; 3];
+    let brass = [tex::MAT_BRASS; 3];
+    let ceramic = [tex::PIGMENT_WHITE; 3];
+    push_box(out, rel + Vec3::new(0.0, -0.42, 0.0), 0.0, [0.80, 0.16, 0.72], 0.0, dark, false);
+    push_box(out, rel + Vec3::new(0.0, -0.06, -0.10), 0.0, [0.72, 0.56, 0.44], 0.0, steel, false);
+    // Copper terminal busbars inside the front switch bay.
+    for x in [-0.18, 0.18] {
+        push_box(out, rel + Vec3::new(x, -0.04, 0.16), 0.0, [0.09, 0.42, 0.10], 0.0, brass, false);
+        push_round(out, rel + Vec3::new(x, 0.30, -0.06), 0.0, Axis::Up, [0.16, 0.22, 0.16], 0.85, ceramic, false);
+        push_box(out, rel + Vec3::new(x, 0.43, -0.06), 0.0, [0.09, 0.06, 0.09], 0.0, [tex::COPPER_WIRE; 3], false);
+    }
+}
+
+/// Dynamic pivoting red-handled knife-switch lever, glowing CLOSED/OPEN status lamp, and optional channel badge.
+fn breaker_dynamic(out: &mut Vec<f32>, rel: Vec3, closed: bool, channel: u8) {
+    let lamp = if closed { tex::LAMP_GREEN } else { tex::LAMP_RED };
+    push_box(out, rel + Vec3::new(0.0, 0.18, 0.16), 0.0, [0.14, 0.10, 0.10], 0.0, [lamp; 3], true);
+    // Knife-switch crossbar + red insulated handle: upright & locked when CLOSED, thrown forward/down when OPEN.
+    let (ly, lz) = if closed { (0.04, 0.24) } else { (-0.22, 0.34) };
+    push_box(out, rel + Vec3::new(0.0, ly, lz), 0.0, [0.46, 0.08, 0.08], 0.0, [tex::MAT_EMBER; 3], false);
+    if channel > 0 {
+        let ch_tex = super::sensor::channel_layer(channel);
+        push_box(out, rel + Vec3::new(0.0, 0.25, -0.28), 0.0, [0.28, 0.10, 0.10], 0.0, [ch_tex; 3], false);
     }
 }
 

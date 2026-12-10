@@ -127,7 +127,7 @@ fn a_wire_never_leaves_a_towers_lightning_peak() {
 
 #[test]
 fn wires_past_the_last_level_share_it_fanned_along_the_arm_and_the_fan_wraps() {
-    let p = Pole { pos: v(0, 3, 0), tier: 0, wall: 0 };
+    let p = Pole::new(v(0, 3, 0), 0, 0);
     let x = |rank| p.hang_point(1, rank).x - p.hang_point(1, 0).x;
     assert_eq!(x(0), 0.0);
     assert!(x(1) < 0.0 && x(2) < x(1), "towards the post");

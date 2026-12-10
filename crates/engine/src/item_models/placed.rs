@@ -34,9 +34,15 @@ const PLACED: &[Placed] = &[
     Placed { block: block::STORAGE, facing: 0, joined: 0 },
     Placed { block: block::SMELTER, facing: 2, joined: 0 },
     Placed { block: block::PIPE, facing: 1, joined: ALONG_X },
+    Placed { block: block::SENSOR, facing: 0, joined: 0 },
     Placed { block: block::RAIL, facing: 0, joined: 0 },
     Placed { block: block::FIBRE_NODE, facing: 0, joined: 0 },
     Placed { block: block::ELEVATOR_ANCHOR, facing: 0, joined: 0 },
+    Placed { block: block::MILL, facing: 0, joined: 0 },
+    Placed { block: block::BAKERY, facing: 0, joined: 0 },
+    Placed { block: block::OIL_PRESS, facing: 0, joined: 0 },
+    Placed { block: block::GRAIN_SILO, facing: 0, joined: 0 },
+    Placed { block: block::POWER_BREAKER, facing: 0, joined: 0 },
 ];
 
 thread_local! {

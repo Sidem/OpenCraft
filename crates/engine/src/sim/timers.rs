@@ -191,6 +191,7 @@ impl Sim {
         self.street_cell_changed(pos, old);
         self.check_ice(pos);
         self.water_changed(pos, old);
+        self.farms.block_changed(&mut self.world, pos, self.tick);
     }
 
     /// Starts an ice-melt timer for `ICE` or a puddle-evaporation timer for exposed warm `FLOW_1` at `pos`

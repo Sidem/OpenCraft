@@ -11,12 +11,13 @@ use crate::item::{COPPER_INGOT, COPPER_WIRE, IRON_INGOT, IRON_PLATE, IRON_ROD};
 use crate::research::{pack_slot, Research, Unlock};
 use crate::tools;
 use Category::{
-    Arc, Assembly, Blasting, Chemistry, Cracking, Crushing, Distilling, Electrolysis, Enrichment, Fabrication, Firing,
-    GasProcessing, Glassmaking, Launch, Pressing, Refit, Reforming, Smelting, Splitting, Washing,
+    Arc, Assembly, Baking, Blasting, Chemistry, Cracking, Crushing, Distilling, Electrolysis, Enrichment, Fabrication,
+    Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, PressingOil, Refit, Reforming, Smelting, Splitting,
+    Washing,
 };
 
 /// Every category (the match below stops compiling until a new one is listed).
-const CATEGORIES: [Category; 20] = [
+const CATEGORIES: [Category; 23] = [
     Smelting,
     Pressing,
     Assembly,
@@ -37,11 +38,14 @@ const CATEGORIES: [Category; 20] = [
     Reforming,
     Glassmaking,
     Firing,
+    Milling,
+    Baking,
+    PressingOil,
 ];
 const _: fn(Category) = |c| match c {
     Smelting | Pressing | Assembly | Blasting | Crushing | Arc | Electrolysis | Distilling | Cracking | Chemistry
     | Splitting | Washing | Enrichment | Fabrication | Launch | Refit | GasProcessing | Reforming | Glassmaking
-    | Firing => {}
+    | Firing | Milling | Baking | PressingOil => {}
 };
 
 /// Blocks the world has (generated, or left by worked-out deposits): breaking them is how their drops
@@ -96,8 +100,17 @@ const GATHERED: &[ItemId] = &[
     item::CRUDE_BARREL,
     item::RAW_GAS_BARREL,
     item::COIN,
+    item::BARLEY,
+    item::WHEAT,
+    item::MAIZE,
+    item::RICE,
+    item::SOYBEANS,
+    item::POTATO,
+    item::CLOVER,
+    item::COVER_SEED,
+    item::STRAW,
 ];
-/// Known exceptions: items whose use waits for a later step. Empty now that lubricant is used in rotating gas machines.
+/// Known exceptions: none.
 const NO_USE_YET: &[ItemId] = &[];
 
 /// Every item a player can hold: what breakable blocks drop, and the non-block items.
@@ -123,10 +136,15 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             errors.push(format!("{} has no source", item::name(each)));
         }
         let input = |ins: &[(ItemId, u32)]| ins.iter().any(|i| i.0 == it);
+        let town_used = (0..crate::settlements::KINDS.len() as u8).any(|k| {
+            (1..=crate::settlements::STAGES as u8)
+                .any(|s| crate::settlements::upkeep(k, s, |_| true).iter().any(|l| l.0 == it))
+        });
         let used = hand.iter().any(|r| input(r.inputs))
             || machine.iter().any(|r| input(r.inputs))
             || burn_time(it).is_some()
-            || pack_slot(it).is_some();
+            || pack_slot(it).is_some()
+            || town_used;
         let end = it.places().is_some()
             || it == item::CARGO_DRONE
             || it == item::LOCOMOTIVE
@@ -140,7 +158,8 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || it == item::DROP_POD // spent by the pod launcher (`factory/process/pods.rs`)
             || tools::tool(it).is_some()
             || tools::device(it).is_some()
-            || crate::equipment::gear(it).is_some();
+            || crate::equipment::gear(it).is_some()
+            || crate::farm::crop_of_item(it).is_some();
         if !used && !end && !NO_USE_YET.contains(&it) {
             errors.push(format!("{} has no use", item::name(each)));
         }

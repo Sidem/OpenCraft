@@ -45,7 +45,7 @@ fn open_air_holds_no_pole() {
 fn a_mounted_pole_draws_a_plate_and_struts_a_standing_one_a_foot() {
     let draw = |wall| {
         let mut out = Vec::new();
-        Pole { pos: IVec3::ZERO, tier: 0, wall }.model(&mut out, Vec3::ZERO, 0.0);
+        Pole::new(IVec3::ZERO, 0, wall).model(&mut out, Vec3::ZERO, 0.0);
         out.len() / crate::factory::INSTANCE_FLOATS
     };
     assert_eq!(draw(1), draw(0) + 2, "plate and two struts instead of the foot");
@@ -57,7 +57,7 @@ fn a_wall_survives_a_save_and_a_tier_does_not_swallow_it() {
     use crate::bytes::{ByteReader, ByteWriter};
     for (tier, wall) in [(0, 0), (0, 4), (3, 2), (CABLE_TIER_FOR_TEST, 0)] {
         let mut w = ByteWriter::default();
-        Pole { pos: v(1, 2, 3), tier, wall }.write_state(&mut w);
+        Pole::new(v(1, 2, 3), tier, wall).write_state(&mut w);
         let mut r = ByteReader::new(&w.bytes);
         r.version = crate::save::SAVE_VERSION;
         let p = Pole::read_state(&mut r).expect("reads back");

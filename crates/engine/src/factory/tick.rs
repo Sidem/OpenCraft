@@ -15,7 +15,9 @@ impl Factory {
     /// Runs every machine for one tick (`TICK` seconds). `tick` must differ between calls: the
     /// deposits' shared draw budgets refill once per tick.
     pub fn update(&mut self, world: &mut World, tick: u64, events: &mut Vec<SimEvent>) {
-        self.step_sensors();
+        if self.logic_tick != Some(tick) {
+            self.step_sensors();
+        }
         self.step_trains();
         if self.dirty || self.beams.stale {
             self.aim_beams(world);
@@ -129,5 +131,29 @@ impl Factory {
         pumping::step_pipework(pipework, &power.pipe_pole, power, world, &part_wettable, changed);
         process::draw_water(sinks.processors, &kinds.water, pipework);
         belt_step(belts, &mut sinks, order, TICK, tick);
+    }
+
+    /// Runs Farm Depots (mobile tractor/combine) and Piped Sprinklers against `farms` right after `update`.
+    pub fn step_farm_machines(
+        &mut self,
+        world: &mut World,
+        farms: &mut crate::farm::Farms,
+        tick: u64,
+        events: &mut Vec<SimEvent>,
+    ) {
+        let Factory { processors, changed, power, .. } = self;
+        for m in processors.iter_mut() {
+            m.step_farm_depot(world, farms, tick, changed, events);
+            if !power.off.contains(&m.pos) {
+                m.step_sprinkler(farms);
+            }
+            m.step_grow_light(world, farms, tick);
+        }
+    }
+
+    /// World minimum corner of the 16×16 field owned by a Farm Depot at `pos`, if any.
+    pub fn farm_patch_min_at(&self, pos: IVec3) -> Option<IVec3> {
+        let &links::Slot::Process(i) = self.at.get(&pos)? else { return None };
+        self.processors[i as usize].farm_patch_min()
     }
 }

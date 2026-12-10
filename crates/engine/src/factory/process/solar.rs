@@ -129,6 +129,11 @@ const ACCUMULATOR_PARTS: [Part; 6] = [
 ];
 
 impl Processor {
+    /// Charge percentage (`0..=100`) for an accumulator (`factory/sensor/logic.rs`).
+    pub(in crate::factory) fn accumulator_pct(&self) -> u8 {
+        ((u64::from(self.store.charge) * 100) / u64::from(CHARGE_CAP)).min(100) as u8
+    }
+
     /// Writes the energy an accumulator, diesel generator, gas turbine or reactor holds (nothing for other processors).
     pub(super) fn write_store(&self, w: &mut ByteWriter) {
         if matches!(self.energy(), Energy::Accumulator | Energy::Diesel | Energy::Gas | Energy::Reactor) {

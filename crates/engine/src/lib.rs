@@ -53,6 +53,7 @@ mod entities;
 mod equipment;
 mod events;
 mod factory;
+mod farm;
 mod fire_view;
 mod first_steps;
 mod flame_hands;

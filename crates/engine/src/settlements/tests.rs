@@ -142,11 +142,11 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     let mut world = ByteWriter::default();
     sim.world.write_state(&mut world);
     let world_at = w.bytes.windows(world.bytes.len()).position(|s| s == world.bytes).expect("the world's bytes");
-    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102) and no ghost setups (5, save 104) off the
+    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102), no ghost setups (5, save 104) and empty farms (8, save 106) off the
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 89]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 97]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;
@@ -529,4 +529,64 @@ fn a_river_town_asks_for_brick_and_terracotta_from_the_hamlet_once_made() {
     for kind in [HARBOUR, WORKSHOP, FORGE] {
         assert!(WARES[kind as usize].is_empty(), "the other kinds' wares come with their materials");
     }
+}
+
+#[test]
+fn town_food_upkeep_activates_only_once_made_and_splits_by_kind() {
+    use super::orders::{FOOD, FOOD_PER_MINUTE};
+    use crate::factory::Buffer;
+    use crate::item::{BREAD, MILLED_RICE, SOY_OIL};
+
+    // Every food in FOOD is made by a machine so `Settlements::made` can activate it.
+    let made_by_machine =
+        |item: ItemId| crate::recipes::MACHINE_RECIPES.iter().any(|r| r.outputs.iter().any(|o| o.0 == item));
+    for (kind, lines) in FOOD.iter().enumerate() {
+        assert!(!lines.is_empty(), "{} has no food lines", KINDS[kind].name);
+        for &(item, _) in *lines {
+            assert!(made_by_machine(item), "{}'s food {item:?} is made by no machine", KINDS[kind].name);
+        }
+    }
+
+    // Nothing made yet: no town asks for food.
+    for kind in [HARBOUR, RIVER_TOWN, WORKSHOP, FORGE] {
+        for built in 1..=STAGES as u8 {
+            let lines = upkeep(kind, built, |_| false);
+            assert!(lines.iter().all(|l| ![BREAD, MILLED_RICE, SOY_OIL].contains(&l.0)));
+        }
+    }
+
+    // Bread alone turns on at the full stage food rate (7 / 20 / 50 / 100 / 200) for every town kind.
+    for kind in [HARBOUR, RIVER_TOWN, WORKSHOP, FORGE] {
+        for (idx, &want) in FOOD_PER_MINUTE.iter().enumerate() {
+            let built = (idx + 1) as u8;
+            let lines = upkeep(kind, built, |i| i == BREAD);
+            assert!(lines.contains(&(BREAD, want)), "kind {kind} stage {built} asks {want} bread/min");
+        }
+    }
+
+    // Adding Milled Rice splits Harbour/River Town 2:1; adding Soy Oil splits Workshop/Forge 2:1.
+    let river_all = upkeep(RIVER_TOWN, 3, |i| i == BREAD || i == MILLED_RICE);
+    assert!(river_all.contains(&(BREAD, 50 * 2 / 3)));
+    assert!(river_all.contains(&(MILLED_RICE, 50 / 3)));
+    let forge_all = upkeep(FORGE, 3, |i| i == BREAD || i == SOY_OIL);
+    assert!(forge_all.contains(&(BREAD, 50 * 2 / 3)));
+    assert!(forge_all.contains(&(SOY_OIL, 50 / 3)));
+
+    // A village stalls when short of bread once bread has been made, and resumes once supplied.
+    let mut made = Made::default();
+    made.insert(BREAD);
+    let mut town = Town::new(IVec3::new(0, 70, 0), RIVER_TOWN);
+    town.built = 3;
+    town.delivered = vec![0; ORDERS[3].len()];
+    let mut store = Buffer::new(16);
+    for (item, n) in upkeep(RIVER_TOWN, 3, |_| false) {
+        store.add(item, n * 2);
+    }
+    let mut events = Vec::new();
+    town.step(&mut store, &made, 0, &mut events);
+    assert!(town.stalled, "village stalls when short of active bread upkeep");
+    store.add(BREAD, FOOD_PER_MINUTE[2]);
+    town.step(&mut store, &made, 1, &mut events);
+    assert!(!town.stalled, "village resumes once bread is stocked");
+    assert_eq!(store.count(BREAD), 0);
 }

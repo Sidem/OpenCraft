@@ -7,14 +7,15 @@
 
 use super::lab::LAB_PACK_SLOTS;
 use crate::block::{
-    BlockId, ACCUMULATOR, AI_LAB, ARC_FURNACE, ASSEMBLER, BELT, BELT_EJECTOR, BLAST_FURNACE, BOILER, CABLE, CENTRIFUGE,
-    CHEMICAL_PLANT, CHIP_FAB, COAL_MINER, CONSTRUCTOR, COOLING_TOWER, CRACKER, CRUSHER, DATACENTER, DATA_RECEIVER,
-    DIESEL_GENERATOR, DRONE_PORT, ELECTROLYSER, ELECTROLYTIC_CELL, ELEVATOR_ANCHOR, FAST_BELT, FIBRE_NODE, FILTER,
-    FORESTER, GAS_PLANT, GAS_TURBINE, GAS_WELL, GENERATOR, GLASS_KILN, GROUND_STATION, LAB, LANDING_PAD, LASER_EMITTER,
-    LASER_MIRROR, LASER_RECEIVER, LAUNCH_SITE, LIFT, LOADING_DOCK, LONG_POLE, MERGER, MINER, MINER_MK2, OPTIMIZER,
-    OUTLET, PIPE, POD_LAUNCHER, POLE, POWER_BELT, PUMP, PUMPJACK, QUARRY, RAIL, RAMP_DOWN, RAMP_UP, REACTOR, RECTENNA,
-    RECYCLER, REFINERY, RESEARCH_CENTER, SENSOR, SILO, SITE_GRADER, SMELTER, SOLAR_PANEL, SPLITTER, STEAM_REFORMER,
-    STORAGE, SWARM_HUB, THUMPER, TOWN_DEPOT, TURBINE, UNDERPASS_IN, UNDERPASS_OUT, UNLOADING_DOCK, UPGRADER, WASHER,
+    BlockId, ACCUMULATOR, AI_LAB, ARC_FURNACE, ASSEMBLER, BAKERY, BELT, BELT_EJECTOR, BLAST_FURNACE, BOILER, CABLE,
+    CENTRIFUGE, CHEMICAL_PLANT, CHIP_FAB, COAL_MINER, CONSTRUCTOR, COOLING_TOWER, CRACKER, CRUSHER, DATACENTER,
+    DATA_RECEIVER, DIESEL_GENERATOR, DRONE_PORT, ELECTROLYSER, ELECTROLYTIC_CELL, ELEVATOR_ANCHOR, FARM_DEPOT,
+    FAST_BELT, FIBRE_NODE, FILTER, FORESTER, GAS_PLANT, GAS_TURBINE, GAS_WELL, GENERATOR, GLASS_KILN, GRAIN_SILO,
+    GROUND_STATION, GROW_LIGHT, LAB, LANDING_PAD, LASER_EMITTER, LASER_MIRROR, LASER_RECEIVER, LAUNCH_SITE, LIFT,
+    LOADING_DOCK, LONG_POLE, MERGER, MILL, MINER, MINER_MK2, OIL_PRESS, OPTIMIZER, OUTLET, PIPE, POD_LAUNCHER, POLE,
+    POWER_BELT, POWER_BREAKER, PUMP, PUMPJACK, QUARRY, RAIL, RAMP_DOWN, RAMP_UP, REACTOR, RECTENNA, RECYCLER, REFINERY,
+    RESEARCH_CENTER, SENSOR, SILO, SITE_GRADER, SMELTER, SOLAR_PANEL, SPLITTER, SPRINKLER, STEAM_REFORMER, STORAGE,
+    SWARM_HUB, THUMPER, TOWN_DEPOT, TURBINE, UNDERPASS_IN, UNDERPASS_OUT, UNLOADING_DOCK, UPGRADER, WASHER,
     WATER_WHEEL, WEATHER_STATION, WELLHEAD_SEPARATOR, WINCH,
 };
 /// Machine kinds, in `MACHINES` order.
@@ -48,7 +49,7 @@ pub struct MachineDef {
 
 /// The machine table: first one row per kind, in `Kind` order (`Kind::def`), then further blocks of
 /// an existing kind.
-pub const MACHINES: [MachineDef; 84] = [
+pub const MACHINES: [MachineDef; 92] = [
     MachineDef { block: BELT, kind: Kind::Belt, slots: 0, panel: false },
     MachineDef { block: MINER, kind: Kind::Miner, slots: 1, panel: true },
     MachineDef { block: STORAGE, kind: Kind::Storage, slots: 24, panel: true },
@@ -129,6 +130,14 @@ pub const MACHINES: [MachineDef; 84] = [
     MachineDef { block: ELEVATOR_ANCHOR, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: WEATHER_STATION, kind: Kind::Process, slots: 0, panel: false },
     MachineDef { block: SITE_GRADER, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: MILL, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: BAKERY, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: OIL_PRESS, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: GRAIN_SILO, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: FARM_DEPOT, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: SPRINKLER, kind: Kind::Process, slots: 0, panel: false },
+    MachineDef { block: POWER_BREAKER, kind: Kind::Pole, slots: 0, panel: true },
+    MachineDef { block: GROW_LIGHT, kind: Kind::Process, slots: 0, panel: false },
     // Legacy blocks: worlds from before tiers (`tiers.rs`) still hold them; nothing places them now.
     MachineDef { block: MINER_MK2, kind: Kind::Miner, slots: 1, panel: true },
     MachineDef { block: FAST_BELT, kind: Kind::Belt, slots: 0, panel: false },

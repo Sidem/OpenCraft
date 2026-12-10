@@ -360,7 +360,36 @@ pub const CENTER_TOP: u16 = CENTER_SIDE + 1;
 pub const TORCH_WOOD: u16 = CENTER_TOP + 1;
 pub const TORCH_WRAP: u16 = TORCH_WOOD + 1;
 pub const TORCH_EMBER: u16 = TORCH_WRAP + 1;
-pub const COUNT: usize = TORCH_EMBER as usize + 1;
+/// Farming (`FARM-FIELD`, `textures/farm.rs`): tilled farmland loam, eight global crops, and straw.
+pub const FARMLAND_TOP: u16 = TORCH_EMBER + 1;
+pub const BARLEY_GRAIN: u16 = FARMLAND_TOP + 1;
+pub const WHEAT_GRAIN: u16 = BARLEY_GRAIN + 1;
+pub const MAIZE_GRAIN: u16 = WHEAT_GRAIN + 1;
+pub const RICE_GRAIN: u16 = MAIZE_GRAIN + 1;
+pub const SOYBEANS: u16 = RICE_GRAIN + 1;
+pub const POTATO: u16 = SOYBEANS + 1;
+pub const CLOVER_SEED: u16 = POTATO + 1;
+pub const COVER_SEED: u16 = CLOVER_SEED + 1;
+pub const STRAW: u16 = COVER_SEED + 1;
+/// Food processing & botanical accents (`FOOD-MILL`, `textures/farm.rs`).
+pub const FLOUR: u16 = STRAW + 1;
+pub const BRAN: u16 = FLOUR + 1;
+pub const BREAD_CRUST: u16 = BRAN + 1;
+pub const SOY_OIL: u16 = BREAD_CRUST + 1;
+pub const SOYMEAL: u16 = SOY_OIL + 1;
+pub const CLOVER_BLOOM: u16 = SOYMEAL + 1;
+pub const MUSTARD_BLOOM: u16 = CLOVER_BLOOM + 1;
+pub const MILL_STONE: u16 = MUSTARD_BLOOM + 1;
+pub const BAKERY_BRICK: u16 = MILL_STONE + 1;
+pub const PRESS_BRASS: u16 = BAKERY_BRICK + 1;
+/// Bulk grain silo galvanized steel rings and standing-seam conical roof (`TOWN-FOOD`, `textures/farm.rs`).
+pub const GRAIN_SILO_STEEL: u16 = PRESS_BRASS + 1;
+pub const GRAIN_SILO_ROOF: u16 = GRAIN_SILO_STEEL + 1;
+/// Farm Depot tractor enamel green paint (`FARM-HARVEST`, `textures/farm.rs`).
+pub const TRACTOR_GREEN: u16 = GRAIN_SILO_ROOF + 1;
+/// Full-spectrum horticultural LED strip texture (`LOGIC-CTRL`, `textures/farm.rs`).
+pub const GROW_DIODE: u16 = TRACTOR_GREEN + 1;
+pub const COUNT: usize = GROW_DIODE as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

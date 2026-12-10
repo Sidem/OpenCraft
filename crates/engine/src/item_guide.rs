@@ -14,7 +14,8 @@
 use crate::block::{self, BlockId};
 use crate::factory::{first_maker, tenths, tenths_a_minute, tiers};
 use crate::item::{
-    ItemId, CHARCOAL, COIN, CRUDE_BARREL, DIESEL_BARREL, LPG_BARREL, METHANE_BARREL, RAW_GAS_BARREL, SCRAP_METAL,
+    ItemId, BARLEY, CHARCOAL, CLOVER, COIN, COVER_SEED, CRUDE_BARREL, DIESEL_BARREL, LPG_BARREL, MAIZE, METHANE_BARREL,
+    POTATO, RAW_GAS_BARREL, RICE, SCRAP_METAL, SOYBEANS, STRAW, WHEAT,
 };
 use crate::recipes::{Category, MACHINE_RECIPES, RECIPES};
 use crate::research::{Research, Unlock, TECHS};
@@ -272,6 +273,15 @@ const FOUND: &[(ItemId, &str)] = &[
         "Left behind at the foot of a grown tree that burns down. Serves as coal everywhere: fuel, recipes, jetpack, \
          flamethrower and towns.",
     ),
+    (BARLEY, "Grown on tilled farmland; hardy cool-climate grain that harvests with straw."),
+    (WHEAT, "Grown on tilled farmland in temperate climates; harvests into grain and straw."),
+    (MAIZE, "Grown on tilled farmland in warm climates; high-yield grain crop."),
+    (RICE, "Grown in warm, flooded or irrigated farmland paddies; harvests into rice grain and straw."),
+    (SOYBEANS, "Warm-climate nitrogen-fixing legume grown on tilled farmland."),
+    (POTATO, "Cool-climate root crop grown on tilled farmland."),
+    (CLOVER, "Nitrogen-fixing legume ley grown on tilled farmland to replenish soil fertility."),
+    (COVER_SEED, "Hardy mustard/rye cover crop grown on tilled farmland to protect soil over winter."),
+    (STRAW, "Harvested as a byproduct alongside barley, wheat, maize, rice and soybean crops; burns as biomass fuel."),
 ];
 
 /// How `item` is found or dug, if it is.

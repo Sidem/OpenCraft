@@ -73,11 +73,17 @@ pub const LONG_LOCAL_LINK: i32 = 16;
 /// A long-distance pole stands on these cells, from its anchor, whichever way it was placed (it stores no facing).
 pub const LONG_FOOTPRINT: Footprint = Footprint { size: [2, 2, 4], ports: &[] };
 
-/// The numbers of pole tier `tier` (a cable and a long-distance pole have their own).
+/// The tier a Power Breaker switchgear (`block::POWER_BREAKER`, 1×1×1) is stored as (`LOGIC-CTRL`).
+pub const BREAKER_TIER: u8 = 13;
+/// A Power Breaker's reach and connection slots (links main grid to a controllable sub-grid).
+pub const BREAKER_STATS: PoleTier = PoleTier { link: 12, reach: 6, slots: 6 };
+
+/// The numbers of pole tier `tier` (a cable, long-distance pole and power breaker have their own).
 pub fn tier_stats(tier: u8) -> &'static PoleTier {
     match tier {
         CABLE_TIER => &CABLE_STATS,
         LONG_TIER => &LONG_STATS,
+        BREAKER_TIER => &BREAKER_STATS,
         t => &POLE_TIERS[t as usize],
     }
 }
@@ -98,9 +104,17 @@ pub struct Pole {
     pub tier: u8,
     /// The side it is mounted on (`pole_mount::SIDES` index plus one), 0 for a pole standing on the ground.
     pub wall: u8,
+    /// For `BREAKER_TIER` only: signal channel (`0` = manual/local sensor, `1..=8` = signal channel).
+    pub breaker_ch: u8,
+    /// For `BREAKER_TIER` only: whether the knife-switch is closed (conducting power).
+    pub breaker_closed: bool,
 }
 
 impl Pole {
+    pub fn new(pos: IVec3, tier: u8, wall: u8) -> Pole {
+        Pole { pos, tier, wall, breaker_ch: 0, breaker_closed: true }
+    }
+
     pub fn stats(&self) -> &'static PoleTier {
         tier_stats(self.tier)
     }
@@ -113,11 +127,21 @@ impl Pole {
         self.tier == LONG_TIER
     }
 
-    /// Where its wires hang, in the world: a crossarm, a cable's middle, or the top of a long-distance pole.
+    pub fn is_breaker(&self) -> bool {
+        self.tier == BREAKER_TIER
+    }
+
+    /// True if power can conduct through this pole (always true for ordinary poles; follows switch state for breakers).
+    pub fn is_conducting(&self) -> bool {
+        !self.is_breaker() || self.breaker_closed
+    }
+
+    /// Where its wires hang, in the world: a crossarm, a cable's middle, breaker insulators, or a tower's peak.
     pub fn wire_point(&self) -> Vec3 {
         let base = self.pos.as_vec3();
         match self.tier {
             CABLE_TIER => base + Vec3::new(0.5, 0.5, 0.5),
+            BREAKER_TIER => base + Vec3::new(0.5, 0.88, 0.5),
             LONG_TIER => {
                 let c = LONG_FOOTPRINT.centre(0);
                 base + Vec3::new(0.5, 0.5, 0.5) + c + Vec3::new(0.0, pole_tower::TOP, 0.0)
@@ -181,6 +205,10 @@ impl Machine for Pole {
         w.ivec3(self.pos);
         // The wall rides in the bits above the tier (a tier fits in four), so saves that predate it read as no wall.
         w.u8(self.tier | self.wall << TIER_BITS);
+        if self.is_breaker() {
+            w.u8(self.breaker_ch);
+            w.bool(self.breaker_closed);
+        }
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Pole> {
@@ -188,8 +216,13 @@ impl Machine for Pole {
         let packed = if r.version >= 21 { r.u8()? } else { 0 };
         let (tier, wall) = (packed & TIER_MASK, packed >> TIER_BITS);
         let tier = if r.version == 21 && tier == 3 { CABLE_TIER } else { tier };
-        let known = ((tier as usize) < POLE_TIERS.len()) || tier == CABLE_TIER || tier == LONG_TIER;
-        (known && wall as usize <= SIDES.len()).then_some(Pole { pos, tier, wall })
+        let known =
+            ((tier as usize) < POLE_TIERS.len()) || tier == CABLE_TIER || tier == LONG_TIER || tier == BREAKER_TIER;
+        if !known || wall as usize > SIDES.len() {
+            return None;
+        }
+        let (breaker_ch, breaker_closed) = if tier == BREAKER_TIER { (r.u8()?, r.bool()?) } else { (0, true) };
+        Some(Pole { pos, tier, wall, breaker_ch, breaker_closed })
     }
 
     fn contents(&self) -> Vec<Stack> {
@@ -205,6 +238,17 @@ impl Machine for Pole {
         let badge = me.map_or_else(String::new, |i| format!("{}\n", f.power.grid_badge(i)));
         if self.is_cable() {
             return format!("{badge}{}\nJoins the grid of a pole in reach", f.power.grid_bar(me));
+        }
+        if self.is_breaker() {
+            let state = if self.breaker_closed { "CLOSED (Conducting)" } else { "OPEN (Sub-grid cut)" };
+            let tone = if self.breaker_closed { "ok" } else { "err" };
+            let ch = if self.breaker_ch == 0 {
+                "Manual / Adjacent Sensor".to_string()
+            } else {
+                format!("Channel {} ({})", self.breaker_ch, super::sensor::channel_name(self.breaker_ch))
+            };
+            let pips = hud_pips("Connections", f.slots_used(self.pos), self.stats().slots as usize);
+            return format!("{badge}@status|{tone}|{state}\nControl: {ch}\n{pips}\n\tRMB=Configure");
         }
         let grid = me.map(|i| f.power.pole_grid[i as usize]);
         let on = |p: &Option<u32>| p.is_some_and(|p| Some(f.power.pole_grid[p as usize]) == grid);
@@ -264,7 +308,7 @@ impl Factory {
     /// Every ordinary pole (cables and long-distance poles left out) as its cell and tier: what the pole tool
     /// chains from (`power_tools.rs`).
     pub fn poles(&self) -> impl Iterator<Item = (IVec3, u8)> + '_ {
-        self.poles.iter().filter(|p| !p.is_cable() && !p.is_long()).map(|p| (p.pos, p.tier))
+        self.poles.iter().filter(|p| !p.is_cable() && !p.is_long() && !p.is_breaker()).map(|p| (p.pos, p.tier))
     }
 
     /// Every pole a hover pack can charge from (everything but cables) as its anchor, the middle of its body and
@@ -289,6 +333,13 @@ impl Factory {
         }
     }
 
+    /// Returns `(closed, channel)` if a Power Breaker stands at `pos`.
+    pub fn breaker_state(&self, pos: IVec3) -> Option<(bool, u8)> {
+        let &Slot::Pole(i) = self.at.get(&pos)? else { return None };
+        let p = &self.poles[i as usize];
+        p.is_breaker().then_some((p.breaker_closed, p.breaker_ch))
+    }
+
     /// Where the wires of the pole anchored at `pos` hang, in the world (`None` when no pole is anchored there).
     pub fn pole_top(&self, pos: IVec3) -> Option<Vec3> {
         match self.at.get(&pos) {
@@ -299,7 +350,7 @@ impl Factory {
 
     /// Whether a cable put at `pos` would join a grid: a pole reaches it or a cable touches it.
     pub fn cable_joins(&self, pos: IVec3) -> bool {
-        let probe = Pole { pos, tier: CABLE_TIER, wall: 0 };
+        let probe = Pole::new(pos, CABLE_TIER, 0);
         self.poles.iter().any(|p| p.pos != pos && linked(&probe, p))
     }
 
@@ -341,13 +392,13 @@ pub enum LongLink {
 
 /// Where the wires of a long-distance pole anchored at `anchor` would hang, in the world (the placing preview).
 pub fn long_top(anchor: IVec3) -> Vec3 {
-    Pole { pos: anchor, tier: LONG_TIER, wall: 0 }.wire_point()
+    Pole::new(anchor, LONG_TIER, 0).wire_point()
 }
 
 /// A pole's model where none stands yet (the pole tool's preview, `power_tools.rs`) on wall `wall` (0: none);
 /// `rel` is its cell centre relative to the camera.
 pub fn preview_pole(out: &mut Vec<f32>, tier: u8, wall: u8, rel: Vec3) {
-    Pole { pos: IVec3::ZERO, tier, wall }.model(out, rel, 0.0);
+    Pole::new(IVec3::ZERO, tier, wall).model(out, rel, 0.0);
 }
 
 /// A wire between two camera-relative points, drawn like the placed ones with texture `layer` (the pole tool's

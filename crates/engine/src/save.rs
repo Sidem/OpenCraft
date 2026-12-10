@@ -42,7 +42,9 @@ use crate::Game;
 /// 105 = Site Grader saves a multi-layer `FloorStack` (`STATE_VER = 4`; v1/v2/v3 single-floor graders migrate cleanly).
 /// 106 = 5×9 backpack pages: 54 base slots (`INVENTORY_SLOTS`), +45 per Hauler Pack tier (`MAX_SLOTS` 279), and `u16`
 /// inventory/drone slot indices (older saves read 36+99 slots and `u8` slot indices).
-pub const SAVE_VERSION: u32 = 106;
+/// 107 = Agricultural fields and crops (`farm/`, with per-cell `planted_mask`) end the core (older saves start empty).
+/// 108 = Universal `LOGIC-CTRL` sensor stat/op/dials/channels & Power Breakers (`factory/sensor.rs`, `factory/pole.rs`).
+pub const SAVE_VERSION: u32 = 108;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 const MAGIC: &[u8] = b"OCW1";

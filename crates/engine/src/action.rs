@@ -521,6 +521,30 @@ pub enum Action {
         target: IVec3,
         from: IVec3,
     },
+    /// Tills flat dirt or turf at `pos` into `FARMLAND` and creates or joins a hand plot (`farm/`).
+    Till {
+        pos: IVec3,
+    },
+    /// Sows the crop seed held in inventory `slot` onto the fallow farmland field at `pos` (`farm/`).
+    Sow {
+        pos: IVec3,
+        slot: u8,
+    },
+    /// Hand-harvests a ripe crop (or clears a frosted crop) on the farmland field at `pos` (`farm/`).
+    Harvest {
+        pos: IVec3,
+    },
+    /// Configures a universal Logic Sensor / Timer / Gate at `pos` (`LOGIC-CTRL`, `factory/sensor.rs`).
+    ConfigureSensor {
+        pos: IVec3,
+        config: crate::factory::SensorConfig,
+    },
+    /// Configures a Power Breaker switchgear at `pos` (`channel`: 0 manual/adjacent sensor, 1..=8 signal channel).
+    SetBreaker {
+        pos: IVec3,
+        channel: u8,
+        closed: bool,
+    },
 }
 
 mod apply;

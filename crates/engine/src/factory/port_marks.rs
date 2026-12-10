@@ -179,7 +179,9 @@ fn example(spec: &'static process::ProcessSpec) -> Shown {
 }
 
 fn first_recipe(spec: &'static process::ProcessSpec) -> Option<&'static MachineRecipe> {
-    (spec.pick != Pick::Store).then(|| MACHINE_RECIPES.iter().find(|r| spec.categories.contains(&r.category))).flatten()
+    (!matches!(spec.pick, Pick::Store | Pick::Bulk | Pick::Farm | Pick::Irrigate | Pick::GrowLight))
+        .then(|| MACHINE_RECIPES.iter().find(|r| spec.categories.contains(&r.category)))
+        .flatten()
 }
 
 fn recipe_items(r: Option<&'static MachineRecipe>) -> Shown {

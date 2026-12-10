@@ -65,7 +65,7 @@ impl Pole {
 /// Where the first wire towards `to` would hang from a pole of `tier` and `wall` anchored at `pos`: the preview of a
 /// pole not placed yet (`power_tools.rs`).
 pub fn ghost_hang(pos: IVec3, tier: u8, wall: u8, to: Vec3) -> Vec3 {
-    let pole = Pole { pos, tier, wall };
+    let pole = Pole::new(pos, tier, wall);
     pole.hang_point(pole.side_towards(to), 0)
 }
 

@@ -81,7 +81,17 @@ pub fn facts(spec: &ProcessSpec, tier: usize) -> Facts {
         f.stat("Reach", format!("{} blocks", h.reach));
         f.stat("Cargo range", format!("{} blocks", h.cargo_range));
     }
-    if spec.pick.stores() {
+    if spec.pick == Pick::Bulk {
+        f.stat("Holds", "1,000 t (100,000 items, one crop/feed/staple)");
+    } else if spec.pick == Pick::Farm {
+        f.stat("Field", "16×16 cells (5.76 ha) behind bay");
+        f.stat("Recovery", "100% crop + straw");
+    } else if spec.pick == Pick::Irrigate {
+        f.stat("Also needs", "Water, piped in");
+        f.stat("Coverage", "6-block radius (13×13)");
+    } else if spec.pick == Pick::GrowLight {
+        f.stat("Coverage", "6-block radius, up to 8 blocks below");
+    } else if spec.pick.stores() {
         f.stat("Holds", format!("{} stacks", spec.buffers[2]));
     }
     f

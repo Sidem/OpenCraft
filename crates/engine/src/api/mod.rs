@@ -27,6 +27,7 @@ mod input;
 mod inventory;
 mod led;
 mod lessons;
+mod logic;
 mod machine;
 mod milestones;
 mod minimap;

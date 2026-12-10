@@ -129,11 +129,16 @@ impl Power {
             }
         }
         for &(i, j) in &wires {
-            join(&mut parent, i, j);
+            if poles[i as usize].is_conducting() && poles[j as usize].is_conducting() {
+                join(&mut parent, i, j);
+            }
         }
         // A wired machine is on its pole; one with no wire hangs on the nearest cable in reach.
+        // An open Power Breaker isolates everything wired through it.
         let live = |pos: &IVec3| !hooked.off.contains(pos);
-        let wired = |pos: IVec3| hooked.by_target.get(&pos).copied().filter(|_| live(&pos));
+        let wired = |pos: IVec3| {
+            hooked.by_target.get(&pos).copied().filter(|&p| live(&pos) && poles[p as usize].is_conducting())
+        };
         let hang = |pos: IVec3| wired(pos).or_else(|| nearest_of(poles, pos, true).filter(|_| live(&pos)));
         let belt_pole: Vec<Option<u32>> =
             belts.iter().map(|b| b.shape.is_power().then(|| hang(b.pos)).flatten()).collect();

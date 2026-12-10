@@ -36,6 +36,7 @@ fn stained_glass_blocks_and_recipes_match_glass_kiln_with_pigments() {
             + crate::recipes::clay::CLAY_RECIPES.len()
             + crate::recipes::refit::REFIT_LIFT.len()
             + crate::recipes::refit::REFIT_POWER_BELT.len()
+            + crate::recipes::farm::FOOD_MACHINES.len()
     );
     let kiln_spec = process_spec(GLASS_KILN).expect("Glass Kiln spec");
     let mut seen_inputs = HashSet::new();

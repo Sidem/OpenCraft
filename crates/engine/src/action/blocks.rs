@@ -100,6 +100,11 @@ impl Sim {
         if id == block::ELEVATOR_ANCHOR {
             self.elevator_broken(pos);
         }
+        if id == block::FARM_DEPOT {
+            if let Some(min) = self.factory.farm_patch_min_at(pos) {
+                self.farms.remove_machine_field(min);
+            }
+        }
         // A town's own block drops nothing: its drones put it back for free.
         let town_block = self.settlements.broken(pos, id);
         let belt =

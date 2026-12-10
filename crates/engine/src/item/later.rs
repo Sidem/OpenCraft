@@ -186,3 +186,35 @@ pub const POWER_BELT_ITEM: ItemId = ItemId(475);
 pub const POWER_BELT_MK2: ItemId = ItemId(476);
 pub const POWER_BELT_MK3: ItemId = ItemId(477);
 pub const POWER_BELT_MK4: ItemId = ItemId(478);
+/// Agricultural crops and straw (`FARM-FIELD`, `farm/crops.rs`): eight staple crops (each sows and harvests itself)
+/// plus cereal straw byproduct. Ids 479 to 487.
+pub const BARLEY: ItemId = ItemId(479);
+pub const WHEAT: ItemId = ItemId(480);
+pub const MAIZE: ItemId = ItemId(481);
+pub const RICE: ItemId = ItemId(482);
+pub const SOYBEANS: ItemId = ItemId(483);
+pub const POTATO: ItemId = ItemId(484);
+pub const CLOVER: ItemId = ItemId(485);
+pub const COVER_SEED: ItemId = ItemId(486);
+pub const STRAW: ItemId = ItemId(487);
+/// Food processing machines and products (`FOOD-MILL`): Mill, Bakery and Oil Press wide-block items (488–490)
+/// plus flour, bran, bread, milled rice, soy oil and soymeal (491–496).
+pub const MILL_ITEM: ItemId = ItemId(488);
+pub const BAKERY_ITEM: ItemId = ItemId(489);
+pub const OIL_PRESS_ITEM: ItemId = ItemId(490);
+pub const FLOUR: ItemId = ItemId(491);
+pub const BRAN: ItemId = ItemId(492);
+pub const BREAD: ItemId = ItemId(493);
+pub const MILLED_RICE: ItemId = ItemId(494);
+pub const SOY_OIL: ItemId = ItemId(495);
+pub const SOYMEAL: ItemId = ItemId(496);
+/// Grain Silo (`TOWN-FOOD`): places `block::GRAIN_SILO`, storing up to 1,000 t of one bulk farm good.
+pub const GRAIN_SILO_ITEM: ItemId = ItemId(497);
+/// Farm Depot (`FARM-HARVEST`): places `block::FARM_DEPOT`, dispatching a mobile tractor/combine over a 16×16 field.
+pub const FARM_DEPOT_ITEM: ItemId = ItemId(498);
+/// Piped Sprinkler (`FARM-HARVEST`): places `block::SPRINKLER`, irrigating farmland within 6 blocks from water pipes.
+pub const SPRINKLER_ITEM: ItemId = ItemId(499);
+/// Power Breaker (`LOGIC-CTRL`): places `block::POWER_BREAKER`, switching a wired sub-grid from sensors/channels.
+pub const POWER_BREAKER_ITEM: ItemId = ItemId(500);
+/// Grow Light (`LOGIC-CTRL`): places `block::GROW_LIGHT`, electric full-spectrum LED lamp lighting indoor/shaded crops.
+pub const GROW_LIGHT_ITEM: ItemId = ItemId(501);

@@ -23,6 +23,7 @@ mod ailab;
 mod anchor;
 mod assembly_view;
 mod basic;
+mod bulk;
 mod center;
 mod datacenter;
 mod depot;
@@ -33,11 +34,14 @@ mod ejector;
 mod extra;
 mod fab;
 mod facts;
+mod farm_depot;
+mod food;
 mod forester;
 mod furnace_view;
 mod gas;
 mod grader;
 mod ground;
+mod grow_light;
 mod hangar;
 mod hoist;
 mod hub;
@@ -63,6 +67,7 @@ mod rocket;
 mod shape;
 mod solar;
 mod specs;
+mod sprinkler;
 mod state;
 mod status;
 mod steam;
@@ -75,6 +80,8 @@ mod washer;
 mod weather_station;
 mod work;
 
+#[cfg(test)]
+pub use bulk::GRAIN_SILO_CAP;
 pub(super) use center::{needs_center, step_centers};
 pub use depot::Want;
 pub(super) use diesel::run as run_diesel;
@@ -258,9 +265,20 @@ impl Processor {
             (e, _) if e.is_source() => {}
             (_, Pick::Recycle) => self.recycle(power),
             (_, Pick::Eject) => self.eject(),
+            (_, Pick::Bulk) => self.bulk_step(belts),
             (_, pick)
                 if pick.stores()
-                    || matches!(pick, Pick::Hangar | Pick::Pump | Pick::Research | Pick::Forest | Pick::Grade) => {}
+                    || matches!(
+                        pick,
+                        Pick::Hangar
+                            | Pick::Pump
+                            | Pick::Research
+                            | Pick::Forest
+                            | Pick::Grade
+                            | Pick::Farm
+                            | Pick::Irrigate
+                            | Pick::GrowLight
+                    ) => {}
             _ => self.work(power, unlocked),
         }
         self.out.feed(&self.outs, &mut self.next_out, belts, self.pos);
@@ -274,6 +292,8 @@ impl Processor {
             Pick::Hangar => return self.port().is_some_and(|(_, h)| h.busy),
             Pick::Pump => return self.pump_wants_power(),
             Pick::Forest => return self.forest_wants_power(),
+            Pick::Farm => return self.farm_wants_power(),
+            Pick::GrowLight => return true,
             Pick::Grade => return self.grader_wants_power(),
             Pick::Recycle => return self.recycle_wants_power(),
             Pick::Pods => return self.pod_wants_power(),
@@ -357,6 +377,7 @@ impl Machine for Processor {
         all.extend(self.study_contents());
         all.extend(self.owed_stacks());
         all.extend(self.grader_contents());
+        all.extend(self.bulk_contents());
         all
     }
 
@@ -386,6 +407,7 @@ impl Processor {
         match &mut self.extra {
             Extra::Forest(f) => *f = forester::Forest::default(),
             Extra::Grader(g) => g.reset_scan(),
+            Extra::Farm(f) => *f = farm_depot::FarmState::default(),
             _ => {}
         }
     }

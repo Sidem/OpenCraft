@@ -654,6 +654,22 @@ fn samples() -> Vec<Action> {
             depth: 20,
             offset: -3,
         },
+        Action::Till { pos },
+        Action::Sow { pos, slot: 1 },
+        Action::Harvest { pos },
+        Action::ConfigureSensor {
+            pos,
+            config: crate::factory::SensorConfig {
+                stat: crate::factory::StatKind::SoilMoisture,
+                op: crate::factory::LogicOp::Threshold,
+                on_at: 55,
+                off_at: 80,
+                out_ch: 4,
+                in_a: 1,
+                in_b: 2,
+            },
+        },
+        Action::SetBreaker { pos, channel: 4, closed: false },
     ]
 }
 
