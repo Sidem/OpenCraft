@@ -119,7 +119,7 @@ impl Action {
             89 => Action::SetGrader {
                 pos: r.ivec3()?,
                 spare_ores: r.bool()?,
-                floor: r.block()?,
+                floors: crate::factory::FloorStack::single(r.block()?, 1),
                 width: r.u8()?,
                 depth: r.u8()?,
                 offset: r.u8()? as i8,
@@ -136,6 +136,14 @@ impl Action {
             99 => Action::DropBox { target: r.ivec3()?, from: r.ivec3()? },
             100 => Action::SetGhost { pos: r.ivec3()?, setup: Setup::read(r)? },
             101 => Action::ExactPlans { on: r.bool()? },
+            102 => Action::SetGrader {
+                pos: r.ivec3()?,
+                spare_ores: r.bool()?,
+                floors: crate::factory::FloorStack::read_state(r)?,
+                width: r.u8()?,
+                depth: r.u8()?,
+                offset: r.u8()? as i8,
+            },
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

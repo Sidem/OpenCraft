@@ -231,15 +231,17 @@ impl Game {
     }
 
     /// Site Grader settings and live counters:
-    /// `[spare_ores, floor_block, hopper, hopper_cap, cut, filled, paved, trees, width, depth, offset_biased_128]`,
-    /// or empty if the machine at `(x, y, z)` is not a Site Grader.
+    /// `[spare_ores, top_floor_block, hopper, hopper_cap, cut, filled, paved, trees, width, depth, offset_biased_128,
+    ///   layer_count, block0, depth0, …]`, or empty if the machine at `(x, y, z)` is not a Site Grader.
     pub fn grader_panel(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
         let Some(info) = self.sim.factory.grader_info(IVec3::new(x, y, z)) else {
             return Vec::new();
         };
-        vec![
+        let layers = info.floors.slice();
+        let mut out = Vec::with_capacity(12 + layers.len() * 2);
+        out.extend_from_slice(&[
             u32::from(info.spare_ores),
-            u32::from(info.floor),
+            u32::from(info.floors.top_block()),
             u32::from(info.hopper),
             u32::from(factory::GRADER_HOPPER_CAP),
             info.cut_count,
@@ -249,7 +251,13 @@ impl Game {
             u32::from(info.width),
             u32::from(info.depth),
             (i32::from(info.offset) + 128) as u32,
-        ]
+            layers.len() as u32,
+        ]);
+        for l in layers {
+            out.push(u32::from(l.block));
+            out.push(u32::from(l.depth));
+        }
+        out
     }
 
     /// Floor material choices offered in the Site Grader panel (block IDs; `0` is Natural / keep ground).
@@ -257,7 +265,7 @@ impl Game {
         factory::GRADER_FLOORS.iter().map(|&b| u32::from(b)).collect()
     }
 
-    /// Site Grader area bounds: `[min_width, max_width, min_depth, max_depth, max_offset]`.
+    /// Site Grader bounds: `[min_width, max_width, min_depth, max_depth, max_offset, max_floor_depth, max_floor_layers]`.
     pub fn grader_bounds(&self) -> Vec<u32> {
         vec![
             u32::from(factory::GRADER_MIN_WIDTH),
@@ -265,10 +273,13 @@ impl Game {
             u32::from(factory::GRADER_MIN_DEPTH),
             u32::from(factory::GRADER_MAX_DEPTH),
             u32::from(factory::GRADER_MAX_OFFSET as u8),
+            u32::from(factory::GRADER_MAX_FLOOR_DEPTH),
+            factory::GRADER_MAX_FLOOR_LAYERS as u32,
         ]
     }
 
-    /// Configures the Site Grader at `(x, y, z)`: ore sparing, floor block (`0` = Natural), and custom area size/shift.
+    /// Configures the Site Grader at `(x, y, z)`: ore sparing, flat `[block, depth, …]` floor strata (empty = Natural),
+    /// and custom area size/shift.
     #[allow(clippy::too_many_arguments)]
     pub fn set_grader(
         &mut self,
@@ -276,12 +287,14 @@ impl Game {
         y: i32,
         z: i32,
         spare_ores: bool,
-        floor: u16,
+        floors: &[u16],
         width: u8,
         depth: u8,
         offset: i8,
     ) {
-        self.act(Action::SetGrader { pos: IVec3::new(x, y, z), spare_ores, floor, width, depth, offset });
+        let pairs: Vec<(u16, u8)> = floors.chunks_exact(2).map(|c| (c[0], c[1].min(255) as u8)).collect();
+        let floors = factory::FloorStack::from_pairs(&pairs);
+        self.act(Action::SetGrader { pos: IVec3::new(x, y, z), spare_ores, floors, width, depth, offset });
     }
 
     /// Top-down bird's-eye survey scan centered on the Site Grader at `(x, y, z)` in its own local frame
@@ -370,8 +383,19 @@ impl Game {
                         flags |= 1; // Solid hill cut above grade
                     }
                     if yy <= grade_y {
-                        if info.floor != AIR && yy == grade_y && b == info.floor {
-                            flags |= 64; // Already paved with chosen floor
+                        let fd = info.floors.total_depth();
+                        if fd > 0 && yy == grade_y && b == info.floors.top_block() {
+                            let all_paved = (1..fd).all(|d| {
+                                let cb = self
+                                    .sim
+                                    .world
+                                    .get_block(IVec3::new(col.x, grade_y - i32::from(d), col.z))
+                                    .unwrap_or(AIR);
+                                cb == info.floors.block_at_depth(d)
+                            });
+                            if all_paved {
+                                flags |= 64; // Already paved through full floor depth
+                            }
                         }
                         break;
                     }

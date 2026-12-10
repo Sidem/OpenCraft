@@ -216,10 +216,25 @@ impl Factory {
         self.processors[i as usize].grader_info()
     }
 
-    /// Configures the Site Grader at `pos` (ore sparing, floor block, and customizable site area width/depth/offset).
-    pub fn set_grader(&mut self, pos: IVec3, spare_ores: bool, floor: BlockId, width: u8, depth: u8, offset: i8) {
+    /// Configures the Site Grader at `pos` (ore sparing, layered floor profile, and customizable site width/depth/offset).
+    pub fn set_grader(
+        &mut self,
+        pos: IVec3,
+        spare_ores: bool,
+        floors: super::FloorStack,
+        width: u8,
+        depth: u8,
+        offset: i8,
+    ) {
         if let Some(&Slot::Process(i)) = self.at.get(&pos) {
-            self.processors[i as usize].set_grader(spare_ores, floor, width, depth, offset);
+            self.processors[i as usize].set_grader(spare_ores, floors, width, depth, offset);
+        }
+    }
+
+    /// Updates only the Site Grader's floor profile (used when applying a blueprint `Setup::GraderFloors`).
+    pub fn set_grader_floors(&mut self, pos: IVec3, floors: super::FloorStack) {
+        if let Some(&Slot::Process(i)) = self.at.get(&pos) {
+            self.processors[i as usize].set_grader_floors(floors);
         }
     }
 

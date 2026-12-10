@@ -1,6 +1,6 @@
 # Web host conventions (web/src)
 
-TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module map: `docs/CODEMAP.md`.
+TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module lookup: `node scripts/plan.mjs map web`.
 
 ## Rules
 
@@ -19,8 +19,8 @@ TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module map: `docs/
 - **One `game` per page.** Switching worlds saves and reloads the page (`save/session.ts`), so panels
   take `game` once in their constructor. Save bytes are the engine's (`game.save()`, `Game.load`); TS
   only stores them.
-- **Show, don't write** (`docs/DECISIONS.md`): question every sentence a player must read; an icon, number, bar or colour first, words in tooltips.
-- Every file starts with a header comment: what it owns and how to extend it.
+- **Show, don't write** (`plan/decisions.jsonl` `D-006`): question every sentence a player must read; an icon, number, bar or colour first, words in tooltips.
+- Every file starts with a `//` or `/*` header comment (owns, how to extend — enforced by `check-map.mjs` and powering `plan.mjs map`).
 - Size budgets: 400/600 lines per TS file, 300/500 per CSS file (`npm run check` reports them).
 - The menu (`ui/menu.ts`) shows one page at a time; a new menu section is a page in `index.html`, not more
   scrolling. Changes players notice get a line in `patch-notes.md` ("What's new").

@@ -5,8 +5,7 @@ small and cheap to read. They apply to people and agents alike.
 
 ## Before you start
 
-- Read [CLAUDE.md](CLAUDE.md), then `docs/DEV_PLAN.md` and `docs/CODEMAP.md`. The plan says what is
-  being built now and why; area conventions are in `crates/engine/CLAUDE.md` and `web/src/CLAUDE.md`.
+- Read [CLAUDE.md](CLAUDE.md), then run `node scripts/plan.mjs map` to browse the codebase by layer. Area conventions are in `crates/engine/CLAUDE.md` and `web/src/CLAUDE.md`.
 - For anything bigger than a fix, open an issue first so it can be fitted into the plan.
 - Setup, commands and Windows notes: [README](README.md#quick-start) and `docs/WORKFLOW.md`.
 
@@ -18,7 +17,7 @@ small and cheap to read. They apply to people and agents alike.
 - **Tests** live in `src/<module>/tests.rs`, never inline. Prefer headless Rust scenario tests over the browser.
 - **Determinism.** The core (world edits, factory, deposits, inventories) changes only through queued actions at a
   fixed tick. A change to saved state bumps the save version (see `crates/engine/CLAUDE.md`).
-- **Docs are maps.** Update `docs/CODEMAP.md` in the same commit as any structural change.
+- **Module headers.** Every `.rs` / `.ts` file starts with a short header comment (`//!`, `//`, or `/*`), checked by `npm run check` and indexed by `node scripts/plan.mjs map`.
 
 ## Sending a change
 

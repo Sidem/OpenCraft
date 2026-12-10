@@ -634,7 +634,6 @@ fn samples() -> Vec<Action> {
         Action::MineWide { pos: IVec3::new(-4, 70, 9), face: 5 },
         Action::GrowGrass { pos: IVec3::new(-4, 70, 9) },
         Action::HangRope { pos, slot: 6 },
-        Action::SetGrader { pos, spare_ores: true, floor: crate::block::CONCRETE, width: 25, depth: 20, offset: -3 },
         Action::FreezeWater { pos },
         Action::CheckIceMelt { pos },
         Action::MeltInventoryIce { pos },
@@ -647,6 +646,14 @@ fn samples() -> Vec<Action> {
         Action::DropBox { target: pos, from: IVec3::new(0, 70, 0) },
         Action::SetGhost { pos, setup: crate::factory::Setup::Recipe(7) },
         Action::ExactPlans { on: true },
+        Action::SetGrader {
+            pos,
+            spare_ores: true,
+            floors: crate::factory::FloorStack::from_pairs(&[(crate::block::STONE, 1), (crate::block::DIRT, 5)]),
+            width: 25,
+            depth: 20,
+            offset: -3,
+        },
     ]
 }
 

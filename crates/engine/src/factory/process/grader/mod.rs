@@ -10,18 +10,15 @@
 //!   filling hollows; anything past the hopper cap exits immediately out the rear belt, and once no hollows remain on
 //!   the site the hopper flushes completely onto the rear output belt (and returns all held blocks if broken).
 //! - **Spare ore deposits (`spare_ores`):** toggleable in the machine's panel. When enabled, ore deposits (and clay /
-//!   kaolin beds) above and at grade are skipped and preserved intact for miners; when disabled, they are mined
+//!   kaolin beds) above and at/below grade are skipped and preserved intact for miners; when disabled, they are mined
 //!   straight to the rear output belt.
-//! - **Choose floor material (`floor`):** pick `AIR` (`Natural`) to level ground without paving, or any solid building
-//!   or terrain block (`CONCRETE`, `STONE_BRICKS`, `CLAY_BRICKS`, `PLANKS`, `DIRT`, `STONE`, `SAND`, `SLAG`, …) to
-//!   surface the finished pad flush at `grade_y` from the left intake port (or from matching earth in its own hopper).
+//! - **Layered flooring (`floors`):** keep ground natural (`FloorStack::NATURAL`), or stack up to `MAX_FLOOR_LAYERS`
+//!   ordered strata (total depth `1..=MAX_FLOOR_DEPTH` downward from `grade_y`), e.g. 1 layer of Concrete on top or 5
+//!   layers of Dirt capped with 1 layer of Stone, drawn from the left intake port or matching earth in the hopper.
 
-use crate::block::{
-    self, BlockId, AIR, CLAY_BRICKS, CONCRETE, DIRT, PLANKS, SAND, SITE_GRADER, SLAG, STONE, STONE_BRICKS,
-};
-use crate::bytes::{ByteReader, ByteWriter};
+use crate::block::{self, BlockId, AIR, DIRT, SITE_GRADER};
 use crate::inventory::Stack;
-use crate::item::ItemId;
+use crate::item::{stack_size, ItemId};
 use crate::math::IVec3;
 use crate::sim::SimEvent;
 use crate::world::World;
@@ -31,14 +28,16 @@ use super::super::power::NOT_WIRED;
 use super::super::DIRS;
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
+mod floors;
+mod state;
 mod view;
 mod work;
 
 #[cfg(test)]
 mod tests;
 
+pub use floors::{FloorStack, FLOOR_CHOICES, MAX_FLOOR_DEPTH, MAX_FLOOR_LAYERS};
 pub(super) use view::draw_grader;
-pub(super) use work::is_paving_block;
 
 use view::PARTS;
 
@@ -59,17 +58,11 @@ pub const MAX_FILL_DEPTH: i32 = 10;
 /// Working buffer capacity of the internal cut-and-fill hopper (1 stack; excess flows straight to the rear belt, and
 /// any remainder flushes out once all hollows are filled).
 pub const FILL_CAP: u16 = 64;
-/// Curated floor materials offered in the Site Grader panel (`AIR` = keep natural ground).
-pub const FLOOR_CHOICES: &[BlockId] = &[AIR, CONCRETE, STONE_BRICKS, CLAY_BRICKS, PLANKS, DIRT, STONE, SAND, SLAG];
 /// Seconds per block cut/fill/pave at full power, and seconds to fell a whole tree.
 pub(super) const WORK_SECONDS: f64 = 0.20;
 pub(super) const FELL_SECONDS: f64 = 0.55;
 /// Ticks to wait after a clean pass before checking the site again (5 s at 20 TPS).
 pub(super) const REST_TICKS: u16 = 100;
-
-/// Self-describing state header written by `Grader::write_state` so prototype demo saves upgrade cleanly.
-const STATE_MAGIC: u16 = 0xFFFF;
-const STATE_VER: u8 = 3;
 
 const GRADER_PORTS: &[Port] = &[
     Port { side: Side::Left, role: Role::In, cell: Which::Nth(1) },
@@ -103,7 +96,7 @@ pub(super) const ACT_FELL: u8 = 4;
 /// Full settings and live earthworks telemetry returned to the panel API.
 pub struct GraderInfo {
     pub spare_ores: bool,
-    pub floor: BlockId,
+    pub floors: FloorStack,
     pub hopper: u16,
     pub cut_count: u32,
     pub fill_count: u32,
@@ -135,8 +128,8 @@ pub struct Grader {
     pub offset: i8,
     /// Whether ore deposits (and clay/kaolin beds) are spared instead of excavated.
     pub spare_ores: bool,
-    /// Chosen finished floor material at `grade_y` (`AIR` = keep natural ground, no surface replacement).
-    pub floor: BlockId,
+    /// Ordered top-to-bottom floor strata starting at `grade_y` (empty = Natural ground).
+    pub floors: FloorStack,
     /// Exact typed natural earth blocks temporarily held for cut-and-fill (sum <= `FILL_CAP`).
     pub hopper: Vec<(BlockId, u16)>,
     /// Live counters for the readout & panel.
@@ -148,8 +141,10 @@ pub struct Grader {
     pub rest: u16,
     /// Whether any work was performed during the current sweep pass.
     pub pass_worked: bool,
-    /// Derived: whether the latest pass left cells waiting for the chosen floor material.
+    /// Derived: whether the latest pass left cells waiting for a configured floor material.
     pub needs_floor: bool,
+    /// Derived: first floor block that was missing during the latest pass (`AIR` if none).
+    pub missing_floor: BlockId,
 }
 
 impl Default for Grader {
@@ -163,7 +158,7 @@ impl Default for Grader {
             depth: DEFAULT_DEPTH,
             offset: 0,
             spare_ores: true,
-            floor: AIR,
+            floors: FloorStack::NATURAL,
             hopper: Vec::new(),
             cut_count: 0,
             fill_count: 0,
@@ -172,6 +167,7 @@ impl Default for Grader {
             rest: 0,
             pass_worked: false,
             needs_floor: false,
+            missing_floor: AIR,
         }
     }
 }
@@ -222,30 +218,38 @@ impl Grader {
     }
 
     /// Updates user-configurable options and restarts the sweep immediately if anything changed.
-    pub fn configure(&mut self, spare_ores: bool, floor: BlockId, width: u8, depth: u8, offset: i8) {
-        let valid_floor = floor == AIR || is_paving_block(ItemId::block(floor));
-        if !valid_floor {
+    pub fn configure(&mut self, spare_ores: bool, floors: FloorStack, width: u8, depth: u8, offset: i8) {
+        if !floors.is_valid() {
             return;
         }
+        let floors = floors.normalized();
         let width = width.clamp(MIN_WIDTH, MAX_WIDTH);
         let depth = depth.clamp(MIN_DEPTH, MAX_DEPTH);
         let offset = offset.clamp(-MAX_OFFSET, MAX_OFFSET);
         if self.spare_ores != spare_ores
-            || self.floor != floor
+            || self.floors != floors
             || self.width != width
             || self.depth != depth
             || self.offset != offset
         {
             self.spare_ores = spare_ores;
-            self.floor = floor;
+            self.floors = floors;
             self.width = width;
             self.depth = depth;
             self.offset = offset;
-            self.col = 0;
-            self.rest = 0;
-            self.active = ACT_IDLE;
-            self.pass_worked = false;
-            self.needs_floor = false;
+            self.reset_scan();
+        }
+    }
+
+    /// Updates only the floor strata (used when applying a blueprint `Setup::GraderFloors`).
+    pub fn configure_floors(&mut self, floors: FloorStack) {
+        if !floors.is_valid() {
+            return;
+        }
+        let floors = floors.normalized();
+        if self.floors != floors {
+            self.floors = floors;
+            self.reset_scan();
         }
     }
 
@@ -262,193 +266,6 @@ impl Grader {
         // Footprint centre column is `pos + right * 1`; site starts right past the 3-deep base (`ahead = 3`).
         let centre_col = pos + right;
         centre_col + fwd * (3 + row) + right * across
-    }
-
-    pub(super) fn write_state(&self, w: &mut ByteWriter) {
-        w.u16(STATE_MAGIC);
-        w.u8(STATE_VER);
-        w.u16(self.col);
-        for v in [self.cur, self.prev] {
-            w.i32(v.x);
-            w.i32(v.y);
-            w.i32(v.z);
-        }
-        w.u8(self.active);
-        w.u8(self.width);
-        w.u8(self.depth);
-        w.u8(self.offset as u8);
-        w.bool(self.spare_ores);
-        w.block(self.floor);
-        w.u8(self.hopper.len().min(u8::MAX as usize) as u8);
-        for &(b, n) in self.hopper.iter().take(u8::MAX as usize) {
-            w.block(b);
-            w.u16(n);
-        }
-        w.u32(self.cut_count);
-        w.u32(self.fill_count);
-        w.u32(self.paved_count);
-        w.u32(self.trees_felled);
-        w.u16(self.rest);
-        w.bool(self.pass_worked);
-    }
-
-    pub(super) fn read_state(r: &mut ByteReader) -> Option<Grader> {
-        if r.grader_v2_layout {
-            return Self::read_v2_state(r);
-        }
-        let head = r.u16()?;
-        if head == STATE_MAGIC {
-            let ver = r.u8()?;
-            if ver == 2 {
-                return Self::read_v2_state(r);
-            }
-            if ver != STATE_VER {
-                return None;
-            }
-            let col = r.u16()?;
-            let cur = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-            let prev = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-            let active = r.u8()?;
-            let width = r.u8()?;
-            let depth = r.u8()?;
-            let offset = r.u8()? as i8;
-            let spare_ores = r.bool()?;
-            let floor = r.block()?;
-            let hlen = usize::from(r.u8()?);
-            let mut hopper = Vec::with_capacity(hlen);
-            let mut total = 0u32;
-            for _ in 0..hlen {
-                let b = r.block()?;
-                let n = r.u16()?;
-                if n > 0 {
-                    total = total.saturating_add(u32::from(n));
-                    hopper.push((b, n));
-                }
-            }
-            let cut_count = r.u32()?;
-            let fill_count = r.u32()?;
-            let paved_count = r.u32()?;
-            let trees_felled = r.u32()?;
-            let rest = r.u16()?;
-            let pass_worked = r.bool()?;
-            let cols = u16::from(width).saturating_mul(u16::from(depth));
-            let ok = (MIN_WIDTH..=MAX_WIDTH).contains(&width)
-                && (MIN_DEPTH..=MAX_DEPTH).contains(&depth)
-                && (-MAX_OFFSET..=MAX_OFFSET).contains(&offset)
-                && col < cols
-                && active <= ACT_FELL
-                && total <= u32::from(FILL_CAP);
-            return ok.then_some(Grader {
-                col,
-                cur,
-                prev,
-                active,
-                width,
-                depth,
-                offset,
-                spare_ores,
-                floor,
-                hopper,
-                cut_count,
-                fill_count,
-                paved_count,
-                trees_felled,
-                rest,
-                pass_worked,
-                needs_floor: false,
-            });
-        }
-
-        // Backward-compatible upgrade for v1 prototype demo saves (`col` directly, single `fill` + `fill_block`).
-        let col = head;
-        let cur = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-        let prev = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-        let active = r.u8()?;
-        let fill = r.u16()?;
-        let fill_block = r.block()?;
-        let cut_count = r.u32()?;
-        let fill_count = r.u32()?;
-        let paved_count = r.u32()?;
-        let trees_felled = r.u32()?;
-        let rest = r.u16()?;
-        let pass_worked = r.bool()?;
-        let cols = u16::from(DEFAULT_WIDTH) * u16::from(DEFAULT_DEPTH);
-        let ok = col < cols && active <= ACT_FELL && fill <= 512;
-        if !ok {
-            return None;
-        }
-        let mut hopper = Vec::new();
-        let kept = fill.min(FILL_CAP);
-        if kept > 0 {
-            hopper.push((if fill_block == AIR { DIRT } else { fill_block }, kept));
-        }
-        Some(Grader {
-            col,
-            cur,
-            prev,
-            active,
-            width: DEFAULT_WIDTH,
-            depth: DEFAULT_DEPTH,
-            offset: 0,
-            spare_ores: true,
-            floor: CONCRETE,
-            hopper,
-            cut_count,
-            fill_count,
-            paved_count,
-            trees_felled,
-            rest,
-            pass_worked,
-            needs_floor: false,
-        })
-    }
-
-    /// Reads the v2 prototype layout (`spare_ores`, `floor`, typed `hopper`, fixed `DEFAULT_WIDTH × DEFAULT_DEPTH`).
-    fn read_v2_state(r: &mut ByteReader) -> Option<Grader> {
-        let col = r.u16()?;
-        let cur = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-        let prev = IVec3::new(r.i32()?, r.i32()?, r.i32()?);
-        let active = r.u8()?;
-        let spare_ores = r.bool()?;
-        let floor = r.block()?;
-        let hlen = usize::from(r.u8()?);
-        let mut hopper = Vec::with_capacity(hlen);
-        let mut total = 0u32;
-        for _ in 0..hlen {
-            let b = r.block()?;
-            let n = r.u16()?;
-            if n > 0 {
-                total = total.saturating_add(u32::from(n));
-                hopper.push((b, n));
-            }
-        }
-        let cut_count = r.u32()?;
-        let fill_count = r.u32()?;
-        let paved_count = r.u32()?;
-        let trees_felled = r.u32()?;
-        let rest = r.u16()?;
-        let pass_worked = r.bool()?;
-        let cols = u16::from(DEFAULT_WIDTH) * u16::from(DEFAULT_DEPTH);
-        let ok = col < cols && active <= ACT_FELL && total <= u32::from(FILL_CAP);
-        ok.then_some(Grader {
-            col,
-            cur,
-            prev,
-            active,
-            width: DEFAULT_WIDTH,
-            depth: DEFAULT_DEPTH,
-            offset: 0,
-            spare_ores,
-            floor,
-            hopper,
-            cut_count,
-            fill_count,
-            paved_count,
-            trees_felled,
-            rest,
-            pass_worked,
-            needs_floor: false,
-        })
     }
 }
 
@@ -486,10 +303,18 @@ impl Processor {
         (g.rest == 0 || g.hopper_total() > 0) && self.status != Status::OutputFull
     }
 
-    /// Whether this Site Grader accepts `item` at its left paving intake port.
-    pub(super) fn grader_takes(&self, item: ItemId) -> bool {
-        let Extra::Grader(g) = &self.extra else { return false };
-        g.floor != AIR && item.places() == Some(g.floor)
+    /// How many of `item` this Site Grader will accept at its left paving intake port.
+    /// Splits the 4 input slots evenly across distinct floor materials so one belt cannot starve another.
+    pub(super) fn grader_room(&self, item: ItemId) -> u32 {
+        let Extra::Grader(g) = &self.extra else { return 0 };
+        let Some(b) = item.places() else { return 0 };
+        if !g.floors.uses(b) {
+            return 0;
+        }
+        let distinct = usize::from(g.floors.distinct_blocks()).max(1);
+        let slots_each = (self.input.slots.len() / distinct).max(1) as u32;
+        let cap = stack_size(item).saturating_mul(slots_each).saturating_sub(self.input.count(item));
+        self.input.space_for(item).min(cap)
     }
 
     /// Every earth block still sitting in the cut-and-fill hopper (returned on dismantle — zero loss!).
@@ -509,7 +334,7 @@ impl Processor {
         let Extra::Grader(g) = &self.extra else { return None };
         Some(GraderInfo {
             spare_ores: g.spare_ores,
-            floor: g.floor,
+            floors: g.floors,
             hopper: g.hopper_total(),
             cut_count: g.cut_count,
             fill_count: g.fill_count,
@@ -525,10 +350,18 @@ impl Processor {
         })
     }
 
-    /// Applies panel settings (`spare_ores`, `floor`, `width`, `depth`, `offset`) to a Site Grader.
-    pub fn set_grader(&mut self, spare_ores: bool, floor: BlockId, width: u8, depth: u8, offset: i8) {
+    /// Applies panel settings (`spare_ores`, `floors`, `width`, `depth`, `offset`) to a Site Grader.
+    pub fn set_grader(&mut self, spare_ores: bool, floors: FloorStack, width: u8, depth: u8, offset: i8) {
         if let Extra::Grader(g) = &mut self.extra {
-            g.configure(spare_ores, floor, width, depth, offset);
+            g.configure(spare_ores, floors, width, depth, offset);
+            self.progress = 0;
+        }
+    }
+
+    /// Applies only a layered floor profile (for blueprint `Setup::GraderFloors`).
+    pub fn set_grader_floors(&mut self, floors: FloorStack) {
+        if let Extra::Grader(g) = &mut self.extra {
+            g.configure_floors(floors);
             self.progress = 0;
         }
     }
@@ -536,23 +369,35 @@ impl Processor {
     /// Readout status line for a Site Grader (`None` for other processors).
     pub(super) fn grader_text(&self) -> Option<String> {
         let Extra::Grader(g) = &self.extra else { return None };
-        let floor_label = if g.floor == AIR { "Natural" } else { block::def(g.floor).name };
+        let floor_summary = g.floors.summary();
+        let active_pave = {
+            let d = (self.pos.y - 1 - g.cur.y).clamp(0, i32::from(u8::MAX)) as u8;
+            let b = g.floors.block_at_depth(d);
+            let b = if b == AIR { g.floors.top_block() } else { b };
+            if b == AIR {
+                "Natural"
+            } else {
+                block::def(b).name
+            }
+        };
+        let wait_name =
+            if g.missing_floor != AIR { block::def(g.missing_floor).name.to_string() } else { floor_summary.clone() };
         let doing = match (self.status, g.active) {
             (Status::NoPower, _) => NOT_WIRED.to_string(),
             (Status::OutputFull, _) => "Output full: attach a belt to the rear port".to_string(),
             (_, ACT_CUT) => "Cutting hillside".to_string(),
             (_, ACT_FILL) => "Filling hollow from hopper".to_string(),
-            (_, ACT_PAVE) => format!("Paving {floor_label}"),
+            (_, ACT_PAVE) => format!("Paving {active_pave}"),
             (_, ACT_FELL) => "Clearing timber".to_string(),
             _ if g.hopper_total() > 0 && g.rest > 0 => "Flushing earthworks hopper to output".to_string(),
-            _ if g.needs_floor && g.floor != AIR => format!("Waiting for {floor_label} (left port)"),
+            _ if g.needs_floor && !g.floors.is_natural() => format!("Waiting for {wait_name} (left port)"),
             _ if g.rest > 0 => format!("Site level ({}×{})", g.width, g.depth),
             _ => "Scanning site".to_string(),
         };
         let ore_mode = if g.spare_ores { "sparing ores" } else { "mining ores" };
         let shift = if g.offset == 0 { String::new() } else { format!(" ({:+})", g.offset) };
         let mut stats = format!(
-            "{}×{}{shift} · floor: {floor_label} · {ore_mode} · hopper {}/{FILL_CAP}",
+            "{}×{}{shift} · floor: {floor_summary} · {ore_mode} · hopper {}/{FILL_CAP}",
             g.width,
             g.depth,
             g.hopper_total()

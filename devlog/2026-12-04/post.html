@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seasons, weather, a space elevator and lots of other changes</title>
+<meta name="keywords" content="patchnotes">
+<style>body { max-width: 680px; margin: 30px auto; padding: 0 16px; font: 16px/1.5 sans-serif; } img { max-width: 100%; }</style>
+</head>
+<body>
+<p>The last devlog is almost three weeks old and a lot has changed since then, the game went from v0.8.0 to v0.18.25. I'll go through the big changes first, the smaller ones are in a list at the end. Your old worlds still load.</p>
+
+<h2>Seasons and weather</h2>
+<p>There are four seasons now, each one lasts 9 days (about 3 hours of playing). Trees change color in autumn and lose their leaves, cherry trees bloom in spring and pines stay green all year. Grass and saplings grow twice as fast in spring and don't grow at all in winter, so get enough wood before that.</p>
+<p><img src="seasons.jpg"><em>The same place in spring, summer, autumn and winter.</em></p>
+<p>The weather is simulated for the whole world. When it's below 0 &deg;C it snows, and after a few cold days lakes freeze and you can walk on the ice or mine it. Solar panels make a bit less power when it's cloudy.</p>
+<p>Press Shift+N for the calendar, it also has a forecast for the next 6 days. With a Weather Station you can see rain, temperature, air pressure and wind on the map.</p>
+<p><img src="weather.jpg"><em>Rain on the map and the new calendar.</em></p>
+<p>Dirt blocks grow grass on every side that gets light, before it was only on the top like in minecraft. If you dig a hole the sides are still dirt and the grass slowly grows over them, same as in a real garden. Also lakes and rivers aren't infinite anymore, if you pump long enough a pond will be empty, only the ocean stays infinite.</p>
+
+<h2>Building</h2>
+<p>Hold any building block and press Shift+R, that way you get slabs, stairs, 45&deg; roofs and a few thinner shapes. It always costs one block, no matter which shape.</p>
+<p><img src="house.jpg"><em>A small house with the new roofs, stairs and stained glass.</em></p>
+<p>There used to be a separate concrete block for every color. I replaced all of them with a Paint Sprayer, and since it only paints the side you aim at your wall can be white on the inside and red on the outside.</p>
+<p><img src="paint.jpg"></p>
+<p>I also changed the concrete texture because it was hard to tell apart from stone, and I didn't like the 4 holes in it. If you look closely there's sand and small stones in it, like in real concrete.</p>
+
+<h2>Towns and the space elevator</h2>
+<p>Since we have slopes, stairs and roof tiles now, I reworked all the town buildings. A harbour has different houses than a highland workshop for example, and they also have floors and ladders inside.</p>
+<p>Later on towns want things like batteries or drones. They only ask for it after you made your first one though, otherwise a town could get stuck on something you can't even build yet.</p>
+<p><img src="town.jpg"></p>
+<p>From the beginning I wanted the game to have an optional final construction that takes insane amounts of resources, and the space elevator is supposed to become that. You build it close to a town in 8 sections, each one is 64 blocks high and needs a lot of steel beams, aluminium, chips and so on, and all of that has to come in on belts, so it will probably keep your factory busy for a while. Only the first phase is done.</p>
+<p><img src="elevator.jpg"></p>
+
+<h2>Research</h2>
+<p>The research tree was too chaotic and I kept asking myself how a new player is supposed to find anything in there. It's redesigned now and only shows what you have found so far, to get to the next ring you need half of the previous one and then the first science pack of the next color. I also merged a lot of small techs (95 before, 76 now).</p>
+<p>For the tiers I went with the rarity colors that a lot of other games use (white, green, blue, purple, gold). The science packs have the same colors, that's why the red one is white now.</p>
+<p><img src="research.jpg"></p>
+
+<h2>Belts and machines</h2>
+<p>Some of these come from playtesting. When I cut a tree or removed a building I sometimes accidentally dug out the dirt underneath, now if you hold the mouse button it only mines the type of block you started with, and for the dirt you have to press again. Filters were another one. You could only send an item one way, if you selected it in another direction it got deselected from the first one, but sometimes you want iron to go left and right and everything else straight. That works now.</p>
+<p>Storage boxes from Mk2 on have slots you can lock. Let's say you always want to keep some copper wire in the box, then you lock that slot and only the rest leaves on the belt.</p>
+<p>And a couple of other things:</p>
+<ul>
+<li>merger, takes items evenly from 3 belts</li>
+<li>Power Belts, they move items and electricity</li>
+<li>Pallet Jack and Electric Forklift for moving full storage boxes</li>
+<li>R rotates machines that are already placed</li>
+<li>new quarry menu with better control over the exact depth</li>
+<li>upgrade machines or turn them off in their menu</li>
+<li>middle click or V to pick the block you're looking at</li>
+<li>to-do list for recipes (alt+click)</li>
+</ul>
+<p><img src="forklift.jpg"><em>Electric Forklift with a full box.</em></p>
+<p><img src="lifts.jpg"><em>Belt Lifts from Mk1 to Mk4.</em></p>
+
+<h2>Finding ore, natural gas and fire</h2>
+<p>A common procedure for me is looking for a large vein with the scanner, then digging down to it with a quarry and putting a miner on it. With the Seismic Thumper you see everything down to the bedrock in 3D before you start digging, also caves.</p>
+<p><img src="seismic.jpg"></p>
+<p>I think the game should be somewhat educational, that's why natural gas works similar to the real thing. It comes out of a deep well, then a plant splits it into methane, ethane and so on, and those are used for power, hydrogen or plastic. If you have an old world there won't be any gas deposits until you click "Upgrade deposits" in the Worlds menu, this doesn't change your terrain or your factory.</p>
+<p>I also added a flamethrower for quickly burning plants. It burns trees as well and they leave charcoal. Buildings don't burn.</p>
+<p><img src="flamethrower.jpg"></p>
+
+<h2>Tools</h2>
+<p>I went through all the tools again because I want each item to have an exact purpose. The pickaxe, axe and shovel are gone. Instead you wear a Tool Belt which works for everything and never breaks, and from Mk3 on it mines wider when you crouch.</p>
+<p>For the other tools I looked at what other games have, like grappling hooks and boomerangs. The Line Hook pulls you to a block or along a power line, and the sickle is a boomerang now. X-ray goggles are also new, with those you can see your underground belts.</p>
+
+<h2>Smaller changes</h2>
+<ul>
+<li>grass is 3D, grass and trees move in the wind</li>
+<li>clay bricks, porcelain tiles, LED lamps and street lamps</li>
+<li>torches can be placed on walls, doors are 2 blocks high</li>
+<li>headlamp and rope</li>
+<li>new models for a lot of machines, e.g. miner, smelter, constructor and quarry</li>
+<li>big factories run a lot faster and the game loads faster the first time</li>
+<li>8 new music tracks and a music player in the sound settings</li>
+<li>machines near you play notes to a beat, you can turn that off</li>
+<li>periodic table and achievements</li>
+<li>speedrun timer with splits</li>
+<li>Enter opens the chat in co-op</li>
+<li>co-op invite links work on itch.io now</li>
+<li>second set of tier colors for color blind players</li>
+<li>the controls page shows your keyboard with all keys</li>
+<li>textures in Firefox are fixed</li>
+<li>no more floating leaves after cutting a tree</li>
+<li>minor bugfixes</li>
+</ul>
+<p>If something is broken or you have an idea, write it in the comments. I appreciate your feedback a lot.</p>
+</body>
+</html>

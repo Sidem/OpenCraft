@@ -1,7 +1,6 @@
-// Budgets from docs/DEV_PLAN.md section 3.1: lines for code (every line, blank ones included), bytes for docs
-// (a line budget only made doc lines longer), and bytes for the session-start read. Prints only what is over a
-// limit (warn at the soft limit, FAIL at the hard one) and exits 1 on any FAIL. Tests (tests.rs) and generated wasm
-// bindings are exempt.
+// Size budgets: lines for code (every line, blank ones included), bytes for evergreen docs and active specs,
+// and bytes for the mandatory session-start read (`CLAUDE.md`). Prints only what is over a limit (warn at soft,
+// FAIL at hard) and exits 1 on any FAIL. Tests (tests.rs) and generated wasm bindings are exempt.
 //   node scripts/check-size.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,11 +15,12 @@ const RULES = [
   { kind: 'source', soft: 400, hard: 600, test: (p) => /^signal\/src\/.+\.ts$/.test(p) },
   { kind: 'css', soft: 300, hard: 500, test: (p) => /^web\/src\/.+\.css$/.test(p) },
   { kind: 'CLAUDE.md', soft: 60, hard: 100, test: (p) => path.basename(p) === 'CLAUDE.md' },
-  { kind: 'doc', unit: 'KB', soft: 24, hard: 48, test: (p) => /^docs\/[^/]+\.md$/.test(p) },
+  { kind: 'doc', unit: 'KB', soft: 16, hard: 32, test: (p) => /^docs\/[^/]+\.md$/.test(p) },
+  { kind: 'spec', unit: 'KB', soft: 24, hard: 40, test: (p) => /^docs\/specs\/[^/]+\.md$/.test(p) },
 ];
-/** Read at the start of every session (root CLAUDE.md says so), in KB. */
-const STARTUP = { files: ['CLAUDE.md', 'docs/DEV_PLAN.md', 'docs/CODEMAP.md'], soft: 48, hard: 64 };
-const SKIP_DIRS = new Set(['node_modules', 'target', 'dist', '.git']);
+/** Mandatory cold-start read (agents then call `plan.mjs brief` and `plan.mjs map` on demand). */
+const STARTUP = { files: ['CLAUDE.md'], soft: 8, hard: 12 };
+const SKIP_DIRS = new Set(['node_modules', 'target', 'dist', '.git', 'archive']);
 
 function* walk(dir) {
   if (!fs.existsSync(dir)) return;
@@ -44,7 +44,10 @@ function lineCount(file) {
   return lines.length;
 }
 
-const files = [path.join(root, 'CLAUDE.md'), ...['crates', 'web/src', 'signal/src', 'docs'].flatMap((d) => [...walk(path.join(root, d))])];
+const files = [
+  path.join(root, 'CLAUDE.md'),
+  ...['crates', 'web/src', 'signal/src', 'docs'].flatMap((d) => [...walk(path.join(root, d))]),
+];
 let checked = 0;
 let failed = 0;
 const report = [];

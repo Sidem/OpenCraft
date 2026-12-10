@@ -19,7 +19,7 @@ use crate::{colour, shape};
 use super::box_label::AUTO;
 use super::filter_rules::FilterRules;
 use super::links::Slot;
-use super::process::Pick;
+use super::process::{FloorStack, Pick};
 use super::{Factory, FACES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -70,6 +70,8 @@ pub enum Setup {
     Wire(IVec3),
     /// This pole brought the power in: it joins the nearest powered pole when it is built.
     Feed,
+    /// Layered flooring strata for a Site Grader (`factory/process/grader/floors.rs`), sent after `Setup::Grader`.
+    GraderFloors(FloorStack),
 }
 
 impl Setup {
@@ -131,6 +133,10 @@ impl Setup {
                 [to.x, to.y, to.z].iter().for_each(|&d| w.u8(d as i8 as u8));
             }
             Setup::Feed => w.u8(15),
+            Setup::GraderFloors(floors) => {
+                w.u8(16);
+                floors.write_state(w);
+            }
         }
     }
 
@@ -173,6 +179,7 @@ impl Setup {
                 (to != IVec3::ZERO).then_some(Setup::Wire(to))?
             }
             15 => Setup::Feed,
+            16 => Setup::GraderFloors(FloorStack::read_state(r)?),
             _ => return None,
         })
     }
@@ -193,13 +200,18 @@ impl Factory {
                 let p = &self.processors[i as usize];
                 out.extend(p.recipe.filter(|_| p.spec.pick == Pick::Chosen).map(Setup::Recipe));
                 out.extend(self.channel_at(pos).map(Setup::Channel));
-                out.extend(self.grader_info(pos).map(|g| Setup::Grader {
-                    spare: g.spare_ores,
-                    floor: g.floor,
-                    width: g.width,
-                    depth: g.depth,
-                    offset: g.offset,
-                }));
+                if let Some(g) = self.grader_info(pos) {
+                    out.push(Setup::Grader {
+                        spare: g.spare_ores,
+                        floor: g.floors.top_block(),
+                        width: g.width,
+                        depth: g.depth,
+                        offset: g.offset,
+                    });
+                    if !g.floors.is_legacy_unit() {
+                        out.push(Setup::GraderFloors(g.floors));
+                    }
+                }
             }
             Some(&Slot::Router(i)) => {
                 let r = &self.routers[i as usize];
@@ -252,8 +264,9 @@ impl Factory {
             Setup::Channel(c) => self.set_channel(pos, c),
             Setup::Quarry { width, depth } => self.set_quarry(pos, width, depth, false),
             Setup::Grader { spare, floor, width, depth, offset } => {
-                self.set_grader(pos, spare, floor, width, depth, offset)
+                self.set_grader(pos, spare, FloorStack::single(floor, 1), width, depth, offset)
             }
+            Setup::GraderFloors(floors) => self.set_grader_floors(pos, floors),
             _ => {}
         }
     }

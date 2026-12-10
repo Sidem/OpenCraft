@@ -28,10 +28,7 @@ Open <http://localhost:5173>. `?seed=1234` starts a world with that seed; `?rd=1
 
 ## Where to read next
 
-- **Contributors and agents:** [CLAUDE.md](CLAUDE.md), then [docs/DEV_PLAN.md](docs/DEV_PLAN.md) (status, rules, open
-  steps) and [docs/CODEMAP.md](docs/CODEMAP.md) (one line per module). Recipes for adding content:
-  [docs/EXTENDING.md](docs/EXTENDING.md); commands, browser driving, deploying: [docs/WORKFLOW.md](docs/WORKFLOW.md);
-  settled choices: [docs/DECISIONS.md](docs/DECISIONS.md). See also [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Contributors and agents:** [CLAUDE.md](CLAUDE.md), plus `node scripts/plan.mjs map` (live module index built from file headers). Recipes for adding content: [docs/EXTENDING.md](docs/EXTENDING.md); commands, browser driving, deploying: [docs/WORKFLOW.md](docs/WORKFLOW.md); art pipeline: [docs/ART_STYLE.md](docs/ART_STYLE.md). See also [CONTRIBUTING.md](CONTRIBUTING.md).
 - **Shape:** Rust → wasm (`crates/engine`) owns all state and hot loops, a fixed 60 Hz deterministic core that changes
   only through queued actions (saves, tests and lockstep co-op rest on it). TypeScript/WebGL2 (`web/src`) forwards
   input, draws, and reads meshes, instances and sounds zero-copy from wasm memory. `signal/` is a Cloudflare Worker that

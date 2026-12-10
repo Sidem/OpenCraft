@@ -1,48 +1,34 @@
 # OpenCraft: notes for coding agents
 
-Browser voxel sandbox × factory builder: a Rust → wasm engine (`crates/engine`) with a thin TypeScript/WebGL2
-host (`web/src`).
+Browser voxel sandbox × factory builder: a deterministic 60 Hz Rust → wasm engine (`crates/engine`) with a thin TypeScript/WebGL2 host (`web/src`). Live at <https://sidem.github.io/OpenCraft/>.
 
-**Start every session by reading `docs/DEV_PLAN.md`, then `docs/CODEMAP.md`** (with this file under 48 KB, checked).
-Area conventions live in `crates/engine/CLAUDE.md` and `web/src/CLAUDE.md`. The plan is the plan of record: status,
-the decisions that bind new work, the rules, and the next steps with acceptance criteria. Keep it current: tick
-finished steps, update its status line, add to its change log. Read the other docs only when a task needs them:
-`docs/DECISIONS.md` (every settled choice), `docs/ROADMAP.md` (future work), `docs/ROADMAP_FARM.md` (crops, soil,
-livestock, food: required for FARM-*, FOOD-*, TOWN-FOOD), `ROADMAP_FISH.md` (FISH-*), `docs/TECH_TREE.md` and `TECH_ERAS.md`
-(tech tree), `docs/EXTENDING.md` (how to add content), `docs/WORKFLOW.md` (commands, browser, deploying),
-`docs/ART_HANDOVER.md` (who owns which art files). Finished work is in `git log`.
+## Session start (minimal tokens — do NOT read whole docs upfront)
+
+1. Run `node scripts/plan.mjs brief next` (or `brief <TASK_ID>`). It prints the exact task, acceptance criteria, open questions to confirm first, its linked spec (if any), and **only** the binding decisions for that task's tags.
+2. Read the task's linked spec (`docs/specs/<topic>.md`, if named) and the area guide you touch (`crates/engine/CLAUDE.md` or `web/src/CLAUDE.md`).
+3. Locate files with `node scripts/plan.mjs map` (layered overview), `map <layer|keyword>`, or `map --knobs` — never guess or scan the whole tree.
+4. Read evergreen guides only when needed: `docs/EXTENDING.md` (wiring blocks/items/machines/actions), `docs/WORKFLOW.md` (commands, browser pane, Windows, deploy, music), `docs/ART_STYLE.md` (art pipeline & `plan.mjs art`).
 
 ## Top priority: keep the codebase small and cheap to work on
 
-This project is written **entirely by AI coding agents**. Every session starts cold, so every line you must read
-costs tokens and time. **This matters as much as any feature.** The full rules are plan section 3.1, mandatory:
+OpenCraft is written **entirely by AI coding agents**. Every cold start costs tokens — treat context cost like frame time:
 
-- **Changes stay local.** One feature means one module or folder: new files plus at most one registration line.
-  No god objects. Content (blocks, items, recipes, machines) is data.
-- **Size budgets.** Source files: warn at 400 lines, fail at 600 (tests excluded); docs are budgeted in bytes. If a
-  file is over budget, split it before adding to it.
-- **Tests live in `src/<module>/tests.rs`**, never inline.
-- **Every module starts with a short header:** what it owns, invariants, how to extend. Public items first.
-- **Boring, explicit code.** No speculative abstractions; add a registry when the second instance arrives.
-- **Docs are maps, not history.** Update `docs/CODEMAP.md` in the same commit as any structural change; never copy a
-  number from code into a doc, point to the constant.
-- **Fast, quiet feedback.** Use `npm run check` before commits. Prefer headless Rust scenario tests over the
-  browser pane. Keep tool output short.
-- **One scoped step per session.** Finish green and committed.
+- **Changes stay local.** One feature = one module/folder + at most one registration line per table. No god objects. Content (blocks, items, recipes, machines, techs) is data (`tier: u8`, `ProcessSpec` rows, append-only ids).
+- **Size budgets (`npm run check`):** source files warn at 400 / fail at 600 lines (tests excluded); CSS 300/500; `CLAUDE.md` 60/100 lines. Split a file before adding to one over its warn limit.
+- **Tests live in `src/<module>/tests.rs`**, never inline. Prefer headless Rust scenario tests over the browser pane.
+- **Module headers are mandatory** (`//!` in Rust, `//` or `/*` in TS: owns, invariants, how to extend). They power `plan.mjs map` and are enforced by `scripts/check-map.mjs` alongside deterministic-core isolation.
+- **Boring, explicit code.** No speculative abstractions before the second instance. Never mirror constants between Rust and TS (expose a getter) or copy numbers into docs. Delete dead code at once.
+- **One scoped step per session.** Finish green (`npm run check`). When a task finishes, run `node scripts/plan.mjs done <ID>` (record any new settled choice in `plan/decisions.jsonl`, resolve answered questions in `plan/questions.jsonl`).
+
+## Architecture & invariants
+
+- **Layers:** `Game` (`lib.rs`, `api/*.rs` thin forwarders) → local hands & presentation → deterministic core `Sim` (`sim.rs`). Core changes **only** via queued `Action`s applied at 60 Hz ticks, answers with `SimEvent`s, and never depends on frame time, loaded chunks (use `*_anywhere`), camera, UI, or hash-map order.
+- **Co-op & saves:** Lockstep 2–4 players over WebRTC (`Sim::state_hash` uses canonical save bytes). Any save-format change bumps `SAVE_VERSION` with migration + fixture test. New worldgen uses a new generator version (released versions stay pinned).
+- **Performance:** State and hot loops in Rust, zero-copy views to TS, wasm size watched (`npx vite build`). Measure with `scripts/bench-flight.mjs` / `frame-bench.mjs`. A standing scene remeshes nothing (`bench-flight.mjs <save> 60 0 8 0 still`); repeated simulation edits use `set_block_anywhere_later`.
 
 ## Essentials (details in `docs/WORKFLOW.md`)
 
-- **Pushing to `main` deploys the live site** (GitHub Pages). Ask the user before any push. Commit only when
-  asked.
-- **Every push that changes the shipped build bumps the version** (`package.json`, `crates/engine/Cargo.toml`, a
-  patch-notes heading; fixes too, +0.0.1), so players can tell by the version whether co-op builds differ
-  (`docs/DECISIONS.md` "Version numbers"). Docs-only or test-only pushes don't.
-- Windows machine: use PowerShell and the file tools (the Bash tool fails here). For commit messages, write a
-  file and use `git commit -F <file>`.
-- Checks: `npm run check` (fmt, clippy, tests, typecheck, budgets, code map; needs `npm run build:wasm` once).
-  Browser: `preview_start` name `opencraft`, then drive `window.opencraft.game` directly.
-- Performance first: state and hot loops in Rust, zero-copy data to TS, dependencies justified, wasm size
-  watched. Measure frame cost with `scripts/bench-flight.mjs` / `frame-bench.mjs` (plan section 3.2); a standing scene
-  must remesh nothing, and simulation edits use `set_block_anywhere_later`.
-- The deterministic core (world edits, factory, deposits, inventories) stays deterministic: fixed ticks,
-  changes only through actions, no dependence on loaded chunks, camera or frame time (plan section 3.4).
+- **Pushing to `main` deploys the live site** (GitHub Pages). Never push without asking. Commit only when asked.
+- **Every shipped build bumps the version** (`package.json`, `crates/engine/Cargo.toml`, and `web/src/patch-notes.md`; +0.0.1 fixes, +0.1.0 major) so co-op peers tell builds apart. Docs/test-only pushes don't.
+- **Windows:** PowerShell 5.1 (no `&&`) and file tools only. Write commit messages to a file and run `git commit -F <file>` (no UTF-8 BOM).
+- **Baseline:** `npm run build:wasm` (once), then `npm run check` before commits. Browser visual proof: `preview_start` name `opencraft`, drive `window.opencraft.game`.

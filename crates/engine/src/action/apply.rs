@@ -124,8 +124,8 @@ impl Sim {
                 self.ghosts.remove_at(pos);
             }
             Action::SetQuarry { pos, width, depth, paused } => self.factory.set_quarry(pos, width, depth, paused),
-            Action::SetGrader { pos, spare_ores, floor, width, depth, offset } => {
-                self.factory.set_grader(pos, spare_ores, floor, width, depth, offset)
+            Action::SetGrader { pos, spare_ores, floors, width, depth, offset } => {
+                self.factory.set_grader(pos, spare_ores, floors, width, depth, offset)
             }
             Action::Rotate { pos } => {
                 let s = self.world.shape_anywhere(pos);

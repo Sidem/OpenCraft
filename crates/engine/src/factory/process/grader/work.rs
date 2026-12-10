@@ -92,16 +92,26 @@ impl Site<'_> {
         self.world.block_anywhere_or_generate(p)
     }
 
-    /// Input slot holding the chosen `floor` block, if present.
-    fn floor_input(&self, floor: BlockId) -> Option<(usize, ItemId)> {
-        if floor == AIR {
+    /// Input slot holding `block`, if present.
+    fn block_input(&self, block: BlockId) -> Option<(usize, ItemId)> {
+        if block == AIR {
             return None;
         }
         self.input
             .slots
             .iter()
             .enumerate()
-            .find_map(|(i, s)| (!s.is_empty() && s.item.places() == Some(floor)).then_some((i, s.item)))
+            .find_map(|(i, s)| (!s.is_empty() && s.item.places() == Some(block)).then_some((i, s.item)))
+    }
+
+    /// Fallback floor input for filling deep hollows strictly below the paved zone (prefers deepest layer first).
+    fn deep_fill_input(&self, floors: &super::FloorStack) -> Option<(usize, ItemId, BlockId)> {
+        for layer in floors.slice().iter().rev() {
+            if let Some((slot, item)) = self.block_input(layer.block) {
+                return Some((slot, item, layer.block));
+            }
+        }
+        None
     }
 
     fn set_world(&mut self, p: IVec3, to: BlockId) -> BlockId {
@@ -134,6 +144,7 @@ impl Grader {
                 self.col = 0;
                 self.pass_worked = false;
                 self.needs_floor = false;
+                self.missing_floor = AIR;
             }
             return Status::NoInput;
         }
@@ -192,9 +203,12 @@ impl Grader {
         let total = self.columns();
         for _ in 0..SCAN_PER_TICK {
             let col_base = self.column_pos(s.pos, s.dir, self.col);
-            let (found, missing_floor) = self.inspect_column(s, col_base.x, col_base.z, grade_y);
-            if missing_floor {
+            let (found, missing_block) = self.inspect_column(s, col_base.x, col_base.z, grade_y);
+            if let Some(mb) = missing_block {
                 self.needs_floor = true;
+                if self.missing_floor == AIR {
+                    self.missing_floor = mb;
+                }
             }
             if let Some((act, target)) = found {
                 if self.cur != IVec3::ZERO && self.cur != target {
@@ -216,24 +230,21 @@ impl Grader {
                 }
                 self.pass_worked = false;
                 self.needs_floor = false;
+                self.missing_floor = AIR;
             }
         }
         self.active = ACT_IDLE;
         Status::Working
     }
 
-    /// Whether the chosen `floor` block is currently available (from the left intake buffer OR from matching natural
-    /// earth already sitting in the cut-and-fill hopper).
-    fn has_floor_material(&self, s: &Site) -> bool {
-        if self.floor == AIR {
-            return false;
-        }
-        s.floor_input(self.floor).is_some() || self.hopper.iter().any(|&(b, n)| b == self.floor && n > 0)
+    /// Whether `block` is currently available (from the left intake buffer OR from matching natural earth in hopper).
+    fn has_material(&self, s: &Site, block: BlockId) -> bool {
+        block != AIR && (s.block_input(block).is_some() || self.hopper.iter().any(|&(b, n)| b == block && n > 0))
     }
 
     /// Determines the highest-priority edit needed in column `(x, z)` for target surface `grade_y`.
-    /// Returns `(Some((action, pos)), missing_floor)`.
-    fn inspect_column(&self, s: &mut Site, x: i32, z: i32, grade_y: i32) -> (Option<(u8, IVec3)>, bool) {
+    /// Returns `(Some((action, pos)), first_missing_floor_block)`.
+    fn inspect_column(&self, s: &mut Site, x: i32, z: i32, grade_y: i32) -> (Option<(u8, IVec3)>, Option<BlockId>) {
         // 1. Cut anything above `grade_y`, top-down (skipping protected blocks and spared ore deposits).
         for y in ((grade_y + 1)..=(grade_y + MAX_CUT_HEIGHT)).rev() {
             let p = IVec3::new(x, y, z);
@@ -246,55 +257,64 @@ impl Grader {
                 while foot_y > grade_y + 1 && is_log(s.block(IVec3::new(x, foot_y - 1, z))) {
                     foot_y -= 1;
                 }
-                return (Some((ACT_FELL, IVec3::new(x, foot_y, z))), false);
+                return (Some((ACT_FELL, IVec3::new(x, foot_y, z))), None);
             }
-            return (Some((ACT_CUT, p)), false);
+            return (Some((ACT_CUT, p)), None);
         }
 
         let has_hopper = self.hopper_total() > 0;
-        let has_floor = self.has_floor_material(s);
+        let floor_depth = i32::from(self.floors.total_depth());
+        let sub_top = grade_y - floor_depth;
+        let bottom = grade_y - MAX_FILL_DEPTH;
 
-        // 2. Fill hollows / water strictly below `grade_y`, bottom-up.
-        if has_hopper || s.floor_input(self.floor).is_some() {
-            let bottom = grade_y - MAX_FILL_DEPTH;
-            let mut floor_y = bottom;
-            for y in (bottom..grade_y).rev() {
+        // 2. Fill hollows / water strictly below the paved zone, bottom-up (includes `grade_y` when Natural).
+        if sub_top >= bottom && (has_hopper || s.deep_fill_input(&self.floors).is_some()) {
+            let mut fill_y = bottom;
+            for y in (bottom..=sub_top).rev() {
                 if !block::replaceable(s.block(IVec3::new(x, y, z))) {
-                    floor_y = y + 1;
+                    fill_y = y + 1;
                     break;
                 }
             }
-            if floor_y < grade_y && block::replaceable(s.block(IVec3::new(x, floor_y, z))) {
-                return (Some((ACT_FILL, IVec3::new(x, floor_y, z))), false);
+            if fill_y <= sub_top && block::replaceable(s.block(IVec3::new(x, fill_y, z))) {
+                return (Some((ACT_FILL, IVec3::new(x, fill_y, z))), None);
             }
         }
 
-        // 3. Grade surface layer `y == grade_y`.
-        let surf = IVec3::new(x, grade_y, z);
-        let sb = s.block(surf);
-        if block::replaceable(sb) {
-            if self.floor != AIR {
-                if has_floor {
-                    return (Some((ACT_PAVE, surf)), false);
+        // 3. Tile configured floor strata bottom-up from `grade_y - floor_depth + 1` to `grade_y`.
+        let mut missing = None;
+        if floor_depth > 0 {
+            let floor_bottom = grade_y - floor_depth + 1;
+            for y in floor_bottom..=grade_y {
+                let want = self.floors.block_at_depth((grade_y - y) as u8);
+                if want == AIR {
+                    continue;
                 }
-                // Fill the empty gap with natural earth if we have it, and flag that we still want `floor`.
-                if has_hopper {
-                    return (Some((ACT_FILL, surf)), true);
+                let p = IVec3::new(x, y, z);
+                let b = s.block(p);
+                if b == want {
+                    continue;
                 }
-                return (None, true);
+                if block::replaceable(b) {
+                    if self.has_material(s, want) {
+                        return (Some((ACT_PAVE, p)), missing);
+                    }
+                    // Fill an open hollow with natural earth if we have it; never pave floating blocks above air/water.
+                    if has_hopper {
+                        return (Some((ACT_FILL, p)), missing.or(Some(want)));
+                    }
+                    return (None, missing.or(Some(want)));
+                }
+                if protected(b, self.spare_ores) {
+                    continue;
+                }
+                if self.has_material(s, want) {
+                    return (Some((ACT_PAVE, p)), missing);
+                }
+                missing = missing.or(Some(want));
             }
-            if has_hopper {
-                return (Some((ACT_FILL, surf)), false);
-            }
-            return (None, false);
         }
-        if self.floor != AIR && sb != self.floor && !protected(sb, self.spare_ores) {
-            if has_floor {
-                return (Some((ACT_PAVE, surf)), false);
-            }
-            return (None, true);
-        }
-        (None, false)
+        (None, missing)
     }
 
     /// Commits the finished action on `self.cur`, returning `Err(Status::OutputFull)` if the output buffer is full.
@@ -350,10 +370,10 @@ impl Grader {
                 }
                 let place = if let Some(h) = self.hopper_pop(None) {
                     h
-                } else if let Some((slot, item)) = s.floor_input(self.floor) {
+                } else if let Some((slot, item, block)) = s.deep_fill_input(&self.floors) {
                     s.input.take(slot, 1);
                     s.used.push(Stack { item, count: 1 });
-                    self.floor
+                    block
                 } else {
                     return Ok(());
                 };
@@ -362,7 +382,11 @@ impl Grader {
                 Ok(())
             }
             ACT_PAVE => {
-                let pave_block = self.floor;
+                let d = grade_y - target.y;
+                if d < 0 || d >= i32::from(self.floors.total_depth()) {
+                    return Ok(());
+                }
+                let pave_block = self.floors.block_at_depth(d as u8);
                 if pave_block == AIR {
                     return Ok(());
                 }
@@ -371,13 +395,13 @@ impl Grader {
                     return Ok(());
                 }
                 // Check availability BEFORE harvesting the underlying block so we never remove without replacing.
-                let from_input = s.floor_input(pave_block);
+                let from_input = s.block_input(pave_block);
                 let from_hopper = from_input.is_none() && self.hopper.iter().any(|&(hb, n)| hb == pave_block && n > 0);
                 if from_input.is_none() && !from_hopper {
                     return Ok(());
                 }
                 if !block::replaceable(b) {
-                    if protected(b, self.spare_ores) || target.y != grade_y {
+                    if protected(b, self.spare_ores) {
                         return Ok(());
                     }
                     self.harvest_block(s, b)?;
@@ -405,6 +429,7 @@ impl Grader {
         self.active = ACT_IDLE;
         self.pass_worked = false;
         self.needs_floor = false;
+        self.missing_floor = AIR;
     }
 
     /// Routes an excavated block either into the typed cut-and-fill hopper (up to `FILL_CAP` bulk natural earth) or

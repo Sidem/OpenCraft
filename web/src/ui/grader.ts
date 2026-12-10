@@ -1,17 +1,17 @@
 // Site Grader Control Console: bespoke 2-column dark-glass modal (`grader-panel.css`) that opens when right-clicking
 // a Telescoping Bucket-Wheel Site Grader (`main.ts` via `take_panel_request()`).
 // Left column: live interactive bird's-eye survey map (`grader-map.ts`) + quick size presets.
-// Right column: custom dark sliders + micro-steppers for Width/Depth/Shift, segmented Ore Deposit mode, 3×3 Floor
-// Material visual swatch grid, and live Earthworks Hopper / Buffer quick actions — zero scrollbars, zero wasted space.
+// Right column: custom dark sliders + micro-steppers for Width/Depth/Shift, inline Ore Deposit mode, interactive
+// multi-layer Flooring & Depth editor (`grader-floors.ts`), and live Earthworks Hopper / Buffer quick actions.
 
 import './machine.css';
 import './grader-panel.css';
 import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
+import { type FloorLayer, GraderFloorsEditor, shortBlockName } from './grader-floors';
 import { GraderSurveyMap } from './grader-map';
 
 const REFRESH_MS = 160;
-const ICON_PX = 64;
 
 type Pos = [number, number, number];
 
@@ -28,6 +28,14 @@ const PRESETS: AreaPreset[] = [
   { label: '41×36', w: 41, d: 36 },
 ];
 
+interface GraderSettings {
+  spare: boolean;
+  floors: FloorLayer[];
+  width: number;
+  depth: number;
+  offset: number;
+}
+
 export class GraderPanel {
   onClose: (resume: boolean) => void = () => {};
   onOpenSlots: ((x: number, y: number, z: number) => void) | null = null;
@@ -42,6 +50,7 @@ export class GraderPanel {
   private readonly powerDot = h('span', 'mp-switch-dot');
   private readonly powerText = h('span', 'mp-switch-label', 'On');
   private readonly map: GraderSurveyMap;
+  private readonly floorsEditor: GraderFloorsEditor;
   private readonly presetBtns: { p: AreaPreset; el: HTMLButtonElement }[];
   private readonly widthInput: HTMLInputElement;
   private readonly widthVal = h('span', 'gr-dim-val', '19');
@@ -52,8 +61,6 @@ export class GraderPanel {
   private readonly dimsMeta = h('span', 'gr-card-meta', '342 tiles');
   private readonly spareBtn: HTMLButtonElement;
   private readonly mineBtn: HTMLButtonElement;
-  private readonly floorButtons: { block: number; el: HTMLButtonElement }[];
-  private readonly floorMeta = h('span', 'gr-card-meta', 'Natural');
   private readonly hopperMeta = h('span', 'gr-card-meta', '0 / 64');
   private readonly hopperFill = h('div', 'gr-hopper-fill');
   private readonly statCut = h('span', 'gr-stat-v', '0');
@@ -71,11 +78,13 @@ export class GraderPanel {
 
   constructor(
     private readonly game: Game,
-    private readonly icon: (item: number) => HTMLCanvasElement,
+    icon: (item: number) => HTMLCanvasElement,
   ) {
     const b = game.grader_bounds();
     this.bounds = [b[0] ?? 5, b[1] ?? 41, b[2] ?? 5, b[3] ?? 36, b[4] ?? 20];
     const [minW, maxW, minD, maxD, maxOff] = this.bounds;
+    const maxFloorDepth = b[5] ?? 10;
+    const maxFloorLayers = b[6] ?? 4;
 
     this.dialog.setAttribute('role', 'dialog');
     this.dialog.setAttribute('aria-modal', 'true');
@@ -134,44 +143,33 @@ export class GraderPanel {
     });
     dimCard.append(dimHead, wRow.row, dRow.row, oRow.row);
 
-    // Card 2: Ore Deposits
-    const oreCard = h('section', 'gr-card');
-    const oreHead = h('div', 'gr-card-head');
-    oreHead.append(h('h3', 'gr-card-title', 'Ore Deposits'));
-    this.spareBtn = button('gr-seg-btn', 'Spare Ores', () => this.apply({ spare: true }));
+    // Card 2: Compact inline Ore Deposits toggle
+    const oreCard = h('section', 'gr-card gr-card-inline');
+    this.spareBtn = button('gr-seg-btn', 'Spare', () => this.apply({ spare: true }));
     this.spareBtn.dataset.tone = 'mint';
-    this.mineBtn = button('gr-seg-btn', 'Mine Ores', () => this.apply({ spare: false }));
+    this.spareBtn.title = 'Skip ore & clay veins intact for miners';
+    this.mineBtn = button('gr-seg-btn', 'Mine', () => this.apply({ spare: false }));
+    this.mineBtn.title = 'Excavate ore & clay veins to the rear output belt';
     const oreSeg = h('div', 'gr-seg gr-seg-full');
     oreSeg.append(this.spareBtn, this.mineBtn);
-    oreCard.append(oreHead, oreSeg);
+    oreCard.append(h('h3', 'gr-card-title', 'Ore Deposits'), oreSeg);
 
-    // Card 3: Floor Material (3×3 visual swatch grid)
-    const floorCard = h('section', 'gr-card');
-    const floorHead = h('div', 'gr-card-head');
-    floorHead.append(h('h3', 'gr-card-title', 'Floor Material'), this.floorMeta);
-    const floorGrid = h('div', 'gr-floors');
-    this.floorButtons = Array.from(game.grader_floors(), (block) => {
-      const label = block === 0 ? 'Natural' : shortBlockName(game.block_name(block));
-      const btn = button('gr-floor-btn', '', () => this.apply({ floor: block }));
-      btn.title = block === 0 ? 'Natural ground (level & fill only, no paving)' : `Pave floor with ${game.block_name(block)} (left port)`;
-      if (block === 0) {
-        btn.append(h('span', 'gr-floor-nat'));
-      } else {
-        const item = this.itemForBlock(block);
-        if (item > 0) btn.append(this.iconCanvas(item));
-      }
-      btn.append(h('span', 'gr-floor-name', label));
-      floorGrid.append(btn);
-      return { block, el: btn };
-    });
-    floorCard.append(floorHead, floorGrid);
+    // Card 3: Multi-Layer Flooring & Depth editor
+    this.floorsEditor = new GraderFloorsEditor(
+      game,
+      maxFloorDepth,
+      maxFloorLayers,
+      icon,
+      (block) => this.itemForBlock(block),
+      (floors) => this.apply({ floors }),
+    );
 
-    // Card 4: Earthworks Hopper & Quick Actions
-    const hopCard = h('section', 'gr-card');
-    const hopHead = h('div', 'gr-card-head');
-    hopHead.append(h('h3', 'gr-card-title', 'Earthworks'), this.hopperMeta);
+    // Left-bottom card: sleek horizontal Earthworks hopper, telemetry & buffer actions (balances both columns).
+    const hopCard = h('section', 'gr-card gr-earth-card');
+    const hopHead = h('div', 'gr-earth-head');
     const hopBar = h('div', 'gr-hopper-bar');
     hopBar.append(this.hopperFill);
+    hopHead.append(h('h3', 'gr-card-title', 'Earthworks'), hopBar, this.hopperMeta);
     const stats = h('div', 'gr-stats');
     stats.append(
       this.statCell('Cut', this.statCut),
@@ -180,10 +178,11 @@ export class GraderPanel {
       this.statCell('Trees', this.statTree),
     );
     this.loadBtn = button('secondary-btn gr-act-btn', 'Load floor', () => {
-      const floor = this.current().floor;
-      if (floor === 0) return;
-      const item = this.itemForBlock(floor);
-      if (item > 0) this.game.insert_into_machine(...this.pos, item);
+      const blocks = this.distinctFloorBlocks(this.current().floors);
+      for (const block of blocks) {
+        const item = this.itemForBlock(block);
+        if (item > 0) this.game.insert_into_machine(...this.pos, item);
+      }
       this.readAt = 0;
     });
     this.takeBtn = button('secondary-btn gr-act-btn', 'Take output', () => {
@@ -192,10 +191,13 @@ export class GraderPanel {
     });
     const actions = h('div', 'gr-actions');
     actions.append(this.loadBtn, this.takeBtn);
-    hopCard.append(hopHead, hopBar, stats, actions);
+    const hopRow = h('div', 'gr-earth-row');
+    hopRow.append(stats, actions);
+    hopCard.append(hopHead, hopRow);
+    mapCol.append(hopCard);
 
     const side = h('div', 'gr-side');
-    side.append(dimCard, oreCard, floorCard, hopCard);
+    side.append(dimCard, oreCard, this.floorsEditor.el);
 
     const body = h('div', 'gr-body');
     body.append(mapCol, side);
@@ -259,12 +261,13 @@ export class GraderPanel {
     }
 
     const cur = this.current();
+    const topFloor = cur.floors[0]?.block ?? 0;
     this.map.update(this.pos, {
       width: cur.width,
       depth: cur.depth,
       offset: cur.offset,
       spareOres: cur.spare,
-      floor: cur.floor,
+      floor: topFloor,
     }, force);
 
     const enabled = this.game.machine_enabled(...this.pos);
@@ -272,8 +275,13 @@ export class GraderPanel {
     const statusShort = statusFull.split(' · ')[0] || statusFull;
     const panelData = this.game.machine_panel(...this.pos);
     let outCount = 0;
-    let inCount = 0;
-    const floorItem = cur.floor === 0 ? 0 : this.itemForBlock(cur.floor);
+    const stockByBlock = new Map<number, number>();
+    const floorBlocks = this.distinctFloorBlocks(cur.floors);
+    const itemToBlock = new Map<number, number>();
+    for (const block of floorBlocks) {
+      const item = this.itemForBlock(block);
+      if (item > 0) itemToBlock.set(item, block);
+    }
     if (panelData.length >= 6) {
       const slots = panelData[5];
       const outRole = this.game.panel_role_output();
@@ -283,11 +291,24 @@ export class GraderPanel {
         const item = panelData[7 + i * 3];
         const n = panelData[8 + i * 3];
         if (role === outRole) outCount += n;
-        else if (role === inRole && (floorItem === 0 || item === floorItem)) inCount += n;
+        else if (role === inRole) {
+          const blk = itemToBlock.get(item);
+          if (blk !== undefined) stockByBlock.set(blk, (stockByBlock.get(blk) ?? 0) + n);
+        }
       }
     }
-    const invFloorCount = floorItem === 0 ? 0 : this.inventoryCount(floorItem);
-    const key = `${this.data.join(',')}|${enabled ? 1 : 0}|${statusShort}|${outCount}|${inCount}|${invFloorCount}`;
+    let invFloorCount = 0;
+    const invNames: string[] = [];
+    for (const block of floorBlocks) {
+      const n = this.inventoryCount(this.itemForBlock(block));
+      invFloorCount += n;
+      if (n > 0) invNames.push(shortBlockName(this.game.block_name(block)));
+    }
+
+    this.floorsEditor.update(cur.floors, cur.width * cur.depth, stockByBlock);
+
+    const stockKey = Array.from(stockByBlock.values()).join(',');
+    const key = `${this.data.join(',')}|${enabled ? 1 : 0}|${statusShort}|${outCount}|${stockKey}|${invFloorCount}`;
     if (key === this.drawn) return;
     this.drawn = key;
 
@@ -304,7 +325,11 @@ export class GraderPanel {
     this.powerBtn.dataset.on = enabled ? 'true' : 'false';
     this.powerBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
     this.powerText.textContent = enabled ? 'On' : 'Off';
-    this.areaPill.textContent = `${cur.width}×${cur.depth}${cur.offset === 0 ? '' : ` (${cur.offset > 0 ? '+' : ''}${cur.offset})`}`;
+    const floorDepth = cur.floors.reduce((s, l) => s + l.depth, 0);
+    const shiftStr = cur.offset === 0 ? '' : ` (${cur.offset > 0 ? '+' : ''}${cur.offset})`;
+    this.areaPill.textContent = floorDepth > 0
+      ? `${cur.width}×${cur.depth}×${floorDepth}${shiftStr}`
+      : `${cur.width}×${cur.depth}${shiftStr}`;
 
     // Presets & dimensions
     for (const { p, el } of this.presetBtns) {
@@ -319,14 +344,9 @@ export class GraderPanel {
     this.offsetVal.dataset.resettable = cur.offset !== 0 ? 'true' : 'false';
     this.dimsMeta.textContent = `${cur.width * cur.depth} tiles`;
 
-    // Ore mode & Floor swatches
+    // Ore mode
     this.spareBtn.classList.toggle('active', cur.spare);
     this.mineBtn.classList.toggle('active', !cur.spare);
-    const floorName = cur.floor === 0 ? 'Natural' : this.game.block_name(cur.floor);
-    this.floorMeta.textContent = cur.floor === 0 ? 'Keep ground' : `${floorName} (${inCount} in)`;
-    for (const f of this.floorButtons) {
-      f.el.classList.toggle('active', f.block === cur.floor);
-    }
 
     // Hopper bar & telemetry
     const [, , hopper, cap, cut, filled, paved, trees] = this.data;
@@ -338,42 +358,58 @@ export class GraderPanel {
     this.statTree.textContent = String(trees);
 
     // Quick buffer buttons
-    if (cur.floor === 0) {
+    if (floorBlocks.length === 0) {
       this.loadBtn.textContent = 'Natural floor';
       this.loadBtn.disabled = true;
     } else if (invFloorCount > 0) {
-      this.loadBtn.textContent = `Load ${shortBlockName(floorName)} (${invFloorCount})`;
+      const label = invNames.length === 1 ? invNames[0] : 'floor';
+      this.loadBtn.textContent = `Load ${label} (${invFloorCount})`;
       this.loadBtn.disabled = false;
     } else {
-      this.loadBtn.textContent = `No ${shortBlockName(floorName)} in pack`;
+      const label = floorBlocks.length === 1 ? shortBlockName(this.game.block_name(floorBlocks[0])) : 'floor';
+      this.loadBtn.textContent = `No ${label} in pack`;
       this.loadBtn.disabled = true;
     }
     this.takeBtn.textContent = outCount > 0 ? `Take output (${outCount})` : 'Output empty';
     this.takeBtn.disabled = outCount === 0;
   }
 
-  private current(): { spare: boolean; floor: number; width: number; depth: number; offset: number } {
+  private current(): GraderSettings {
+    const count = this.data[11] ?? 0;
+    const floors: FloorLayer[] = [];
+    for (let i = 0; i < count; i++) {
+      const block = this.data[12 + i * 2] ?? 0;
+      const depth = this.data[13 + i * 2] ?? 0;
+      if (block > 0 && depth > 0) floors.push({ block, depth });
+    }
     return {
       spare: (this.data[0] ?? 1) === 1,
-      floor: this.data[1] ?? 0,
+      floors,
       width: this.data[8] ?? 19,
       depth: this.data[9] ?? 18,
       offset: (this.data[10] ?? 128) - 128,
     };
   }
 
-  private apply(patch: Partial<{ spare: boolean; floor: number; width: number; depth: number; offset: number }>): void {
+  private apply(patch: Partial<GraderSettings>): void {
     const [minW, maxW, minD, maxD, maxOff] = this.bounds;
     const cur = this.current();
     const spare = patch.spare ?? cur.spare;
-    const floor = patch.floor ?? cur.floor;
+    const floors = patch.floors ?? cur.floors;
     const width = Math.max(minW, Math.min(maxW, Math.round(patch.width ?? cur.width)));
     const depth = Math.max(minD, Math.min(maxD, Math.round(patch.depth ?? cur.depth)));
     const offset = Math.max(-maxOff, Math.min(maxOff, Math.round(patch.offset ?? cur.offset)));
-    this.game.set_grader(...this.pos, spare, floor, width, depth, offset);
-    this.data = Uint32Array.from([
+
+    const flat = new Uint16Array(floors.length * 2);
+    floors.forEach((l, i) => {
+      flat[i * 2] = l.block;
+      flat[i * 2 + 1] = l.depth;
+    });
+    this.game.set_grader(...this.pos, spare, flat, width, depth, offset);
+
+    const next = [
       spare ? 1 : 0,
-      floor,
+      floors[0]?.block ?? 0,
       this.data[2] ?? 0,
       this.data[3] ?? 64,
       this.data[4] ?? 0,
@@ -383,9 +419,20 @@ export class GraderPanel {
       width,
       depth,
       offset + 128,
-    ]);
+      floors.length,
+    ];
+    for (const l of floors) next.push(l.block, l.depth);
+    this.data = Uint32Array.from(next);
     this.drawn = '';
     this.refresh(false);
+  }
+
+  private distinctFloorBlocks(floors: FloorLayer[]): number[] {
+    const out: number[] = [];
+    for (const l of floors) {
+      if (l.block > 0 && !out.includes(l.block)) out.push(l.block);
+    }
+    return out;
   }
 
   private dimRow(
@@ -429,15 +476,4 @@ export class GraderPanel {
     const found = this.game.find_item(this.game.block_name(block));
     return found.length > 0 ? found[0] : 0;
   }
-
-  private iconCanvas(item: number): HTMLCanvasElement {
-    const c = h('canvas', 'gr-floor-icon');
-    c.width = c.height = ICON_PX;
-    c.getContext('2d')!.drawImage(this.icon(item), 0, 0);
-    return c;
-  }
-}
-
-function shortBlockName(name: string): string {
-  return name.replace(' Bricks', ' Brk');
 }

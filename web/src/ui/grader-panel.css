@@ -1,10 +1,10 @@
-/* Site Grader Control Console (grader.ts + grader-map.ts): dark glass 2-column zero-scroll modal matching the
-   Seismic Console aesthetic. Left: interactive bird's-eye survey viewport with floating HUD overlays and preset strip.
-   Right: custom dark-track sliders, segmented ore-mode switcher, 3×3 floor swatch grid, and earthworks hopper/buffers.
-   All classes prefixed `.gr-`. */
+/* Site Grader Control Console (grader.ts + grader-map.ts + grader-floors.ts): dark glass 2-column zero-scroll modal
+   matching the Seismic Console aesthetic. Left: interactive bird's-eye survey viewport with floating HUD overlays and
+   preset strip. Right: custom dark-track sliders, inline ore-mode switcher, multi-layer flooring editor (grader-floors.css),
+   and earthworks hopper/buffers. All classes prefixed `.gr-`. */
 
 .gr-dialog {
-  width: min(1090px, 95vw);
+  width: min(1140px, 95vw);
   max-height: 92vh;
   display: flex;
   flex-direction: column;
@@ -55,9 +55,9 @@
 
 .gr-body {
   display: grid;
-  grid-template-columns: minmax(0, 1.38fr) 356px;
+  grid-template-columns: minmax(0, 1.32fr) 396px;
   gap: 14px;
-  padding: 14px 16px 16px;
+  padding: 12px 16px 14px;
   align-items: stretch;
   min-height: 0;
 }
@@ -131,17 +131,27 @@
 .gr-map-hint { font-size: 11px; color: var(--muted); white-space: nowrap; }
 
 /* Right column: stacked compact dark-glass control cards. */
-.gr-side { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; min-width: 0; }
+.gr-side { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.gr-side > .gr-card:last-child { flex: 1; justify-content: space-between; }
 
 .gr-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: 7px;
+  padding: 9px 11px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
+
+.gr-card-inline {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 11px;
+}
+
+.gr-card-inline .gr-seg { width: 172px; }
 
 .gr-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .gr-card-title { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
@@ -239,39 +249,18 @@
 
 .gr-dim-val[data-resettable='true'] { cursor: pointer; color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
 
-/* 3×3 visual floor material swatch grid. */
-.gr-floors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-
-.gr-floor-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 7px;
-  border-radius: 7px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  background: rgba(8, 11, 17, 0.6);
-  color: #cbd5e1;
-  font: 500 11px var(--font);
-  cursor: pointer;
-  min-width: 0;
-  text-align: left;
-}
-
-.gr-floor-btn:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
-.gr-floor-btn.active { background: var(--accent-soft); border-color: rgba(250, 149, 73, 0.6); color: #fff; }
-.gr-floor-icon { width: 20px; height: 20px; flex-shrink: 0; }
-.gr-floor-nat { width: 20px; height: 20px; border-radius: 4px; background: linear-gradient(135deg, #4f8c3d 0%, #6b4f35 100%); border: 1px solid rgba(255, 255, 255, 0.2); flex-shrink: 0; }
-.gr-floor-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Earthworks hopper bar + quick actions. */
+/* Earthworks hopper bar + quick actions (sleek horizontal bar under the survey map). */
+.gr-earth-card { gap: 6px; padding: 8px 11px; }
+.gr-earth-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.gr-earth-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .gr-hopper-bar { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
 .gr-hopper-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%); transition: width 0.15s ease; }
-.gr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.gr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
 
 .gr-stat {
   display: flex;
   flex-direction: column;
-  padding: 4px 6px;
+  padding: 4px 7px;
   border-radius: 6px;
   background: rgba(8, 11, 17, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.06);
@@ -279,7 +268,7 @@
 
 .gr-stat-k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 .gr-stat-v { font: 700 12px var(--mono); color: #f8fafc; }
-.gr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 248px; }
 .gr-act-btn { padding: 6px 10px; font-size: 12px; border-radius: 7px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gr-act-btn:disabled { opacity: 0.42; cursor: default; }
 

@@ -376,7 +376,7 @@ impl Game {
         self.sim.factory.set_grader(
             grader,
             true,
-            CONCRETE,
+            crate::factory::FloorStack::single(CONCRETE, 1),
             crate::factory::GRADER_DEFAULT_WIDTH,
             crate::factory::GRADER_DEFAULT_DEPTH,
             0,

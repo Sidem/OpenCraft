@@ -21,6 +21,7 @@ pub(crate) fn samples() -> Vec<Setup> {
         Setup::Paint(crate::colour::set_face(0, 2, 5)),
         Setup::Wire(IVec3::new(-7, 2, 12)),
         Setup::Feed,
+        Setup::GraderFloors(FloorStack::from_pairs(&[(crate::block::STONE, 1), (crate::block::DIRT, 5)])),
     ]
 }
 

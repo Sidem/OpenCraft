@@ -26,6 +26,7 @@ const steps = [
   { name: 'sizes', cmd: 'node', args: ['scripts/check-size.mjs'], summary: (out) => out.trim().split('\n') },
   { name: 'css classes', cmd: 'node', args: ['scripts/check-css.mjs'], summary: (out) => out.trim().split('\n') },
   { name: 'code map', cmd: 'node', args: ['scripts/check-map.mjs'], summary: (out) => out.trim().split('\n') },
+  { name: 'plan', cmd: 'node', args: ['scripts/plan.mjs', 'check'], summary: (out) => out.trim().split('\n') },
 ];
 
 let failed = 0;

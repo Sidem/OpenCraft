@@ -104,7 +104,19 @@ pub(in crate::factory::process) fn draw_grader(p: &Processor, out: &mut Vec<f32>
     draw_telescoping_boom(out, &turret, boom_root, wheel_hub, gantry_top, working, time);
 
     let spin = if working { time * 4.2 } else { 0.35 };
-    draw_bucket_wheel(out, wheel_hub, fwd, right, wheel_r, spin, g.active, working, time);
+    let pave_tex = if g.active == ACT_PAVE {
+        let d = (p.pos.y - 1 - g.cur.y).clamp(0, i32::from(u8::MAX)) as u8;
+        let b = g.floors.block_at_depth(d);
+        let b = if b == crate::block::AIR { g.floors.top_block() } else { b };
+        if b == crate::block::AIR {
+            tex::CONCRETE
+        } else {
+            crate::block::def(b).faces[0]
+        }
+    } else {
+        tex::DIRT
+    };
+    draw_bucket_wheel(out, wheel_hub, fwd, right, wheel_r, spin, g.active, pave_tex, working, time);
 }
 
 /// Smooth progress `0..=1` through the current block cycle.
@@ -266,6 +278,7 @@ fn draw_bucket_wheel(
     r: f64,
     spin: f64,
     active: u8,
+    pave_tex: u16,
     working: bool,
     time: f64,
 ) {
@@ -277,7 +290,7 @@ fn draw_bucket_wheel(
     let mut ring_pts = [Vec3::ZERO; SPOKES];
     let look = Framed { taper: None, slide: None };
     let bucket_tex = match active {
-        ACT_PAVE => [tex::CONCRETE, BUCKET, DARK],
+        ACT_PAVE => [pave_tex, BUCKET, DARK],
         ACT_FILL => [tex::DIRT, BUCKET, DARK],
         _ => [BUCKET; 3],
     };
@@ -308,7 +321,7 @@ fn draw_bucket_wheel(
             let t = (time * 3.4 + f64::from(k) * 0.33).fract();
             let side_j = ((k as f64 - 1.0) * 0.36) * t;
             let chip = bite + right * side_j - fwd * (t * 0.7) + up(t * 0.9 - t * t * 1.4);
-            let tex_chip = if active == ACT_PAVE { tex::CONCRETE } else { tex::DIRT };
+            let tex_chip = if active == ACT_PAVE { pave_tex } else { tex::DIRT };
             push_box(out, chip, (time * 6.0 + f64::from(k)) as f32, [0.14; 3], 0.0, [tex_chip; 3], false);
         }
     }

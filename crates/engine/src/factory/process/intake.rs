@@ -47,13 +47,16 @@ impl Processor {
         if self.spec.pick == Pick::Eject {
             return self.eject_room(item);
         }
+        if self.spec.pick == Pick::Grade {
+            return self.grader_room(item);
+        }
         let wanted = match self.spec.pick {
             Pick::Chosen => self.chosen().is_some_and(|r| r.inputs.iter().any(|x| wood::like(item, x.0))),
             Pick::ByInput => self.spec.recipe_using(item, unlocked).is_some(),
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
-            Pick::Grade => self.grader_takes(item),
-            Pick::Store
+            Pick::Grade
+            | Pick::Store
             | Pick::Hangar
             | Pick::Load
             | Pick::Unload

@@ -9,7 +9,7 @@
 //! `action/codec.rs` (co-op sends actions to every peer).
 
 use crate::block::BlockId;
-use crate::factory::{Job, Setup};
+use crate::factory::{FloorStack, Job, Setup};
 use crate::helpers::drone::DroneOrder;
 use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
@@ -483,11 +483,11 @@ pub enum Action {
         face: u8,
         colour: u8,
     },
-    /// Configures the Site Grader at `pos`: ore sparing, floor block (`AIR` = natural), and custom area size/shift.
+    /// Configures the Site Grader at `pos`: ore sparing, layered floor profile, and custom area size/shift.
     SetGrader {
         pos: IVec3,
         spare_ores: bool,
-        floor: BlockId,
+        floors: FloorStack,
         width: u8,
         depth: u8,
         offset: i8,

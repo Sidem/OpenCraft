@@ -1,6 +1,8 @@
 use crate::block::{
-    AIR, COAL_ORE, CONCRETE, DIRT, GENERATOR, GRASS, IRON_ORE, LEAVES, LOG, POLE, SITE_GRADER, STONE, WATER,
+    AIR, COAL_ORE, CONCRETE, DIRT, GENERATOR, GRANITE, GRASS, IRON_ORE, LEAVES, LOG, POLE, SANDSTONE, SITE_GRADER,
+    STONE, WATER,
 };
+use crate::factory::FloorStack;
 use crate::item::{ItemId, SITE_GRADER_ITEM};
 use crate::math::IVec3;
 use crate::tests::run_until_ready;
@@ -44,8 +46,8 @@ fn site_grader_conserves_every_block_spares_or_mines_ores_and_paves_chosen_floor
     g.connect_at(3, base_y + 1, 3, 6, base_y + 1, 4);
     g.connect_at(3, base_y + 1, 3, grader_pos.x, grader_pos.y, grader_pos.z);
 
-    // Phase 1: Natural floor (AIR) + Spare Ore Deposits (true), custom 19×18 area.
-    g.sim.factory.set_grader(grader_pos, true, AIR, 19, 18, 0);
+    // Phase 1: Natural floor (empty FloorStack) + Spare Ore Deposits (true), custom 19×18 area.
+    g.sim.factory.set_grader(grader_pos, true, FloorStack::NATURAL, 19, 18, 0);
     g.skip_time(45.0);
 
     // Hill & tree cleared, EXCEPT the spared Iron Ore block at (3, base_y + 1, -3) MUST remain untouched!
@@ -70,7 +72,7 @@ fn site_grader_conserves_every_block_spares_or_mines_ores_and_paves_chosen_floor
     assert!(info.cut_count >= 30);
 
     // Phase 2: Switch to Mine Ores (spare_ores = false) + Concrete floor + custom shifted 11×10 area!
-    g.sim.factory.set_grader(grader_pos, false, CONCRETE, 11, 10, 0);
+    g.sim.factory.set_grader(grader_pos, false, FloorStack::single(CONCRETE, 1), 11, 10, 0);
     let loaded = g.stock_at(grader_pos.x, grader_pos.y, grader_pos.z, CONCRETE, 128);
     assert_eq!(loaded, 128, "grader accepts chosen floor material Concrete");
     // Rejects wrong paving material when Concrete is chosen!
@@ -136,7 +138,7 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     run_until_ready(&mut g);
     g.setup_grader_demo();
     let mut v3 = g.save();
-    // Lifters (save 100), milestones (save 102) and the ghosts' setups (save 104) end the core: drop them for save 92.
+    // Lifters (save 100), milestones (save 102) and ghost setups (save 104) end the core: drop them for save 92.
     {
         let mut tail_w = ByteWriter::default();
         g.sim.lifters.write_state(&mut tail_w);
@@ -156,15 +158,15 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         v3.remove(at + w.bytes.len() - 1);
     }
 
-    // Locate the v3 grader state (`STATE_MAGIC = 0xFFFF, STATE_VER = 3`) in the save bytes and rewrite the
+    // Locate the v4 grader state (`STATE_MAGIC = 0xFFFF, STATE_VER = 4`) in the save bytes and rewrite the
     // Site Grader processor to the unreleased v2 layout (12 output slots + v2 grader bytes without magic).
-    let marker = [0xFFu8, 0xFF, 3];
+    let marker = [0xFFu8, 0xFF, 4];
     let gpos = g.sim.factory.processors.iter().find(|p| p.spec.block == SITE_GRADER).unwrap().pos;
     let info = g.sim.factory.grader_info(gpos).unwrap();
     let needle_tail = {
         let mut w = ByteWriter::default();
         w.u16(0xFFFF);
-        w.u8(3);
+        w.u8(4);
         w.u16(0); // col
         w.bytes
     };
@@ -172,11 +174,11 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         .windows(needle_tail.len())
         .position(|w| w == needle_tail.as_slice())
         .or_else(|| v3.windows(marker.len()).position(|w| w == marker))
-        .expect("grader v3 magic in save");
+        .expect("grader v4 magic in save");
 
     // Before `extra.write_state` are: progress(4) + burn(4) + next_out(4) + status(1) = 13 bytes,
     // immediately preceded by `out` (8 slots of 6 bytes each). Insert 4 empty output slots (24 zero bytes) right
-    // after `out`, and replace the v3 grader payload with the v2 layout.
+    // after `out`, and replace the v4 grader payload with the v2 layout.
     let out_end = magic_at - 13;
     let proc = g.sim.factory.processor_at(gpos, SITE_GRADER);
     let mut w_v3 = ByteWriter::default();
@@ -190,7 +192,7 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         w_v2.ivec3(gr.prev);
         w_v2.u8(gr.active);
         w_v2.bool(gr.spare_ores);
-        w_v2.block(gr.floor);
+        w_v2.block(gr.floors.top_block());
         w_v2.u8(gr.hopper.len() as u8);
         for &(b, n) in &gr.hopper {
             w_v2.block(b);
@@ -215,6 +217,114 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     let loaded = Game::from_save(&v2, 3).expect("legacy v2 grader save loads cleanly");
     let loaded_info = loaded.sim.factory.grader_info(gpos).expect("grader restored");
     assert_eq!(loaded_info.spare_ores, info.spare_ores);
-    assert_eq!(loaded_info.floor, info.floor);
+    assert_eq!(loaded_info.floors, info.floors);
     assert_eq!((loaded_info.width, loaded_info.depth, loaded_info.offset), (19, 18, 0));
+}
+
+#[test]
+fn layered_floor_tiles_five_dirt_topped_with_one_stone_and_spares_deep_ores() {
+    let mut g = Game::new(77, 3);
+    run_until_ready(&mut g);
+    let base_y = 90;
+    // Solid sandstone foundation 8 deep; air above.
+    g.fill_blocks(-10, base_y - 8, -14, 10, base_y, 8, SANDSTONE);
+    g.fill_blocks(-10, base_y + 1, -14, 10, base_y + 10, 8, AIR);
+    // Keep granite at `base_y - 6` (just below the 6-layer floor) to verify untouched strata.
+    g.fill_blocks(-10, base_y - 6, -14, 10, base_y - 6, 8, GRANITE);
+    // Embed an Iron Ore block at `base_y - 2` inside the 5×5 site (`x = -2..=2, z = -3..=1`).
+    let ore_pos = IVec3::new(0, base_y - 2, -1);
+    g.sim.world.set_block_anywhere(ore_pos, IRON_ORE);
+
+    let grader_pos = IVec3::new(-1, base_y + 1, 4);
+    g.place_at(grader_pos.x, grader_pos.y, grader_pos.z, SITE_GRADER, 0);
+    g.place_at(4, base_y + 1, 4, GENERATOR, 0);
+    g.place_at(6, base_y + 1, 4, GENERATOR, 0);
+    g.place_at(3, base_y + 1, 3, POLE, 0);
+    g.stock_at(4, base_y + 1, 4, COAL_ORE, 64);
+    g.stock_at(6, base_y + 1, 4, COAL_ORE, 64);
+    g.connect_at(3, base_y + 1, 3, 4, base_y + 1, 4);
+    g.connect_at(3, base_y + 1, 3, 6, base_y + 1, 4);
+    g.connect_at(3, base_y + 1, 3, grader_pos.x, grader_pos.y, grader_pos.z);
+
+    // Configure 5×5 pad with 1 layer of Stone on top of 5 layers of Dirt (6 deep total), sparing ores.
+    let floors = FloorStack::from_pairs(&[(STONE, 1), (DIRT, 5)]);
+    assert_eq!(floors.total_depth(), 6);
+    assert_eq!(floors.distinct_blocks(), 2);
+    g.sim.factory.set_grader(grader_pos, true, floors, 5, 5, 0);
+
+    // Input buffer splits its 4 slots evenly (2 stacks = 128 each) so one material never starves the other!
+    assert_eq!(g.stock_at(grader_pos.x, grader_pos.y, grader_pos.z, DIRT, 256), 128);
+    assert_eq!(g.stock_at(grader_pos.x, grader_pos.y, grader_pos.z, STONE, 256), 128);
+    assert_eq!(g.stock_at(grader_pos.x, grader_pos.y, grader_pos.z, CONCRETE, 64), 0, "rejects unconfigured block");
+
+    // Run until the 5×5×6 = 150 cells (minus 1 spared ore = 149 cells) are all tiled.
+    g.skip_time(60.0);
+
+    // Every tile in the 5×5 pad (`x = -2..=2, z = -3..=1`) must have:
+    // - Stone at `base_y`
+    // - Dirt at `base_y - 1 ..= base_y - 5` (except the spared Iron Ore at `ore_pos`)
+    // - Untouched Granite at `base_y - 6`!
+    for x in -2..=2 {
+        for z in -3..=1 {
+            assert_eq!(
+                g.sim.world.block_anywhere_or_generate(IVec3::new(x, base_y, z)),
+                STONE,
+                "top stone at ({x}, {z})"
+            );
+            for d in 1..=5 {
+                let p = IVec3::new(x, base_y - d, z);
+                let expected = if p == ore_pos { IRON_ORE } else { DIRT };
+                assert_eq!(g.sim.world.block_anywhere_or_generate(p), expected, "sub-layer depth {d} at ({x}, {z})");
+            }
+            assert_eq!(
+                g.sim.world.block_anywhere_or_generate(IVec3::new(x, base_y - 6, z)),
+                GRANITE,
+                "below flooring depth stays untouched at ({x}, {z})"
+            );
+        }
+    }
+
+    // Verify full save/load round-trip preserves the multi-layer FloorStack bit-identically.
+    let before = g.state_hash();
+    let bytes = g.save();
+    let loaded = Game::from_save(&bytes, 3).expect("v4 layered grader save loads");
+    assert_eq!(loaded.state_hash(), before);
+    let info = loaded.sim.factory.grader_info(grader_pos).unwrap();
+    assert_eq!(info.floors, floors);
+
+    // Verify blueprint setup captures and restores multi-layer floors cleanly.
+    let setups = loaded.sim.factory.setup_of(grader_pos);
+    assert!(setups.contains(&crate::factory::Setup::GraderFloors(floors)));
+}
+
+#[test]
+fn legacy_v3_single_floor_grader_migrates_to_v4_layer_stack() {
+    use crate::bytes::{ByteReader, ByteWriter};
+    let mut g = super::Grader::default();
+    g.configure(false, FloorStack::single(CONCRETE, 1), 15, 12, -2);
+    // Write a v3 payload (`STATE_MAGIC = 0xFFFF, ver = 3`, single `floor` block).
+    let mut w = ByteWriter::default();
+    w.u16(0xFFFF);
+    w.u8(3);
+    w.u16(g.col);
+    w.ivec3(g.cur);
+    w.ivec3(g.prev);
+    w.u8(g.active);
+    w.u8(g.width);
+    w.u8(g.depth);
+    w.u8(g.offset as u8);
+    w.bool(g.spare_ores);
+    w.block(CONCRETE);
+    w.u8(0); // empty hopper
+    for _ in 0..4 {
+        w.u32(0);
+    }
+    w.u16(0);
+    w.bool(false);
+
+    let mut r = ByteReader::new(&w.bytes);
+    let loaded = super::Grader::read_state(&mut r).expect("v3 grader payload migrates");
+    assert!(r.is_done());
+    assert_eq!(loaded.floors, FloorStack::single(CONCRETE, 1));
+    assert_eq!((loaded.width, loaded.depth, loaded.offset, loaded.spare_ores), (15, 12, -2, false));
 }

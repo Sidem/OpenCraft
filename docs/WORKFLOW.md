@@ -2,13 +2,15 @@
 
 Operational reference: commands, verification, environment gotchas, deploying, working with the user, and
 composing music. Read the section you need; there's no need to read it all every session.
-Rules and direction live in `docs/DEV_PLAN.md`.
+Rules live in `CLAUDE.md`; tasks and decisions in `plan/` (`node scripts/plan.mjs`).
 
 ## 1. Commands
 
 | Command | Purpose |
 |---|---|
-| `npm run check` | Everything before a commit: format, clippy with warnings as errors, tests, typecheck (web and `signal/`), size budgets. Quiet output: one line per step, details only for failures. Needs `web/src/wasm` (`npm run build:wasm`). |
+| `npm run plan` | Print the development plan overview (`node scripts/plan.mjs status`). Also supports `next`, `brief <ID>`, `map [area]`, `decisions`, `questions`, `art`, `done <ID>`, `check`. |
+| `npm run hub` | Start the local live-reloading roadmap & decision dashboard on <http://localhost:5180/>. |
+| `npm run check` | Everything before a commit: format, clippy with warnings as errors, tests, typecheck (web and `signal/`), size budgets, module headers/layers, plan integrity. Quiet output: one line per step, details only for failures. Needs `web/src/wasm` (`npm run build:wasm`). |
 | `npm run dev` | Dev server (Vite) plus a Rust watcher. Any `.rs` change rebuilds the wasm and reloads the page. |
 | `npm run build:wasm` | Build the engine only (release). |
 | `npm run typecheck` | TypeScript check. |
@@ -16,7 +18,7 @@ Rules and direction live in `docs/DEV_PLAN.md`.
 | `cargo test --workspace -q` | Engine tests only. Add a name to filter. |
 | `cargo fmt --all` | Format the engine (`rustfmt.toml`: width 120). |
 | `node scripts/check-size.mjs` | Size budgets only (lines for code, bytes for docs and the session-start read). |
-| `node scripts/check-map.mjs` | The code map's paths exist, every module is on it, the core names no presentation module. |
+| `node scripts/check-map.mjs` | Enforces module headers (for `plan.mjs map`), layer classification, and deterministic-core isolation. |
 | `npx vite build` | Prints gzipped bundle sizes; check wasm size here. |
 | `node scripts/wasm-sizes.mjs [n] [filter]` | After `npm run build:wasm`: the largest wasm functions by name, to find what grew. Compare with the same list from the last commit (build it in a `git worktree`). |
 | `node scripts/inspect-save.mjs <file.ocworld>` | After `npm run build:wasm`: reads a player's exported world headlessly (play time, techs, the tree's pack demand, machines and what holds them back, the inventory). Use it on the user's play-test saves before judging balance. |
@@ -32,8 +34,8 @@ Line counts: use `(Get-Content <file>).Count`. `Measure-Object -Line` skips blan
 
 ## 2. Verifying in the browser pane
 
-Driving the pane is the most expensive way to verify something. Prefer headless scenario tests (DEV_PLAN
-section 3.1) and use the browser for final visual proof.
+Driving the pane is the most expensive way to verify something. Prefer headless scenario tests (`CLAUDE.md`)
+and use the browser for final visual proof.
 
 - Start with `preview_start` name `opencraft`. `.claude/launch.json` has `autoPort: true`, and
   `scripts/dev.mjs` honours `PORT`, so several sessions can each run a server.

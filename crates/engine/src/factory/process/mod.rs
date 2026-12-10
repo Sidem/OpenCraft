@@ -85,8 +85,9 @@ pub use facts::facts;
 pub use forester::{survey as forester_survey, Patch as ForesterPatch, Survey as ForesterSurvey};
 pub(super) use gas::run as run_gas;
 pub use grader::{
-    GraderInfo, DEFAULT_DEPTH as GRADER_DEFAULT_DEPTH, DEFAULT_WIDTH as GRADER_DEFAULT_WIDTH,
+    FloorStack, GraderInfo, DEFAULT_DEPTH as GRADER_DEFAULT_DEPTH, DEFAULT_WIDTH as GRADER_DEFAULT_WIDTH,
     FILL_CAP as GRADER_HOPPER_CAP, FLOOR_CHOICES as GRADER_FLOORS, MAX_DEPTH as GRADER_MAX_DEPTH,
+    MAX_FLOOR_DEPTH as GRADER_MAX_FLOOR_DEPTH, MAX_FLOOR_LAYERS as GRADER_MAX_FLOOR_LAYERS,
     MAX_OFFSET as GRADER_MAX_OFFSET, MAX_WIDTH as GRADER_MAX_WIDTH, MIN_DEPTH as GRADER_MIN_DEPTH,
     MIN_WIDTH as GRADER_MIN_WIDTH,
 };

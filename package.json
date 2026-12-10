@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check.mjs",
-    "test": "cargo test --workspace"
+    "test": "cargo test --workspace",
+    "plan": "node scripts/plan.mjs",
+    "hub": "node hub/serve.mjs"
   },
   "engines": {
     "node": ">=20.19"
