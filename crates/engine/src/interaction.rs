@@ -365,6 +365,8 @@ impl Game {
                 if matches!(f.status, crate::farm::FieldStatus::Ripe | crate::farm::FieldStatus::Frosted) {
                     return Some(Action::Harvest { pos: hit.block });
                 }
+            } else if self.sim.world.generator().wild_crop_at(hit.block).is_some() {
+                return Some(Action::Harvest { pos: hit.block });
             }
             if !held.is_empty() && crate::farm::crop_of_item(held.item).is_some() {
                 return Some(Action::Sow { pos: hit.block, slot: inv.selected as u8 });

@@ -15,11 +15,11 @@ fn count(r: &Ruin, id: BlockId) -> usize {
 
 /// A flat site at y = 70 with grass on top.
 fn flat(seed: u32) -> Ruin {
-    build(seed, 1000, -400, 70, GRASS, false, |_, _| 70)
+    build(seed, 1000, -400, 70, GRASS, false, None, |_, _| 70)
 }
 
 fn with_vault(seed: u32) -> Ruin {
-    build(seed, 1000, -400, 70, GRASS, true, |_, _| 70)
+    build(seed, 1000, -400, 70, GRASS, true, None, |_, _| 70)
 }
 
 /// The block a ruin sets at `p` (the last entry wins, as when stamping).
@@ -78,7 +78,7 @@ fn building_is_deterministic_and_varies() {
 #[test]
 fn a_slab_follows_the_ground_it_stands_on() {
     // A slope: the slab stays level, so the high side is cut and the low side filled.
-    let r = build(3, 0, 0, 70, GRASS, false, |x, _| 70 + x.clamp(-3, 3));
+    let r = build(3, 0, 0, 70, GRASS, false, None, |x, _| 70 + x.clamp(-3, 3));
     let at = |x: i32, y: i32, z: i32| r.blocks.iter().rev().find(|(p, _)| *p == IVec3::new(x, y, z)).map(|b| b.1);
     assert_eq!(at(3, 72, 5), Some(AIR), "the hill is cut down to the slab");
     assert_eq!(at(-3, 68, 5), Some(DIRT), "and the hollow filled up to it");
@@ -225,4 +225,33 @@ fn only_the_newest_generator_has_ruins() {
     let r = g.ruin_at(0, 0).expect("ruin");
     assert_eq!(g.ruins_near(r.x, r.z).len(), 1);
     assert!(g.ruin_covers(r.x, r.z));
+}
+
+#[test]
+fn v16_ruins_place_wild_volunteer_fields_and_v15_has_none() {
+    for seed in SEEDS {
+        let mut g16 = WorldGen::new(seed);
+        let r = g16.ruin_at(0, 0).expect("first ruin");
+        let w = r.wild.expect("v16 spawn ruin has a wild crop plot");
+        assert!(matches!(w.crop, CropId::Wheat | CropId::Barley), "spawn wild crop is starter cereal: {:?}", w.crop);
+        assert_eq!((w.width, w.depth), (WILD_SPAN as u8, WILD_SPAN as u8));
+        // Every cell of the wild plot stamps FARMLAND with air above and is recognised by wild_crop_at.
+        for dz in 0..i32::from(w.depth) {
+            for dx in 0..i32::from(w.width) {
+                let p = IVec3::new(w.min.x + dx, w.min.y, w.min.z + dz);
+                assert_eq!(block_at(&mut g16, p), FARMLAND, "seed {seed}: {p:?}");
+                assert_eq!(block_at(&mut g16, p + IVec3::new(0, 1, 0)), AIR, "seed {seed}: air above {p:?}");
+                assert_eq!(g16.wild_crop_at(p), Some(w.crop));
+            }
+        }
+        // Determinism: a fresh generator for the same seed places the identical wild plot.
+        let g16_b = WorldGen::new(seed);
+        assert_eq!(g16_b.ruin_at(0, 0).unwrap().wild, Some(w));
+
+        // Earlier generator versions (v15) have zero wild fields.
+        let g15 = WorldGen::with_version(seed, 15);
+        assert!(g15.ruin_at(0, 0).unwrap().wild.is_none());
+        assert_eq!(g15.wild_crop_at(w.min), None);
+        assert!(g15.wild_fields_around(r.x, r.z).is_empty());
+    }
 }

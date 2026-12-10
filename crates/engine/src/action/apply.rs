@@ -306,7 +306,7 @@ impl Sim {
             }
             Action::Harvest { pos } => {
                 if let Some((item, main, straw)) =
-                    self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT)
+                    self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT, self.tick)
                 {
                     for (it, qty) in [(item, main), (crate::farm::STRAW_ITEM, straw)] {
                         if qty == 0 {

@@ -13,7 +13,7 @@
 
 use std::sync::OnceLock;
 
-use crate::block::{BAUXITE_ORE, URANIUM_ORE};
+use crate::block::{BAUXITE_ORE, LOG, STONE, URANIUM_ORE};
 use crate::item::{ItemId, COIN, ITEM_COUNT};
 use crate::recipes::content::content;
 use crate::recipes::recycling::MILLI;
@@ -36,9 +36,14 @@ pub fn price(item: ItemId) -> Option<&'static Price> {
 }
 
 fn build() -> Vec<Option<Price>> {
+    let mut seed_price = vec![(ItemId::block(STONE), 2), (ItemId::block(LOG), 2)];
+    seed_price.sort_by_key(|&(id, _)| id.0);
     (0..ITEM_COUNT)
         .map(|i| {
             let item = ItemId(i as u16);
+            if crate::farm::crop_of_item(item).is_some() {
+                return Some(seed_price.clone());
+            }
             let content = content(item)?;
             let tool = TOOLS.iter().any(|t| t.item == item);
             let offered =

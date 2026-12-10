@@ -78,7 +78,8 @@ const B: PlayerId = PlayerId(1);
 // Save 102: the core ends with speedrunning milestone timestamps (`milestones/`; previous: 10_986_123_921_580_445_575).
 // Save 106: backpack pages grew to 5x9 (54 base, 279 max slots; previous: 14_294_493_087_470_520_230).
 // Save 107 (FARM-FIELD): the core ends with agricultural fields (`farm/`, 8 zero bytes when empty; previous: 3_271_612_048_584_698_022).
-const GOLDEN_HASH: u64 = 16_097_885_451_331_030_374;
+// Worldgen 16 (FARM-WILD): new worlds record `[16; 4]` in `Layers` for v16 wild volunteer ruin plots (previous: 16_097_885_451_331_030_374).
+const GOLDEN_HASH: u64 = 16_204_506_251_521_513_478;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

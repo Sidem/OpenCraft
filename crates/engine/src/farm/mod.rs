@@ -151,41 +151,89 @@ impl Farms {
     }
 
     /// Hand-harvests one ripe (or clears one frosted) cell at `pos`, returning `(main_item, main_count, straw_count)`.
+    /// Also harvests untouched v16 wild volunteer crops beside ruins (`FARM-WILD`), recording a compact fallow field
+    /// so each wild cell can only be harvested once without replanting.
     /// Retains depleted soil pools as a fallow field record once the last cell is harvested so N/P/K persists across crops.
-    pub fn harvest(&mut self, world: &mut World, pos: IVec3, recovery_pct: u64) -> Option<(ItemId, u32, u32)> {
-        let idx = self.fields.iter().position(|f| f.crop.is_some() && f.has_cell(pos))?;
-        let (crop, main, straw) = self.fields[idx].harvest_cell(pos, recovery_pct)?;
-        if self.fields[idx].kind == FieldKind::Hand && self.fields[idx].planted_mask == 0 {
-            let f = &mut self.fields[idx];
-            // Restore all remaining FARMLAND cells in the patch as a fallow soil record so Broadbalk N/P/K persists!
-            let mut mask = 0u64;
-            for dz in 0..i32::from(f.depth.min(8)) {
-                for dx in 0..i32::from(f.width.min(8)) {
-                    let p = IVec3::new(f.min.x + dx, f.min.y, f.min.z + dz);
-                    if world.block_anywhere_or_generate(p) == FARMLAND {
-                        mask |= 1u64 << ((dz as u32) * 8 + (dx as u32));
+    pub fn harvest(
+        &mut self,
+        world: &mut World,
+        pos: IVec3,
+        recovery_pct: u64,
+        tick: u64,
+    ) -> Option<(ItemId, u32, u32)> {
+        if let Some(idx) = self.fields.iter().position(|f| f.crop.is_some() && f.has_cell(pos)) {
+            let (crop, main, straw) = self.fields[idx].harvest_cell(pos, recovery_pct)?;
+            if self.fields[idx].kind == FieldKind::Hand && self.fields[idx].planted_mask == 0 {
+                let f = &mut self.fields[idx];
+                // Restore all remaining FARMLAND cells in the patch as a fallow soil record so Broadbalk N/P/K persists!
+                let mut mask = 0u64;
+                for dz in 0..i32::from(f.depth.min(8)) {
+                    for dx in 0..i32::from(f.width.min(8)) {
+                        let p = IVec3::new(f.min.x + dx, f.min.y, f.min.z + dz);
+                        if world.block_anywhere_or_generate(p) == FARMLAND {
+                            mask |= 1u64 << ((dz as u32) * 8 + (dx as u32));
+                        }
                     }
                 }
-            }
-            if mask == 0 {
-                self.fields.remove(idx);
+                if mask == 0 {
+                    self.fields.remove(idx);
+                } else {
+                    f.crop = None;
+                    f.status = FieldStatus::Fallow;
+                    f.sown_tick = 0;
+                    f.active_start_tick = 0;
+                    f.ripe_tick = 0;
+                    f.frost_tick = 0;
+                    f.moisture_sum = 0;
+                    f.moisture_days = 0;
+                    f.harvest_soil_factor = 0;
+                    f.planted_mask = mask;
+                    f.refresh_caches(world);
+                }
             } else {
-                f.crop = None;
-                f.status = FieldStatus::Fallow;
-                f.sown_tick = 0;
-                f.active_start_tick = 0;
-                f.ripe_tick = 0;
-                f.frost_tick = 0;
-                f.moisture_sum = 0;
-                f.moisture_days = 0;
-                f.harvest_soil_factor = 0;
-                f.planted_mask = mask;
-                f.refresh_caches(world);
+                self.fields[idx].refresh_caches(world);
             }
-        } else {
-            self.fields[idx].refresh_caches(world);
+            return Some((crop.spec().item, main, straw));
         }
-        Some((crop.spec().item, main, straw))
+        // Untouched wild volunteer crop cell beside a v16 ruin (`FARM-WILD`).
+        if self.field_at(pos).is_some() || world.block_anywhere_or_generate(pos) != FARMLAND {
+            return None;
+        }
+        let crop = world.generator().wild_crop_at(pos)?;
+        self.claim_fallow_cell(world, pos, tick);
+        let spec = crop.spec();
+        let seed = (spec.seed_items(1) * 2).max(4);
+        let straw = if spec.straw_tenths > 0 { 2 } else { 0 };
+        Some((spec.item, seed, straw))
+    }
+
+    /// Records `pos` inside a compact fallow `FieldKind::Hand` record (merging with adjacent fallow hand plots ≤8×8)
+    /// so harvested wild cells are marked claimed without spawning one record per cell.
+    fn claim_fallow_cell(&mut self, world: &mut World, pos: IVec3, tick: u64) {
+        const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+        for f in &mut self.fields {
+            if f.kind != FieldKind::Hand || f.crop.is_some() || f.min.y != pos.y {
+                continue;
+            }
+            let touches = DIRS.iter().any(|&(dx, dz)| f.has_cell(IVec3::new(pos.x + dx, pos.y, pos.z + dz)));
+            if !touches {
+                continue;
+            }
+            let min_x = f.min.x.min(pos.x);
+            let max_x = f.max_x().max(pos.x);
+            let min_z = f.min.z.min(pos.z);
+            let max_z = f.max_z().max(pos.z);
+            if max_x - min_x < MAX_HAND_SPAN && max_z - min_z < MAX_HAND_SPAN {
+                f.insert_hand_cell(pos);
+                f.refresh_caches(world);
+                return;
+            }
+        }
+        let id = self.alloc_id();
+        let mut f = Field::new(id, pos, 1, 1, FieldKind::Hand, tick);
+        f.planted_mask = 1;
+        f.refresh_caches(world);
+        self.fields.push(f);
     }
 
     /// Finds the `FieldKind::Machine` record owned by a Farm Depot whose patch starts at `min`.
@@ -288,6 +336,16 @@ impl Farms {
             }
             i += 1;
         }
+    }
+
+    /// Compact HUD description for a targeted `FARMLAND` block at `pos`, including untouched v16 wild ruin plots.
+    pub fn describe_at_in(&self, world: &World, pos: IVec3, tick: u64) -> String {
+        if self.field_at(pos).is_none() {
+            if let Some(crop) = world.generator().wild_crop_at(pos) {
+                return format!("Wild {} · Ripe (RMB harvest for seed)", crop.spec().name);
+            }
+        }
+        self.describe_at(pos, tick)
     }
 
     /// Compact HUD description for a targeted `FARMLAND` block at `pos` (show, don't write).

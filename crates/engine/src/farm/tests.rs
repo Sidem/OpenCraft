@@ -993,3 +993,54 @@ fn fertilisers_hud_bars_npk_sensors_and_v109_save_work_end_to_end() {
     assert!((before_f.pending_k - after_f.pending_k).abs() < 1e-4, "pending K round-trips cleanly");
     assert_eq!(back.world.block_anywhere_or_generate(plot), FARMLAND);
 }
+
+#[test]
+fn farm_wild_ruin_harvest_zero_state_and_harbour_seed_fallback() {
+    use crate::math::Vec3;
+    use crate::surroundings::crops::crop_cells;
+    let mut sim = Sim::new(1337, 1);
+    let w = sim.world.generator().wild_fields_around(0, 0).into_iter().next().expect("v16 spawn wild field");
+    // Zero saved field state until touched.
+    assert!(sim.farms.fields.is_empty());
+
+    // Stream chunks around the wild plot as the camera would, so crop_cells sees the loaded FARMLAND blocks.
+    let eye = Vec3::new(f64::from(w.min.x) + 2.0, f64::from(w.min.y) + 2.0, f64::from(w.min.z) + 2.0);
+    sim.world.set_view_radius(2);
+    sim.world.update_streaming(eye, &[]);
+    while sim.world.work_step() {}
+    for dz in 0..i32::from(w.depth) {
+        for dx in 0..i32::from(w.width) {
+            let p = IVec3::new(w.min.x + dx, w.min.y, w.min.z + dz);
+            assert_eq!(sim.world.get_block(p), Some(FARMLAND));
+        }
+    }
+    let before_cells = (crop_cells(&mut sim.world, &sim.farms, sim.tick, eye).len() - 3) / 2;
+    assert_eq!(before_cells, usize::from(w.width) * usize::from(w.depth), "all 16 untouched wild cells render");
+
+    let desc = sim.farms.describe_at_in(&sim.world, w.min, sim.tick);
+    assert!(desc.starts_with("Wild ") && desc.contains("Ripe"), "HUD readout shows wild crop: {desc}");
+
+    // Harvest two adjacent wild cells by hand -> starter seed + straw, merged into 1 compact fallow record.
+    let p0 = w.min;
+    let p1 = IVec3::new(w.min.x + 1, w.min.y, w.min.z);
+    let seed_item = w.crop.spec().item;
+    sim.apply(P, Action::Harvest { pos: p0 });
+    let after_first = sim.player(P).unwrap().inventory.count(seed_item);
+    assert!(after_first >= 4, "harvesting wild cell grants starter seed (got {after_first})");
+    // Re-harvesting the same claimed cell yields nothing (cannot infinitely farm wild volunteers).
+    sim.apply(P, Action::Harvest { pos: p0 });
+    assert_eq!(sim.player(P).unwrap().inventory.count(seed_item), after_first);
+    // Harvesting an adjacent cell merges into the same fallow record and drops the rendered wild cell count by 2.
+    sim.apply(P, Action::Harvest { pos: p1 });
+    assert_eq!(sim.farms.fields.len(), 1, "claimed wild cells merge into one compact fallow record");
+    assert_eq!(sim.player(P).unwrap().inventory.count(seed_item), after_first * 2);
+    let after_cells = (crop_cells(&mut sim.world, &sim.farms, sim.tick, eye).len() - 3) / 2;
+    assert_eq!(after_cells, before_cells - 2, "harvested wild cells stop rendering volunteer stalks");
+
+    // Old-world fallback: any Harbour offers all 8 starter crop seeds even before players produce them.
+    for spec in crate::farm::crops::CROPS {
+        let item = spec.item;
+        assert!(sim.settlements.offers(item), "Harbour offers starter seed {:?}", spec.id);
+        assert!(crate::settlements::harbour::price(item).is_some());
+    }
+}

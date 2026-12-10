@@ -23,9 +23,10 @@ use super::BATCH;
 use crate::settlements::{Settlements, Town, HARBOUR};
 
 impl Settlements {
-    /// Whether a harbour may take on `item`: one it offers that the players' machines have made.
+    /// Whether a harbour may take on `item`: one it offers that the players' machines have made,
+    /// or starter crop seeds (always available so old worlds without v16 wild ruin fields can start farming).
     pub fn offers(&self, item: ItemId) -> bool {
-        self.made.has(item) && price(item).is_some()
+        (self.made.has(item) || crate::farm::crop_of_item(item).is_some()) && price(item).is_some()
     }
 
     /// Sets what the harbour whose depot is at `pos` sends out (`NONE` for nothing), starting its payment over; does

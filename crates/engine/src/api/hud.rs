@@ -293,7 +293,7 @@ impl Game {
             return with_keys(text);
         }
         if hit.id == block::FARMLAND {
-            return with_keys(self.sim.farms.describe_at(hit.block, self.sim.tick));
+            return with_keys(self.sim.farms.describe_at_in(&self.sim.world, hit.block, self.sim.tick));
         }
         if !block::is_ore(hit.id) && hit.id != SPENT_ROCK {
             return keys;

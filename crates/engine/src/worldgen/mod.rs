@@ -34,7 +34,8 @@
 //! 14 = MAT-CLAY's clay beds by rivers, lakes and ponds and kaolin pockets in highland granite (`clay.rs`), on their own
 //! streams like the gas fields;
 //! 15 = natural river headwater springs and standalone highland springs (`rivers.rs`, `springs.rs`) for strictly
-//! mass-conserving finite water.
+//! mass-conserving finite water;
+//! 16 = FARM-WILD wild volunteer crop plots beside ruins (`ruins.rs`, `cover` layer; zero saved state until touched).
 
 mod bearing;
 mod biome;
@@ -82,7 +83,7 @@ use crate::math::{hash2, hash3, smoothstep, unit, IVec3};
 use crate::noise::Perlin;
 
 /// The newest generator version, which new worlds get. A save records its world's own version.
-pub const WORLDGEN_VERSION: u32 = 15;
+pub const WORLDGEN_VERSION: u32 = 16;
 pub const WORLD_HEIGHT_CHUNKS: i32 = 8;
 pub const WORLD_HEIGHT: i32 = WORLD_HEIGHT_CHUNKS * CHUNK_SIZE;
 const SAND_LEVEL: i32 = 60;

@@ -15,11 +15,13 @@ use std::rc::Rc;
 
 use rustc_hash::FxHashMap;
 
-use super::{WorldGen, SEA_LEVEL};
+use super::{Biome, WorldGen, SEA_LEVEL};
 use crate::block::{
-    BlockId, AIR, CONCRETE, DIRT, LOGBOOK, RUSTED_GIRDER, RUSTED_MACHINE, RUSTED_PLATING, SPENT_ROCK, VAULT_DOOR,
+    BlockId, AIR, CONCRETE, DIRT, FARMLAND, LOGBOOK, RUSTED_GIRDER, RUSTED_MACHINE, RUSTED_PLATING, SPENT_ROCK,
+    VAULT_DOOR,
 };
 use crate::chunk::{index, CHUNK_SIZE};
+use crate::farm::CropId;
 use crate::math::{hash3, IVec3};
 
 /// A region's side. Region (0, 0) is centred on the spawn.
@@ -38,6 +40,36 @@ const MAX_RELIEF: i32 = 3;
 const LOGBOOK_AT: (i32, i32) = (2, -2);
 /// One ruin in this many (outside the first) has a vault.
 const VAULT_ONE_IN: u32 = 5;
+/// Side length (blocks) of a v16 wild volunteer crop plot beside a ruin.
+const WILD_SPAN: i32 = 4;
+/// Offset from ruin centre to the near edge of a wild volunteer crop plot (outside the slab).
+const WILD_OFFSET: i32 = 8;
+/// Horizontal reach from ruin centre when a v16 wild crop plot is present.
+const WILD_REACH: i32 = WILD_OFFSET + WILD_SPAN;
+
+/// A wild volunteer crop plot beside a ruin (generator version 16, `FARM-WILD`):
+/// pure function of `(seed, ruin)` with zero saved state until the player harvests or sows a cell.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct WildField {
+    pub min: IVec3,
+    pub width: u8,
+    pub depth: u8,
+    pub crop: CropId,
+}
+
+impl WildField {
+    pub fn max_x(&self) -> i32 {
+        self.min.x + i32::from(self.width) - 1
+    }
+
+    pub fn max_z(&self) -> i32 {
+        self.min.z + i32::from(self.depth) - 1
+    }
+
+    pub fn contains(&self, p: IVec3) -> bool {
+        p.y == self.min.y && p.x >= self.min.x && p.x <= self.max_x() && p.z >= self.min.z && p.z <= self.max_z()
+    }
+}
 
 /// The ruin of each region asked about, `None` for a region with none (`WorldGen::ruins`).
 pub(super) type Cache = RefCell<FxHashMap<(i32, i32), Option<Rc<Ruin>>>>;
@@ -50,6 +82,8 @@ pub(super) struct Ruin {
     /// The lower cell of the vault's door (version 10, a ruin in about one region in `VAULT_ONE_IN` outside the first).
     #[cfg(test)]
     pub vault: Option<IVec3>,
+    /// Wild volunteer crop plot beside the ruin (version 16, `FARM-WILD`).
+    pub wild: Option<WildField>,
     /// The lowest and highest block the ruin sets (`stamp` skips chunks outside).
     bottom: i32,
     top: i32,
@@ -59,8 +93,9 @@ pub(super) struct Ruin {
 impl Ruin {
     /// Whether any of the ruin can fall in the column of chunks starting at (x0, z0).
     pub fn near_column(&self, x0: i32, z0: i32) -> bool {
-        (x0 - RADIUS..x0 + CHUNK_SIZE + RADIUS).contains(&self.x)
-            && (z0 - RADIUS..z0 + CHUNK_SIZE + RADIUS).contains(&self.z)
+        let reach = if self.wild.is_some() { WILD_REACH } else { RADIUS };
+        (x0 - reach..x0 + CHUNK_SIZE + reach).contains(&self.x)
+            && (z0 - reach..z0 + CHUNK_SIZE + reach).contains(&self.z)
     }
 
     /// Whether the highest block set is above `y` (a column's `max_y` must reach it).
@@ -81,10 +116,13 @@ impl Ruin {
         }
     }
 
-    /// Whether (x, z) is under the slab or close to it.
+    /// Whether (x, z) is under the slab, its surroundings, or its v16 wild volunteer plot.
     pub fn covers(&self, x: i32, z: i32) -> bool {
         let (dx, dz) = (x - self.x, z - self.z);
-        dx * dx + dz * dz <= (RADIUS + 1) * (RADIUS + 1)
+        if dx * dx + dz * dz <= (RADIUS + 1) * (RADIUS + 1) {
+            return true;
+        }
+        self.wild.is_some_and(|w| x >= w.min.x - 1 && x <= w.max_x() + 1 && z >= w.min.z - 1 && z <= w.max_z() + 1)
     }
 }
 
@@ -139,6 +177,22 @@ impl WorldGen {
         self.ruins_around(x, z).any(|r| r.covers(x, z))
     }
 
+    /// The wild volunteer crop growing on `pos`, if `pos` lies inside a v16 ruin's wild field (none on `< v16` worlds).
+    pub fn wild_crop_at(&self, pos: IVec3) -> Option<CropId> {
+        if self.layers.cover < 16 {
+            return None;
+        }
+        self.ruins_around(pos.x, pos.z).filter_map(|r| r.wild).find(|w| w.contains(pos)).map(|w| w.crop)
+    }
+
+    /// Wild volunteer crop plots near `(x, z)` (empty on `< v16` worlds).
+    pub fn wild_fields_around(&self, x: i32, z: i32) -> Vec<WildField> {
+        if self.layers.cover < 16 {
+            return Vec::new();
+        }
+        self.ruins_around(x, z).filter_map(|r| r.wild).collect()
+    }
+
     /// The ruins of the regions next to (x, z)'s: a ruin only ever reaches into the next region.
     pub(super) fn ruins_around(&self, x: i32, z: i32) -> impl Iterator<Item = Rc<Ruin>> + '_ {
         let (rx, rz) = (region_of(x), region_of(z));
@@ -172,13 +226,95 @@ impl WorldGen {
         let vault = self.layers.cover >= 10
             && (rx, rz) != (0, 0)
             && hash3(self.seed ^ 0x2D30, rx, 1, rz).is_multiple_of(VAULT_ONE_IN);
-        Some(build(self.seed, x, z, y, surface, vault, |wx, wz| self.height_at(wx, wz)))
+        let wild = (self.layers.cover >= 16).then(|| self.try_wild_field(rx, rz, x, z, y, biome)).flatten();
+        Some(build(self.seed, x, z, y, surface, vault, wild, |wx, wz| self.height_at(wx, wz)))
     }
+
+    /// Places a dry 4×4 wild volunteer crop terrace beside a v16 ruin, matching local biome & guaranteeing starter
+    /// cereal grain (`Wheat` or `Barley`) at the spawn region `(0, 0)`.
+    fn try_wild_field(&self, rx: i32, rz: i32, x: i32, z: i32, y: i32, biome: Biome) -> Option<WildField> {
+        const SIDES: [(i32, i32); 4] = [
+            (WILD_OFFSET, -WILD_SPAN / 2),
+            (-WILD_OFFSET - WILD_SPAN + 1, -WILD_SPAN / 2),
+            (-WILD_SPAN / 2, WILD_OFFSET),
+            (-WILD_SPAN / 2, -WILD_OFFSET - WILD_SPAN + 1),
+        ];
+        let h = hash3(self.seed ^ 0x2D40, rx, 0, rz);
+        let start = (h % 4) as usize;
+        let crop = wild_crop_for(rx, rz, biome, h >> 2);
+        for k in 0..4 {
+            let (ox, oz) = SIDES[(start + k) % 4];
+            let (mx, mz) = (x + ox, z + oz);
+            let mut ok = true;
+            let (mut lo, mut hi) = (y, y);
+            for dz in 0..WILD_SPAN {
+                for dx in 0..WILD_SPAN {
+                    let (wx, wz) = (mx + dx, mz + dz);
+                    let gh = self.height_at(wx, wz);
+                    if gh <= SEA_LEVEL + 1 || self.water_top(wx, wz, gh) > gh {
+                        ok = false;
+                        break;
+                    }
+                    lo = lo.min(gh);
+                    hi = hi.max(gh);
+                }
+                if !ok {
+                    break;
+                }
+            }
+            if ok && hi - lo <= MAX_RELIEF + 4 {
+                let wy = self.height_at(mx + WILD_SPAN / 2, mz + WILD_SPAN / 2).clamp(y - 2, y + 2);
+                return Some(WildField {
+                    min: IVec3::new(mx, wy, mz),
+                    width: WILD_SPAN as u8,
+                    depth: WILD_SPAN as u8,
+                    crop,
+                });
+            }
+        }
+        None
+    }
+}
+
+/// Picks the deterministic volunteer crop for a ruin's wild field.
+fn wild_crop_for(rx: i32, rz: i32, biome: Biome, hash: u32) -> CropId {
+    if (rx, rz) == (0, 0) {
+        return if hash & 1 == 0 { CropId::Wheat } else { CropId::Barley };
+    }
+    let pool: &[CropId] = match biome {
+        Biome::Highlands | Biome::Boreal | Biome::Redwoods => {
+            &[CropId::Barley, CropId::Potatoes, CropId::Clover, CropId::CoverCrop]
+        }
+        Biome::Desert | Biome::BasaltFields | Biome::Savanna | Biome::BambooForest | Biome::Woodland => {
+            &[CropId::Maize, CropId::Soybeans, CropId::Rice, CropId::Wheat]
+        }
+        Biome::Plains | Biome::Lowlands => &[
+            CropId::Wheat,
+            CropId::Barley,
+            CropId::Maize,
+            CropId::Rice,
+            CropId::Soybeans,
+            CropId::Potatoes,
+            CropId::Clover,
+            CropId::CoverCrop,
+        ],
+    };
+    pool[(hash as usize) % pool.len()]
 }
 
 /// The ruin centred on (`x`, `z`) with its slab at `y`: `ground` is the terrain height, `surface` the block on top of
 /// it (shows through the slab's cracks).
-fn build(seed: u32, x: i32, z: i32, y: i32, surface: BlockId, vault: bool, ground: impl Fn(i32, i32) -> i32) -> Ruin {
+#[allow(clippy::too_many_arguments)]
+fn build(
+    seed: u32,
+    x: i32,
+    z: i32,
+    y: i32,
+    surface: BlockId,
+    vault: bool,
+    wild: Option<WildField>,
+    ground: impl Fn(i32, i32) -> i32,
+) -> Ruin {
     let mut out = Vec::new();
     let mut put = |dx: i32, wy: i32, dz: i32, id: BlockId| out.push((IVec3::new(x + dx, wy, z + dz), id));
     let roll = |salt: i32, i: i32| hash3(seed ^ 0x2D20, x + salt, i, z - salt);
@@ -275,6 +411,24 @@ fn build(seed: u32, x: i32, z: i32, y: i32, surface: BlockId, vault: bool, groun
     put(LOGBOOK_AT.0, y + 1, LOGBOOK_AT.1, LOGBOOK);
     let logbook = IVec3::new(x + LOGBOOK_AT.0, y + 1, z + LOGBOOK_AT.1);
 
+    // Wild volunteer crop terrace beside the slab (version 16, FARM-WILD).
+    if let Some(w) = wild {
+        let wy = w.min.y;
+        for dz in 0..i32::from(w.depth) {
+            for dx in 0..i32::from(w.width) {
+                let (wx, wz) = (w.min.x + dx, w.min.z + dz);
+                let h = ground(wx, wz);
+                for py in wy + 1..=h.max(wy + 3) {
+                    out.push((IVec3::new(wx, py, wz), AIR));
+                }
+                for py in h + 1..wy {
+                    out.push((IVec3::new(wx, py, wz), DIRT));
+                }
+                out.push((IVec3::new(wx, wy, wz), FARMLAND));
+            }
+        }
+    }
+
     let bottom = out.iter().map(|(p, _)| p.y).min().unwrap_or(y);
     let top = out.iter().filter(|(_, id)| *id != AIR).map(|(p, _)| p.y).max().unwrap_or(y);
     #[cfg(test)]
@@ -285,6 +439,7 @@ fn build(seed: u32, x: i32, z: i32, y: i32, surface: BlockId, vault: bool, groun
         logbook,
         #[cfg(test)]
         vault,
+        wild,
         bottom,
         top,
         blocks: out,

@@ -120,6 +120,28 @@ fn v15_worlds_generate_headwater_and_highland_springs() {
 }
 
 #[test]
+fn v16_wild_fields_vary_by_seed_and_cover_multiple_crops() {
+    let g1 = WorldGen::with_version(1337, 16);
+    let g2 = WorldGen::with_version(2024, 16);
+    let w1 = g1.ruin_at(0, 0).unwrap().wild.expect("v16 wild field for seed 1337");
+    let w2 = g2.ruin_at(0, 0).unwrap().wild.expect("v16 wild field for seed 2024");
+    assert_ne!(w1.min, w2.min, "wild field location varies by seed");
+
+    let mut crops = std::collections::HashSet::new();
+    for rz in -6..=6 {
+        for rx in -6..=6 {
+            if let Some(w) = g1.ruin_at(rx, rz).and_then(|r| r.wild) {
+                crops.insert(w.crop);
+            }
+        }
+    }
+    assert!(crops.len() >= 6, "exploring v16 ruins discovers diverse crops, found {:?}", crops);
+
+    let old = WorldGen::with_version(1337, 15);
+    assert!((-6..=6).all(|rz| (-6..=6).all(|rx| old.ruin_at(rx, rz).is_none_or(|r| r.wild.is_none()))));
+}
+
+#[test]
 fn bottom_is_bedrock_and_sky_is_empty() {
     let mut g = WorldGen::new(1);
     let bottom = g.generate(IVec3::new(0, 0, 0));
