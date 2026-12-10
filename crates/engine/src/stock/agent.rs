@@ -448,57 +448,18 @@ impl Animal {
                 self.yaw_mrad = (self.yaw_mrad + 220).rem_euclid(TAU_MRAD);
             }
         }
-
-        // Gentle deterministic boids personal-space separation so herds spread naturally without clipping together.
-        let sep_mm = personal_radius_mm(self.species, self.growth_permille());
-        let (mut push_x, mut push_z) = (0i32, 0i32);
-        for peer in peers {
-            if peer.id == self.id {
-                continue;
-            }
-            let dx = self.x_mm - peer.x_mm;
-            let dz = self.z_mm - peer.z_mm;
-            if dx.abs() >= sep_mm || dz.abs() >= sep_mm {
-                continue;
-            }
-            let d2 = (dx / 10) * (dx / 10) + (dz / 10) * (dz / 10); // cm²
-            let sep_cm = sep_mm / 10;
-            if d2 >= sep_cm * sep_cm {
-                continue;
-            }
-            if d2 == 0 {
-                // Deterministic tie-breaker when two animals spawn on identical coordinates.
-                let angle = ((self.id as i32) * 1973).rem_euclid(TAU_MRAD);
-                let (s, c) = sincos_mrad(angle);
-                push_x += c / 80;
-                push_z += s / 80;
-            } else {
-                let d_cm = isqrt(d2).max(1);
-                let strength = ((sep_cm - d_cm) * 18) / sep_cm.max(1);
-                push_x += (dx / 10) * strength / d_cm;
-                push_z += (dz / 10) * strength / d_cm;
-            }
-        }
-        if push_x != 0 || push_z != 0 {
-            let nx = self.x_mm + push_x.clamp(-14, 14);
-            let nz = self.z_mm + push_z.clamp(-14, 14);
-            if contains_cell(nx.div_euclid(1000), nz.div_euclid(1000)) {
-                self.x_mm = nx;
-                self.z_mm = nz;
-            }
-        }
         res
     }
 }
 
-/// Minimum comfortable center-to-center spacing (mm) between two animals so sculpted silhouettes never overlap.
+/// Minimum comfortable center-to-center spacing (mm) used by the vision sensor so peers don't crowd in.
 #[inline]
 fn personal_radius_mm(species: Species, growth_permille: u16) -> i32 {
     let adult_mm = match species {
-        Species::Cattle => 1500,
-        Species::Sheep => 1050,
-        Species::Pig => 1050,
-        Species::Chicken => 680,
+        Species::Cattle => 1650,
+        Species::Sheep => 1200,
+        Species::Pig => 1200,
+        Species::Chicken => 760,
     };
     (adult_mm * (550 + i32::from(growth_permille) * 450 / 1000)) / 1000
 }

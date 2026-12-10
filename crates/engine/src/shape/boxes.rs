@@ -158,6 +158,24 @@ pub fn ladder_hit_boxes(dir: u8) -> Option<Boxes> {
     Boxes::from_aabbs(cb.slice())
 }
 
+/// Slim collision AABBs for a thin auto-connecting `WOOD_FENCE` (`mask`: bit `dir` set along `DIRS[dir]`).
+pub fn fence_boxes(cell: IVec3, mask: u8) -> CellBoxes {
+    let mut out = CellBoxes::EMPTY;
+    let o = cell.as_vec3();
+    push_local(&mut out, o, 0, [0.40, 0.0, 0.40], [0.60, 1.0, 0.60]);
+    for dir in 0..4u8 {
+        if (mask & (1 << dir)) != 0 {
+            push_local(&mut out, o, dir, [0.44, 0.0, 0.60], [0.56, 0.96, 1.0]);
+        }
+    }
+    out
+}
+
+/// Cell-local aim/selection hit boxes for a thin auto-connecting `WOOD_FENCE`.
+pub fn fence_hit_boxes(mask: u8) -> Option<Boxes> {
+    Boxes::from_aabbs(fence_boxes(IVec3::ZERO, mask).slice())
+}
+
 /// Cell-local aim/selection hit boxes for a non-full shaped block (`hitbox::Boxes`), so rays pass through
 /// empty space in the cell and the selection wireframe hugs the slab or stair.
 pub fn hit_boxes(shape: u8, corner: Corner) -> Option<Boxes> {

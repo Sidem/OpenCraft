@@ -12,6 +12,7 @@ use crate::weather::{Atmosphere, Climate, Reading};
 use crate::world::World;
 
 use super::agent::{Animal, PeerView, PenEnv, BRAIN_INTERVAL, TAU_MRAD};
+use super::collide::{body_radius_mm, resolve_pen_collisions};
 use super::genetics::{next_u64, Genome};
 use super::species::Species;
 
@@ -335,7 +336,7 @@ impl Pen {
             self.dung_fertility = self.dung_fertility.saturating_add((excretes as u16) * (dung_n / 4).max(2)).min(1000);
         }
 
-        // Spawn genetically crossed Mendelian newborns right beside their mothers!
+        // Spawn genetically crossed Mendelian newborns beside their mothers (offset clear of mom's body)!
         for (mom_g, sire_g, mom_id, mx, mz, sp) in births {
             let spec = sp.spec();
             let span = (spec.litter_max - spec.litter_min + 1).max(1);
@@ -348,9 +349,21 @@ impl Pen {
                 let male = (next_u64(&mut self.rng) & 1) != 0;
                 let yaw = (next_u64(&mut self.rng) % (TAU_MRAD as u64)) as i32;
                 let id = self.alloc_animal_id();
-                self.animals.push(Animal::new(id, sp, male, mx, self.gate.y * 1000, mz, yaw, 0, mom_id, child_g));
+                let mut child = Animal::new(id, sp, male, mx, self.gate.y * 1000, mz, yaw, 0, mom_id, child_g);
+                let step = body_radius_mm(&child) * 2;
+                let (s, c) = super::brain::sincos_mrad(yaw);
+                let cx = mx + (c * step) / 1000;
+                let cz = mz + (s * step) / 1000;
+                if contains(cx.div_euclid(1000), cz.div_euclid(1000)) {
+                    child.x_mm = cx;
+                    child.z_mm = cz;
+                }
+                self.animals.push(child);
             }
         }
+
+        // Hard pairwise push-apart collision solver so animals physically shove each other aside and never overlap!
+        resolve_pen_collisions(&mut self.animals, contains);
 
         out
     }

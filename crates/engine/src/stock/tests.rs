@@ -342,3 +342,31 @@ fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
         assert!(wanted, "{item:?} is consumed by town food upkeep");
     }
 }
+
+#[test]
+fn animals_push_each_other_aside_without_overlapping() {
+    use crate::stock::collide::{body_radius_mm, resolve_pen_collisions};
+    use crate::stock::genetics::Genome;
+    use crate::stock::{Animal, Species};
+
+    let mut rng = 0xCAFE_BABEu64;
+    let mut animals: Vec<Animal> = (1..=12)
+        .map(|id| {
+            let g = Genome::founder(Species::Cattle, &mut rng);
+            Animal::new(id, Species::Cattle, id % 2 == 0, 5_500, 80_000, 5_500, 0, 200_000, 0, g)
+        })
+        .collect();
+    let contains = |x: i32, z: i32| (0..12).contains(&x) && (0..12).contains(&z);
+    for _ in 0..40 {
+        resolve_pen_collisions(&mut animals, contains);
+    }
+    for i in 0..animals.len() {
+        for j in (i + 1)..animals.len() {
+            let dx = i64::from(animals[j].x_mm - animals[i].x_mm);
+            let dz = i64::from(animals[j].z_mm - animals[i].z_mm);
+            let dist = ((dx * dx + dz * dz) as u64).isqrt() as i32;
+            let min_d = body_radius_mm(&animals[i]) + body_radius_mm(&animals[j]);
+            assert!(dist >= min_d - 5, "animals {i} & {j} still overlap: dist={dist}mm < min_d={min_d}mm");
+        }
+    }
+}

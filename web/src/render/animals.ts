@@ -408,6 +408,10 @@ export class AnimalPass {
   ): [number, number] {
     if (this.totalCount === 0) return [0, 0];
     const gl = this.gl, u = this.u;
+    gl.enable(gl.CULL_FACE);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(u.u_viewProj, false, viewProj);
     gl.uniform3f(u.u_eye, eye[0], eye[1], eye[2]);

@@ -18,7 +18,9 @@ mod boxes;
 #[cfg(test)]
 mod tests;
 
-pub use boxes::{boxes_for, door_closed_boxes, door_hit_boxes, hit_boxes, ladder_hit_boxes, CellBoxes};
+pub use boxes::{
+    boxes_for, door_closed_boxes, door_hit_boxes, fence_boxes, fence_hit_boxes, hit_boxes, ladder_hit_boxes, CellBoxes,
+};
 
 /// Default unshaped full cube (never stored in a chunk's sparse shape list).
 pub const FULL: u8 = 0;

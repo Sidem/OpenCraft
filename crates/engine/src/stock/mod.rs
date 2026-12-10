@@ -10,6 +10,7 @@
 
 pub mod agent;
 pub mod brain;
+pub mod collide;
 pub mod genetics;
 pub mod pen;
 mod save;

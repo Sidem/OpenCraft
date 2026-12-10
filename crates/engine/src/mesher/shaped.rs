@@ -23,27 +23,27 @@
 //! Invariant: a vertex's position is its cell (an integer) plus an offset computed only from the blocks around it,
 //! quantised apart (`fixed`), so two chunks that both write a vertex on their shared border write the same bits.
 
-use crate::block::{is_door, is_leaves, is_log, BlockId, LADDER, OPAQUE, TABLE_LEN};
+use crate::block::{is_door, is_leaves, is_log, BlockId, LADDER, OPAQUE, TABLE_LEN, WOOD_FENCE};
 
-/// Blocks drawn by the shaped list, not as cubes: logs, leaves, flat doors and flat wall ladders.
+/// Blocks drawn by the shaped list, not as cubes: logs, leaves, flat doors, wall ladders, and thin wood fences.
 pub const SHAPED: [bool; TABLE_LEN] = {
     let mut t = [false; TABLE_LEN];
     let mut i = 0;
     while i < TABLE_LEN {
         let b = i as BlockId;
-        t[i] = is_log(b) || is_leaves(b) || is_door(b) || b == LADDER;
+        t[i] = is_log(b) || is_leaves(b) || is_door(b) || b == LADDER || b == WOOD_FENCE;
         i += 1;
     }
     t
 };
 
-/// Blocks that hide the cube faces against them: the opaque cubes. Logs are round and doors are thin.
+/// Blocks that hide the cube faces against them: the opaque cubes. Logs are round and doors/fences are thin.
 pub const HIDES: [bool; TABLE_LEN] = {
     let mut t = OPAQUE;
     let mut i = 0;
     while i < TABLE_LEN {
         let b = i as BlockId;
-        t[i] = t[i] && !is_log(b) && !is_door(b);
+        t[i] = t[i] && !is_log(b) && !is_door(b) && b != WOOD_FENCE;
         i += 1;
     }
     t

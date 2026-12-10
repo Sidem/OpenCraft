@@ -63,7 +63,7 @@ pub(super) fn mesh_shaped_blocks(
                 let p = pidx(x + 1, y + 1, z + 1);
                 let b = pad[p];
                 let s = if shapes.is_some() { shapes_slice[p] } else { shape::FULL };
-                let is_fix = b == LADDER || block::is_door(b);
+                let is_fix = b == LADDER || block::is_door(b) || b == block::WOOD_FENCE;
                 if s == shape::FULL && !is_fix {
                     continue;
                 }
@@ -83,6 +83,10 @@ pub(super) fn mesh_shaped_blocks(
                 }
                 if block::is_door(b) {
                     fixtures::emit_door(ctx, s);
+                    continue;
+                }
+                if b == block::WOOD_FENCE {
+                    fixtures::emit_wood_fence(ctx);
                     continue;
                 }
                 let corner = corner_of(s, IVec3::new(x as i32 + 1, y as i32 + 1, z as i32 + 1), |q| {

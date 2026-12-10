@@ -50,6 +50,9 @@ impl Game {
         if b == block::LADDER {
             return shape::ladder_hit_boxes(self.sim.world.ladder_dir_at(p));
         }
+        if b == block::WOOD_FENCE {
+            return shape::fence_hit_boxes(self.sim.world.fence_mask_at(p));
+        }
         let s = self.sim.world.get_shape(p);
         if block::is_door(b) {
             let dir = shape::door_part(s).map_or(0, |(d, _)| d);

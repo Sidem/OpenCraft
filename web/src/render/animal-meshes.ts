@@ -77,7 +77,7 @@ function addEllipsoid(
     for (let s = 0; s < segs; s++) {
       const a = base + r * stride + s;
       const c = a + stride;
-      b.idx.push(a, c, a + 1, a + 1, c, c + 1);
+      b.idx.push(a, a + 1, c, a + 1, c + 1, c);
     }
   }
 }

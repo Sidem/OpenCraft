@@ -65,10 +65,24 @@ impl World {
             let dir = shape::door_part(s).map_or(0, |(d, _)| d);
             return shape::door_closed_boxes(p, dir);
         }
+        if b == crate::block::WOOD_FENCE {
+            return shape::fence_boxes(p, self.fence_mask_at(p));
+        }
         if s == shape::FULL {
             return CellBoxes::full(p);
         }
         shape::boxes_for(p, s, self.cell_corner(p, s))
+    }
+
+    /// 4-bit cardinal connection bitmask (`1 << dir` for `DIRS[dir]`) for a thin `WOOD_FENCE` at `p`.
+    pub fn fence_mask_at(&self, p: IVec3) -> u8 {
+        let mut mask = 0u8;
+        for (dir, &off) in crate::factory::DIRS.iter().enumerate() {
+            if self.get_block(p + off).is_some_and(crate::block::connects_wood_fence) {
+                mask |= 1 << dir;
+            }
+        }
+        mask
     }
 
     /// Wall direction (`0..4`, `factory::DIRS`) for a ladder at `p`: its saved shape if present,

@@ -41,6 +41,14 @@ pub const HEATER: BlockId = 299;
 pub const PASTURE_GATE: BlockId = 300;
 /// Solid split-rail Wood Fence (`FARM-STOCK`, paired with `WOOD_FENCE_ITEM`).
 pub const WOOD_FENCE: BlockId = 301;
+
+/// True if a horizontal neighbour block connects rails to a thin 3D [`WOOD_FENCE`] post.
+#[inline]
+pub fn connects_wood_fence(b: BlockId) -> bool {
+    matches!(b, WOOD_FENCE | PASTURE_GATE | super::RAILING)
+        || super::is_door(b)
+        || (super::SOLID[b as usize] && !super::is_leaves(b))
+}
 /// 2×2×2 electric Dairy creamery (`factory/process/food.rs`, paired with `DAIRY_ITEM`).
 pub const DAIRY: BlockId = 302;
 /// 2×2×2 electric Abattoir meatworks (`factory/process/food.rs`, paired with `ABATTOIR_ITEM`).

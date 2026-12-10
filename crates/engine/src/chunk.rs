@@ -23,7 +23,7 @@ const KINDS: [u8; TABLE_LEN] = {
     let mut i = 0;
     while i < BLOCK_COUNT {
         let b = i as BlockId;
-        let fix = crate::block::is_door(b) || b == crate::block::LADDER;
+        let fix = crate::block::is_door(b) || b == crate::block::LADDER || b == crate::block::WOOD_FENCE;
         t[i] = (SHINES[i] as u8 * HOLDS_LIGHT)
             | (is_log(b) as u8 * HOLDS_LOGS)
             | (is_leaves(b) as u8 * HOLDS_LEAVES)

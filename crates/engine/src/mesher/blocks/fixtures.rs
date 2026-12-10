@@ -248,3 +248,21 @@ fn door_light(ctx: &Ctx<'_>, dir: u8) -> u8 {
     let blk = (a >> 4).max(b >> 4).max(c >> 4);
     sky | (blk << 4)
 }
+
+/// Emits a slim, auto-connecting 3D split-rail pasture fence matching `PASTURE_GATE`'s thin profile:
+/// a 0.16 m central timber post with plank cap plus twin horizontal rails extending toward every
+/// adjacent fence, Pasture Gate, railing, door, or solid wall.
+pub(super) fn emit_wood_fence(mut ctx: Ctx<'_>) {
+    let light = ctx.light[ctx.p];
+    // Slim central log post + slightly overhanging hardwood cap (zero coplanar faces with rails).
+    ctx.emit_tex_box(0, 0.42, 0.0, 0.42, 0.58, 0.94, 0.58, tex::LOG_SIDE, false, light);
+    ctx.emit_tex_box(0, 0.41, 0.94, 0.41, 0.59, 0.99, 0.59, tex::PLANKS, false, light);
+    // Twin slim horizontal rails extending smoothly from the post to every connected neighbour edge.
+    for dir in 0..4u8 {
+        let nb = ctx.pad[neighbor_pidx(ctx.p, dir_face(dir) as usize)];
+        if block::connects_wood_fence(nb) {
+            ctx.emit_tex_box(dir, 0.455, 0.25, 0.58, 0.545, 0.37, 1.0, tex::PLANKS, false, light);
+            ctx.emit_tex_box(dir, 0.455, 0.64, 0.58, 0.545, 0.76, 1.0, tex::PLANKS, false, light);
+        }
+    }
+}
