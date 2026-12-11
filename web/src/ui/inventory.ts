@@ -1,6 +1,6 @@
 // Inventory and build screen (E): 9 hotbar + 45-slot backpack pages (5×9, up to 279 with a Mk5 hauler pack),
-// equipment slots, unified auto-focused search (filters backpack, hotbar, box, build & creative menus), rich hover
-// tooltips (`item-tooltip.ts`), storage box / machine panels (`Beside`), controls bar (`slot-controls.ts`),
+// equipment slots, unified search (Enter or Space focuses it; filters backpack, hotbar, box, build & creative menus),
+// rich hover tooltips (`item-tooltip.ts`), storage box / machine panels (`Beside`), controls bar (`slot-controls.ts`),
 // personal drone orders (`drone-slots.ts`), and box slot locks (`box-locks.ts`).
 
 import './inventory.css';
@@ -103,7 +103,7 @@ export class InventoryPanel {
     const title = this.title;
     title.id = 'inv-title';
     this.search.type = 'search';
-    this.search.placeholder = 'Search inventory & build…';
+    this.search.placeholder = 'Search inventory & build (Enter / Space)';
     this.search.setAttribute('aria-label', 'Search inventory and build');
     this.search.addEventListener('input', () => this.applySearch());
     this.search.addEventListener('keydown', (e) => {
@@ -211,13 +211,27 @@ export class InventoryPanel {
     this.backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
     window.addEventListener('keydown', (e) => {
       if (!this.isOpen || e.repeat) return;
-      if (e.code === 'KeyE' && !(e.target instanceof HTMLInputElement)) {
+      const t = e.target;
+      const inField = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+      if (e.code === 'KeyE' && !inField) {
         e.preventDefault();
         this.close(true);
       } else if (e.key === 'Escape' && !e.defaultPrevented) {
         // (A search box's first Escape only empties it and prevents the default.)
         e.preventDefault();
         this.close(false);
+      } else if (
+        (e.key === 'Enter' || e.code === 'Space') &&
+        !e.defaultPrevented &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !inField &&
+        !(t instanceof HTMLButtonElement)
+      ) {
+        e.preventDefault();
+        this.search.focus();
+        this.search.select();
       }
     });
     document.body.append(this.backdrop);
@@ -244,10 +258,10 @@ export class InventoryPanel {
     this.dialog.classList.toggle('inv-with-box', !!box || !!beside);
     this.title.textContent = beside ? beside.title : box ? 'Storage box' : 'Inventory & build';
     this.search.placeholder = box
-      ? 'Search inventory & storage box…'
+      ? 'Search inventory & box (Enter / Space)'
       : beside
-        ? 'Search inventory…'
-        : 'Search inventory & build…';
+        ? 'Search inventory (Enter / Space)'
+        : 'Search inventory & build (Enter / Space)';
     this.search.value = '';
     this.menu.setSearch('');
     this.creative?.setSearch('');
@@ -255,8 +269,7 @@ export class InventoryPanel {
     this.version = -1;
     this.boxKey = '';
     this.update();
-    this.search.focus();
-    queueMicrotask(() => this.isOpen && this.search.focus());
+    this.dialog.focus();
   }
 
   /** Makes the box grid `n` slots long. Slots are kept between boxes; a smaller box hides the extras, and an upgraded
