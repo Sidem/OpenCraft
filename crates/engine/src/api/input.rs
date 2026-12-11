@@ -67,10 +67,10 @@ impl Game {
 
     /// Turns the targeted belt, router, sensor, outlet, quarry or built building a quarter turn clockwise at the next
     /// tick (refusing if turning would overlap another block, machine or player body), or the box of a quarry or
-    /// footprint of a multi-block machine in hand at once; with an advanced scanner in hand it steps the scanner's ore
-    /// filter instead. False when nothing turns or when turning is blocked.
+    /// footprint of a multi-block machine in hand at once; when nothing in hand or under the crosshair turns, an
+    /// advanced scanner steps its ore filter instead. False when nothing turns or when turning is blocked.
     pub fn rotate_target(&mut self) -> bool {
-        if self.cycle_scan_filter() || self.wire_toggle() || self.eyedrop_paint_colour() {
+        if self.wire_toggle() || self.eyedrop_paint_colour() {
             return true;
         }
         if self.ghost_mode || self.holds_boxed() || self.holds_outlet() || self.held_footprint().is_some() {
@@ -81,7 +81,7 @@ impl Game {
             return true;
         }
         let Some(hit) = self.target else {
-            return self.turn_held_shape();
+            return self.turn_held_shape() || self.cycle_scan_filter();
         };
         if crate::shape::is_rotatable(self.sim.world.get_shape(hit.block)) {
             self.act(Action::Rotate { pos: hit.block });
@@ -89,7 +89,7 @@ impl Game {
             return true;
         }
         if !self.sim.factory.can_rotate_machine(hit.block) {
-            return self.turn_held_shape();
+            return self.turn_held_shape() || self.cycle_scan_filter();
         }
         if self.rotate_block_reason(hit.block).is_some() {
             self.play(sound::DENIED, 0, hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.8);

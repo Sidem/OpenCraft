@@ -271,3 +271,39 @@ fn each_press_of_g_is_a_fresh_scan() {
         assert_eq!((g.prospect.kind, g.prospect.seq), (READING_SCAN, press), "the same deposits, still a reading");
     }
 }
+
+#[test]
+fn left_hand_scanner_does_not_block_rotating_buildings_or_belts() {
+    let mut g = Game::new(2024, 2);
+    run_until_ready(&mut g);
+    hold(&mut g, SCANNER_MK2);
+
+    // 1. Holding a multi-block building in the right hand: R rotates its placement, not the scanner filter.
+    let assembler = ItemId::block(block::ASSEMBLER);
+    g.act(Action::Give { item: assembler, count: 1 });
+    g.run_ticks(1);
+    let slot = g.inventory().slots.iter().position(|s| s.item == assembler).unwrap();
+    g.act(Action::SelectSlot { slot: slot as u8 });
+    g.run_ticks(1);
+    assert!(g.held_footprint().is_some());
+    assert!(g.rotate_target());
+    assert_eq!(g.scan_filter(), 0, "rotating a held building must not step the scanner filter");
+
+    // 2. Aiming at a placed belt with empty right hand: R rotates the belt, not the scanner filter.
+    g.act(Action::SelectSlot { slot: 8 });
+    g.run_ticks(1);
+    let belt_pos = g.body().pos.floor() + IVec3::new(0, 0, -2);
+    g.sim.world.set_block(belt_pos, block::BELT);
+    g.sim.factory.add_belt(belt_pos, 0);
+    g.target = Some(crate::raycast::RayHit { block: belt_pos, normal: IVec3::new(0, 1, 0), id: block::BELT });
+    let before = g.sim.factory.facing_at(belt_pos);
+    assert!(g.rotate_target());
+    g.run_ticks(1);
+    assert_ne!(g.sim.factory.facing_at(belt_pos), before, "aimed belt should rotate");
+    assert_eq!(g.scan_filter(), 0, "rotating an aimed belt must not step the scanner filter");
+
+    // 3. Aiming at nothing rotatable with empty right hand: R still steps the Scanner Mk2 ore filter.
+    g.target = None;
+    assert!(g.rotate_target());
+    assert_ne!(g.scan_filter(), 0, "with nothing to rotate, R still steps the scanner filter");
+}
