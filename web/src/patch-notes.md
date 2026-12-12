@@ -12,12 +12,13 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - One building for each kind of food: the Mill takes any crop, the Dairy milk, the Abattoir any animal and the Fish House any fish.
 - Fields, herds and fishing grounds each have one bar that shows how they're doing. Straw, manure, wood ash, bone meal and fishmeal make a tired field fertile again.
 - In new worlds some ruins have wild crops next to them, for your first seeds. In older worlds you get seeds from a harbour.
-- Sensors read a lot more, e.g. soil moisture, the time of day or how full a box is, and they also work as timers and logic gates. A Power Breaker switches a whole grid on and off.
+- Sensors read a lot more, e.g. soil moisture, the time of day or how full a box is. They can also be a switch, a button, a timer, a logic gate, or something that remembers or waits. Take Copper Wire in hand and click from one to the next to connect them, or to a machine to switch it. There's no limit to how many, so you can build anything out of them that adds, counts or decides. A Power Breaker switches a whole grid on and off.
+- I think learning this should be playful, so there's a Logic Bench with 16 small puzzles. Each one is a job from a factory, like stopping a miner while its box is full, or counting boxes. You wire it up for real in front of the bench, press Run, and it stops at the first step that's wrong so you can look at your wires. There's a star for doing it with few sensors.
 - I also went through the recipes of the kits and science packs, since blue and purple kits were too similar, both needed steel plates and motors. Purple kits take a servo and a steel beam now, gold kits take servos and lubricant, and each pack costs clearly more than the one before it. The green pack needs an iron plate too.
 - An aluminium ingot takes 5 bauxite, closer to the real world, or a bit less if you wash it first.
 - Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree, and their cells take aluminium plates instead of steel, for lightness.
 - If you load an older world: add iron plates to your green pack line, acid or lye to your battery line and aluminium plates to your drone cell line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
-- Four new techs, four achievements and a few tips for all of this.
+- Four new techs, five achievements and a few tips for all of this.
 - Fixed water being invisible with "Water reflections" off.
 - Fixed queued research getting lost in some older saves.
 

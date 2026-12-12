@@ -7,6 +7,7 @@
 
 mod analytics;
 mod beat;
+mod bench;
 mod blueprint;
 mod boxes;
 mod calendar;

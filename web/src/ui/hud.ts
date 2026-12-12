@@ -381,6 +381,14 @@ export class Hud {
     this.toasts.set(key, { el, label, count, until: now + TOAST_MS });
   }
 
+  /** A copy of texture layer `layer`, for panels that show a block's own face. */
+  tile(layer: number): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = c.height = this.layers[layer].width;
+    c.getContext('2d')!.drawImage(this.layers[layer], 0, 0);
+    return c;
+  }
+
   /** The item's icon (`item-icon.ts`), painted once and kept. */
   itemIcon(item: number): HTMLCanvasElement {
     let c = this.icons.get(item);

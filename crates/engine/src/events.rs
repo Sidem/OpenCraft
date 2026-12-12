@@ -111,6 +111,7 @@ impl Game {
                     let vol = if tier == 0 { 0.65 } else { 0.8 };
                     self.play(kind, block::sound::METAL, at, vol);
                 }
+                SimEvent::PuzzleSolved { .. } => self.sounds.push(sound::ALL_BUILT, 0, Vec3::new(0.0, -0.6, 0.0), 0.8),
             }
         }
         if picked_up {

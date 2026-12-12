@@ -64,6 +64,7 @@ fn every_spec_has_a_row_per_tier_and_fitting_buffers() {
                         | Pick::Heat
                         | Pick::Pasture
                         | Pick::Fish
+                        | Pick::Bench
                 )
                 || (input > 0 || s.pick.stores()) && out > 0,
             "block {}",

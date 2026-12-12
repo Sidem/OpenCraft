@@ -1,4 +1,5 @@
 use super::*;
+use crate::factory::{LogicOp, SensorConfig};
 use crate::item::IRON_PLATE;
 use crate::shape::{is_valid, rotate_cw};
 
@@ -22,6 +23,9 @@ pub(crate) fn samples() -> Vec<Setup> {
         Setup::Wire(IVec3::new(-7, 2, 12)),
         Setup::Feed,
         Setup::GraderFloors(FloorStack::from_pairs(&[(crate::block::STONE, 1), (crate::block::DIRT, 5)])),
+        Setup::Logic(SensorConfig { op: LogicOp::Delay, on_at: 3, in_b: 5, ..SensorConfig::from_legacy_rule(2) }),
+        Setup::SignalTo(IVec3::new(5, 0, -9)),
+        Setup::SignalFrom(IVec3::new(-1, 4, 0)),
     ]
 }
 

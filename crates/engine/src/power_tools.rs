@@ -17,12 +17,15 @@
 //! **Cables** (`cables.rs`): with cables in hand a click hangs them: the aimed cell and every free cell below it,
 //! down to the ground or the stack's size, built a few per tick. Crouching places one.
 //!
+//! **Signal wires** (`signals.rs`): with Copper Wire in hand, clicks lead signals between sensors.
+//!
 //! To change the spacing rule: [`plan_pole`]. The preview: a ghost pole, wire and cables
 //! (`write_power_preview`), the outline boxes (`power_boxes`) and the label (`power_label`), which
 //! `api/hud.rs` forwards. A long-distance pole is placed like a machine; its preview is `long_pole.rs`.
 
 mod cables;
 mod long_pole;
+mod signals;
 mod wire;
 
 use crate::action::Action;
@@ -61,6 +64,8 @@ pub struct PowerTools {
     /// Cables of a drop still to send (last first), and the hotbar slot and item they come from.
     drop: Vec<IVec3>,
     drop_from: (u8, u16),
+    /// Where the signal wire in hand starts (`signals.rs`).
+    signal_from: Option<IVec3>,
     /// Whether the held long-distance pole's spot linked when last looked at (`long_pole.rs`'s edge cue).
     long_cue: Option<bool>,
 }
@@ -225,6 +230,9 @@ impl Game {
             last.2 = last.2.saturating_add(1);
         }
         self.update_long_pole_cue();
+        if self.update_signal_hand() {
+            return true;
+        }
         let sending = self.send_cable_drop();
         if !self.using {
             self.tools.down = false;
@@ -302,6 +310,7 @@ impl Game {
     /// to be placed; empty when none applies.
     pub(crate) fn power_boxes(&self) -> Vec<i32> {
         let mut out = self.wire_boxes();
+        out.extend(self.signal_boxes());
         let mut boxed = |lo: IVec3, hi: IVec3, colour: i32| out.extend([lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, colour]);
         if let Some(g) = self.pole_ghost() {
             let ok = g.free && g.held_up;
@@ -324,7 +333,7 @@ impl Game {
 
     /// The HUD lines while poles, wiring or cables are in hand and aimed: a title, status, and control chips.
     pub(crate) fn power_label(&self) -> String {
-        if let Some(text) = self.wire_label() {
+        if let Some(text) = self.wire_label().or_else(|| self.signal_label()) {
             return text;
         }
         if let Some(g) = self.pole_ghost() {
@@ -401,6 +410,7 @@ impl Game {
             factory::preview_wire(&mut self.instances, from - eye, to - eye, layer);
         }
         self.write_long_pole_preview(eye);
+        self.write_signal_preview(eye);
     }
 }
 

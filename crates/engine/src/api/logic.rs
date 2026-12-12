@@ -4,6 +4,7 @@
 use wasm_bindgen::prelude::*;
 
 use crate::action::Action;
+use crate::block::tex;
 use crate::factory::{
     logic_channel_colour, logic_channel_name, LogicOp, SensorConfig, StatKind, LOGIC_CHANNELS, LOGIC_OPS, LOGIC_STATS,
 };
@@ -13,9 +14,11 @@ use crate::Game;
 #[wasm_bindgen]
 impl Game {
     /// Live state of the Logic Sensor at `(x, y, z)` as
-    /// `[on, stat, op, on_at, off_at, out_ch, in_a, in_b, has_val, last_val]`; empty when no sensor is there.
+    /// `[on, stat, op, on_at, off_at, out_ch, in_a, in_b, has_val, last_val, inputs on, inputs]`; empty when none is there.
     pub fn sensor_state(&self, x: i32, y: i32, z: i32) -> Vec<i32> {
-        let Some(s) = self.sim.factory.sensor(IVec3::new(x, y, z)) else { return Vec::new() };
+        let pos = IVec3::new(x, y, z);
+        let Some(s) = self.sim.factory.sensor(pos) else { return Vec::new() };
+        let inputs = self.sim.factory.signals_at(pos).0 + [s.in_a, s.in_b].iter().filter(|&&c| c > 0).count();
         vec![
             i32::from(s.on),
             i32::from(s.stat as u8),
@@ -27,6 +30,8 @@ impl Game {
             i32::from(s.in_b),
             i32::from(s.last_val.is_some()),
             i32::from(s.last_val.unwrap_or(0)),
+            self.sim.factory.inputs_on(pos) as i32,
+            inputs as i32,
         ]
     }
 
@@ -52,10 +57,11 @@ impl Game {
         });
     }
 
-    /// Live state of the Power Breaker at `(x, y, z)` as `[closed, channel]`; empty when none is there.
+    /// Live state of the Power Breaker at `(x, y, z)` as `[closed, channel, signal wires]`; empty when none is there.
     pub fn breaker_state(&self, x: i32, y: i32, z: i32) -> Vec<i32> {
-        let Some((closed, ch)) = self.sim.factory.breaker_state(IVec3::new(x, y, z)) else { return Vec::new() };
-        vec![i32::from(closed), i32::from(ch)]
+        let pos = IVec3::new(x, y, z);
+        let Some((closed, ch)) = self.sim.factory.breaker_state(pos) else { return Vec::new() };
+        vec![i32::from(closed), i32::from(ch), self.sim.factory.signals_at(pos).0 as i32]
     }
 
     /// Configures the Power Breaker at `(x, y, z)` (`channel`: 0 manual/adjacent sensor, 1..=8 signal channel).
@@ -97,6 +103,42 @@ impl Game {
 
     pub fn logic_op_name(&self, i: u8) -> String {
         LogicOp::from_u8(i).map_or_else(String::new, |o| o.label().to_string())
+    }
+
+    /// When mode `i` is on, in a few words.
+    pub fn logic_op_rule(&self, i: u8) -> String {
+        LogicOp::from_u8(i).map_or_else(String::new, |o| o.rule().to_string())
+    }
+
+    /// The face mode `i` shows on the sensor, as a texture layer (`item_model`'s tiles).
+    pub fn logic_op_layer(&self, i: u8) -> u32 {
+        u32::from(tex::LOGIC_FIRST) + u32::from(i)
+    }
+
+    /// Mode `i` as `[hears signals, first on dial, first off dial]`, then the lowest and highest seconds of each dial
+    /// (0, 0 for one that does nothing) unless it is a reading, whose dials are `logic_stat_bounds`.
+    pub fn logic_op_dials(&self, i: u8) -> Vec<i32> {
+        let Some(op) = LogicOp::from_u8(i) else { return Vec::new() };
+        let (on, off) = op.first_dials();
+        let mut out = vec![i32::from(op.listens()), i32::from(on), i32::from(off)];
+        out.extend(op.seconds().into_iter().flatten().flat_map(|(lo, hi)| [i32::from(lo), i32::from(hi)]));
+        out
+    }
+
+    /// What the two dials of mode `i` are called, a line each.
+    pub fn logic_op_dial_names(&self, i: u8) -> String {
+        LogicOp::from_u8(i).map_or_else(String::new, |o| o.dial_names().join("\n"))
+    }
+
+    /// Flips the switch at `(x, y, z)`.
+    pub fn flip_switch(&mut self, x: i32, y: i32, z: i32) {
+        self.act(Action::FlipSwitch { pos: IVec3::new(x, y, z) });
+    }
+
+    /// The dials reading `i` starts with when picked; empty to keep those in use.
+    pub fn logic_stat_dials(&self, i: u8) -> Vec<i32> {
+        let dials = StatKind::from_u8(i).and_then(StatKind::first_dials);
+        dials.map_or_else(Vec::new, |(on, off)| vec![i32::from(on), i32::from(off)])
     }
 
     pub fn logic_channel_count(&self) -> u32 {

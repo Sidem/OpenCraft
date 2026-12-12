@@ -180,13 +180,7 @@ impl Action {
             Action::ConfigureSensor { pos, config } => {
                 w.u8(106);
                 w.ivec3(pos);
-                w.u8(config.stat as u8);
-                w.u8(config.op as u8);
-                w.u16(config.on_at as u16);
-                w.u16(config.off_at as u16);
-                w.u8(config.out_ch);
-                w.u8(config.in_a);
-                w.u8(config.in_b);
+                config.write(w);
             }
             Action::SetBreaker { pos, channel, closed } => {
                 w.u8(107);
@@ -205,6 +199,34 @@ impl Action {
                 w.u8(slot);
             }
             Action::ReelRod => w.u8(110),
+            Action::ConnectSignal { from, to } => {
+                w.u8(111);
+                w.ivec3(from);
+                w.ivec3(to);
+            }
+            Action::CutSignal { from, to } => {
+                w.u8(112);
+                w.ivec3(from);
+                w.ivec3(to);
+            }
+            Action::FlipSwitch { pos } => {
+                w.u8(113);
+                w.ivec3(pos);
+            }
+            Action::BenchPick { pos, puzzle } => {
+                w.u8(114);
+                w.ivec3(pos);
+                w.u8(puzzle);
+            }
+            Action::BenchRun { pos } => {
+                w.u8(115);
+                w.ivec3(pos);
+            }
+            Action::BenchPost { pos, post } => {
+                w.u8(116);
+                w.ivec3(pos);
+                w.u8(post);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

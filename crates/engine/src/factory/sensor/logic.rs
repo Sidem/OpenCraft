@@ -1,8 +1,8 @@
 //! Universal stat reader, logic gates, cyclic timers, and 8-channel signal bus for `LOGIC-CTRL`.
 //!
 //! Pure deterministic integer math over read-only world/factory/farm/weather/settlement state (`LogicWorld`).
-//! Channels `1..=8` (`0` = local only) let sensors, timers, logic gates and power breakers communicate cleanly
-//! without stringing extra signal cables across the map.
+//! Channels `1..=8` (`0` = none) are the radio: every sensor, gate and breaker in the world shares them, with no wire.
+//! Signal wires (`factory/signal.rs`) have no such limit; a circuit of any size is wired.
 
 use crate::block::{self, tex};
 use crate::daytime::{sunlight, DAY_TICKS, START};
@@ -19,17 +19,17 @@ use super::super::pipes::Part;
 use super::super::process::{Energy, Pick};
 use super::super::Factory;
 
-/// Number of global logic signal channels (`1..=8`; `0` means Local / None).
+/// Number of global logic signal channels (`1..=8`; `0` means none).
 pub const CHANNEL_COUNT: u8 = 8;
 
-/// Channel names & RGB hex colours (indices `1..=8`; index `0` is Local).
-pub const CHANNEL_NAMES: [&str; 9] = ["Local", "Red", "Amber", "Green", "Cyan", "Blue", "Violet", "Pink", "White"];
+/// Channel names & RGB hex colours (indices `1..=8`; index `0` is none).
+pub const CHANNEL_NAMES: [&str; 9] = ["None", "Red", "Amber", "Green", "Cyan", "Blue", "Violet", "Pink", "White"];
 pub const CHANNEL_COLOURS: [u32; 9] =
     [0x94a3b8, 0xef4444, 0xf59e0b, 0x22c55e, 0x06b6d4, 0x3b82f6, 0xa855f7, 0xec4899, 0xf8fafc];
 
 #[inline]
 pub fn channel_name(ch: u8) -> &'static str {
-    CHANNEL_NAMES.get(usize::from(ch)).copied().unwrap_or("Local")
+    CHANNEL_NAMES.get(usize::from(ch)).copied().unwrap_or("None")
 }
 
 #[inline]
@@ -137,6 +137,14 @@ impl StatKind {
         }
     }
 
+    /// The dials that make sense when it is first picked, where those in use do not carry over (night, for the clock).
+    pub const fn first_dials(self) -> Option<(i16, i16)> {
+        match self {
+            StatKind::ClockHour => Some((18, 6)),
+            _ => None,
+        }
+    }
+
     pub const fn bounds(self) -> (i16, i16) {
         match self {
             StatKind::ClockHour => (0, 23),
@@ -147,49 +155,136 @@ impl StatKind {
     }
 }
 
-/// Evaluation mode of a Logic Sensor (`u8` saved from `SAVE_VERSION = 108`).
+/// What a sensor block does (`u8`, saved). Three threes, in the panel's order: what makes a signal by itself
+/// (a reading, a switch, a clock), then what its inputs decide, then what takes time or remembers.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 #[repr(u8)]
 pub enum LogicOp {
+    /// On and off at the two dials of a reading (`StatKind`).
     #[default]
     Threshold = 0,
-    AlwaysOn = 1,
-    AlwaysOff = 2,
-    Timer = 3,
-    And = 4,
-    Or = 5,
-    Not = 6,
-    Xor = 7,
+    /// Flipped by hand; a button that springs back if its second dial says after how long.
+    Switch = 1,
+    /// On for one dial's seconds, then off for the other's.
+    Timer = 2,
+    /// Every input on.
+    And = 3,
+    /// Any input on.
+    Or = 4,
+    /// No input on.
+    Not = 5,
+    /// An odd number of inputs on (with two: one or the other).
+    Xor = 6,
+    /// Flips each time its input comes on.
+    Toggle = 7,
+    /// Follows its input late: one dial's seconds to come on, the other's to go off.
+    Delay = 8,
 }
 
-pub const OP_COUNT: usize = 8;
+pub const OP_COUNT: usize = 9;
 
 impl LogicOp {
-    pub const fn from_u8(v: u8) -> Option<LogicOp> {
+    pub const ALL: [LogicOp; OP_COUNT] = [
+        LogicOp::Threshold,
+        LogicOp::Switch,
+        LogicOp::Timer,
+        LogicOp::And,
+        LogicOp::Or,
+        LogicOp::Not,
+        LogicOp::Xor,
+        LogicOp::Toggle,
+        LogicOp::Delay,
+    ];
+
+    pub fn from_u8(v: u8) -> Option<LogicOp> {
+        LogicOp::ALL.get(usize::from(v)).copied()
+    }
+
+    /// The op a save from before 115 means by `v`, where 1 and 2 were "always on" and "always off" (now a switch, which
+    /// keeps the `on` it was saved with).
+    pub fn from_v114(v: u8) -> Option<LogicOp> {
         match v {
-            0 => Some(LogicOp::Threshold),
-            1 => Some(LogicOp::AlwaysOn),
-            2 => Some(LogicOp::AlwaysOff),
-            3 => Some(LogicOp::Timer),
-            4 => Some(LogicOp::And),
-            5 => Some(LogicOp::Or),
-            6 => Some(LogicOp::Not),
-            7 => Some(LogicOp::Xor),
+            0 | 1 => LogicOp::from_u8(v),
+            2..=7 => LogicOp::from_u8(v - 1),
             _ => None,
         }
     }
 
     pub const fn label(self) -> &'static str {
         match self {
-            LogicOp::Threshold => "Threshold",
-            LogicOp::AlwaysOn => "Always ON",
-            LogicOp::AlwaysOff => "Always OFF",
-            LogicOp::Timer => "Cyclic Timer",
-            LogicOp::And => "AND Gate",
-            LogicOp::Or => "OR Gate",
-            LogicOp::Not => "NOT Gate",
-            LogicOp::Xor => "XOR Gate",
+            LogicOp::Threshold => "Sensor",
+            LogicOp::Switch => "Switch",
+            LogicOp::Timer => "Timer",
+            LogicOp::And => "AND",
+            LogicOp::Or => "OR",
+            LogicOp::Not => "NOT",
+            LogicOp::Xor => "XOR",
+            LogicOp::Toggle => "Toggle",
+            LogicOp::Delay => "Delay",
         }
+    }
+
+    /// When it is on, in a few words (tooltips and the panel).
+    pub const fn rule(self) -> &'static str {
+        match self {
+            LogicOp::Threshold => "On between the dials of what it reads",
+            LogicOp::Switch => "On or off by your hand",
+            LogicOp::Timer => "On and off by the clock",
+            LogicOp::And => "On while every input is on",
+            LogicOp::Or => "On while any input is on",
+            LogicOp::Not => "On while no input is on",
+            LogicOp::Xor => "On while an odd number of inputs is on",
+            LogicOp::Toggle => "Flips each time an input comes on",
+            LogicOp::Delay => "Follows its input, but late",
+        }
+    }
+
+    /// The dials it starts with. A reading's are percent; a clock's and a delay's are seconds; a switch's second one is
+    /// after how many seconds it springs back (0: it stays).
+    pub const fn first_dials(self) -> (i16, i16) {
+        match self {
+            LogicOp::Threshold => (75, 95),
+            LogicOp::Timer | LogicOp::Delay => (1, 1),
+            _ => (0, 0),
+        }
+    }
+
+    /// The seconds its two dials can be set to, lowest and highest (`(0, 0)`: that dial does nothing). `None` for a
+    /// reading, whose dials go by what it reads.
+    pub const fn seconds(self) -> Option<[(i16, i16); 2]> {
+        match self {
+            LogicOp::Threshold => None,
+            LogicOp::Switch => Some([(0, 0), (0, 60)]),
+            LogicOp::Timer => Some([(1, 120), (1, 120)]),
+            LogicOp::Delay => Some([(0, 120), (0, 120)]),
+            _ => Some([(0, 0), (0, 0)]),
+        }
+    }
+
+    /// What its two dials are called.
+    pub const fn dial_names(self) -> [&'static str; 2] {
+        match self {
+            LogicOp::Switch => ["", "Springs back"],
+            LogicOp::Timer => ["On for", "Off for"],
+            LogicOp::Delay => ["On after", "Off after"],
+            _ => ["On at", "Off at"],
+        }
+    }
+
+    /// Whether it listens to signal wires and channels.
+    pub const fn listens(self) -> bool {
+        !matches!(self, LogicOp::Threshold | LogicOp::Switch | LogicOp::Timer)
+    }
+
+    /// Whether `on` has `n` of its inputs on (the gates; `None` for a mode that is no gate).
+    pub fn gate(self, on: usize, of: usize) -> Option<bool> {
+        Some(match self {
+            LogicOp::And => of > 0 && on == of,
+            LogicOp::Or => on > 0,
+            LogicOp::Not => on == 0,
+            LogicOp::Xor => on % 2 == 1,
+            _ => return None,
+        })
     }
 }
 

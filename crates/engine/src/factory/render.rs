@@ -369,6 +369,7 @@ impl Factory {
         models(&self.pipework, out, eye, time, range);
         models(&self.quarries, out, eye, time, range);
         models(&self.sensors, out, eye, time, range);
+        self.write_signal_wires(out, eye, range, None);
         models(&self.nodes, out, eye, time, range);
         self.write_fibre(out, eye, range);
         self.write_beams(out, eye, time, range);

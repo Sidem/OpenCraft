@@ -98,6 +98,9 @@ pub fn facts(spec: &ProcessSpec, tier: usize) -> Facts {
         f.stat("Fishes", "1/4 of what a ground can give");
     } else if spec.pick == Pick::Pasture {
         f.stat("Pasture", "Up to 32×32 fenced grass, 32 autonomous head");
+    } else if spec.pick == Pick::Bench {
+        f.stat("Puzzles", super::bench::puzzles::PUZZLES.len().to_string());
+        f.stat("Posts", "3 signals in, 2 out");
     } else if spec.pick.stores() {
         f.stat("Holds", format!("{} stacks", spec.buffers[2]));
     }

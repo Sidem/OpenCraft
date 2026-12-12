@@ -176,10 +176,11 @@ fn an_untouched_ground_saves_nothing_and_old_saves_load_with_none_fished() {
     back.read_state(&mut r).expect("loads");
     assert!(r.is_done());
     assert_eq!(back.fish.records, sim.fish.records);
-    // A version 112 save ends before the fisheries (two empty counts: records, lines in the water): none fished.
+    // A version 112 save ends before the fisheries (two empty counts: records, lines in the water): none fished. After
+    // them come no signal wires and no solved puzzle (24, save 115).
     let mut w = ByteWriter::default();
     Sim::new(1337, 1).write_state(&mut w);
-    let old = &w.bytes[..w.bytes.len() - 8];
+    let old = &w.bytes[..w.bytes.len() - 8 - 24];
     let mut old_sim = Sim::new(1337, 1);
     let mut r = ByteReader::new(old);
     r.version = 112;

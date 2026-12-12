@@ -3,7 +3,7 @@
 //! copied; a pole wired to something left outside is remembered as the copy's way in for power (`Setup::Feed`).
 //!
 //! Not copied: the ground and other natural blocks (a placed dirt block cannot be told from a natural one), trees, a
-//! town's own buildings, tracks between rail nodes, what machines and boxes hold, and the words on signs.
+//! town's own buildings, tracks between rail nodes, signal wires to a logic bench's posts, what machines and boxes hold, and the words on signs.
 //! To copy another kind of fixture: an arm in [`Sim::fixture_at`].
 
 use crate::block::{self, mine_kind, BlockId, MineKind, LADDER, LED, LED_STEPS, ROPE, SIGN, STREET, TORCH};
@@ -16,6 +16,8 @@ use crate::sim::Sim;
 use super::{bounds, Blueprint, Entry};
 
 const UP: IVec3 = IVec3::new(0, 1, 0);
+/// Signal wires leading away that a copied piece keeps (a blueprint's piece may carry only so many setups).
+const MAX_LEADS: usize = 40;
 
 /// Whether `block` stands a way round, so its facing means something (a box or a plain block has none).
 pub(super) fn turns(block: BlockId) -> bool {
@@ -144,6 +146,10 @@ impl Sim {
                     e.setup.push(Setup::Wire(to - e.off));
                 }
             }
+            let (to, from) = self.factory.signals_of(e.off);
+            let near = |c: &IVec3| anchors.contains(c);
+            e.setup.extend(to.into_iter().filter(near).take(MAX_LEADS).map(|c| Setup::SignalTo(c - e.off)));
+            e.setup.extend(from.into_iter().filter(near).map(|c| Setup::SignalFrom(c - e.off)));
             if outside && self.factory.pole_slots(e.off).is_some() {
                 e.setup.push(Setup::Feed);
                 feeds += 1;

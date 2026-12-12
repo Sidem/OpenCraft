@@ -256,3 +256,5 @@ pub const FISH_HOUSE_ITEM: ItemId = ItemId(521);
 pub const FISH_FILLET: ItemId = ItemId(522);
 pub const FISH_OIL: ItemId = ItemId(523);
 pub const FISHMEAL: ItemId = ItemId(524);
+/// The Logic Bench (`LOGIC-BENCH`): logic puzzles, and a place to try any circuit.
+pub const LOGIC_BENCH_ITEM: ItemId = ItemId(525);

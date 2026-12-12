@@ -557,6 +557,33 @@ pub enum Action {
     },
     /// Reels the rod's line in, landing a fish if one is biting (`fish/rod.rs`).
     ReelRod,
+    /// Strings a signal wire from the output at `from` to what stands at `to` (`factory/signal.rs`), or takes it off; with
+    /// both the same cell, takes off every wire there.
+    ConnectSignal {
+        from: IVec3,
+        to: IVec3,
+    },
+    CutSignal {
+        from: IVec3,
+        to: IVec3,
+    },
+    /// Flips the hand switch at `pos` (`LogicOp::Switch`).
+    FlipSwitch {
+        pos: IVec3,
+    },
+    /// Puts a puzzle on the logic bench at `pos`, starts or stops its run, or flips one of its input posts by hand
+    /// (`factory/process/bench/`).
+    BenchPick {
+        pos: IVec3,
+        puzzle: u8,
+    },
+    BenchRun {
+        pos: IVec3,
+    },
+    BenchPost {
+        pos: IVec3,
+        post: u8,
+    },
 }
 
 mod apply;

@@ -15,9 +15,11 @@ use crate::sim::{Away, PlayerCore, SimEvent};
 
 pub mod achievements;
 pub mod data;
+mod puzzles;
 
 pub use achievements::ACHIEVEMENTS;
 pub use data::{element_info, ELEMENTS, FORMS};
+pub use puzzles::Puzzles;
 
 /// 16 × 64 = 1,024 item ids fit in the fixed bitset (item ids are currently < 450).
 const WORDS: usize = 16;
@@ -25,6 +27,8 @@ const WORDS: usize = 16;
 #[derive(Clone, Default, PartialEq, Eq, Debug)]
 pub struct Codex {
     obtained: [u64; WORDS],
+    /// The logic bench's puzzles solved here (saved apart, `puzzles.rs`).
+    pub puzzles: Puzzles,
 }
 
 impl Codex {
@@ -62,6 +66,7 @@ impl Codex {
                 | SimEvent::Launched { item, .. } => {
                     self.record(item);
                 }
+                SimEvent::PuzzleSolved { puzzle, parts } => self.puzzles.solved_with(puzzle, parts),
                 _ => {}
             }
         }

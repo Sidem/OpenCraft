@@ -122,6 +122,8 @@ pub enum Pick {
     Pasture,
     /// Fishing Platform: hauls whole fish from the ground it stands over (fishing.rs).
     Fish,
+    /// Logic Bench: sets puzzles and tries the circuit between its posts (bench/).
+    Bench,
 }
 
 impl Pick {
@@ -233,6 +235,7 @@ pub const SPECS: &[ProcessSpec] = &[
     super::heater::HEATER_SPEC,
     super::pasture_gate::PASTURE_GATE_SPEC,
     super::fishing::FISHING_PLATFORM_SPEC,
+    super::bench::BENCH_SPEC,
     super::basic::SMELTER_SPEC,
     super::basic::CONSTRUCTOR_SPEC,
     super::basic::ASSEMBLER_SPEC,

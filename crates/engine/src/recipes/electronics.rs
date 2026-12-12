@@ -21,10 +21,20 @@ pub const SENSOR_RECIPE: Recipe = Recipe {
     group: Group::Logistics,
     count: 1,
     inputs: &[(CIRCUIT, 1), (IRON_PLATE, 1)],
-    blurb: "Reads the storage box, silo or belt behind it and switches the machine in front of it on or off, \
-            by a rule you step through with a right-click: a plain switch, or on while the box is emptier or \
-            fuller than a level. Place it facing the machine (R turns it). It cuts the machine's power wire, so \
-            burners and belts ignore it.",
+    blurb:
+        "Reads what is behind it (a box, a belt, a tank, the soil, the sun, a town) and says on or off. It can also be \
+            a switch, a timer, or a gate that listens to others: AND, OR, NOT, XOR, a toggle, a delay. Its front \
+            switches the machine it faces (R turns it); with Copper Wire in hand you lead its signal anywhere else. \
+            Burners and belts ignore it.",
+};
+
+pub const LOGIC_BENCH_RECIPE: Recipe = Recipe {
+    output: LOGIC_BENCH_ITEM,
+    group: Group::Logistics,
+    count: 1,
+    inputs: &[(b(PLANKS), 8), (IRON_PLATE, 4), (COPPER_WIRE, 4), (CIRCUIT, 2)],
+    blurb: "Sixteen small puzzles about sensors and signals, each one a job your factory has. Wire a circuit between \
+            its posts and let it try. It is 5 blocks wide and needs no power.",
 };
 
 pub const DRONE_PORT_RECIPE: Recipe = Recipe {

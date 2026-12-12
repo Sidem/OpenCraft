@@ -339,6 +339,10 @@ impl Game {
             self.using = false;
             return;
         }
+        // A switch flips, and a logic bench's posts do (power_tools/signals.rs).
+        if self.use_signal_block() {
+            return;
+        }
         // A machine with a panel: ask the host to open it (unless crouching, which places against it).
         if let Some(hit) =
             self.target.filter(|h| !self.body().input.crouch && factory::machine(h.id).is_some_and(|m| m.panel))

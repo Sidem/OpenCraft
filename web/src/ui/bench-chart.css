@@ -1,0 +1,137 @@
+/* The Logic Bench's chart (ui/bench-chart.ts): a line a post, the scale under them and the moving line over them. Amber
+   is an input that is on, the pale band what an output has to be, green and red what the circuit gave. */
+.lb-chart {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: rgba(8, 12, 20, 0.55);
+}
+
+.lb-line {
+  display: grid;
+  grid-template-columns: 34px 116px 1fr;
+  align-items: center;
+  gap: 8px;
+}
+
+.lb-line.in + .lb-line.out {
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--panel-border);
+}
+
+.lb-post {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  background: #20242c;
+  color: var(--text);
+  font: 700 15px var(--mono);
+}
+
+button.lb-post {
+  cursor: pointer;
+}
+
+button.lb-post:hover {
+  border-color: var(--text);
+}
+
+.lb-post.lit {
+  border-color: #fde68a;
+  background: #f5b301;
+  color: #20160a;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+}
+
+.lb-label {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.lb-wave {
+  width: 100%;
+  height: 34px;
+}
+
+.lb-step {
+  fill: rgba(255, 255, 255, 0.025);
+}
+
+.lb-step.odd {
+  fill: rgba(255, 255, 255, 0.06);
+}
+
+.lb-step.any {
+  fill: rgba(148, 163, 184, 0.28);
+}
+
+.lb-wave path {
+  fill: none;
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.lb-line.in .lb-asked {
+  stroke: #fbbf24;
+}
+
+.lb-line.out .lb-asked {
+  stroke: rgba(226, 232, 240, 0.38);
+  stroke-width: 8;
+}
+
+.lb-gave {
+  stroke: #4ade80;
+}
+
+.lb-gave.bad {
+  stroke: #f87171;
+}
+
+.lb-bad {
+  fill: rgba(239, 68, 68, 0.3);
+}
+
+/* How long a second is, under the waves' left end. */
+.lb-under {
+  margin-left: 166px;
+  height: 13px;
+}
+
+.lb-scale {
+  display: block;
+  border: solid var(--muted);
+  border-width: 0 1px 1px;
+  height: 5px;
+  font: 600 10px/17px var(--mono);
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Lies over the waves only: past the badge and label columns and their gaps. */
+.lb-track {
+  position: absolute;
+  top: 8px;
+  bottom: 26px;
+  left: 178px;
+  right: 12px;
+  pointer-events: none;
+}
+
+.lb-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #e2e8f0;
+  box-shadow: 0 0 6px #e2e8f0;
+}

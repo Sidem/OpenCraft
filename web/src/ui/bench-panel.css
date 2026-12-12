@@ -1,0 +1,170 @@
+/* The Logic Bench panel (ui/bench-panel.ts): sixteen puzzle tiles beside the picked puzzle, whose chart
+   is ui/bench-chart.css.
+   The panel stands low and nothing behind it is blurred, so the wires can be watched lighting up during a run. */
+.lb-backdrop {
+  align-items: end;
+  padding-bottom: 3vh;
+  background: none;
+  backdrop-filter: none;
+}
+
+.lb-dialog {
+  width: min(820px, 96vw);
+  max-width: none;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.lb-count {
+  margin-left: auto;
+  margin-right: 12px;
+  font: 700 14px var(--mono);
+  color: #fbbf24;
+}
+
+.lb-body {
+  display: grid;
+  grid-template-columns: 212px 1fr;
+  gap: 22px;
+}
+
+.lb-list {
+  display: grid;
+  grid-template-columns: repeat(4, 47px);
+  gap: 8px;
+  align-content: start;
+}
+
+.lb-row {
+  grid-column: 1 / -1;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.lb-tile {
+  position: relative;
+  height: 47px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: 700 16px var(--mono);
+  cursor: pointer;
+}
+
+.lb-tile:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lb-tile.solved {
+  border-color: rgba(74, 222, 128, 0.5);
+  background: rgba(34, 197, 94, 0.2);
+}
+
+.lb-tile.active {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+}
+
+.lb-star {
+  position: absolute;
+  top: 1px;
+  right: 4px;
+  font-size: 11px;
+  color: #fbbf24;
+  visibility: hidden;
+}
+
+.lb-tile.par .lb-star {
+  visibility: visible;
+}
+
+.lb-work {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lb-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mp .lb-name {
+  margin: 0;
+  font-size: 18px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+}
+
+.lb-parts {
+  font: 700 14px var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.lb-parts.par {
+  color: #fbbf24;
+}
+
+.lb-job {
+  margin: 0;
+  font-size: 14px;
+}
+
+.lb-verdict {
+  min-height: 20px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lb-verdict.solved {
+  color: #4ade80;
+}
+
+.lb-verdict.wrong {
+  color: #f87171;
+}
+
+.lb-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lb-run {
+  min-width: 96px;
+  border-color: rgba(74, 222, 128, 0.6);
+  background: rgba(34, 197, 94, 0.24);
+}
+
+.lb-run.busy {
+  border-color: rgba(248, 113, 113, 0.6);
+  background: rgba(239, 68, 68, 0.22);
+}
+
+.lb-next {
+  margin-left: auto;
+  border-color: var(--accent);
+}
+
+.lb-hint {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .lb-body {
+    grid-template-columns: 1fr;
+  }
+}

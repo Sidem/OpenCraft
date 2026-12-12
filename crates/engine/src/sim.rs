@@ -249,14 +249,15 @@ impl Sim {
         self.run_timers();
         self.run_water();
         let made_from = self.events.len();
-        self.factory.step_logic(&crate::factory::LogicWorld {
+        let ctx = crate::factory::LogicWorld {
             world: &self.world,
             farms: &self.farms,
             stock: &self.stock,
             atmosphere: &self.atmosphere,
             settlements: &self.settlements,
             tick: self.tick,
-        });
+        };
+        self.factory.step_logic(&ctx, &mut self.events);
         self.factory.update(&mut self.world, self.tick, &mut self.events);
         self.step_farm_machines();
         for (pos, old) in std::mem::take(&mut self.factory.changed) {

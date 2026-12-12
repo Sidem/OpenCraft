@@ -140,3 +140,34 @@ fn v107_sensor_bytes_migrate_into_threshold_mode() {
         (StatKind::Auto, LogicOp::Threshold, 75, 95)
     );
 }
+
+/// Saves 108 to 114 numbered the modes otherwise ("always on" and "always off" were two of them), always named two input
+/// channels, and kept nothing for toggles and delays.
+#[test]
+fn v114_sensors_keep_doing_what_they_did() {
+    use crate::bytes::{ByteReader, ByteWriter};
+    let old = |op: u8, on: bool, dials: (u16, u16), ch: [u8; 3]| {
+        let mut w = ByteWriter::default();
+        w.ivec3(IVec3::new(5, 80, 5));
+        [1, 3].iter().for_each(|&b| w.u8(b));
+        w.bool(on);
+        [StatKind::Rain as u8, op].iter().for_each(|&b| w.u8(b));
+        [dials.0, dials.1].iter().for_each(|&d| w.u16(d));
+        ch.iter().for_each(|&c| w.u8(c));
+        let mut r = ByteReader::new(&w.bytes);
+        r.version = 114;
+        let s = Sensor::read_state(&mut r).expect("reads");
+        assert!(r.u8().is_none(), "every byte of mode {op} is read");
+        (s.op, s.on, (s.on_at, s.off_at), [s.out_ch, s.in_a, s.in_b])
+    };
+    assert_eq!(old(0, true, (20, 60), [3, 1, 2]), (LogicOp::Threshold, true, (20, 60), [3, 0, 0]));
+    for on in [true, false] {
+        let op = if on { 1 } else { 2 };
+        assert_eq!(old(op, on, (75, 95), [0, 1, 2]), (LogicOp::Switch, on, (0, 0), [0, 0, 0]), "always {on}");
+    }
+    assert_eq!(old(3, true, (5, 9), [1, 1, 2]), (LogicOp::Timer, true, (5, 9), [1, 0, 0]));
+    assert_eq!(old(4, false, (75, 95), [4, 1, 2]), (LogicOp::And, false, (75, 95), [4, 1, 2]));
+    assert_eq!(old(5, true, (75, 95), [4, 3, 2]), (LogicOp::Or, true, (75, 95), [4, 3, 2]));
+    assert_eq!(old(6, true, (75, 95), [4, 3, 2]), (LogicOp::Not, true, (75, 95), [4, 3, 0]));
+    assert_eq!(old(7, true, (75, 95), [4, 3, 2]), (LogicOp::Xor, true, (75, 95), [4, 3, 2]));
+}

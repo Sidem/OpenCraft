@@ -140,4 +140,9 @@ pub enum SimEvent {
         tier: u8,
         lifted: bool,
     },
+    /// A logic bench's circuit passed puzzle `puzzle` with `parts` sensors in it (`factory/process/bench/`).
+    PuzzleSolved {
+        puzzle: u8,
+        parts: u8,
+    },
 }

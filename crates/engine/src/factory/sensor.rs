@@ -1,30 +1,32 @@
-//! Universal logic sensor, timer & gate (`LOGIC-CTRL`, extending original `sensor.rs`):
+//! The sensor block (`LOGIC-CTRL`, `LOGIC-WIRE`): one block, nine modes ([`LogicOp`]). It reads a game stat through two
+//! dials ([`StatKind`]), is a hand switch or a clock, or works on signals: AND, OR, NOT, XOR, a toggle and a delay.
 //!
-//! Reads any tracked game stat ([`StatKind`]: soil moisture, crop growth, sky light, clock hour, temperature, air
-//! humidity, rain, storage/silo/belt fill, pipe water, battery charge, power grid satisfaction, town upkeep) through
-//! hysteresis dials, cyclic timers, or `AND`/`OR`/`NOT`/`XOR` logic gates ([`LogicOp`]) over 8 colour-coded signal
-//! channels (`1..=8`, `0` = local only).
+//! Signals reach it by signal wires (`factory/signal.rs`) and by the 8 radio channels; its own goes out along its wires,
+//! on `out_ch`, and into the machine or [`POWER_BREAKER`](crate::block::POWER_BREAKER) it faces. Every sensor reads what
+//! the others said last tick (`sensor/step.rs`), so a ring of them is a memory and the order they were placed in never
+//! matters. `sensor/logic.rs` has the modes and readings, `sensor/view.rs` the model.
 //!
-//! Switches any powered machine, sprinkler, grow light, or [`POWER_BREAKER`](crate::block::POWER_BREAKER) directly in
-//! front of it, and broadcasts its boolean output onto `out_ch` so distant Power Breakers and logic gates react
-//! cleanly in the same deterministic 60 Hz tick. Old saves (`< 108`) load seamlessly from legacy `rule` indices.
+//! To add a mode: append it to `LogicOp`, give it its case in `sensor/step.rs` and its sign in `textures/logic.rs`.
 
 use rustc_hash::FxHashSet;
 
-use crate::block::{self, tex, BlockId};
+use crate::block::{self, BlockId};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
 use crate::math::{IVec3, Vec3};
 
 use super::links::Slot;
 use super::pipes::Part;
-use super::render::push_box;
 use super::{Factory, Machine, DIRS};
 
 pub mod logic;
+mod step;
+mod view;
+
 pub use logic::{
     channel_colour, channel_layer, channel_name, LogicOp, LogicWorld, StatKind, CHANNEL_COUNT, OP_COUNT, STAT_COUNT,
 };
+pub(super) use step::{Nets, Src};
 
 /// How a legacy sensor rule decides (`RULES`, preserved for save `< 108` migration and quick presets).
 pub struct Rule {
@@ -65,8 +67,7 @@ impl SensorConfig {
     pub fn from_legacy_rule(rule: u8) -> SensorConfig {
         let r = &RULES[usize::from(rule).min(RULES.len() - 1)];
         let op = match r.fixed {
-            Some(true) => LogicOp::AlwaysOn,
-            Some(false) => LogicOp::AlwaysOff,
+            Some(_) => LogicOp::Switch,
             None => LogicOp::Threshold,
         };
         SensorConfig {
@@ -75,11 +76,54 @@ impl SensorConfig {
             on_at: i16::from(r.on_at),
             off_at: i16::from(r.off_at),
             out_ch: 0,
-            in_a: 1,
-            in_b: 2,
+            in_a: 0,
+            in_b: 0,
         }
     }
+
+    /// Whether this is how a sensor comes out of the box: nobody has set it to anything yet.
+    pub fn is_fresh(&self) -> bool {
+        *self == SensorConfig::from_legacy_rule(DEFAULT_RULE)
+    }
+
+    pub fn write(&self, w: &mut ByteWriter) {
+        w.u8(self.stat as u8);
+        w.u8(self.op as u8);
+        w.u16(self.on_at as u16);
+        w.u16(self.off_at as u16);
+        [self.out_ch, self.in_a, self.in_b].iter().for_each(|&ch| w.u8(ch));
+    }
+
+    pub fn read(r: &mut ByteReader) -> Option<SensorConfig> {
+        SensorConfig::read_as(r, LogicOp::from_u8)
+    }
+
+    fn read_as(r: &mut ByteReader, op: fn(u8) -> Option<LogicOp>) -> Option<SensorConfig> {
+        let (stat, op) = (StatKind::from_u8(r.u8()?)?, op(r.u8()?)?);
+        let (on_at, off_at) = (r.u16()? as i16, r.u16()? as i16);
+        let mut ch = || r.u8().map(|c| c.min(CHANNEL_COUNT));
+        Some(SensorConfig { stat, op, on_at, off_at, out_ch: ch()?, in_a: ch()?, in_b: ch()? })
+    }
+
+    /// Saves 108 to 114: other mode numbers, and a sensor always named two input channels, read or not. Keeps only those
+    /// its mode listened to, and makes a switch of "always on" and "always off" one that stays where it is put.
+    fn read_v114(r: &mut ByteReader) -> Option<SensorConfig> {
+        let mut cfg = SensorConfig::read_as(r, LogicOp::from_v114)?;
+        if !cfg.op.listens() {
+            cfg.in_a = 0;
+        }
+        if !matches!(cfg.op, LogicOp::And | LogicOp::Or | LogicOp::Xor) {
+            cfg.in_b = 0;
+        }
+        if cfg.op == LogicOp::Switch {
+            (cfg.on_at, cfg.off_at) = (0, 0);
+        }
+        Some(cfg)
+    }
 }
+
+/// The save version that brought signal wires, with the modes renumbered and the memory of toggles and delays.
+pub const SIGNALS_SAVED: u32 = 115;
 
 pub struct Sensor {
     pub pos: IVec3,
@@ -95,6 +139,10 @@ pub struct Sensor {
     pub out_ch: u8,
     pub in_a: u8,
     pub in_b: u8,
+    /// Whether an input was on last tick (a toggle flips when that comes true).
+    pub heard: bool,
+    /// Ticks a delay has been waiting to follow its input.
+    pub held: u16,
     /// Last live reading (derived, never saved; shown in HUD and Logic Console).
     pub last_val: Option<i16>,
 }
@@ -114,19 +162,34 @@ impl Sensor {
             out_ch: cfg.out_ch,
             in_a: cfg.in_a,
             in_b: cfg.in_b,
+            heard: false,
+            held: 0,
             last_val: None,
+        }
+    }
+
+    pub fn config(&self) -> SensorConfig {
+        SensorConfig {
+            stat: self.stat,
+            op: self.op,
+            on_at: self.on_at,
+            off_at: self.off_at,
+            out_ch: self.out_ch,
+            in_a: self.in_a,
+            in_b: self.in_b,
         }
     }
 
     /// Applies `cfg`, clamping channel numbers cleanly to `0..=CHANNEL_COUNT`.
     pub fn apply_config(&mut self, cfg: SensorConfig) {
+        self.held = 0;
         self.stat = cfg.stat;
         self.op = cfg.op;
         self.on_at = cfg.on_at;
         self.off_at = cfg.off_at;
         self.out_ch = cfg.out_ch.min(CHANNEL_COUNT);
-        self.in_a = cfg.in_a.clamp(1, CHANNEL_COUNT);
-        self.in_b = cfg.in_b.clamp(1, CHANNEL_COUNT);
+        self.in_a = cfg.in_a.min(CHANNEL_COUNT);
+        self.in_b = cfg.in_b.min(CHANNEL_COUNT);
     }
 
     /// The cell it switches.
@@ -148,32 +211,6 @@ impl Sensor {
         let Some(level) = level else { return true };
         logic::eval_threshold(StatKind::Auto, i16::from(level), i16::from(rule.on_at), i16::from(rule.off_at), self.on)
     }
-
-    /// Evaluates this sensor against universal world stats, cyclic timer, or signal channels.
-    fn evaluate(&self, f: &Factory, ctx: &LogicWorld<'_>, prev_ch: &[bool; 9]) -> (bool, Option<i16>) {
-        match self.op {
-            LogicOp::AlwaysOn => (true, None),
-            LogicOp::AlwaysOff => (false, None),
-            LogicOp::Timer => {
-                let on_s = u64::from(self.on_at.max(1) as u16);
-                let off_s = u64::from(self.off_at.max(1) as u16);
-                let sec = (ctx.tick / u64::from(crate::TICK_RATE)) % (on_s + off_s);
-                (logic::eval_timer(ctx.tick, self.on_at, self.off_at), Some(sec as i16))
-            }
-            LogicOp::And => (prev_ch[usize::from(self.in_a)] && prev_ch[usize::from(self.in_b)], None),
-            LogicOp::Or => (prev_ch[usize::from(self.in_a)] || prev_ch[usize::from(self.in_b)], None),
-            LogicOp::Not => (!prev_ch[usize::from(self.in_a)], None),
-            LogicOp::Xor => (prev_ch[usize::from(self.in_a)] ^ prev_ch[usize::from(self.in_b)], None),
-            LogicOp::Threshold => {
-                let val = logic::read_stat(f, ctx, self.stat, self.pos, self.behind());
-                let on = match val {
-                    Some(v) => logic::eval_threshold(self.stat, v, self.on_at, self.off_at, self.on),
-                    None => true,
-                };
-                (on, val)
-            }
-        }
-    }
 }
 
 impl Factory {
@@ -192,6 +229,8 @@ impl Factory {
                 let s = &mut self.sensors[i as usize];
                 s.rule = rule;
                 s.apply_config(SensorConfig::from_legacy_rule(rule));
+                s.on = RULES[rule as usize].fixed.unwrap_or(s.on);
+                self.dirty = true;
             }
         }
     }
@@ -201,6 +240,17 @@ impl Factory {
         if let Some(&Slot::Sensor(i)) = self.at.get(&pos) {
             self.sensors[i as usize].apply_config(cfg);
             self.dirty = true;
+        }
+    }
+
+    /// Flips a sensor that is a switch (`Action::FlipSwitch`).
+    pub fn flip_switch(&mut self, pos: IVec3) {
+        if let Some(&Slot::Sensor(i)) = self.at.get(&pos) {
+            let s = &mut self.sensors[i as usize];
+            if s.op == LogicOp::Switch {
+                (s.on, s.held) = (!s.on, 0);
+                self.dirty = true;
+            }
         }
     }
 
@@ -221,54 +271,6 @@ impl Factory {
         }
     }
 
-    /// Evaluates all sensors, timers, logic gates, 8 signal channels, and Power Breakers (`Sim::step`).
-    pub fn step_logic(&mut self, ctx: &LogicWorld<'_>) {
-        self.logic_tick = Some(ctx.tick);
-        // Build previous-tick channel states cleanly from existing sensor outputs (order-independent OR).
-        let mut prev_ch = [false; 9];
-        for s in &self.sensors {
-            if s.on && s.out_ch > 0 && usize::from(s.out_ch) < prev_ch.len() {
-                prev_ch[usize::from(s.out_ch)] = true;
-            }
-        }
-        let mut next = Vec::with_capacity(self.sensors.len());
-        for s in &self.sensors {
-            next.push(s.evaluate(self, ctx, &prev_ch));
-        }
-        let mut next_ch = [false; 9];
-        for (s, (on, val)) in self.sensors.iter_mut().zip(next) {
-            s.last_val = val;
-            if on != s.on {
-                s.on = on;
-                self.dirty = true;
-            }
-            if s.on && s.out_ch > 0 && usize::from(s.out_ch) < next_ch.len() {
-                next_ch[usize::from(s.out_ch)] = true;
-            }
-        }
-        self.channels = next_ch;
-
-        // Update Power Breakers driven by either an adjacent facing sensor or a signal channel.
-        for i in 0..self.poles.len() {
-            if !self.poles[i].is_breaker() {
-                continue;
-            }
-            let pos = self.poles[i].pos;
-            let ch = self.poles[i].breaker_ch;
-            let desired = if ch > 0 {
-                next_ch[usize::from(ch)]
-            } else if let Some(s) = self.sensors.iter().find(|s| s.front() == pos) {
-                s.on
-            } else {
-                self.poles[i].breaker_closed
-            };
-            if self.poles[i].breaker_closed != desired {
-                self.poles[i].breaker_closed = desired;
-                self.dirty = true;
-            }
-        }
-    }
-
     /// Lightweight fallback used only when standalone `Factory::update` runs without `Sim`.
     pub(super) fn step_sensors(&mut self) {
         for i in 0..self.sensors.len() {
@@ -281,14 +283,18 @@ impl Factory {
         }
     }
 
-    /// The anchor cells of the machines a sensor currently switches off.
+    /// The anchor cells of the machines signals currently switch off: one a sensor that is off faces, and one that has
+    /// signal wires, none of them on.
     pub(super) fn switched_off(&self) -> FxHashSet<IVec3> {
         let off = self.sensors.iter().filter(|s| !s.on);
-        off.filter_map(|s| self.controlled(s.front())).collect()
+        let mut out: FxHashSet<IVec3> = off.filter_map(|s| self.controlled(s.front())).collect();
+        let wired = |s: &super::signal::Signal| self.controlled(s.to);
+        out.extend(self.signals.iter().filter_map(wired).filter(|&m| !self.signal_into(m)));
+        out
     }
 
     /// The anchor of the machine at `cell` if a sensor can switch it (powered machines, sprinklers, grow lights).
-    fn controlled(&self, cell: IVec3) -> Option<IVec3> {
+    pub(super) fn controlled(&self, cell: IVec3) -> Option<IVec3> {
         let slot = *self.at.get(&cell)?;
         if let Slot::Process(i) = slot {
             let p = &self.processors[i as usize];
@@ -346,19 +352,16 @@ impl Machine for Sensor {
         self.pos
     }
 
-    /// Core state: position, facing, legacy rule, on state, and (since v108) universal stat/op/dials/channels.
+    /// Core state: position, facing, legacy rule, on state, (since v108) its configuration and (since v115) what a toggle
+    /// and a delay remember.
     fn write_state(&self, w: &mut ByteWriter) {
         w.ivec3(self.pos);
         w.u8(self.dir);
         w.u8(self.rule);
         w.bool(self.on);
-        w.u8(self.stat as u8);
-        w.u8(self.op as u8);
-        w.u16(self.on_at as u16);
-        w.u16(self.off_at as u16);
-        w.u8(self.out_ch);
-        w.u8(self.in_a);
-        w.u8(self.in_b);
+        self.config().write(w);
+        w.bool(self.heard);
+        w.u16(self.held);
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Sensor> {
@@ -366,32 +369,16 @@ impl Machine for Sensor {
         if dir >= 4 || (rule as usize) >= RULES.len() {
             return None;
         }
-        let cfg = if r.version >= 108 {
-            let stat = StatKind::from_u8(r.u8()?)?;
-            let op = LogicOp::from_u8(r.u8()?)?;
-            let on_at = r.u16()? as i16;
-            let off_at = r.u16()? as i16;
-            let out_ch = r.u8()?.min(CHANNEL_COUNT);
-            let in_a = r.u8()?.clamp(1, CHANNEL_COUNT);
-            let in_b = r.u8()?.clamp(1, CHANNEL_COUNT);
-            SensorConfig { stat, op, on_at, off_at, out_ch, in_a, in_b }
-        } else {
-            SensorConfig::from_legacy_rule(rule)
-        };
-        Some(Sensor {
-            pos,
-            dir,
-            rule,
-            on,
-            stat: cfg.stat,
-            op: cfg.op,
-            on_at: cfg.on_at,
-            off_at: cfg.off_at,
-            out_ch: cfg.out_ch,
-            in_a: cfg.in_a,
-            in_b: cfg.in_b,
-            last_val: None,
-        })
+        let mut s = Sensor { rule, on, ..Sensor::new(pos, dir) };
+        s.apply_config(match r.version {
+            SIGNALS_SAVED.. => SensorConfig::read(r)?,
+            108.. => SensorConfig::read_v114(r)?,
+            _ => SensorConfig::from_legacy_rule(rule),
+        });
+        if r.version >= SIGNALS_SAVED {
+            (s.heard, s.held) = (r.bool()?, r.u16()?);
+        }
+        Some(s)
     }
 
     fn contents(&self) -> Vec<Stack> {
@@ -402,13 +389,9 @@ impl Machine for Sensor {
         let tone = if self.on { "ok" } else { "err" };
         let state = if self.on { "ON" } else { "OFF" };
         let mode_line = match self.op {
-            LogicOp::AlwaysOn => "Always ON".to_string(),
-            LogicOp::AlwaysOff => "Always OFF".to_string(),
-            LogicOp::Timer => format!("Timer: {}s ON / {}s OFF", self.on_at.max(1), self.off_at.max(1)),
-            LogicOp::Not => format!("NOT Ch {} ({})", self.in_a, channel_name(self.in_a)),
-            LogicOp::And | LogicOp::Or | LogicOp::Xor => {
-                format!("{} (Ch {} & Ch {})", self.op.label(), self.in_a, self.in_b)
-            }
+            LogicOp::Timer => format!("Timer · {}s on, {}s off", self.on_at.max(1), self.off_at.max(1)),
+            LogicOp::Switch if self.off_at > 0 => format!("Button · springs back after {}s", self.off_at),
+            LogicOp::Delay => format!("Delay · on after {}s, off after {}s", self.on_at.max(0), self.off_at.max(0)),
             LogicOp::Threshold => {
                 let unit = self.stat.unit();
                 let storage_like = matches!(self.stat, StatKind::Auto | StatKind::StorageFill);
@@ -421,44 +404,30 @@ impl Machine for Sensor {
                 };
                 format!("{}: {val_str} · ON {}{unit} / OFF {}{unit}", self.stat.label(), self.on_at, self.off_at)
             }
+            op => op.label().to_string(),
         };
-        let out_line = if self.out_ch > 0 {
-            format!("Broadcast: Ch {} ({})", self.out_ch, channel_name(self.out_ch))
-        } else if let (Some(_), Some(name)) = (f.controlled(self.front()), f.name_at(self.front())) {
-            format!("Switches: {name}")
-        } else {
-            "Switches: nothing in front (RMB to choose channel)".to_string()
-        };
-        format!("@status|{tone}|{state} · {mode_line}\n{out_line}\n\tRMB=Configure\tR=Turn")
+        let (ins, outs) = f.signals_at(self.pos);
+        let mut lines = vec![format!("@status|{tone}|{state} · {mode_line}")];
+        if self.op.listens() {
+            let on = f.inputs_on(self.pos);
+            lines.push(super::describe::hud_pips("Inputs", on, ins + self.channels_in().count()));
+        }
+        if let (Some(_), Some(name)) = (f.controlled(self.front()), f.name_at(self.front())) {
+            lines.push(format!("Switches: {name}"));
+        } else if outs == 0 && self.out_ch == 0 {
+            lines.push("Sends nowhere: nothing in front to switch".to_string());
+        }
+        if self.out_ch > 0 {
+            lines.push(format!("Radio: {}", channel_name(self.out_ch)));
+        }
+        let flip: &[(&str, &str)] = &[("RMB", "Flip"), ("Ctrl+RMB", "Set up"), ("R", "Turn")];
+        let keys = if self.op == LogicOp::Switch { flip } else { &[("RMB", "Set up"), ("R", "Turn")] };
+        lines.push(super::describe::hud_keys(keys));
+        lines.join("\n")
     }
 
-    /// Detailed industrial Logic Controller housing: steel mounting base, beveled gunmetal cabinet, directional
-    /// brass sensor/output nozzles, glowing ON/OFF status dome, and colour-coded channel transmitter beacon.
     fn model(&self, out: &mut Vec<f32>, rel: Vec3, _: f64) {
-        let yaw = self.dir as f32 * std::f32::consts::FRAC_PI_2;
-        let (s, c) = yaw.sin_cos();
-        let at = |x: f32, y: f32, z: f32| rel + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64);
-        let lamp = if self.on { tex::LAMP_GREEN } else { tex::LAMP_RED };
-        push_box(out, at(0.0, -0.44, 0.0), yaw, [0.80, 0.12, 0.80], 0.0, [tex::MAT_GUNMETAL; 3], false);
-        push_box(out, at(0.0, -0.22, 0.0), yaw, [0.68, 0.34, 0.68], 0.0, [tex::CIRCUIT, tex::STEEL, tex::FRAME], false);
-        // Rear sensing intake nose (-z) and front switching actuator nose (+z).
-        push_box(out, at(0.0, -0.24, -0.40), yaw, [0.28, 0.20, 0.16], 0.0, [tex::PORT_OUT; 3], false);
-        push_box(out, at(0.0, -0.24, 0.40), yaw, [0.28, 0.20, 0.16], 0.0, [tex::PORT_IN; 3], false);
-        // Glowing central ON/OFF status dome.
-        push_box(out, at(0.0, 0.03, 0.0), yaw, [0.24, 0.16, 0.24], 0.0, [lamp; 3], true);
-        // Colour-coded channel transmitter mast when broadcasting on a signal channel (`1..=8`).
-        if self.out_ch > 0 {
-            push_box(out, at(0.24, 0.08, -0.20), yaw, [0.06, 0.26, 0.06], 0.0, [tex::MAT_BRASS; 3], false);
-            push_box(
-                out,
-                at(0.24, 0.24, -0.20),
-                yaw,
-                [0.14, 0.12, 0.14],
-                0.0,
-                [channel_layer(self.out_ch); 3],
-                self.on,
-            );
-        }
+        self.draw(out, rel);
     }
 }
 

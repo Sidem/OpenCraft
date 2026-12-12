@@ -76,6 +76,8 @@ pub enum Look {
     Heater,
     /// A fishing platform's pilings and its net, going down and up (`fishing/view.rs`).
     Net,
+    /// A logic bench's lettered posts, their lamps and the strip of lights that follows a run (`bench/view.rs`).
+    Bench,
 }
 
 #[derive(Clone, Copy)]
@@ -339,6 +341,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Net => {
                 super::fishing::draw_net(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Bench => {
+                super::bench::draw_bench(p, out, centre, yaw);
                 continue;
             }
             Look::Fire(idle) => [if working { tex::LAMP_YELLOW } else { idle }; 3],

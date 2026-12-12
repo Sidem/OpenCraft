@@ -42,6 +42,7 @@ import { SitePanel } from './ui/site';
 import { DronePanel } from './ui/drone';
 import { LogbookPanel } from './ui/logbook';
 import { CalendarPanel } from './ui/calendar';
+import { BenchPanel } from './ui/bench-panel';
 import { LedPanel } from './ui/led-panel';
 import { LogicPanel } from './ui/sensor-panel';
 import { SeismicPanel } from './ui/seismic';
@@ -203,7 +204,7 @@ async function main(): Promise<void> {
   const vault = new VaultPanel(game);
   const signEditor = new SignPanel(game);
   const ledPanel = new LedPanel(game);
-  const logicPanel = new LogicPanel(game);
+  const logicPanel = new LogicPanel(game, (layer) => hud.tile(layer)), benchPanel = new BenchPanel(game);
   const seismic = new SeismicPanel(game, pins);
   seismic.onPulse = () => sound.cue('thump');
   const graderPanel = new GraderPanel(game, (id) => hud.itemIcon(id));
@@ -229,11 +230,11 @@ async function main(): Promise<void> {
   document.getElementById('coop')!.append(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
   const screens = { blueprints, research, codex, analytics, drone, calendar, 'world-map': worldMap };
-  const panels = [inventory, research, codex, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
+  const panels = [inventory, research, codex, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
 
   // ---- menu / pointer lock (pause.ts)
-  const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
+  const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
   let recorder: GameRecorder | null = null;
   const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => recorder?.setMenuOpen(open) });
   wireHome(menu, game, sound, [
@@ -274,7 +275,7 @@ async function main(): Promise<void> {
   input.onRecord = () => { void recorder?.toggle(); };
 
   const handles = {
-    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
@@ -347,7 +348,7 @@ async function main(): Promise<void> {
     if (request.length === 3) {
       const [x, y, z] = request;
       if (!trains.open(x, y, z) && game.box_slots(x, y, z).length > 0) inventory.open([x, y, z]);
-      else if (!trains.isOpen && !logbook.open(x, y, z) && !vault.open(x, y, z) && !signEditor.open(x, y, z) && !ledPanel.open(x, y, z) && !logicPanel.open(x, y, z) && !seismic.open(x, y, z) && !graderPanel.open(x, y, z) && !quarryPanel.open(x, y, z)) machine.open(x, y, z);
+      else if (!trains.isOpen && !logbook.open(x, y, z) && !vault.open(x, y, z) && !signEditor.open(x, y, z) && !ledPanel.open(x, y, z) && !logicPanel.open(x, y, z) && !benchPanel.open(x, y, z) && !seismic.open(x, y, z) && !graderPanel.open(x, y, z) && !quarryPanel.open(x, y, z)) machine.open(x, y, z);
       input.unlock();
       sound.ui();
     }
@@ -497,6 +498,7 @@ async function main(): Promise<void> {
     }
     inventory.update(); // and the machine panel shown in it
     logicPanel.update();
+    benchPanel.update();
     graderPanel.update();
     quarryPanel.update();
     research.update(now);

@@ -6,7 +6,7 @@ use crate::block::{self, BlockId};
 
 /// Blocks with ids of 256 and up and the item each is. Item ids stay dense (the tables are `0..ITEM_COUNT`), so
 /// such an item is an ordinary `EXTRA` row whose `places` is the block; list the pair here, in block order.
-pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 42] = [
+pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 43] = [
     (block::GAS_WELL, GAS_WELL_ITEM),
     (block::WELLHEAD_SEPARATOR, WELLHEAD_SEPARATOR_ITEM),
     (block::GAS_PLANT, GAS_PLANT_ITEM),
@@ -49,4 +49,5 @@ pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 42] = [
     (block::ABATTOIR, ABATTOIR_ITEM),
     (block::FISHING_PLATFORM, FISHING_PLATFORM_ITEM),
     (block::FISH_HOUSE, FISH_HOUSE_ITEM),
+    (block::LOGIC_BENCH, LOGIC_BENCH_ITEM),
 ];

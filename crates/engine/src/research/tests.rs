@@ -174,7 +174,7 @@ fn each_food_source_opens_with_one_tech_and_none_at_the_start() {
         (ids::PASTURES, &[PASTURE_GATE_ITEM, DAIRY_ITEM, ABATTOIR_ITEM]),
         (ids::FISHING_GROUNDS, &[FISHING_PLATFORM_ITEM, FISH_HOUSE_ITEM]),
         (ids::GREENHOUSES, &[HEATER_ITEM, GROW_LIGHT_ITEM]),
-        (ids::LOGIC, &[POWER_BREAKER_ITEM]),
+        (ids::LOGIC, &[POWER_BREAKER_ITEM, LOGIC_BENCH_ITEM]),
     ];
     for (tech, items) in sources {
         for &item in items {

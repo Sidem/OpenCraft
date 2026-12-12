@@ -63,6 +63,7 @@ mod router;
 mod router_model;
 mod sensor;
 mod setup;
+pub mod signal;
 mod sites;
 pub(crate) mod smoke;
 mod state;
@@ -120,6 +121,7 @@ pub use process::{
     GRADER_MAX_DEPTH, GRADER_MAX_FLOOR_DEPTH, GRADER_MAX_FLOOR_LAYERS, GRADER_MAX_OFFSET, GRADER_MAX_WIDTH,
     GRADER_MIN_DEPTH, GRADER_MIN_WIDTH,
 };
+pub use process::{BENCH_INPUTS, BENCH_POSTS, BENCH_STEP_TICKS, PUZZLES, PUZZLE_ROWS};
 use quarry::Quarry;
 use rail::Rail;
 use router::{Router, RouterKind};
@@ -174,6 +176,7 @@ pub use sensor::{
     StatKind, CHANNEL_COUNT as LOGIC_CHANNELS, OP_COUNT as LOGIC_OPS, STAT_COUNT as LOGIC_STATS,
 };
 pub use setup::Setup;
+pub use signal::{push_signal, SignalHookup, MAX_INPUTS as SIGNAL_INPUTS, SIGNAL_REACH};
 pub use sites::{cut_takes, survey_site, survey_tunnel, touches_water, Job, Site, SiteSurvey, Sites, Tunnel, SECTIONS};
 pub(crate) use static_view::{bin_boxes, ChunkIndex, ChunkMembers};
 pub use trains::{car_at, car_box, CarAim, Spot, DROP_ALL, MAX_CARS};
@@ -227,6 +230,9 @@ pub struct Factory {
     trains: Vec<Train>,
     /// The player's power wires, saved (`wiring.rs`).
     hooks: Vec<Hook>,
+    /// The player's signal wires, saved (`signal.rs`), and the same as indices (derived, `sensor/step.rs`).
+    signals: Vec<signal::Signal>,
+    nets: sensor::Nets,
     /// Anchors of machines manually switched off (`switch.rs`, sorted, saved from version 80).
     manual_off: Vec<IVec3>,
     /// Tests only: leave wires to `connect` (else every relink wires by range, `hook_by_reach`).
@@ -463,6 +469,7 @@ impl Factory {
             Slot::Node(i) => swap_out(&mut self.nodes, i, at, Slot::Node),
         };
         self.prune_hooks();
+        self.prune_signals();
         self.prune_tracks();
         self.prune_manual_off(pos);
         contents.extend(self.derail_at(pos));

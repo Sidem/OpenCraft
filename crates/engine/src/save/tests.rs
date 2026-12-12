@@ -195,8 +195,8 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
     // milestones (+1, save 102), no ghost setups (+5, save 104), 144 extra 6-byte inventory slots per player
     // (+864 * players, save 106), empty farms (+8, save 107), Settlements::made bitset crossing 512 items (+8),
     // empty livestock pens (+8, save 111), no fished grounds or lines in the water (+8, save 113) and the Fishing
-    // Grounds tech (+4), the three farming techs (+12).
-    let added = 8 + 4 + 1 + 4 + 4 + 4 + 12 + 12 + 4 + 20 + 12 + 4 + 4 + 1 + 8 + 1 + 5 + 8 + 8 + 8 + 8 + 4 + 12;
+    // Grounds tech (+4), the three farming techs (+12), no signal wires (+4) and the logic puzzles (+20, save 115).
+    let added = 8 + 4 + 1 + 4 + 4 + 4 + 12 + 12 + 4 + 20 + 12 + 4 + 4 + 1 + 8 + 1 + 5 + 8 + 8 + 8 + 8 + 4 + 12 + 24;
     assert_eq!(saved.len(), V76_SAVE.len() + (2 + 864) * players - 31 + added + leds + codex_bytes);
     let back = Game::load(&saved, 2).expect("the new format loads");
     assert_eq!(back.sim.state_hash(), g.sim.state_hash());

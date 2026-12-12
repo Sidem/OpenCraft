@@ -39,6 +39,7 @@ mod items;
 mod kiln;
 mod laser;
 mod led;
+mod logic;
 mod machines;
 mod masonry;
 mod materials;
@@ -290,6 +291,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::CLAY..=tex::AMBER_TILES => clay::pixel(layer, x, y),
         tex::FARMLAND_TOP..=tex::ANIMAL_FAT | tex::FISH_FILLET..=tex::FISHMEAL => farm::pixel(layer, x, y),
         tex::LYE_BARREL => chemistry::pixel(layer, x, y),
+        tex::LOGIC_FIRST..=tex::POST_LAST => logic::pixel(x, y, usize::from(layer - tex::LOGIC_FIRST)),
         l if l >= tex::planks_layer(0) => woods::pixel(layer, x, y),
         tex::RED_CONCRETE..=tex::PANEL_LIGHT => decor::pixel(layer, x, y),
         tex::WOOD_DOOR..=tex::PLASTER => house::pixel(layer, x, y),

@@ -327,6 +327,7 @@ pub const RECIPES: &[Recipe] = &[
     FISHING_PLATFORM_RECIPE,
     WOOD_ASH_RECIPE,
     FISH_HOUSE_RECIPE,
+    LOGIC_BENCH_RECIPE,
 ];
 
 /// The item that is block `id`, to keep the tables short.

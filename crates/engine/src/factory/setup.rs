@@ -20,6 +20,7 @@ use super::box_label::AUTO;
 use super::filter_rules::FilterRules;
 use super::links::Slot;
 use super::process::{FloorStack, Pick};
+use super::sensor::SensorConfig;
 use super::{Factory, FACES};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -72,6 +73,11 @@ pub enum Setup {
     Feed,
     /// Layered flooring strata for a Site Grader (`factory/process/grader/floors.rs`), sent after `Setup::Grader`.
     GraderFloors(FloorStack),
+    /// A sensor's whole setup, when it is not one of the old rules.
+    Logic(SensorConfig),
+    /// A signal wire that leads to the piece this far away, and one that comes from there (each end carries it).
+    SignalTo(IVec3),
+    SignalFrom(IVec3),
 }
 
 impl Setup {
@@ -84,7 +90,9 @@ impl Setup {
                 let face = |f: usize| colour::get_face(p, f);
                 Setup::Paint((0..6).fold(0, |out, f| colour::set_face(out, turn_face(f as u8) as usize, face(f))))
             }
-            Setup::Wire(to) => Setup::Wire(IVec3::new(-to.z, to.y, to.x)),
+            Setup::Wire(to) => Setup::Wire(turn(to)),
+            Setup::SignalTo(to) => Setup::SignalTo(turn(to)),
+            Setup::SignalFrom(from) => Setup::SignalFrom(turn(from)),
             other => other,
         }
     }
@@ -128,15 +136,18 @@ impl Setup {
                 w.u8(13);
                 w.u32(p);
             }
-            Setup::Wire(to) => {
-                w.u8(14);
-                [to.x, to.y, to.z].iter().for_each(|&d| w.u8(d as i8 as u8));
-            }
+            Setup::Wire(to) => far(w, 14, to),
             Setup::Feed => w.u8(15),
             Setup::GraderFloors(floors) => {
                 w.u8(16);
                 floors.write_state(w);
             }
+            Setup::Logic(config) => {
+                w.u8(17);
+                config.write(w);
+            }
+            Setup::SignalTo(to) => far(w, 18, to),
+            Setup::SignalFrom(from) => far(w, 19, from),
         }
     }
 
@@ -173,13 +184,12 @@ impl Setup {
                 let ok = p >> 30 == 0 && (0..6).all(|f| colour::get_face(p, f) as usize <= colour::COUNT);
                 ok.then_some(Setup::Paint(p))?
             }
-            14 => {
-                let mut d = || r.u8().map(|b| i32::from(b as i8));
-                let to = IVec3::new(d()?, d()?, d()?);
-                (to != IVec3::ZERO).then_some(Setup::Wire(to))?
-            }
+            14 => Setup::Wire(read_far(r)?),
             15 => Setup::Feed,
             16 => Setup::GraderFloors(FloorStack::read_state(r)?),
+            17 => Setup::Logic(SensorConfig::read(r)?),
+            18 => Setup::SignalTo(read_far(r)?),
+            19 => Setup::SignalFrom(read_far(r)?),
             _ => return None,
         })
     }
@@ -222,7 +232,11 @@ impl Factory {
                     }
                 }
             }
-            Some(&Slot::Sensor(i)) => out.push(Setup::Sensor(self.sensors[i as usize].rule)),
+            Some(&Slot::Sensor(i)) => {
+                let s = &self.sensors[i as usize];
+                let old = s.config() == SensorConfig::from_legacy_rule(s.rule);
+                out.push(if old { Setup::Sensor(s.rule) } else { Setup::Logic(s.config()) });
+            }
             Some(&Slot::Quarry(i)) => {
                 let q = &self.quarries[i as usize];
                 out.push(Setup::Quarry { width: q.width, depth: q.depth });
@@ -256,6 +270,9 @@ impl Factory {
             }
             Setup::Pick { item, out } => self.filter_pick(pos, item, out),
             Setup::Sensor(rule) => self.set_sensor(pos, rule),
+            Setup::Logic(config) => self.configure_sensor(pos, config),
+            Setup::SignalTo(to) => self.connect_signal(pos, pos + to),
+            Setup::SignalFrom(from) => self.connect_signal(pos + from, pos),
             Setup::Off => self.set_enabled(pos, false),
             Setup::Label(label) => self.set_box_label(pos, label),
             Setup::Keep { slot, item, count } => {
@@ -283,6 +300,21 @@ impl Factory {
 fn two(w: &mut ByteWriter, tag: u8, value: u8) {
     w.u8(tag);
     w.u8(value);
+}
+
+fn far(w: &mut ByteWriter, tag: u8, to: IVec3) {
+    w.u8(tag);
+    [to.x, to.y, to.z].iter().for_each(|&d| w.u8(d as i8 as u8));
+}
+
+/// What `far` wrote after its tag, never zero.
+fn read_far(r: &mut ByteReader) -> Option<IVec3> {
+    let mut d = || r.u8().map(|b| i32::from(b as i8));
+    Some(IVec3::new(d()?, d()?, d()?)).filter(|&to| to != IVec3::ZERO)
+}
+
+fn turn(to: IVec3) -> IVec3 {
+    IVec3::new(-to.z, to.y, to.x)
 }
 
 /// Face `f` after a quarter turn clockwise.

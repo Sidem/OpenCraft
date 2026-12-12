@@ -388,6 +388,7 @@ fn building_gallery() {
             STORAGE,
             SILO,
             SENSOR,
+            LOGIC_BENCH,
             WINCH,
             UPGRADER,
         ],

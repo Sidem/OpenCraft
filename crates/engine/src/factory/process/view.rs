@@ -53,6 +53,7 @@ impl Processor {
             .or_else(|| self.heater_text())
             .or_else(|| self.pasture_gate_text())
             .or_else(|| self.net_text())
+            .or_else(|| self.bench_text())
             .or_else(|| self.laser_text());
         if let Some(text) = special.or_else(|| self.pump_text()) {
             return text;
@@ -223,6 +224,7 @@ impl Processor {
             .or_else(|| self.heater_text())
             .or_else(|| self.pasture_gate_text())
             .or_else(|| self.net_text())
+            .or_else(|| self.bench_text())
             .or_else(|| self.laser_text())
             .or_else(|| self.pump_text());
         if let Some(text) = special {
@@ -302,7 +304,7 @@ impl Processor {
         lines.extend(self.launch_line());
         // Only what right-click opens (`interaction.rs`: a machine whose `MachineDef` has a panel).
         if super::super::machine(self.spec.block).is_some_and(|m| m.panel) {
-            lines.push("\tRMB=Open".to_string());
+            lines.push(if self.is_bench() { "\tRMB=Open\tCtrl+RMB=Flip A, B, C" } else { "\tRMB=Open" }.to_string());
         }
         lines.join("\n")
     }

@@ -421,6 +421,7 @@ impl Factory {
         // Not culled: a quarry's drill hangs down to the depth it digs, far past `MODEL_REACH`; quarries are few.
         models(&self.quarries, out, eye, time, range);
         models_in_view(&self.sensors, out, eye, time, range, cone);
+        self.write_signal_wires(out, eye, range, Some(cone));
         self.write_beams(out, eye, time, range);
         self.write_train_models(out, eye, time, range);
     }

@@ -84,7 +84,9 @@ const B: PlayerId = PlayerId(1);
 // FISH-HAND: the fish section adds the lines in the water (4 more zero bytes) and the research table has the Fishing
 // Grounds tech 81 (previous: 14_421_916_758_059_605_891).
 // The research table has the farming techs 82 to 84 (previous: 14_773_449_088_364_637_334).
-const GOLDEN_HASH: u64 = 6_738_546_570_426_149_935;
+// Save 115 (LOGIC-WIRE): the core ends with the signal wires and the solved puzzles, 24 bytes when there are none
+// (previous: 6_738_546_570_426_149_935, which leaving them out still gives).
+const GOLDEN_HASH: u64 = 14_264_959_243_276_015_167;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

@@ -84,6 +84,13 @@ pub const SIDE_HINTS: &[SideHint] = &[
                research for a *Fishing Platform*, which nets fish by itself.",
         done: |_, s| s.made.has(WHITE_FISH) || s.made.has(OILY_FISH),
     },
+    SideHint {
+        after: "Logic",
+        text: "Let machines decide: take *Copper Wire* in hand, [Right-click] a *Sensor*, then the machine it should \
+               switch, or another sensor set to *AND*, *OR* or *NOT*. A *Logic Bench* has sixteen small puzzles to \
+               try it on.",
+        done: |f, _| f.has_signals(),
+    },
 ];
 
 /// The side tip on slag into sand (`SIDE_HINTS[SLAG_SIDE]`; older saves count it as taught: `lessons.rs`).

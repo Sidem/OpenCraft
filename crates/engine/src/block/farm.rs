@@ -1,4 +1,4 @@
-//! Farming, food processing and automation blocks (`FARM-FIELD`..`FOOD-FISH`, ids 290–303):
+//! Farming, food processing and automation blocks (`FARM-FIELD`..`LOGIC-BENCH`, ids 290–304):
 //! - `FARMLAND` (290): flat tilled loam soil created by tilling dirt or turf (drops `DIRT`, not directly placeable).
 //! - `MILL` (291): 2×2×2 electric mill: any crop into Flour, Vegetable Oil, Vegetable Protein and Bran (`FOOD-SYM`).
 //! - `GRAIN_SILO` (292): 2×2×4 galvanized bulk agricultural silo storing up to 1,000 t of a single crop/feed/staple.
@@ -13,6 +13,7 @@
 //! - `ABATTOIR` (301): 2×2×2 electric meatworks: any livestock crate into its meat, Animal Fat and Bone Meal.
 //! - `FISHING_PLATFORM` (302): 2×2×2 electric lift-net hut on pilings over a fishing ground: whole fish.
 //! - `FISH_HOUSE` (303): 2×2×2 electric fish house: any whole fish into Fish Fillet, Fish Oil and Fishmeal.
+//! - `LOGIC_BENCH` (304): 5×1×1 desk that sets logic puzzles and tries the circuit wired between its posts.
 
 use super::make::{all, cube, machine, pillar};
 use super::{sound, tex, BlockDef, BlockId, Render, DIRT};
@@ -54,7 +55,10 @@ pub const FISHING_PLATFORM: BlockId = 302;
 /// 2×2×2 electric Fish House (`factory/process/food.rs`, paired with `FISH_HOUSE_ITEM`).
 pub const FISH_HOUSE: BlockId = 303;
 
-pub const FARM_COUNT: usize = 14;
+/// 5×1×1 Logic Bench (`factory/process/bench/`, paired with `LOGIC_BENCH_ITEM`).
+pub const LOGIC_BENCH: BlockId = 304;
+
+pub const FARM_COUNT: usize = 15;
 
 pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     BlockDef {
@@ -113,5 +117,9 @@ pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     BlockDef {
         sound: sound::WOOD,
         ..machine("Fish House", true, 1.0, pillar(tex::PLANKS, tex::GRAIN_SILO_ROOF, tex::FRAME), FISH_HOUSE)
+    },
+    BlockDef {
+        sound: sound::WOOD,
+        ..machine("Logic Bench", true, 0.8, pillar(tex::PLANKS, tex::PLANKS, tex::FRAME), LOGIC_BENCH)
     },
 ];

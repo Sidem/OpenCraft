@@ -220,6 +220,9 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.stock.write_state(&mut stock);
         let mut fish = ByteWriter::default();
         sim.fish.write_state(&mut fish);
+        let mut logic = ByteWriter::default();
+        sim.factory.write_signals(&mut logic);
+        sim.codex.puzzles.write_state(&mut logic);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -240,11 +243,12 @@ fn signs_are_saved_and_older_saves_have_none() {
             &farms.bytes,
             &stock.bytes,
             &fish.bytes,
+            &logic.bytes,
         ]
         .concat();
         assert!(
             core.bytes.ends_with(&tail),
-            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells, the air, the lifters, the milestones, the ghosts' setups, the farms, the livestock and the fished grounds"
+            "the core ends with the signs, the trees being felled, the LED colours, the switched-off machines, active fires, the codex, chunk shapes, surface paint, the elevator, the bare turf faces, the waterlogged cells, the air, the lifters, the milestones, the ghosts' setups, the farms, the livestock, the fished grounds, the signal wires and the solved puzzles"
         );
     }
     const { assert!(SAVE_VERSION >= 63, "signs came with save 63") };
@@ -253,8 +257,8 @@ fn signs_are_saved_and_older_saves_have_none() {
     let fresh = crate::sim::Sim::new(2024, 2);
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
-    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes), empty milestones (1 byte), no ghost setups (5 bytes), empty farms (8 bytes), empty stock (8 bytes) and no fished grounds or lines in the water (8 bytes), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 108];
+    // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes), empty milestones (1 byte), no ghost setups (5 bytes), empty farms (8 bytes), empty stock (8 bytes), no fished grounds or lines in the water (8 bytes) and no signal wires or solved puzzles (24 bytes), which a save 62 does not have either.)
+    let old = &cut[..cut.len() - 132];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

@@ -6,8 +6,8 @@ use crate::block::{
     TOWN_DEPOT, TURBINE, UNDERPASS_IN, WASHER, WINCH,
 };
 use crate::item::{
-    BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, POWER_BREAKER_ITEM, RED_PACK, SCANNER_MK2,
-    SPRING_BOOTS, TOOL_BELT_MK3, WORK_GLOVES_MK3, XRAY_GOGGLES,
+    BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, LOGIC_BENCH_ITEM, POWER_BREAKER_ITEM, RED_PACK,
+    SCANNER_MK2, SPRING_BOOTS, TOOL_BELT_MK3, WORK_GLOVES_MK3, XRAY_GOGGLES,
 };
 use crate::recipes::{
     ACCUMULATOR_ROW, BLAST_CRUSHED_RECIPE, BLAST_WASHED_RECIPE, BLUE_RECIPES, CRUSH_RECIPES, ELECTRONICS_RECIPES,
@@ -163,9 +163,9 @@ pub(super) const BLUE: [Tech; 16] = [
     },
     Tech {
         name: "Logic",
-        blurb: "Sensors read the box, silo or belt behind them and switch the machine in front on or off: stop a \
-                generator when the accumulators are full, feed a smelter only while its box has room. A power breaker \
-                does the same for a whole grid.",
+        blurb: "Sensors read boxes, belts, fields and the weather and switch machines on or off. Wire them together and \
+                they decide, remember and count for you. A power breaker does the same for a whole grid, and the logic \
+                bench teaches it all in small puzzles.",
         ring: Ring::Blue,
         wedge: Wedge::Computing,
         deed: None,
@@ -173,7 +173,7 @@ pub(super) const BLUE: [Tech; 16] = [
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
         units: 60,
         seconds: 20.0,
-        unlocks: &[r(SENSOR), Unlock::Recipe(POWER_BREAKER_ITEM)],
+        unlocks: &[r(SENSOR), Unlock::Recipe(POWER_BREAKER_ITEM), Unlock::Recipe(LOGIC_BENCH_ITEM)],
     },
     Tech {
         name: "Field Gear",

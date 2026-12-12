@@ -401,3 +401,78 @@ fn crouching_places_a_standalone_pole_and_r_connects_and_severs_wires() {
     g.sim.step();
     assert_eq!(g.sim.factory.slots_used(b), 0, "crouch-clicking the pole disconnects all its wires");
 }
+
+/// A press of the use button through everything the hands do, held for `ticks`, then let go.
+fn press(g: &mut Game, at: IVec3, ticks: u32) {
+    aim_at(g, at, UP);
+    g.set_using(true);
+    for _ in 0..ticks {
+        g.update_placing(1.0 / 60.0);
+        g.sim.step();
+        g.set_using(true);
+    }
+    g.set_using(false);
+    g.sim.step();
+}
+
+#[test]
+fn copper_wire_in_hand_strings_signals_and_a_bare_click_flips_a_switch() {
+    use crate::block::{LOGIC_BENCH, SENSOR};
+    use crate::factory::{LogicOp, SensorConfig};
+    let (mut g, y) = on_a_platform(crate::item::COPPER_WIRE, 4);
+    let (switch, gate, light, bench) = (v(2, y + 1, 2), v(4, y + 1, 2), v(6, y + 1, 2), v(1, y + 1, -3));
+    put(&mut g, SENSOR, switch);
+    put(&mut g, SENSOR, gate);
+    put(&mut g, SENSOR, light);
+    put(&mut g, LOGIC_BENCH, bench);
+    let set = SensorConfig { op: LogicOp::Switch, ..SensorConfig::from_legacy_rule(1) };
+    g.sim.factory.configure_sensor(switch, set);
+    let wires = |g: &Game| [switch, bench].iter().map(|&p| g.sim.factory.signals_at(p).1).sum::<usize>();
+    let on = |g: &Game, p| g.sim.factory.sensor(p).unwrap().on;
+
+    // A long press is one click: it takes the wire up and does not put it down again.
+    press(&mut g, switch, 20);
+    assert_eq!(g.tools.signal_from, Some(switch));
+    aim_at(&mut g, gate, UP);
+    assert_eq!(g.power_boxes().len(), 14, "both ends are outlined");
+    assert!(g.power_label().starts_with("Switch → Sensor\nBecomes an OR"), "{}", g.power_label());
+    g.body_mut().input.sprint = true;
+    press(&mut g, gate, 20);
+    press(&mut g, light, 1);
+    assert_eq!((wires(&g), g.tools.signal_from), (2, Some(switch)), "Shift leads it to both");
+    g.body_mut().input.sprint = false;
+    press(&mut g, light, 1);
+    assert_eq!((wires(&g), g.tools.signal_from), (1, None), "the same wire again takes it off");
+    assert_eq!(g.sim.factory.sensor(gate).unwrap().op, LogicOp::Or);
+
+    // The bench's own posts: A gives, X takes, and neither needs a panel closed first.
+    let panel = |g: &mut Game| std::mem::take(&mut g.panel_request);
+    press(&mut g, bench, 1);
+    press(&mut g, bench + v(3, 0, 0), 1);
+    assert_eq!((wires(&g), panel(&mut g)), (2, None));
+    // On the bare ground the wire goes back, and then a click there means nothing.
+    press(&mut g, switch, 1);
+    press(&mut g, v(0, y, 5), 1);
+    assert_eq!((g.tools.signal_from, g.signal_label()), (None, None));
+    // Crouching cuts all.
+    g.body_mut().input.crouch = true;
+    press(&mut g, gate, 1);
+    g.body_mut().input.crouch = false;
+    assert_eq!(wires(&g), 1);
+
+    // With nothing in hand: one flip a press, however long; crouching opens its panel.
+    g.select_slot(8);
+    g.run_ticks(2);
+    let was = on(&g, switch);
+    press(&mut g, switch, 45);
+    assert_eq!((on(&g, switch), panel(&mut g)), (!was, None));
+    press(&mut g, gate, 1);
+    assert_eq!(panel(&mut g), Some(gate), "any other sensor opens");
+    press(&mut g, bench, 1);
+    assert_eq!(panel(&mut g), Some(bench));
+    g.body_mut().input.crouch = true;
+    press(&mut g, switch, 1);
+    assert_eq!((on(&g, switch), panel(&mut g)), (!was, Some(switch)));
+    press(&mut g, bench, 30);
+    assert_eq!((g.sim.factory.bench_at(bench).unwrap().posts, panel(&mut g)), (1, None), "post A by hand");
+}

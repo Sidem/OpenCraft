@@ -177,7 +177,7 @@ fn displays(spec: &ProcessSpec) -> impl Iterator<Item = &Part> {
     spec.parts.iter().filter(|p| matches!(p.look, Look::Product))
 }
 
-/// Whether a part is drawn as its box (smoke, the display's slot, the rocket's stand, a pour and a work cell are not).
+/// Whether a part is drawn as its box (smoke, the display's slot, the rocket's stand, a pour, a work cell and a bench's posts are not).
 fn boxed(p: &Part) -> bool {
     !matches!(
         p.look,
@@ -185,6 +185,7 @@ fn boxed(p: &Part) -> bool {
             | Look::Product
             | Look::Rocket
             | Look::Pour
+            | Look::Bench
             | Look::Work
             | Look::Crane
             | Look::Jack

@@ -673,6 +673,12 @@ fn samples() -> Vec<Action> {
         Action::Fertilize { pos, slot: 2 },
         Action::CastRod { pos, slot: 3 },
         Action::ReelRod,
+        Action::ConnectSignal { from: pos, to: pos + IVec3::new(0, 1, 4) },
+        Action::CutSignal { from: pos, to: pos },
+        Action::FlipSwitch { pos },
+        Action::BenchPick { pos, puzzle: 7 },
+        Action::BenchRun { pos },
+        Action::BenchPost { pos, post: 2 },
     ]
 }
 

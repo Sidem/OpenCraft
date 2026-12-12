@@ -5,8 +5,8 @@
 use crate::block::IRON_ORE;
 use crate::item::{
     ItemId, ACID_BARREL, ALUMINIUM_INGOT, BONE_MEAL, BRAN, CHEESE, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, EGGS, FISHMEAL,
-    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC,
-    POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY, WHITE_FISH, WOOL,
+    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL,
+    PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY, WHITE_FISH, WOOL,
 };
 
 use super::data::{ALL_ORES, ALL_PIGMENTS, ALL_SATELLITES, ELEMENTS};
@@ -26,6 +26,8 @@ pub enum Rule {
     AllReachableElements,
     /// At least `n` elements with every one of their forms obtained.
     FullElements(u32),
+    /// Every puzzle of the logic bench solved.
+    Puzzles,
 }
 
 pub struct Achievement {
@@ -175,6 +177,12 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         icon: CHEESE,
         rule: Rule::All(&[BRAN, WHEY, BONE_MEAL, FISHMEAL]),
     },
+    Achievement {
+        title: "Clear Signal",
+        desc: "Solve all sixteen puzzles of the Logic Bench.",
+        icon: LOGIC_BENCH_ITEM,
+        rule: Rule::Puzzles,
+    },
 ];
 
 impl Codex {
@@ -196,6 +204,7 @@ impl Codex {
                 let total = ELEMENTS.len() as u32;
                 ((self.discovered_elements() as u32).min(total), total)
             }
+            Rule::Puzzles => (self.puzzles.solved(), crate::factory::PUZZLES.len() as u32),
             Rule::FullElements(need) => {
                 let full = ELEMENTS
                     .iter()

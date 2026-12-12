@@ -403,7 +403,11 @@ pub const LYE_BARREL: u16 = ANIMAL_FAT + 1;
 pub const FISH_FILLET: u16 = LYE_BARREL + 1;
 pub const FISH_OIL: u16 = FISH_FILLET + 1;
 pub const FISHMEAL: u16 = FISH_OIL + 1;
-pub const COUNT: usize = FISHMEAL as usize + 1;
+/// The signs of a sensor's nine modes (`LogicOp`'s order), and the letters on a logic bench's posts (`textures/logic.rs`).
+pub const LOGIC_FIRST: u16 = FISHMEAL + 1;
+pub const POST_FIRST: u16 = LOGIC_FIRST + 9;
+pub const POST_LAST: u16 = POST_FIRST + 4;
+pub const COUNT: usize = POST_LAST as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

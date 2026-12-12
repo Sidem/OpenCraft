@@ -23,6 +23,7 @@ mod ailab;
 mod anchor;
 mod assembly_view;
 mod basic;
+mod bench;
 mod bulk;
 mod center;
 mod datacenter;
@@ -83,6 +84,10 @@ mod washer;
 mod weather_station;
 mod work;
 
+pub use bench::{
+    puzzles::{INPUTS as BENCH_INPUTS, POSTS as BENCH_POSTS, PUZZLES, ROWS as PUZZLE_ROWS},
+    POST_TOP, STEP_TICKS as BENCH_STEP_TICKS,
+};
 #[cfg(test)]
 pub use bulk::GRAIN_SILO_CAP;
 pub(super) use center::{needs_center, step_centers};
@@ -285,6 +290,7 @@ impl Processor {
                             | Pick::Heat
                             | Pick::Pasture
                             | Pick::Fish
+                            | Pick::Bench
                     ) => {}
             _ => self.work(power, unlocked),
         }
@@ -301,7 +307,7 @@ impl Processor {
             Pick::Forest => return self.forest_wants_power(),
             Pick::Farm => return self.farm_wants_power(),
             Pick::GrowLight | Pick::Heat => return true,
-            Pick::Pasture => return false,
+            Pick::Pasture | Pick::Bench => return false,
             Pick::Fish => return self.net_wants_power(),
             Pick::Grade => return self.grader_wants_power(),
             Pick::Recycle => return self.recycle_wants_power(),

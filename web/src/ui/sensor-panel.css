@@ -1,5 +1,45 @@
-/* Logic & Power Breaker Console (`ui/sensor-panel.ts`): dark-glass modal with live status pill, segmented mode
-   controls, hysteresis dial gauge, and 8 colour-coded signal channel swatches. */
+/* Sensor and Power Breaker panel (ui/sensor-panel.ts, ui/sensor-dial.ts): the nine modes three by three with the sign
+   the block wears, the live light, the dials with their gauge, and the radio channels as colour swatches. */
+.lg-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.lg-mode {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  background: rgba(30, 41, 59, 0.72);
+  color: #cbd5e1;
+  font: 700 14px var(--font);
+  cursor: pointer;
+}
+
+.lg-mode canvas {
+  width: 36px;
+  height: 36px;
+  border-radius: 5px;
+}
+
+.lg-mode:hover {
+  background: rgba(51, 65, 85, 0.85);
+}
+
+.lg-mode.active {
+  border-color: rgba(56, 189, 248, 0.75);
+  background: rgba(56, 189, 248, 0.22);
+  color: #f8fafc;
+}
+
+.lg-rule {
+  margin: 2px 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
 
 .lg-dialog {
   width: min(560px, 94vw);
@@ -22,6 +62,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 12px;
+  font-family: var(--font);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -38,6 +79,19 @@
   background: rgba(239, 68, 68, 0.2);
   border-color: rgba(248, 113, 113, 0.5);
   color: #fca5a5;
+}
+
+button.lg-live-pill:enabled {
+  cursor: pointer;
+}
+
+button.lg-live-pill:enabled:hover {
+  filter: brightness(1.35);
+}
+
+.lg-breaker-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 .lg-live-dot {
@@ -67,6 +121,14 @@
   border-radius: 10px;
   background: rgba(15, 23, 42, 0.45);
   border: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+.lg-section + .lg-section {
+  margin-top: 8px;
+}
+
+summary.lg-label {
+  cursor: pointer;
 }
 
 .lg-label {
@@ -132,7 +194,7 @@
 
 .lg-dial-row {
   display: grid;
-  grid-template-columns: 74px 1fr 68px;
+  grid-template-columns: 92px 1fr 68px;
   align-items: center;
   gap: 10px;
 }

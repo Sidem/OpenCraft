@@ -14,6 +14,7 @@ use crate::inventory::Stack;
 use crate::item::ItemId;
 use crate::pods::CHANNELS;
 
+use super::bench::Bench;
 use super::bulk::Bulk;
 use super::center::Study;
 use super::depot::Want;
@@ -62,6 +63,8 @@ pub enum Extra {
     Farm(FarmState),
     /// A fishing platform's haul (fishing.rs; saved).
     Net(Net),
+    /// A logic bench's puzzle and run (bench/; saved).
+    Bench(Bench),
 }
 
 impl Extra {
@@ -79,6 +82,7 @@ impl Extra {
             Pick::Bulk => Extra::Bulk(Bulk::default()),
             Pick::Farm => Extra::Farm(FarmState::default()),
             Pick::Fish => Extra::Net(Net::default()),
+            Pick::Bench => Extra::Bench(Bench::default()),
             _ if spec.block == LAUNCH_SITE => Extra::Launch { launches: 0, lifted: None },
             _ => Extra::None,
         }
@@ -96,6 +100,7 @@ impl Extra {
             Extra::Bulk(bulk) => bulk.write_state(w),
             Extra::Farm(farm) => farm.write_state(w),
             Extra::Net(net) => net.write_state(w),
+            Extra::Bench(bench) => bench.write_state(w),
             Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
     }
@@ -113,6 +118,7 @@ impl Extra {
             Extra::Bulk(bulk) => *bulk = Bulk::read_state(r)?,
             Extra::Farm(farm) => *farm = FarmState::read_state(r)?,
             Extra::Net(net) => *net = Net::read_state(r)?,
+            Extra::Bench(bench) => *bench = Bench::read_state(r)?,
             Extra::Channel(_) | Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
         Some(())
