@@ -18,8 +18,8 @@
 //!   open order, and a complete order builds the next stage. From the village on, upkeep adds the kind's late good once
 //!   the players' machines have made one. Food is eaten as energy in the kind's mix of Carbs, Fat and Protein, any whole
 //!   foods that fill it, in the same all-or-nothing minute (`orders::food_need`, `food::pick`).
-//! - **Growth** (`plans.rs` data, `plots.rs` where, `build.rs` the town's drones): each stage built adds its buildings
-//!   on plots round the depot, and the town's own drones build them, free, bottom first.
+//! - **Growth** (`plans.rs` data, `plots.rs` where, `walks.rs` the way to each door, `build.rs` the town's drones): each
+//!   stage built adds its buildings on plots round the depot, and the town's own drones build them, free, bottom first.
 //! - **Perks** (`perks/`, one module each): what a supplied town gives back, paused while it is stalled.
 //!
 //! Invariants: the towns are in founding order; their bytes follow the opening scene (save version 48; the stage, order
@@ -37,7 +37,10 @@ mod roofs;
 mod run;
 pub(crate) use run::{deliver, take_upkeep, MINUTE};
 mod state;
+mod walks;
 
+#[cfg(test)]
+pub(crate) use build::raise;
 pub use build::{fleet, TownDrone};
 pub use orders::{food_need, upkeep, Line, ORDERS, STAGES, STAGE_NAMES};
 #[cfg(test)]
@@ -307,7 +310,7 @@ impl Settlements {
 
     /// Block `id` at `pos` was broken: a town whose finished plot held it rebuilds from that plot on. Whether it was a
     /// town's own block, which drops nothing (so rebuilt blocks can't be farmed): its plan's block there, from the
-    /// floor up (below the floor a foundation cell may be the natural ground).
+    /// floor up (`Plot::owns`).
     /// Whether `pos` lies on any town's plot (a crouched wide swing leaves those cells alone: `tool_belt/`).
     pub fn in_plot(&self, pos: IVec3) -> bool {
         self.towns.iter().any(|t| t.plots.iter().any(|p| p.holds(t.pos, pos)))
@@ -318,10 +321,7 @@ impl Settlements {
         for t in &mut self.towns {
             for (k, p) in t.plots.iter().enumerate().filter(|(_, p)| p.holds(t.pos, pos)) {
                 t.cursor = t.cursor.min(k as u16);
-                owned |= pos.y >= p.base - 1
-                    && p.cells(t.pos, t.kind)
-                        .iter()
-                        .any(|c| c.pos == pos && (c.block == id || crate::block::toggled(c.block) == Some(id)));
+                owned |= p.owns(t.pos, t.kind, pos, id);
             }
         }
         owned

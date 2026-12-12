@@ -57,7 +57,8 @@ use crate::Game;
 /// 116 = Farm Depot has a third input dedicated to fertiliser (old mixed stacks are retained), and a belt saves whether it
 /// handed an item on this tick (`Belt::pulse`).
 /// 117 = whether a sensor has ever switched a machine by itself (`Codex::automatic`) ends the core.
-pub const SAVE_VERSION: u32 = 117;
+/// 118 = each town plot saves what is laid on the way to its door (`settlements/walks.rs`; older plots have none).
+pub const SAVE_VERSION: u32 = 118;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

@@ -2,7 +2,8 @@
 //! slot round the depot that fits it. A plot fits when its ground varies at most [`MAX_SLOPE`] blocks, any water on it
 //! is at most [`MAX_WATER`] deep, and from the ground up to the building's top it holds nothing but air, water, leaves,
 //! logs and plants (so the player's blocks are never touched and nothing is dug). The building's floor is one above
-//! the plot's highest ground or water; the foundation fills down to the ground, on stilts over water.
+//! the plot's highest ground or water; the foundation fills down to the ground, on stilts over water. Each building also
+//! gets the way to its door (`walks.rs`).
 //!
 //! Invariants: reads the world only through `block_anywhere_or_generate` and the generator, inside `Sim::step`, so the
 //! choice is the same on every machine and whether chunks are loaded. A slot is used at most once per town.
@@ -18,6 +19,7 @@ use crate::worldgen::SEA_LEVEL;
 
 use super::palettes::PALETTES;
 use super::plans::{cells, doorway, height, inset, slot_offset, slots, PlanCell, Shape, BUILDINGS, FOUNDATION_DEPTH};
+use super::walks::Step;
 use super::STAGES;
 
 /// Most a plot's ground may rise across it.
@@ -25,13 +27,18 @@ pub const MAX_SLOPE: i32 = 3;
 /// Deepest water a plot may stand in (on stilts).
 pub const MAX_WATER: i32 = 3;
 
-/// A building's place: its slot round the depot, which building (stage and index in `BUILDINGS`) and its floor.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+/// Save format version that added `Plot::walk`.
+const WALK_SAVED: u32 = 118;
+
+/// A building's place: its slot round the depot, which building (stage and index in `BUILDINGS`), its floor, and what
+/// is laid on the way to its door.
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Plot {
     pub slot: u8,
     pub stage: u8,
     pub building: u8,
     pub base: i32,
+    pub walk: Vec<Step>,
 }
 
 impl Plot {
@@ -39,8 +46,25 @@ impl Plot {
         &BUILDINGS[self.stage as usize - 1][self.building as usize]
     }
 
-    /// Whether `pos` lies in the building's box, foundation to chimney top, for a town anchored at `anchor`.
+    /// Whether `pos` lies in the building's box, foundation to chimney top, or on its way, for a town anchored at
+    /// `anchor`.
     pub fn holds(&self, anchor: IVec3, pos: IVec3) -> bool {
+        self.boxed(anchor, pos) || self.on_walk(pos)
+    }
+
+    /// Whether `id` at `pos` is the block it builds there, from its floor up (a foundation cell may be the natural
+    /// ground) or on its way.
+    pub fn owns(&self, anchor: IVec3, kind: u8, pos: IVec3, id: BlockId) -> bool {
+        (pos.y >= self.base - 1 || self.on_walk(pos))
+            && (self.cells(anchor, kind).iter())
+                .any(|c| c.pos == pos && (c.block == id || block::toggled(c.block) == Some(id)))
+    }
+
+    fn on_walk(&self, pos: IVec3) -> bool {
+        self.walk.iter().any(|s| s.holds(pos))
+    }
+
+    fn boxed(&self, anchor: IVec3, pos: IVec3) -> bool {
         let (lo, s) = (self.corner(anchor), self.shape());
         let inside = |v: i32, from: i32, n: i32| (from..from + n).contains(&v);
         inside(pos.x, lo.x, s.w)
@@ -83,11 +107,17 @@ impl Plot {
         (lo + IVec3::new(m, 0, m), lo + IVec3::new(s.w - 1 - m, 0, s.d - 1 - m))
     }
 
-    /// Its cells in the world, bottom first, with their block, shape and role, for a town of `kind` anchored at `anchor`.
+    /// Its cells in the world, the way to its door and then the building, bottom first, with their block, shape and
+    /// role, for a town of `kind` anchored at `anchor`.
     pub fn cells(&self, anchor: IVec3, kind: u8) -> Vec<PlanCell> {
         let palette = &PALETTES[kind as usize];
         let corner = self.corner(anchor);
-        cells(self.shape(), palette, self.door()).into_iter().map(|c| PlanCell { pos: corner + c.pos, ..c }).collect()
+        let mut out = Vec::new();
+        self.walk.iter().for_each(|s| s.cells(anchor, palette, &mut out));
+        // A deck level with the door takes the place of the porch's stair.
+        let house = cells(self.shape(), palette, self.door()).into_iter();
+        out.extend(house.map(|c| PlanCell { pos: corner + c.pos, ..c }).filter(|c| !self.on_walk(c.pos)));
+        out
     }
 
     pub fn write(&self, w: &mut ByteWriter) {
@@ -95,11 +125,16 @@ impl Plot {
         w.u8(self.stage);
         w.u8(self.building);
         w.i32(self.base);
+        w.count(self.walk.len());
+        self.walk.iter().for_each(|s| s.write(w));
     }
 
-    /// Reads what `write` wrote; `None` on a slot, stage or building that doesn't exist.
+    /// Reads what `write` wrote (no way before save version 118); `None` on a slot, stage or building that doesn't exist.
     pub fn read(r: &mut ByteReader) -> Option<Plot> {
-        let p = Plot { slot: r.u8()?, stage: r.u8()?, building: r.u8()?, base: r.i32()? };
+        let mut p = Plot { slot: r.u8()?, stage: r.u8()?, building: r.u8()?, base: r.i32()?, walk: Vec::new() };
+        if r.version >= WALK_SAVED {
+            p.walk = (0..r.count()?).map(|_| Step::read(r)).collect::<Option<_>>()?;
+        }
         let fits = (p.slot as usize) < slots().len()
             && (1..=STAGES).contains(&(p.stage as usize))
             && (p.building as usize) < BUILDINGS[p.stage as usize - 1].len();
@@ -117,7 +152,7 @@ type Grounds = FxHashMap<(i32, i32), Option<(i32, i32)>>;
 
 impl Sim {
     /// Plans town `i`'s next stage not yet planned: gives each of its buildings the nearest free slot that fits it (a
-    /// building that fits nowhere is left out).
+    /// building that fits nowhere is left out) and then the way to its door.
     pub(crate) fn plan_stage(&mut self, i: usize) {
         self.settlements.towns[i].planned += 1;
         let (anchor, built) = (self.settlements.towns[i].pos, self.settlements.towns[i].planned);
@@ -126,16 +161,24 @@ impl Sim {
         // Each column's ground, read once a plan: the slots are tried again for every building, and the world keeps
         // only a few generated chunks.
         let mut grounds = FxHashMap::default();
+        let first = used.len();
         for (b, s) in shapes.iter().enumerate() {
             let free = (0..slots().len() as u8).filter(|slot| !used.contains(slot)).collect::<Vec<_>>();
             for slot in free {
                 if let Some(base) = self.plot_base(anchor + slot_offset(slot), s, &mut grounds) {
-                    self.settlements.towns[i].plots.push(Plot { slot, stage: built, building: b as u8, base });
+                    self.settlements.towns[i].plots.push(Plot {
+                        slot,
+                        stage: built,
+                        building: b as u8,
+                        base,
+                        walk: Vec::new(),
+                    });
                     used.push(slot);
                     break;
                 }
             }
         }
+        self.plan_walks(i, first);
     }
 
     /// The floor height of shape `s` centred on `mid`, or `None` when the plot doesn't fit it.
@@ -173,13 +216,19 @@ impl Sim {
     /// a pit).
     fn ground(&mut self, x: i32, z: i32) -> Option<(i32, i32)> {
         let h = self.world.generator().height_at(x, z);
+        self.surface(x, z).filter(|g| g.0 <= h + 2)
+    }
+
+    /// The same, for any floor within reach of the generator's height, built or natural.
+    pub(super) fn surface(&mut self, x: i32, z: i32) -> Option<(i32, i32)> {
+        let h = self.world.generator().height_at(x, z);
         let mut water = None;
         for y in (h - 12..=h.max(SEA_LEVEL) + 16).rev() {
             let b = self.world.block_anywhere_or_generate(IVec3::new(x, y, z));
             if LIQUID[b as usize] {
                 water.get_or_insert(y);
             } else if !takeable(b) {
-                return (y <= h + 2).then_some((y, water.unwrap_or(y)));
+                return Some((y, water.unwrap_or(y)));
             }
         }
         None

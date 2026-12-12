@@ -5,7 +5,7 @@ use crate::block::{is_door, LIQUID, SOLID, TOWN_DEPOT};
 use crate::daytime::{sunlight, START, YEAR_DAYS};
 use crate::item::{ItemId, POTATO};
 use crate::math::mix32;
-use crate::settlements::{KINDS, SPAWN_CLEAR, STAGES};
+use crate::settlements::{raise, KINDS, SPAWN_CLEAR, STAGES};
 use crate::sim::PlayerId;
 use crate::tests::run_until_ready;
 use crate::worldgen::SEA_LEVEL;
@@ -17,8 +17,12 @@ const P: PlayerId = PlayerId(0);
 /// A creative world with a town of `kind` grown to `stage`, every house standing on real ground, its chunks loaded
 /// and the camera over its depot.
 pub(super) fn grown(kind: u8, stage: u8) -> (Game, IVec3) {
+    grown_in(SEED, kind, stage)
+}
+
+fn grown_in(seed: u32, kind: u8, stage: u8) -> (Game, IVec3) {
     const STEP: i32 = 24;
-    let mut g = Game::new_creative(SEED, 5);
+    let mut g = Game::new_creative(seed, 5);
     run_until_ready(&mut g);
     g.sim.apply(P, Action::Give { item: ItemId::block(TOWN_DEPOT), count: 1 });
     let slot = g.sim.player(P).unwrap().inventory.slots.iter().position(|s| s.count > 0).unwrap() as u8;
@@ -41,12 +45,7 @@ pub(super) fn grown(kind: u8, stage: u8) -> (Game, IVec3) {
     let t = g.sim.settlements.towns.last_mut().expect("founded");
     (t.built, t.due, t.delivered) = (stage, u64::MAX, Vec::new());
     g.sim.step();
-    let t = g.sim.settlements.towns[0].clone();
-    for c in t.plots.iter().flat_map(|p| p.cells(t.pos, t.kind)) {
-        g.sim.world.set_shaped_anywhere(c.pos, c.block, c.shape);
-    }
-    let t = &mut g.sim.settlements.towns[0];
-    (t.cursor, t.drones) = (t.plots.len() as u16, Vec::new());
+    raise(&mut g.sim, 0);
     g.toggle_fly();
     g.teleport(f64::from(at.x) + 0.5, f64::from(at.y) + 12.0, f64::from(at.z) + 0.5);
     run_until_ready(&mut g);
@@ -163,6 +162,62 @@ fn a_city_lives_on_real_ground_indoors_at_night_and_never_walks_through_walls() 
     assert!(walked > 5000, "{walked}");
 }
 
+/// How many houses of the first town of `g` a player walks to from its depot, climbing at most a block at a time (a
+/// jump, or a stair's half), and how many it has.
+fn walked_to(g: &Game) -> (usize, usize) {
+    const JUMP: f32 = 1.05;
+    let (ground, t) = (ground_of(g), &g.sim.settlements.towns[0]);
+    let ring = (-3..=3).flat_map(|z| (-3..=3).map(move |x| (x, z)));
+    // From the biggest place beside the depot.
+    let reach = |from: (i32, i32)| {
+        let mut seen = std::collections::HashSet::from([from]);
+        let mut todo = vec![from];
+        while let Some(c) = todo.pop() {
+            for d in crate::factory::DIRS {
+                let n = (c.0 + d.x, c.1 + d.z);
+                let near = ground.height(c).zip(ground.height(n)).is_some_and(|(a, b)| (a - b).abs() <= JUMP);
+                if near && seen.insert(n) {
+                    todo.push(n);
+                }
+            }
+        }
+        seen
+    };
+    let seen = ring.filter(|&c| ground.height(c).is_some()).map(reach).max_by_key(|s| s.len()).unwrap_or_default();
+    let inside = |p: &crate::settlements::Plot| {
+        let (door, out) = p.doorstep(t.pos);
+        let floor = door - out * 2 - t.pos;
+        seen.contains(&(floor.x, floor.z))
+    };
+    (t.plots.iter().filter(|p| inside(p)).count(), t.plots.len())
+}
+
+#[test]
+fn every_house_of_a_town_by_the_water_is_reached_on_foot() {
+    for (seed, kind) in [(SEED, 0), (1337, 0), (SEED, 1), (500, 1)] {
+        let (there, all) = walked_to(&grown_in(seed, kind, STAGES as u8).0);
+        assert!(all >= 8 && there == all, "{there} of {all} houses, seed {seed}, kind {kind}");
+    }
+}
+
+/// `cargo test -p opencraft-engine sweep_doors -- --ignored --nocapture`: the same over many worlds and every kind.
+#[test]
+#[ignore]
+fn sweep_doors() {
+    for (kind, def) in KINDS.iter().enumerate() {
+        for seed in [SEED, 1337, 7, 1, 42, 99, 500, 8080] {
+            let (g, at) = grown_in(seed, kind as u8, STAGES as u8);
+            let (there, all) = walked_to(&g);
+            let walks = g.sim.settlements.towns[0].plots.iter().map(|p| p.walk.len());
+            println!(
+                "{} seed {seed} at {at:?}: {there} of {all} houses, {} steps laid",
+                def.name,
+                walks.sum::<usize>()
+            );
+        }
+    }
+}
+
 #[test]
 fn co_op_players_see_the_same_people_and_the_core_never_knows() {
     let (mut g, at) = grown(1, 2);
@@ -232,12 +287,19 @@ fn bench_townsfolk() {
     }
 }
 
-/// `cargo test -p opencraft-engine townsfolk_world -- --ignored --nocapture` writes `artifacts/demo/Townsfolk.raw`: a
-/// highland city on a clear late morning with food in its depot and the player in the street.
+/// `cargo test -p opencraft-engine townsfolk_world -- --ignored --nocapture` writes `artifacts/demo/Townsfolk.raw`, and
+/// the same for a harbour and a river town: a city on a clear late morning with food in its depot and the player in the
+/// street.
 #[test]
 #[ignore]
 fn townsfolk_world() {
-    let (mut g, at) = grown(2, STAGES as u8);
+    for (kind, name) in [(2, "Townsfolk"), (0, "Harbour"), (1, "River Town")] {
+        write_world(kind, name);
+    }
+}
+
+fn write_world(kind: u8, name: &str) {
+    let (mut g, at) = grown(kind, STAGES as u8);
     let store = g.sim.factory.depot_store(at).unwrap();
     for item in [POTATO, crate::item::FLOUR, crate::item::CHEESE] {
         store.add(item, 2000);
@@ -249,6 +311,6 @@ fn townsfolk_world() {
     g.run_ticks(5);
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/demo");
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("Townsfolk.raw"), g.save()).unwrap();
-    println!("depot at {at:?}, rain {}", g.weather_ahead(0));
+    std::fs::write(dir.join(format!("{name}.raw")), g.save()).unwrap();
+    println!("{name}: depot at {at:?}, rain {}", g.weather_ahead(0));
 }

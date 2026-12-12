@@ -1,6 +1,6 @@
 //! The towns' save format (Sim::write_state ends with it): per town its depot, kind, stage, order progress, stall,
 //! dormancy, plots, cursor, drones and a harbour's product and payment, then what the machines have made. Each field
-//! arrived with a save version (48 towns, 49 stages and orders, 50 plots and drones, 51 dormancy, 53 the harbour); a new field goes on the end of a town's record behind the version that adds it.
+//! arrived with a save version (48 towns, 49 stages and orders, 50 plots and drones, 51 dormancy, 53 the harbour, 118 the way to each plot's door); a new field goes on the end of a town's record behind the version that adds it.
 
 use crate::bytes::{ByteReader, ByteWriter};
 

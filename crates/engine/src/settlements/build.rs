@@ -131,6 +131,19 @@ fn over_water(world: &mut World, cell: IVec3) -> bool {
     false
 }
 
+/// Builds everything town `i` has planned at once, as its drones would.
+#[cfg(test)]
+pub(crate) fn raise(sim: &mut Sim, i: usize) {
+    let t = sim.settlements.towns[i].clone();
+    for c in t.plots.iter().flat_map(|p| p.cells(t.pos, t.kind)) {
+        if pending(&mut sim.world, c.pos, c.block, c.shape, c.role) {
+            sim.world.set_shaped_anywhere(c.pos, c.block, c.shape);
+        }
+    }
+    let t = &mut sim.settlements.towns[i];
+    (t.cursor, t.drones) = (t.plots.len() as u16, Vec::new());
+}
+
 /// A cell to build: where, which block, shape, and role.
 type Job = PlanCell;
 
