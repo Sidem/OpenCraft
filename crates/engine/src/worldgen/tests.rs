@@ -52,6 +52,23 @@ fn digest(version: u32) -> u64 {
         let door = door.expect("a vault within three regions of spawn");
         chunks.push(IVec3::new(door.x >> 5, door.y >> 5, door.z >> 5));
     }
+    if version >= 15 {
+        let near = (-20..=20).flat_map(|cz| (-20..=20).map(move |cx| (cx, cz)));
+        let springs = near.flat_map(|(cx, cz)| [g.river_headwaters_in(cx, cz), g.highland_springs_in(cx, cz)].concat());
+        let springs: Vec<IVec3> = springs.collect();
+        springs.iter().for_each(|p| [p.x, p.y, p.z].iter().for_each(|w| bytes.extend_from_slice(&w.to_le_bytes())));
+        chunks.push(springs.first().map(|p| IVec3::new(p.x >> 5, p.y >> 5, p.z >> 5)).expect("a spring near spawn"));
+    }
+    if version >= 16 {
+        let near = (-4..=4).flat_map(|j| (-4..=4).map(move |i| (i, j)));
+        let wild: Vec<_> = near.filter_map(|(i, j)| g.ruin_at(i, j)?.wild).collect();
+        for w in &wild {
+            [w.min.x, w.min.y, w.min.z].iter().for_each(|v| bytes.extend_from_slice(&v.to_le_bytes()));
+            bytes.extend([w.width, w.depth, w.crop as u8]);
+        }
+        let first = wild.first().expect("a wild field near spawn").min;
+        chunks.push(IVec3::new(first.x >> 5, first.y >> 5, first.z >> 5));
+    }
     for c in chunks {
         let chunk = g.generate(c);
         for i in 0..CHUNK_VOLUME {
@@ -91,6 +108,9 @@ fn released_versions_never_change() {
     // Version 13 (gas fields): pinned 2026-11-25; version 14 (clay beds & kaolin): pinned before v15 (springs).
     assert_eq!(digest(13), 0x1e26_f2b5_5860_7d5b, "version 13");
     assert_eq!(digest(14), 14_919_023_231_853_893_203, "version 14");
+    // Version 15 (springs) and version 16 (wild crop plots beside ruins): pinned 2026-12-12, 15 from the live v0.20.5.
+    assert_eq!(digest(15), 13_155_705_453_412_790_733, "version 15");
+    assert_eq!(digest(16), 9_567_587_410_814_307_482, "version 16");
 }
 
 #[test]

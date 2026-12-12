@@ -4,6 +4,23 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-12 · v0.21.0 · Farming, animals and fishing
+- Towns eat now. They need carbs, fat and protein, the three bars in their depot, and any mix of food that fills them works. I started with a long list of foods and towns asking for each one by name, but it was getting too complicated, and I care more about simple and symmetric. So it's just the three. A town only asks for food once you've made some, so the towns in your old worlds keep running.
+- Grow wheat, potatoes and soybeans. First by hand, later a Farm Depot sends out a tractor that tills, sows and harvests the field behind it, and sprinklers help when it's dry. Nothing grows outside in winter, for that you need a greenhouse: build one out of glass, any shape, and put heaters and grow lights in it.
+- Keep cattle, sheep, pigs and chickens. Fence off some grass, put a Pasture Gate in the fence, and they graze, rest and have young by themselves. A harbour trades you the first ones.
+- Go fishing. Sea birds circle where the fish are, so craft a Fishing Rod and follow them. After your first catch there's a Fishing Platform to research, it always leaves half of the fish in the sea, so a spot never runs empty.
+- One building for each kind of food: the Mill takes any crop, the Dairy milk, the Abattoir any animal and the Fish House any fish.
+- Fields, herds and fishing grounds each have one bar that shows how they're doing. Straw, manure, wood ash, bone meal and fishmeal make a tired field fertile again.
+- In new worlds some ruins have wild crops next to them, for your first seeds. In older worlds you get seeds from a harbour.
+- Sensors read a lot more, e.g. soil moisture, the time of day or how full a box is, and they also work as timers and logic gates. A Power Breaker switches a whole grid on and off.
+- I also went through the recipes of the kits and science packs, since blue and purple kits were too similar, both needed steel plates and motors. Purple kits take a servo and a steel beam now, gold kits take servos and lubricant, and each pack costs clearly more than the one before it. The green pack needs an iron plate too.
+- An aluminium ingot takes 5 bauxite, closer to the real world, or a bit less if you wash it first.
+- Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree.
+- If you load an older world: add iron plates to your green pack line and acid or lye to your battery line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
+- Four new techs, four achievements and a few tips for all of this.
+- Fixed water being invisible with "Water reflections" off.
+- Fixed queued research getting lost in some older saves.
+
 ## 2026-12-10 · v0.20.5 · Steadier frames on slower computers
 - Big factories stutter a lot less on slower computers. Crops growing next to a sea pump used to make the game rebuild and relight the same patch of world twice in a row, every few seconds. Now it waits for the sea to refill the hole, reuses light it already worked out, and spreads what is left over several frames.
 - New setting in Settings, Picture: "Sharpen". Textures and edges look crisper, a bit more when Sharpness is below 100%, for almost no cost. It is on by default.
