@@ -34,7 +34,7 @@ const XRAY = [0.3, 0.9, 1.0, 0.62] as const;
 /** One rotating GPU slot (VAO + dynamic instance VBO) inside a [`Pass`] ring so same-frame draws never contend. */
 interface PassSlot { vao: WebGLVertexArrayObject; instances: WebGLBuffer; }
 /** One mesh drawn once an instance: a ring of VAO/VBO slots and how many indices (or vertices) it has. */
-interface Pass { slots: PassSlot[]; next: number; count: number; indexed: boolean; }
+interface Pass { slots: PassSlot[]; next: number; count: number; }
 /** Rotating VBO slots per dynamic pass (covers xray + solid + ghost + marks within a frame plus in-flight frames). */
 const PASS_RING = 4;
 type Fog = { color: [number, number, number]; range: [number, number] };
@@ -62,6 +62,7 @@ export class BoxPipeline {
   private readonly prog: WebGLProgram;
   private readonly u;
   private readonly cubeVerts: WebGLBuffer;
+  private readonly cubeIdx: WebGLBuffer;
   private readonly roundVerts: WebGLBuffer;
   private readonly roundIdx: WebGLBuffer;
   private readonly cube: Pass;
@@ -75,10 +76,13 @@ export class BoxPipeline {
   constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number, linear = false) {
     this.prog = createProgram(gl, boxVert, S.litFrag, linear ? ['CUTOUT', 'BOXES', 'LINEAR'] : ['CUTOUT', 'BOXES']);
     this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_ghost', 'u_xray', ...SUN_UNIFORMS] as const);
-    const cubeCorners = boxCorners();
+    const cube = boxCorners();
     this.cubeVerts = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeVerts);
-    gl.bufferData(gl.ARRAY_BUFFER, cubeCorners, gl.STATIC_DRAW);
+    gl.bufferData(gl.ARRAY_BUFFER, cube.corners, gl.STATIC_DRAW);
+    this.cubeIdx = gl.createBuffer()!;
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.cubeIdx);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, cube.indices, gl.STATIC_DRAW);
     const { corners, indices } = roundMesh();
     this.roundVerts = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.roundVerts);
@@ -86,19 +90,19 @@ export class BoxPipeline {
     this.roundIdx = gl.createBuffer()!;
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.roundIdx);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
-    this.cube = this.pass(this.cubeVerts, null, cubeCorners.length / 4);
+    this.cube = this.pass(this.cubeVerts, this.cubeIdx, cube.indices.length);
     this.round = this.pass(this.roundVerts, this.roundIdx, indices.length);
   }
 
-  /** A vertex array over shared unit geometry `verts` (and `idx`, if indexed) with per-instance attributes. */
-  private makeVao(verts: WebGLBuffer, idx: WebGLBuffer | null, instances: WebGLBuffer): WebGLVertexArrayObject {
+  /** A vertex array over shared unit geometry `verts` and its indices `idx`, with per-instance attributes. */
+  private makeVao(verts: WebGLBuffer, idx: WebGLBuffer, instances: WebGLBuffer): WebGLVertexArrayObject {
     const gl = this.gl;
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, verts);
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
-    if (idx) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     const stride = this.instanceFloats * 4;
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, stride, 0);
@@ -112,14 +116,14 @@ export class BoxPipeline {
     return vao;
   }
 
-  private pass(verts: WebGLBuffer, idx: WebGLBuffer | null, count: number): Pass {
+  private pass(verts: WebGLBuffer, idx: WebGLBuffer, count: number): Pass {
     const slots: PassSlot[] = [];
     for (let i = 0; i < PASS_RING; i++) {
       const instances = this.gl.createBuffer()!;
       const vao = this.makeVao(verts, idx, instances);
       slots.push({ vao, instances });
     }
-    return { slots, next: 0, count, indexed: idx !== null };
+    return { slots, next: 0, count };
   }
 
   /** Creates or updates one cached static box chunk (packed into its 128×256×128 GPU region on draw). */
@@ -180,7 +184,7 @@ export class BoxPipeline {
     const upload = (
       vao: WebGLVertexArrayObject | null, vbo: WebGLBuffer | null, cap: number,
       total: number, chunks: Map<number, StaticChunk>, pick: (c: StaticChunk) => Float32Array,
-      verts: WebGLBuffer, idx: WebGLBuffer | null,
+      verts: WebGLBuffer, idx: WebGLBuffer,
     ): [WebGLVertexArrayObject | null, WebGLBuffer | null, number] => {
       if (total === 0) return [vao, vbo, cap];
       const floats = total * stride, bytes = floats * 4;
@@ -226,7 +230,7 @@ export class BoxPipeline {
         if (c.maxZ > maxZ) maxZ = c.maxZ;
       }
       r.minX = minX; r.minY = minY; r.minZ = minZ; r.maxX = maxX; r.maxY = maxY; r.maxZ = maxZ;
-      [r.cubeVao, r.cubeVbo, r.cubeCap] = upload(r.cubeVao, r.cubeVbo, r.cubeCap, cubeCount, r.chunks, (c) => c.cubes, this.cubeVerts, null);
+      [r.cubeVao, r.cubeVbo, r.cubeCap] = upload(r.cubeVao, r.cubeVbo, r.cubeCap, cubeCount, r.chunks, (c) => c.cubes, this.cubeVerts, this.cubeIdx);
       r.cubeCount = cubeCount;
       [r.roundVao, r.roundVbo, r.roundCap] = upload(r.roundVao, r.roundVbo, r.roundCap, roundCount, r.chunks, (c) => c.rounds, this.roundVerts, this.roundIdx);
       r.roundCount = roundCount;
@@ -284,7 +288,7 @@ export class BoxPipeline {
       if (r.cubeCount === 0 || !r.cubeVao) continue;
       gl.uniform3f(u.u_offset, r.rx * REGION - ex, -ey, r.rz * REGION - ez);
       gl.bindVertexArray(r.cubeVao);
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, this.cube.count, r.cubeCount);
+      gl.drawElementsInstanced(gl.TRIANGLES, this.cube.count, gl.UNSIGNED_SHORT, 0, r.cubeCount);
       calls++;
     }
     gl.uniform1i(u.u_round, 1);
@@ -367,17 +371,17 @@ export class BoxPipeline {
     // Orphan with STREAM_DRAW in one WebGL2 call so ANGLE/D3D11 can MAP_WRITE_DISCARD instead of stalling on partial bufferSubData.
     gl.bufferData(gl.ARRAY_BUFFER, records, gl.STREAM_DRAW, 0, count * this.instanceFloats);
     gl.bindVertexArray(slot.vao);
-    if (pass.indexed) gl.drawElementsInstanced(gl.TRIANGLES, pass.count, gl.UNSIGNED_SHORT, 0, count);
-    else gl.drawArraysInstanced(gl.TRIANGLES, 0, pass.count, count);
+    gl.drawElementsInstanced(gl.TRIANGLES, pass.count, gl.UNSIGNED_SHORT, 0, count);
     gl.bindVertexArray(null);
   }
 }
 
 /**
- * Unit cube for instanced boxes: 36 vertices of (corner.xyz, face index). Faces follow the mesher's
- * order and axes (u × v = normal), so triangles wind counter-clockwise seen from outside.
+ * Unit cube for instanced boxes: 24 vertices of (corner.xyz, face index) and 36 indices; indexed, each face corner is
+ * shaded once, not once per triangle (a third less vertex work on a factory's largest vertex load). Faces follow the
+ * mesher's order and axes (u × v = normal), so triangles wind counter-clockwise seen from outside.
  */
-function boxCorners(): Float32Array {
+function boxCorners(): { corners: Float32Array; indices: Uint16Array } {
   const faces: [number[], number[], number[]][] = [
     [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
     [[-1, 0, 0], [0, 0, 1], [0, 1, 0]],
@@ -386,11 +390,11 @@ function boxCorners(): Float32Array {
     [[0, 0, 1], [1, 0, 0], [0, 1, 0]],
     [[0, 0, -1], [0, 1, 0], [1, 0, 0]],
   ];
-  const out: number[] = [];
+  const corners: number[] = [], indices: number[] = [];
   faces.forEach(([n, u, v], face) => {
     const corner = (cu: number, cv: number) => [0, 1, 2].map((i) => n[i] * 0.5 + (cu - 0.5) * u[i] + (cv - 0.5) * v[i]);
-    const c = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
-    for (const i of [0, 1, 2, 0, 2, 3]) out.push(...c[i], face);
+    for (const [cu, cv] of [[0, 0], [1, 0], [1, 1], [0, 1]]) corners.push(...corner(cu, cv), face);
+    for (const i of [0, 1, 2, 0, 2, 3]) indices.push(face * 4 + i);
   });
-  return new Float32Array(out);
+  return { corners: new Float32Array(corners), indices: new Uint16Array(indices) };
 }

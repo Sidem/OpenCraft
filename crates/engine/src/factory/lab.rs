@@ -14,7 +14,7 @@ use crate::block::{tex, LAB};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
 use crate::item::{self, stack_size, ItemId};
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_sin, IVec3, Vec3};
 use crate::research::{needs_ai_lab, pack_slot, Research, PACKS, TECHS};
 
 use super::buffer::Buffer;
@@ -379,7 +379,7 @@ impl Machine for Lab {
         push_round(out, rel + Vec3::new(0.0, 0.37, 0.0), 0.0, Axis::Up, [0.34, 0.05, 0.34], 0.85, brass, false);
         // Hovering & rotating cyan holographic research core inside the glass bell-jar.
         let working = self.status == LabStatus::Working;
-        let bob = if working { 0.04 * (time * 3.0).sin() } else { 0.0 };
+        let bob = if working { 0.04 * anim_sin(time * 3.0) } else { 0.0 };
         let spin = if working { (time * 1.8) as f32 } else { 0.0 };
         let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::LAB_TOP; 3] };
         push_box(out, rel + Vec3::new(0.0, -0.04 + bob, 0.0), spin, [0.24, 0.24, 0.24], 0.0, core_tex, false);

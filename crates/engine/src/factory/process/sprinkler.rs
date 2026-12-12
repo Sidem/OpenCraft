@@ -7,7 +7,7 @@ use std::f64::consts::TAU;
 
 use crate::block::{tex, SPRINKLER};
 use crate::farm::Farms;
-use crate::math::Vec3;
+use crate::math::{anim_angle, Vec3};
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::render::{push_box, push_framed, Framed};
@@ -89,7 +89,7 @@ impl Processor {
 /// Draws the rotating twin-arm brass rotary nozzle and arcing water-droplet spray when pressurized.
 pub(super) fn draw_sprinkler(p: &Processor, out: &mut Vec<f32>, pivot: Vec3, time: f64) {
     let spraying = p.status == Status::Working && p.steam.water > 0;
-    let angle = if spraying { time * 4.2 } else { 0.4 };
+    let angle = if spraying { f64::from(anim_angle(time * 4.2)) } else { 0.4 };
     let (s, c) = angle.sin_cos();
     let fwd = Vec3::new(s, 0.0, c);
     let right = Vec3::new(c, 0.0, -s);

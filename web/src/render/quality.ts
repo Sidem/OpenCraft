@@ -11,7 +11,8 @@ export const RADII = [4, 6, 8, 12, 16] as const;
 export const DEFAULT_RADIUS = 8;
 
 /** What Auto lowers, best first (`AutoQuality` levels index it): the effects go before the sharpness, since on a slow
- *  graphics card they cost about a quarter of the frame (docs/ROADMAP_GRAPHICS.md) and are missed less. */
+ *  graphics card they cost about a quarter of the frame (measure with `GPU=1 node scripts/frame-bench.mjs`) and are
+ *  missed less. */
 export const LADDER: readonly Rung[] = [
   { glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, farTerrain: true, scale: 100 },
   { glow: false, shadows: false, ssao: false, waterDetail: false, shafts: false, volClouds: false, farTerrain: false, scale: 100 },
@@ -57,11 +58,14 @@ export interface QualitySettings {
   farTerrain: boolean;
   /** Experimental 3D voxel occupancy tracing for macro AO and contact shadows (render/voxel-rt.ts, GFX-VOXEL). */
   voxelTrace: boolean;
+  /** Contrast-adaptive sharpening of the finished picture, harder below 100% scale (render/post.ts). Auto leaves it
+   *  on: it costs next to nothing and helps most when Auto lowers the scale. */
+  sharpen: boolean;
   auto: boolean;
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, sharpen: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -85,6 +89,7 @@ function load(): QualitySettings {
     if (typeof rec.linearLight === 'boolean') s.linearLight = rec.linearLight;
     if (typeof rec.farTerrain === 'boolean') s.farTerrain = rec.farTerrain;
     if (typeof rec.voxelTrace === 'boolean') s.voxelTrace = rec.voxelTrace;
+    if (typeof rec.sharpen === 'boolean') s.sharpen = rec.sharpen;
     if (typeof rec.auto === 'boolean') s.auto = rec.auto;
   } catch {
     // Storage unavailable or corrupt: the defaults.

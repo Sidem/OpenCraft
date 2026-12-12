@@ -4,6 +4,13 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-10 · v0.20.5 · Steadier frames on slower computers
+- Big factories stutter a lot less on slower computers. Crops growing next to a sea pump used to make the game rebuild and relight the same patch of world twice in a row, every few seconds. Now it waits for the sea to refill the hole, reuses light it already worked out, and spreads what is left over several frames.
+- New setting in Settings, Picture: "Sharpen". Textures and edges look crisper, a bit more when Sharpness is below 100%, for almost no cost. It is on by default.
+- Stained glass now tints the light under it as soon as you place it.
+- Machines and belts are a little lighter for the graphics card to draw.
+- Fixed garbled characters in the controls preview note and in train route names.
+
 ## 2026-12-08 · v0.20.4 · Shoreline crash fix & megabase performance
 - **Fixed a crash near chunk-border shorelines.** Soft terrain banks sitting on a chunk edge next to water at `y = 0` or `y = 31` chunk boundaries could crash the chunk mesher a few seconds after loading a world.
 - **Smoother frame rates in large factories.** Eliminated WebGL dynamic buffer stalls on instanced machines, belt items, X-ray overlays, halos, fire and smoke; added view-cone culling and pre-packed static caching for X-ray and machine animations; sped up long-playtime machine animations and item model lookups; and reduced GPU work in box shaders, light shafts and wind-swaying shadows.

@@ -8,7 +8,7 @@
 //!   and spray scale visually with hydraulic pressure (`Pipework::pressure`).
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_angle, Vec3};
 
 use super::pipes::{Flow, Fluid, Part, Pipework};
 use super::render::{push_box, push_framed, push_round, push_shape, Axis, Form, Framed};
@@ -80,7 +80,7 @@ impl Pipework {
             Part::Pump => {
                 tier_mark::ring(out, rel + Vec3::new(0.0, -0.43, 0.0), 0.0, [0.43, 0.43], self.tier);
                 let speed = 4.0 + 6.0 * (f64::from(self.pressure) / 1000.0);
-                let spin = if self.flow == Flow::Working { (time * speed) as f32 } else { 0.0 };
+                let spin = if self.flow == Flow::Working { anim_angle(time * speed) } else { 0.0 };
                 push_box(out, rel + Vec3::new(0.0, 0.45, 0.0), spin, [0.32, 0.04, 0.08], 0.0, [tex::STEEL; 3], false);
                 push_box(
                     out,

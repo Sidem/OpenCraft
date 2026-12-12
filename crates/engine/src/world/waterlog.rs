@@ -57,6 +57,7 @@ impl World {
         if let Some(entry) = self.chunks.get_mut(&c) {
             entry.chunk.set_wet(x, y, z, level);
             entry.chunk.modified = true;
+            self.lit_pads.forget_around(c); // a waterlogged cell dims light like water
             for nb in streaming::chunks_around(p, 1) {
                 if self.chunks.contains_key(&nb) {
                     self.dirty.insert(nb);

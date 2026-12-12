@@ -13,10 +13,10 @@
 
 use crate::block::tex;
 use crate::item;
-use crate::math::Vec3;
+use crate::math::{anim_angle, anim_cos, anim_sin, Vec3};
 
 use super::super::render::{mark_beacon_tinted, push_box, push_round, push_shape, Axis, Form};
-use super::model::{anim_cos, anim_sin, batch_seconds, batch_share, local_sc, DIR_SC};
+use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
 use super::{Energy, Processor, Status};
 
 /// Three-phase electrode positions (x, z) relative to the arc furnace's centre, and independent hunting rates.
@@ -275,7 +275,7 @@ pub(super) fn draw_smelter(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw:
     let loc = |x: f64, y: f64, z: f64| local_sc(centre, sy, cy, [x, y, z]);
 
     // Spinning brass forced-draft air blower wheel on the right flank (rotates about X via pitch).
-    let spin = if working { (time * 12.0) as f32 } else { 0.0 };
+    let spin = if working { anim_angle(time * 12.0) } else { 0.0 };
     push_round(out, loc(0.455, -0.06, -0.10), yaw, Axis::X, [0.03, 0.17, 0.17], 1.0, [tex::MAT_BRASS; 3], false);
     for k in 0..2 {
         let a = spin + k as f32 * std::f32::consts::FRAC_PI_2;

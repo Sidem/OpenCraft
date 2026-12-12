@@ -1,8 +1,29 @@
 //! Small vector types (`Vec3` f64, `IVec3` i32), integer hashing (`hash2`, `hash3`, `unit`), a
-//! deterministic RNG (`Rng`) and a small-list sort (`sort_small_by_key`). Kept dependency-free on purpose. Hashes and the RNG feed world
+//! deterministic RNG (`Rng`), a small-list sort (`sort_small_by_key`) and the animation trig of presentation code
+//! (`anim_sin`, `anim_cos`, `anim_angle`). Kept dependency-free on purpose. Hashes and the RNG feed world
 //! generation and the core simulation, so their output must never change for the same input.
 
 use std::ops::{Add, AddAssign, Mul, Sub};
+
+/// Sine of an animation phase such as `time * rate`, which grows without bound in a long-played world. The phase is
+/// wrapped to one turn in f64 first: plain `sin` of a huge argument falls into libm's slow `rem_pio2_large`, and an f32
+/// cast of it moves in steps (a spinner at 12 rad/s jerks by 0.125 rad after a day of play). Presentation only.
+#[inline]
+pub fn anim_sin(x: f64) -> f64 {
+    f64::from(((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).sin())
+}
+
+/// Cosine of an animation phase: see [`anim_sin`].
+#[inline]
+pub fn anim_cos(x: f64) -> f64 {
+    f64::from(((x * (0.5 * std::f64::consts::FRAC_1_PI)).fract() as f32 * std::f32::consts::TAU).cos())
+}
+
+/// An animation phase as an angle within one turn, for a spinning part's yaw or pitch: see [`anim_sin`].
+#[inline]
+pub fn anim_angle(x: f64) -> f32 {
+    x.rem_euclid(std::f64::consts::TAU) as f32
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub struct IVec3 {

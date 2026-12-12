@@ -7,7 +7,7 @@
 //! To change the look: the share constants below (all relative to the plume's width and length).
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_sin, Vec3};
 
 use super::render::push_cone;
 
@@ -44,7 +44,7 @@ pub fn push_plume(
     let (sy, cy, sl, cl) = (yaw.sin(), yaw.cos(), lean.sin(), lean.cos());
     let down = Vec3::new(f64::from(sy * sl), -f64::from(cl), -f64::from(cy * sl));
     let at = |s: f32| nozzle + down * f64::from(s);
-    let wobble = |k: f64, rate: f64| 1.0 + k as f32 * ((time * rate + seed * 37.0).sin() as f32);
+    let wobble = |k: f64, rate: f64| 1.0 + k as f32 * (anim_sin(time * rate + seed * 37.0) as f32);
     let cell = length * CELL_SHARE / CELLS as f32;
     let neck = |i: usize| width * (NECK - SHRINK * i as f32) * wobble(0.04, 41.0 + i as f64 * 7.0);
     let mut s = 0.0;

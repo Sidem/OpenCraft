@@ -13,8 +13,8 @@
 
 use std::rc::Rc;
 
-use crate::block::BlockId;
-use crate::chunk::{index, CHUNK_VOLUME};
+use crate::block::{is_stained_glass, BlockId, DEFS};
+use crate::chunk::{index, CHUNK_VOLUME, HOLDS_LIGHT};
 use crate::light;
 use crate::math::IVec3;
 use crate::mesher::PAD;
@@ -142,14 +142,24 @@ impl World {
         self.light_gen_seq
     }
 
-    /// Block `p` changed from `(old, old_shape)` to `(new, new_shape)`: marks chunks in `light::reach_shaped`
-    /// dirty and their cached box light stale.
-    pub(super) fn light_changed_shaped(&mut self, p: IVec3, old: BlockId, old_shape: u8, new: BlockId, new_shape: u8) {
-        let (m, sky_only) = light::reach_shaped(old, old_shape, new, new_shape);
-        if m == 0 {
-            return;
-        }
-        let bottom = if sky_only { self.sky_column_end(p) - m } else { 0 };
+    /// The loaded chunks whose light can change when block `p` goes from `(old, old_shape)` to `(new, new_shape)`.
+    /// Sky light changes within a full light's reach of `p` and of the sky column under it; block light (and its colour
+    /// through stained glass) only where a source shines through `p`, so only with one within `light::MARGIN`, and
+    /// then anywhere below. `boxlight/tests.rs` lights the chunks around random edits before and after: every chunk
+    /// whose light changed must be in here.
+    pub(super) fn light_reach(&self, p: IVec3, old: BlockId, old_shape: u8, new: BlockId, new_shape: u8) -> Vec<IVec3> {
+        let (m, sky_only) = match light::reach_shaped(old, old_shape, new, new_shape) {
+            // Stained glass lets light through as air does, but tints the sky under it and lamp light through it.
+            (0, _) if old != new && (is_stained_glass(old) || is_stained_glass(new)) => (light::MARGIN as i32, false),
+            (0, _) => return Vec::new(),
+            reach => reach,
+        };
+        let (m, bottom) = if !sky_only && self.shines_within(p, m, old, new) {
+            (m, 0)
+        } else {
+            let sky = i32::from(light::FULL);
+            (sky, self.sky_column_end(p) - sky)
+        };
         let (lo, hi) = (chunk_of(p - IVec3::new(m, 0, m)), chunk_of(p + IVec3::new(m, m, m)));
         let mut reached = Vec::new();
         for cz in lo.z..=hi.z {
@@ -157,14 +167,30 @@ impl World {
                 for cy in chunk_of(IVec3::new(p.x, bottom.max(0), p.z)).y..=hi.y.min(WORLD_HEIGHT_CHUNKS - 1) {
                     let c = IVec3::new(cx, cy, cz);
                     if self.chunks.contains_key(&c) {
-                        self.dirty.insert(c);
                         reached.push(c);
                     }
                 }
             }
         }
+        reached
+    }
+
+    /// Whether a light source can shine through `p`: `old` or `new` shines, or a loaded chunk within `r` blocks holds
+    /// a block that does.
+    fn shines_within(&self, p: IVec3, r: i32, old: BlockId, new: BlockId) -> bool {
+        let shines = |b: BlockId| DEFS[b as usize].light != 0;
+        let (lo, hi) = (chunk_of(p - IVec3::new(r, r, r)), chunk_of(p + IVec3::new(r, r, r)));
+        let holds = |c: IVec3| self.chunks.get(&c).is_some_and(|e| e.chunk.holds(HOLDS_LIGHT));
+        shines(old)
+            || shines(new)
+            || (lo.z..=hi.z).any(|z| (lo.y..=hi.y).any(|y| (lo.x..=hi.x).any(|x| holds(IVec3::new(x, y, z)))))
+    }
+
+    /// Marks `reached` (from [`Self::light_reach`]) dirty and their cached box light stale.
+    pub(super) fn light_changed(&mut self, reached: &[IVec3]) {
+        self.dirty.extend(reached.iter().copied());
         let mut missed = false;
-        for c in &reached {
+        for c in reached {
             if let Some(e) = self.light_cache.get_mut(c) {
                 e.stale = true;
             } else {

@@ -19,7 +19,7 @@ use torch::{TorchEmitter, TorchPuff};
 use crate::factory::smoke;
 use crate::halos::{HALO_FLOATS, HALO_RANGE};
 use crate::held_light::{self, FLAME_REACH};
-use crate::math::{hash3, sort_small_by_key, Vec3};
+use crate::math::{anim_sin, hash3, sort_small_by_key, Vec3};
 use crate::sim::fire::Stage;
 use crate::Game;
 
@@ -101,7 +101,7 @@ impl Game {
             let crown_h = (h - cy).max(2.0);
             let seed = (hash3(73, b.foot.x, b.foot.y, b.foot.z) % 1000) as f32 * 0.1;
             let base = Vec3::new(f64::from(b.centre[0]), f64::from(b.foot.y), f64::from(b.centre[1])) - eye;
-            let flicker = 0.88 + 0.12 * ((time * 9.0 + f64::from(seed)).sin() as f32);
+            let flicker = 0.88 + 0.12 * (anim_sin(time * 9.0 + f64::from(seed)) as f32);
             match b.stage {
                 Stage::Crown => {
                     let trunk_w = (rad * 0.42).clamp(1.0, 1.85);

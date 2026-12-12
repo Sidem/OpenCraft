@@ -9,11 +9,14 @@
 //! chunks they generated (`generated`), exactly as generation made them, so core rules reading
 //! around unloaded ground don't generate the same chunk over and over.
 
+mod adopt;
 mod boxlight;
 mod colours;
 mod cover_clear;
 mod edited;
 mod glows;
+mod leds;
+mod lit_pads;
 mod settle;
 mod shapes;
 mod sod;
@@ -85,6 +88,8 @@ pub struct World {
     view_radius: i32,
     mesher: Mesher,
     lighting: Lighting,
+    /// The mesher's light for the last few remeshed chunks, while nothing has changed it (`lit_pads.rs`).
+    lit_pads: lit_pads::LitPads,
     /// Lit chunks for `light_at` (boxlight.rs), the least recently read evicted first.
     light_cache: FxHashMap<IVec3, boxlight::Entry>,
     light_clock: u64,
@@ -131,6 +136,7 @@ impl World {
             view_radius: view_radius.max(streaming::MIN_VIEW_RADIUS),
             mesher: Mesher::new(),
             lighting: Lighting::default(),
+            lit_pads: lit_pads::LitPads::default(),
             light_cache: FxHashMap::default(),
             light_clock: 0,
             light_version: 1,
@@ -143,43 +149,6 @@ impl World {
             led_colours: FxHashMap::default(),
             settling: settle::Settling::default(),
             events: VecDeque::new(),
-        }
-    }
-
-    /// Updates one LED's render-cache colour and marks loaded chunks in its light radius dirty (GFX-RGB).
-    pub fn set_led_colour(&mut self, pos: IVec3, rgb: Option<u32>) {
-        let changed = match rgb {
-            Some(c) => self.led_colours.insert(pos, c) != Some(c),
-            None => self.led_colours.remove(&pos).is_some(),
-        };
-        if changed {
-            self.dirty_in_radius(pos, crate::light::MARGIN as i32);
-        }
-    }
-
-    /// Replaces the render-cache LED colour mirror after loading a save or snapshot (GFX-RGB).
-    pub fn sync_led_colours(&mut self, entries: impl Iterator<Item = (IVec3, u32)>) {
-        self.led_colours.clear();
-        self.led_colours.extend(entries);
-    }
-
-    fn dirty_in_radius(&mut self, pos: IVec3, radius: i32) {
-        let lo = chunk_of(pos - IVec3::new(radius, radius, radius));
-        let hi = chunk_of(pos + IVec3::new(radius, radius, radius));
-        let mut any = false;
-        for cz in lo.z..=hi.z {
-            for cy in lo.y.max(0)..=hi.y.min(WORLD_HEIGHT_CHUNKS - 1) {
-                for cx in lo.x..=hi.x {
-                    let c = IVec3::new(cx, cy, cz);
-                    if self.chunks.contains_key(&c) {
-                        self.dirty.insert(c);
-                        any = true;
-                    }
-                }
-            }
-        }
-        if any {
-            self.mesh_queue_stale = true;
         }
     }
 
@@ -387,41 +356,6 @@ impl World {
             self.invalidate_shaped(p, old, old_shape, b, 0, remesh_now);
         }
         true
-    }
-
-    /// Co-op resync: this world, just read from a host's snapshot, takes over `old`'s render cache
-    /// (loaded chunks, queues, pending renderer events), so nothing streams in again. A loaded chunk
-    /// whose blocks differ from this world's is replaced and remeshed with its neighbours; the rest
-    /// keep their meshes.
-    pub fn adopt_loaded(&mut self, old: World) {
-        let layers_changed = old.generator.layers() != self.generator.layers();
-        let World { chunks, dirty, gen_queue, center, focus, others, observer, view_radius, events, cleared, .. } = old;
-        (self.dirty, self.gen_queue, self.center, self.focus) = (dirty, gen_queue, center, focus);
-        (self.others, self.view_radius, self.events) = (others, view_radius, events);
-        self.observer = observer;
-        self.light_cache.clear();
-        self.light_version = self.light_version.wrapping_add(1);
-        let mut changed = Vec::new();
-        for (p, mut e) in chunks {
-            let fresh = match self.saved.remove(&p) {
-                Some(chunk) => Some(chunk),
-                None if e.chunk.modified || layers_changed => Some(self.generator.generate(p)),
-                None => None,
-            };
-            if let Some(chunk) = fresh {
-                if !chunk.same_blocks(&e.chunk) {
-                    changed.push(p);
-                }
-                e.chunk = chunk;
-            }
-            self.chunks.insert(p, e);
-        }
-        self.dirty_around_chunks(&changed);
-        // A loaded chunk column whose cleared cover differs from the host's redraws its plants.
-        let redraw: Vec<IVec3> =
-            self.chunks.keys().filter(|p| cleared.rows(p.x, p.z) != self.cleared.rows(p.x, p.z)).copied().collect();
-        self.dirty.extend(redraw);
-        self.mesh_queue_stale = true;
     }
 }
 

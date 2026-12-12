@@ -5,7 +5,7 @@
 use std::f64::consts::TAU;
 
 use crate::block::tex;
-use crate::math::Vec3;
+use crate::math::{anim_angle, anim_sin, Vec3};
 
 use super::super::super::render::{push_box, push_framed, Framed};
 use super::super::super::DIRS;
@@ -86,7 +86,7 @@ fn rig_pose(f: &FarmState, rel: Vec3, back: Vec3, right: Vec3, working: bool, ti
             let cur = to_world(serpentine_place(col));
             let next = to_world(serpentine_place((col + 1).min(FIELD_CELLS - 1)));
             let frac = (f64::from(f.step_ticks) / f64::from(CELL_TICKS)).clamp(0.0, 1.0);
-            let bob = if working { (time * 14.0).sin() * 0.015 } else { 0.0 };
+            let bob = if working { anim_sin(time * 14.0) * 0.015 } else { 0.0 };
             let pos = cur + (next - cur) * frac + Vec3::new(0.0, bob, 0.0);
             let row = i32::from(col) / FIELD_SPAN;
             let row_dir = if row % 2 == 0 { right } else { right * -1.0 };
@@ -171,7 +171,7 @@ fn draw_disc_harrow(f: &RigFrame, out: &mut Vec<f32>, working: bool, time: f64) 
     let steel = [tex::STEEL; 3];
     let dark = [tex::MAT_GUNMETAL; 3];
     f.draw_box(out, 0.0, 0.28, 0.94, [1.56, 0.12, 0.22], dark);
-    let jitter = if working { (time * 18.0).sin() * 0.02 } else { 0.0 };
+    let jitter = if working { anim_sin(time * 18.0) * 0.02 } else { 0.0 };
     for i in -3..=3 {
         f.draw_wheel(out, [f64::from(i) * 0.22, 0.16 + jitter, 1.04], 0.06, 0.30, steel);
     }
@@ -200,7 +200,7 @@ fn draw_combine_header(f: &RigFrame, out: &mut Vec<f32>, working: bool, time: f6
     let axle_u = 0.54;
     let axle_f = 1.18;
     f.draw_box(out, 0.0, axle_u, axle_f, [1.80, 0.08, 0.08], steel);
-    let angle = if working { time * 5.2 } else { 0.4 };
+    let angle = if working { f64::from(anim_angle(time * 5.2)) } else { 0.4 };
     for k in 0..4 {
         let a = angle + f64::from(k) * (TAU / 4.0);
         let du = a.sin() * 0.22;

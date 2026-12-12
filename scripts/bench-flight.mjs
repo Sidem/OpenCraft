@@ -10,6 +10,8 @@ import { pathToFileURL } from 'node:url';
 const [file, secs = '60', yaw = '0', rd = '8', sprint = '1', still = ''] = process.argv.slice(2);
 if (!file) throw new Error('usage: node scripts/bench-flight.mjs <world.ocworld> [seconds] [yaw] [rd] [sprint] [still]');
 const WORK_BUDGET_MS = 6;
+/** `MESHLOG=1`: list the chunks meshed while timing, most often first (what keeps re-dirtying a scene at rest). */
+const MESHLOG = !!process.env.MESHLOG, meshLog = [];
 const wasmDir = new URL('../web/src/wasm/', import.meta.url);
 const engine = await import(new URL('engine.js', wasmDir).href);
 const wasm = engine.initSync({ module: readFileSync(new URL('engine_bg.wasm', wasmDir)) });
@@ -30,6 +32,7 @@ function drain() {
       const v = new Uint32Array(wasm.memory.buffer, g.mesh_ptr(), g.mesh_len());
       quads += v.length;
       meshes++;
+      if (MESHLOG) meshLog.push(`${g.event_x()},${g.event_y()},${g.event_z()}`);
     }
   }
   const f = g.instance_floats();
@@ -44,6 +47,9 @@ function drain() {
   }
   return [meshes, quads, staticEv];
 }
+// `still` judges a scene at rest, so the rest of the view radius streams in first (`ready` only covers the nearest ring).
+if (still) for (let n = 0; (g.chunks_pending() > 0 || g.chunks_dirty() > 0) && n < 4000; n++) { g.update(1 / 60); g.begin_work(); while (g.work_step()); drain(); }
+meshLog.length = 0;
 console.log(`start (${g.player_x().toFixed(0)}, ${g.player_y().toFixed(0)}, ${g.player_z().toFixed(0)}) chunks ${g.chunks_loaded()} instances ${g.instance_count()} static ${g.static_box_total()}`);
 
 if (!g.flying()) g.toggle_fly();
@@ -71,4 +77,5 @@ console.log(`frames over 16.6 ms: ${over}/${frames.length}; over 8 ms: ${frames.
 console.log(`end (${g.player_x().toFixed(0)}, ${g.player_y().toFixed(0)}, ${g.player_z().toFixed(0)}) chunks ${g.chunks_loaded()} pending ${g.chunks_pending()}`);
 const worst = frames.map((f, i) => [f.total, i, f]).sort((a, b) => b[0] - a[0]).slice(0, 5);
 if (process.env.SPIKES) frames.forEach((f, i) => f.update > 6 && console.log(`  update spike #${i}: ${f.update.toFixed(1)} ms at (${f.pos.map(Math.round)})`));
+if (MESHLOG) console.log('meshed chunks (x,y,z: times):', Object.entries(meshLog.reduce((m, k) => ((m[k] = (m[k] ?? 0) + 1), m), {})).sort((a, b) => b[1] - a[1]).slice(0, 20).map(([k, n]) => `${k}: ${n}`).join('  '));
 for (const [t, i, f] of worst) console.log(`  worst #${i}: ${t.toFixed(1)} ms (update ${f.update.toFixed(1)}, work ${f.work.toFixed(1)}, drain ${f.drain.toFixed(1)}, meshes ${f.meshes})`);

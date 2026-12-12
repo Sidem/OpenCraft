@@ -13,7 +13,7 @@ use crate::factory::{hud_keys, push_box, push_strand};
 use crate::fish::card::ground_card;
 use crate::fish::rod::BITE_TICKS;
 use crate::item::FISHING_ROD;
-use crate::math::{IVec3, Vec3};
+use crate::math::{anim_sin, IVec3, Vec3};
 use crate::sound;
 use crate::Game;
 
@@ -95,7 +95,7 @@ impl Game {
         let Some(cast) = self.sim.fish.cast(self.local).filter(|_| self.rod_held()) else { return };
         let tick = self.sim.tick;
         let biting = cast.bite.is_some_and(|b| (b..=b + BITE_TICKS).contains(&tick));
-        let bob = (tick as f64 * 0.08).sin() * BOB - if biting { DIP } else { 0.0 };
+        let bob = anim_sin(tick as f64 * 0.08) * BOB - if biting { DIP } else { 0.0 };
         let float = cast.pos.as_vec3() + Vec3::new(0.5, 1.0 + bob, 0.5);
         let body = self.body();
         let (sy, cy) = body.yaw.sin_cos();

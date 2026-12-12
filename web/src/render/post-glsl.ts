@@ -57,6 +57,7 @@ precision highp float;
 uniform sampler2D u_scene;
 uniform sampler2D u_bloom;
 uniform vec4 u_post; // bloom strength, shoulder knee (1: none), grade strength, 1 display dither / 2 linear filmic+sRGB
+uniform float u_sharpen; // 0: off; else 0..1, how hard
 in vec2 v_uv;
 out vec4 o_color;
 
@@ -81,8 +82,23 @@ vec3 linToSrgb(vec3 c) {
   return mix(lo, hi, step(vec3(0.0031308), c));
 }
 
+float lumaOf(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return l / (1.0 + l); }
+
 void main() {
-  vec3 c = texture(u_scene, v_uv).rgb + texture(u_bloom, v_uv).rgb * u_post.x;
+  vec3 c = texture(u_scene, v_uv).rgb;
+  if (u_sharpen > 0.0) {
+    // Contrast-adaptive sharpening (after AMD FidelityFX CAS): a negative-lobe cross filter, weaker where the cross
+    // already holds strong contrast, so edges sharpen without halos; contrast judged on tone-mapped luma (HDR input).
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    vec3 n = texelFetch(u_scene, p + ivec2(0, 1), 0).rgb, s = texelFetch(u_scene, p - ivec2(0, 1), 0).rgb;
+    vec3 e = texelFetch(u_scene, p + ivec2(1, 0), 0).rgb, w = texelFetch(u_scene, p - ivec2(1, 0), 0).rgb;
+    float l0 = lumaOf(c), ln = lumaOf(n), ls = lumaOf(s), le = lumaOf(e), lw = lumaOf(w);
+    float lo = min(l0, min(min(ln, ls), min(le, lw))), hi = max(l0, max(max(ln, ls), max(le, lw)));
+    float amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 1e-4), 0.0, 1.0));
+    float k = -amp / mix(8.0, 5.0, u_sharpen);
+    c = max((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), 0.0);
+  }
+  c += texture(u_bloom, v_uv).rgb * u_post.x;
   c = max(c, 0.0);
   if (u_post.w > 1.5) {
     // Linear light (GFX-LINEAR): subtle cool-shadow/warm-light grade, Khronos PBR Neutral filmic curve, then sRGB encode.

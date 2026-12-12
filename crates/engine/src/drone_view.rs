@@ -5,7 +5,7 @@
 
 use crate::block::tex;
 use crate::factory::{push_box, push_capsule};
-use crate::math::Vec3;
+use crate::math::{anim_sin, Vec3};
 use crate::{Game, TICK};
 
 /// Drones further than this from the eye are not drawn.
@@ -22,7 +22,7 @@ impl Game {
             if (pos - eye).length() > DRAW_RANGE {
                 continue;
             }
-            let bob = (time * 6.0 + i as f64).sin() as f32 * 0.04;
+            let bob = anim_sin(time * 6.0 + i as f64) as f32 * 0.04;
             let carried = d.load.count > 0;
             let yaw = (time * 0.5) as f32;
             push_drone(&mut self.instances, pos - eye + Vec3::new(0.0, f64::from(bob), 0.0), yaw, carried);
@@ -32,7 +32,7 @@ impl Game {
             if (pos - eye).length() > DRAW_RANGE {
                 continue;
             }
-            let bob = (time * 5.0 + i as f64).sin() as f32 * 0.05;
+            let bob = anim_sin(time * 5.0 + i as f64) as f32 * 0.05;
             let at = pos - eye + Vec3::new(0.0, f64::from(bob), 0.0);
             let yaw = (time * 0.4) as f32;
             push_drone(&mut self.instances, at, yaw, false);

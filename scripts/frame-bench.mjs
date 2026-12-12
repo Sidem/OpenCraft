@@ -1,13 +1,21 @@
 // What each graphics knob buys, measured as real frame intervals in a real browser (Chrome, Edge or Firefox) on a real save, with
-// the frame-rate cap off so a fast GPU's numbers mean something. Uses a throwaway profile and no dependencies.
+// the frame-rate cap off so a fast GPU's numbers mean something (`VSYNC=1` keeps it, as players have it). Uses a
+// throwaway profile and no dependencies.
 //   npx vite build --outDir <dir> --emptyOutDir
 //   node scripts/frame-bench.mjs <dir> <chrome|edge|firefox> <gpu|heavy|software> <world.ocworld> [out.json]
 // `software` forces the browser's software renderer, the worst case for a player whose graphics acceleration is off; `heavy`
 // (Chromium only) draws so many pixels that a fast GPU is the limit. Neither is an integrated GPU. Serve from a build, not the dev server, or editing a file reloads the page mid-run. Knobs that have no
 // setting are applied from outside: a replaced `renderer.resize` (scale), a blur style, `?rd=`, and a
 // preload script that turns antialiasing off. To add a row: a line in `SAME_PAGE` or `RELOADED`.
+// Weak machine (`npm run perf` runs it, scripts/perf.mjs): `CPU=4 ONLY_PLAYING=1 REPEAT=3` times the same view three
+// times with the page's script slowed 4×, after every chunk is meshed and uploaded; compare builds run by run in turn
+// (A B A B), since other load on the machine moves every number. Judge slow frames with `VSYNC=1`: uncapped, a fast
+// GPU's queue stalls every build now and then for 50–300 ms, which players at 60 Hz never see.
+// Look check: `SHOTS=<dir>` times nothing. The page's clock stands still and its frames run only when stepped, 1/60 s each,
+// with a seeded Math.random, so the save ticks the same number of times in every build; 8 views are written as
+// `<dir>/view<i>.rgba` for `scripts/look-diff.mjs <before> <after>`.
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -20,6 +28,11 @@ const WARM_MS = Number(process.env.WARM || 1500);
 const PROFILE = process.env.PROFILE;
 /** `GPU=1`: each row also prints the GPU milliseconds of each render pass (render/gpu-timer.ts; Chromium only). */
 const GPU = !!process.env.GPU;
+/** `CPU=4`: Chromium runs the page's script 4× slower while rows are timed (a weak CPU; the GPU process is not slowed). */
+const CPU = Number(process.env.CPU || 1);
+/** `POSE=x,y,z,yaw,pitch`: stand there (feet position) before timing, so every build sees the same view. */
+const POSE = process.env.POSE ? process.env.POSE.split(',').map(Number) : null;
+const SHOTS = process.env.SHOTS;
 const WIDTH = 1920, HEIGHT = 1080;
 const PROGRAMS = {
   chrome: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -45,6 +58,14 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 // ---- the browser
 const PRELOAD = `() => {
   try { localStorage.setItem('opencraft.quality', '{"auto":false}'); } catch {} // the bench sets the quality itself
+  if (location.search.includes('shots')) {
+    let t = 0, seed = 1;
+    const frames = [];
+    performance.now = () => t;
+    Math.random = () => { seed = (seed + 0x6d2b79f5) | 0; let x = Math.imul(seed ^ (seed >>> 15), 1 | seed); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    window.requestAnimationFrame = (f) => frames.push(f);
+    window.__step = (n) => { for (let i = 0; i < n; i++) { t += 1000 / 60; for (const f of frames.splice(0)) f(t); } };
+  }
   if (!location.search.includes('benchaa=off')) return;
   const get = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, attrs) { return get.call(this, type, type === 'webgl2' ? { ...attrs, antialias: false } : attrs); };
@@ -79,7 +100,7 @@ async function chromium(profile, port) {
   const proc = spawn(PROGRAMS[browser], [`--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--headless=new', '--no-first-run', '--no-default-browser-check', '--enable-precise-memory-info',
     mode === 'heavy' ? '--window-size=3840,2160' : `--window-size=${WIDTH},${HEIGHT}`,
     // Uncapped, a software renderer queues frames faster than it can draw them and stalls for seconds; it never reaches the cap anyway.
-    ...(mode === 'software' ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit']), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...flags, 'about:blank'], { stdio: 'ignore' });
+    ...(mode === 'software' || process.env.VSYNC ? [] : ['--disable-gpu-vsync', '--disable-frame-rate-limit']), '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...flags, 'about:blank'], { stdio: 'ignore' });
   const target = await retry(async () => {
     const t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((p) => p.type === 'page');
     if (!t) throw new Error('no page');
@@ -139,12 +160,14 @@ const until = async (expression, seconds, what) => {
 async function load(query = '') {
   await page.nav(base + query);
   await wait(1500);
-  await until(`!!(window.opencraft && opencraft.game.ready())`, 600, 'the world');
+  // With the clock stopped (SHOTS) nothing streams until the loop below, which streams without ticking (update(0)).
+  await until(SHOTS ? `!!window.opencraft` : `!!(window.opencraft && opencraft.game.ready())`, 600, 'the world');
   await run(`opencraft.menu.el.classList.add('hidden'); undefined`);
   // Finished meshes reach the renderer a few a frame, too slowly at a software frame rate: hand them over here (as light-bench.js).
   await run(`(async () => {
-    const { game: g, renderer: r, wasm } = opencraft, end = performance.now() + 120000;
-    const drain = () => { for (let k; (k = g.next_event()) !== 0; ) {
+    const { game: g, renderer: r, wasm } = opencraft, end = Date.now() + 120000;
+    let drained = 0;
+    const drain = () => { for (let k; (k = g.next_event()) !== 0; drained++) {
       const [x, y, z] = [g.event_x(), g.event_y(), g.event_z()];
       if (k === 1) r.upsertChunk(x, y, z, new Uint32Array(wasm.memory.buffer, g.mesh_ptr(), g.mesh_len()), g.mesh_opaque_quads(), g.mesh_cutout_quads(), g.mesh_liquid_quads(),
         g.mesh_translucent_quads(), new Uint32Array(wasm.memory.buffer, g.mesh_shaped_ptr(), g.mesh_shaped_len()), g.mesh_shaped_opaque(), g.mesh_shaped_cutout(),
@@ -156,14 +179,19 @@ async function load(query = '') {
         new Float32Array(wasm.memory.buffer, g.static_round_ptr(), g.static_round_count() * f), g.static_round_count());
       else r.removeStaticBoxes(x, y, z);
     } };
-    do { g.update(1 / 60); g.begin_work(); while (g.work_step()); drain(); await new Promise((s) => setTimeout(s, 50)); } while (g.chunks_pending() > 0 && performance.now() < end);
+    ${POSE ? `g.teleport(${POSE[0]}, ${POSE[1]}, ${POSE[2]}); g.set_look(${POSE[3] ?? 0}, ${POSE[4] ?? 0});` : ''}
+    // Until nothing is left to generate or mesh: rows are only comparable once every mesh is on the GPU. (Chunks at the
+    // edge of the view stay dirty for good, their neighbours unloaded, so 'nothing meshed twice in a row' is the test.)
+    let quiet = 0;
+    do { drained = 0; g.update(${SHOTS ? 0 : 1 / 60}); g.begin_work(); while (g.work_step()); drain(); quiet = drained === 0 ? quiet + 1 : 0; await new Promise((s) => setTimeout(s, 50)); } while ((g.chunks_pending() > 0 || quiet < 2) && Date.now() < end);
     drain();
   })()`);
   await wait(1000);
+  console.log(`settled: ${await run(`JSON.stringify({ pending: opencraft.game.chunks_pending(), dirty: opencraft.game.chunks_dirty(), meshes: opencraft.renderer.stats.meshes })`)}`);
 }
 
 async function importSave() {
-  await page.nav(base);
+  await page.nav(base + (SHOTS ? '?shots' : ''));
   await wait(1500);
   await until(`!!(window.opencraft && document.querySelector('#worlds input[type=file]'))`, 120, 'the worlds panel');
   const b64 = readFileSync(save).toString('base64');
@@ -181,6 +209,7 @@ async function importSave() {
 
 async function measure(name, rows, traces, warm = WARM_MS) {
   if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`);
+  if (CPU > 1 && page.send) await page.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await wait(warm);
   if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`); // time the row only, not the settling
   const json = await run(`new Promise((done) => {
@@ -188,6 +217,7 @@ async function measure(name, rows, traces, warm = WARM_MS) {
     const f = (t) => { if (last !== null) a.push(+(t - last).toFixed(2)); last = t; if (performance.now() - start < ${SECONDS * 1000}) requestAnimationFrame(f); else done(JSON.stringify(a)); };
     requestAnimationFrame(f);
   })`);
+  if (CPU > 1 && page.send) await page.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const a = JSON.parse(json);
   const s = [...a].sort((x, y) => x - y);
   const at = (q) => s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)];
@@ -228,11 +258,33 @@ const rows = [], traces = {};
 let gpu = null, stats = null;
 try {
   await importSave();
-  await load();
+  await load(SHOTS ? '?shots' : '');
   gpu = JSON.parse(await run(`JSON.stringify(opencraft.perf.gpu)`));
   stats = JSON.parse(await run(`JSON.stringify({ ...opencraft.renderer.stats, drawn: [document.getElementById('game').width, document.getElementById('game').height], chunks: opencraft.game.chunks_loaded(), belts: opencraft.game.belts(), heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), wasmMB: +(opencraft.wasm.memory.buffer.byteLength / 1048576).toFixed(1) })`));
   console.log(browser, mode, JSON.stringify(gpu), JSON.stringify(stats));
-  if (PROFILE) {
+  if (SHOTS) {
+    // 8 views from where the save stands, four ways round, alternately down at the ground and out at the horizon; the
+    // canvas is read in the task that drew it, after every queued chunk is meshed.
+    mkdirSync(SHOTS, { recursive: true });
+    if (process.env.SETUP) await run(process.env.SETUP);
+    for (let i = 0; i < 8; i++) {
+      const shot = await run(`(() => {
+        const g = opencraft.game; g.set_look(${(i * Math.PI) / 4}, ${i % 2 ? 0.05 : -0.3});
+        __step(${i === 0 ? 120 : 30}); g.begin_work(); while (g.work_step()); __step(1);
+        const c = document.getElementById('game'), gl = c.getContext('webgl2'), px = new Uint8Array(c.width * c.height * 4);
+        gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let s = ''; for (let k = 0; k < px.length; k += 0x8000) s += String.fromCharCode.apply(null, px.subarray(k, k + 0x8000));
+        return c.width + ',' + c.height + ',' + btoa(s);
+      })()`);
+      const [w, h, data] = shot.split(','), head = Buffer.alloc(8);
+      head.writeUInt32LE(+w, 0);
+      head.writeUInt32LE(+h, 4);
+      writeFileSync(path.join(SHOTS, `view${i}.rgba`), Buffer.concat([head, Buffer.from(data, 'base64')]));
+    }
+    console.log(`8 views in ${SHOTS}`);
+    // e.g. `PRINT='String(opencraft.game.state_hash())'`: the same in two builds unless one changed the simulation.
+    if (process.env.PRINT) console.log(await run(process.env.PRINT));
+  } else if (PROFILE) {
     // One profiled 'playing' row, then the engine's and the host's top functions: `node scripts/prof-top.mjs <file>`.
     await wait(WARM_MS); // settle first: the profile holds the timed row only, not the loading before it
     await page.send('Profiler.enable');
@@ -241,9 +293,16 @@ try {
     await measure('playing (profiled)', rows, traces, 0);
     writeFileSync(PROFILE, JSON.stringify((await page.send('Profiler.stop')).result.profile));
   } else if (process.env.ONLY_PLAYING) {
-    // `SETUP=<js>` runs first (e.g. give and wear a piece of gear); then only 'playing' is timed, `REPEAT` times.
+    // `SETUP=<js>` runs first (e.g. give and wear a piece of gear, or wrap a method to record it per frame); then only
+    // 'playing' is timed, `REPEAT` times; then `PRINT=<js>` logs a string the page computes (pass sizes, the records).
     if (process.env.SETUP) await run(process.env.SETUP);
-    for (let i = 0; i < Number(process.env.REPEAT || 1); i++) await measure('playing', rows, traces);
+    for (let i = 0; i < Number(process.env.REPEAT || 1); i++) await measure(`playing ${i + 1}`, rows, traces);
+    if (rows.length > 1) {
+      // Each statistic's median over the repeats, with its range: a change is real only when the ranges don't overlap.
+      const med = (k) => { const v = rows.map((r) => r[k]).sort((x, y) => x - y); return `${v[(v.length - 1) >> 1].toFixed(1)} [${v[0].toFixed(1)}..${v[v.length - 1].toFixed(1)}]`; };
+      console.log(`${browser} ${mode} cpu×${CPU}  median of ${rows.length}: p50 ${med('p50')}  p95 ${med('p95')}  p99 ${med('p99')}  >25ms ${med('over25')}`);
+    }
+    if (process.env.PRINT) console.log(await run(process.env.PRINT)); // last, so it can be cut off the output
   } else {
     for (const [name, code] of SAME_PAGE) {
       await run(code);

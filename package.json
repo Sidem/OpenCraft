@@ -1,6 +1,6 @@
 {
   "name": "opencraft",
-  "version": "0.20.4",
+  "version": "0.20.5",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "node scripts/check.mjs",
+    "perf": "node scripts/perf.mjs",
     "test": "cargo test --workspace",
     "plan": "node scripts/plan.mjs",
     "hub": "node hub/serve.mjs",

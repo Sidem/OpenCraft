@@ -13,12 +13,12 @@ use std::f64::consts::TAU;
 
 use crate::block::tex;
 use crate::item::ItemId;
-use crate::math::Vec3;
+use crate::math::{anim_cos, anim_sin, Vec3};
 use crate::recipes::MachineRecipe;
 
 use super::super::render::{push_box, push_round, push_shape, Axis, Form};
 use super::display::{draw_item, NEAR};
-use super::model::{anim_cos, anim_sin, batch_seconds, batch_share, local_sc, DIR_SC};
+use super::model::{batch_seconds, batch_share, local_sc, DIR_SC};
 use super::{Processor, Status};
 
 #[cfg(test)]

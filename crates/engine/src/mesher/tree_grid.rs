@@ -3,7 +3,7 @@
 //! out; leaf cards (`foliage.rs`) read how open their surroundings are.
 //! Invariant: whatever reads the grid reads it relative to a cell and in the same order in any chunk, so two chunks
 //! drawing the two halves of one branch agree on its every number. An edit can change a tree's drawing up to
-//! `REACH` blocks away (the world remeshes that far: `world/streaming.rs` `mesh_reach`).
+//! `REACH` blocks away (the world remeshes that far: `world/settle.rs` `mesh_reach`).
 
 use super::N;
 use crate::block::{is_leaves, is_log, BlockId, AIR};

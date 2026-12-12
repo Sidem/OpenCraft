@@ -98,6 +98,40 @@ fn a_player_edit_meshes_a_growth_held_chunk_at_once() {
     assert_eq!(meshed(&mut w, c), 0, "that mesh already showed the growth");
 }
 
+/// A pump drains a cell the sea fills a few ticks later, again and again, while grass grows next to it: the growth's
+/// remesh waits for the sea, so the hole never reaches the meshes (each pass would mesh 27 chunks, twice). A hole that
+/// stays open is passed on after [`HOLD`] all the same.
+#[test]
+fn growth_next_to_a_pumped_hole_waits_for_the_sea() {
+    let (mut w, p) = world();
+    let (c, q) = (chunk_of(p), p + IVec3::new(2, 0, 0));
+    for (cell, b) in [(p, WATER), (q, DIRT)] {
+        w.set_block_anywhere(cell, b);
+    }
+    w.advance_clock(1.0);
+    drain(&mut w);
+    assert!(w.grow_block_anywhere(q, GRASS));
+    w.advance_clock(GROWTH_WAIT - 0.05);
+    assert!(w.set_block_anywhere_later(p, AIR), "pumped");
+    w.advance_clock(0.1); // the growth is due, the hole open
+    assert_eq!(drain(&mut w), 0, "the growth waits");
+    assert!(w.set_block_anywhere_later(p, WATER), "the sea fills it");
+    w.advance_clock(0.02);
+    assert_eq!(meshed(&mut w, c), 1, "the growth, once");
+    w.events.clear();
+    w.advance_clock(1.0);
+    assert_eq!(drain(&mut w), 0, "and the hole never shows");
+
+    assert!(w.grow_block_anywhere(q, DIRT));
+    w.advance_clock(GROWTH_WAIT);
+    w.events.clear();
+    assert!(w.set_block_anywhere_later(p, AIR), "pumped, and the sea is slow");
+    w.advance_clock(0.1);
+    assert_eq!(drain(&mut w), 0, "waiting");
+    w.advance_clock(HOLD);
+    assert!(meshed(&mut w, c) > 0, "the open hole and the growth reach the meshes");
+}
+
 #[test]
 fn meshing_a_chunk_passes_on_a_waiting_edit_first() {
     let (mut w, p) = world();

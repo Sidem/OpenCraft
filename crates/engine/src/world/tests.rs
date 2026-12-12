@@ -84,6 +84,55 @@ fn bench_meshing() {
     println!("{meshed} remeshes of {} chunks ({with_faces} with faces): {per:.3} ms per chunk", all.len());
 }
 
+/// One remesh of a real save's chunks around the player, split into its lighting and its meshing, worst chunks first:
+/// what a growth or edit remesh costs (`OC_SAVE=<unpacked save> cargo test --release -q bench_save_remesh -- --ignored
+/// --nocapture`).
+#[test]
+#[ignore]
+fn bench_save_remesh() {
+    let path = std::env::var("OC_SAVE").expect("set OC_SAVE to an unpacked .ocworld");
+    let mut g = crate::Game::from_save(&std::fs::read(path).expect("save"), 8).expect("load");
+    crate::tests::run_until_ready(&mut g);
+    let c = chunk_of(g.render_eye.floor());
+    let w = &mut g.sim.world;
+    drain(w);
+    let mut rows = Vec::new();
+    for dy in -1..=1 {
+        for dz in -2..=2 {
+            for dx in -2..=2 {
+                let p = c + IVec3::new(dx, dy, dz);
+                let Some(refs) = streaming::neighbourhood(&w.chunks, &w.air, &w.floor, p) else { continue };
+                if crate::mesher::Mesher::is_trivially_empty(&refs) {
+                    continue;
+                }
+                let (above, count) = streaming::chunks_above(&w.chunks, &w.air, p).expect("above");
+                let origin = IVec3::new(p.x << CHUNK_SHIFT, p.y << CHUNK_SHIFT, p.z << CHUNK_SHIFT);
+                let t = std::time::Instant::now();
+                for _ in 0..5 {
+                    w.lighting.light_with_leds(
+                        &refs,
+                        &std::array::from_fn(|i| &above[i][..count]),
+                        origin,
+                        &w.led_colours,
+                    );
+                }
+                let light = t.elapsed().as_secs_f64() * 200.0;
+                let t = std::time::Instant::now();
+                for _ in 0..5 {
+                    w.remesh(p);
+                }
+                rows.push((t.elapsed().as_secs_f64() * 200.0, light, p));
+            }
+        }
+    }
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let total: f64 = rows.iter().map(|r| r.0).sum();
+    println!("{} chunks, a whole remesh {:.2} ms on average", rows.len(), total / rows.len() as f64);
+    for (all, light, p) in rows.iter().take(8) {
+        println!("  {p:?}: remesh {all:.2} ms, of it lighting {light:.2} ms");
+    }
+}
+
 /// Fingerprint of every mesh a seed-1337 world makes around spawn (view radius 3), sorted by chunk. Recorded from the
 /// mesher before ground cover could be cleared (U3): an empty cleared set must keep producing exactly these bytes.
 /// Re-recorded on purpose 2026-11-04 when grassland got denser cover (`mesher/cover.rs`, the key-art pass), and
