@@ -529,7 +529,7 @@ fn a_river_town_asks_for_brick_and_terracotta_from_the_hamlet_once_made() {
     for kind in [HARBOUR, FORGE] {
         assert!(WARES[kind as usize].is_empty(), "the other kinds' wares come with their materials");
     }
-    assert!(WARES[usize::from(WORKSHOP)].is_empty(), "wool is a bonus for a highland workshop, never a bill");
+    assert!(WARES[usize::from(WORKSHOP)].is_empty(), "wool is a bonus, never a bill");
 }
 
 #[test]
@@ -606,6 +606,19 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
     assert_eq!(store.count(FLOUR), 0);
     assert_eq!(town.next_payment(&made, Some(&store)).0, base);
     assert!(!upkeep(WORKSHOP, 2, |_| true).iter().any(|l| l.0 == crate::item::WOOL));
+    // Wool saves a tenth in every kind of town, alone or on top of food, and every depot takes it.
+    for kind in [HARBOUR, RIVER_TOWN, WORKSHOP, FORGE] {
+        let mut town = Town::new(IVec3::new(0, 70, 0), kind);
+        town.built = 1;
+        assert!(town.wants(&made).iter().any(|w| w.0 == crate::item::WOOL));
+        let mut store = Buffer::new(24);
+        store.add(crate::item::WOOL, 1);
+        let plain = town.upkeep(&made)[0].1;
+        let (bill, extra) = town.next_payment(&made, Some(&store));
+        assert_eq!((bill[0].1, extra), (plain - plain / 10, vec![(crate::item::WOOL, 1)]));
+        store.add(FLOUR, 1);
+        assert_eq!(town.next_payment(&made, Some(&store)).0[0].1, plain - plain / 5);
+    }
 }
 
 /// The food tip (`hints::FOOD_SIDE`): potatoes from the spawn ruin's wild field, harvested by hand, are asked for by a

@@ -186,6 +186,7 @@ impl Sim {
             self.codex.puzzles = crate::codex::Puzzles::read_state(r)?;
         }
         self.codex.automatic = r.version >= 117 && r.bool()?;
+        self.note_towns();
         Some(())
     }
 }

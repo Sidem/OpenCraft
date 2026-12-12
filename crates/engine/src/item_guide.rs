@@ -7,6 +7,8 @@
 //! Invariant: every item a recipe, a fuel slot or a town asks for, and every block the world drops, has at least one
 //! way, so a player who needs something can always find out where it comes from (`tests.rs` names any that has none).
 //!
+//! What an item does without a recipe (feeds animals, towns or a field) is in `item_guide/jobs.rs`.
+//!
 //! A machine way also says how many machines feed how many at full speed (`ratios`), with the panel's own sums.
 //!
 //! To add a source no recipe describes: a row in `FOUND`.
@@ -279,7 +281,7 @@ const FOUND: &[(ItemId, &str)] = &[
     (MILK, "Milked daily from Cattle grazing in a fenced Pasture Gate pen."),
     (EGGS, "Laid daily by Chickens fed grain or bran in a Pasture Gate pen."),
     (WOOL, "Sheared from Sheep grazing in a fenced Pasture Gate pen."),
-    (MANURE, "Farmyard manure collected from the right side of any Pasture Gate; rich N+P+K fertiliser for farmland."),
+    (MANURE, "Every well-fed herd leaves some: it comes out of the Pasture Gate with the rest, so filter the belt."),
     (CATTLE_CRATE, "Starter breeding Cattle traded at a Harbour, or surplus mature head from a Cattle pasture."),
     (SHEEP_CRATE, "Starter breeding Sheep traded at a Harbour, or surplus mature head from a Sheep pasture."),
     (PIG_CRATE, "Starter breeding Pigs traded at a Harbour, or surplus mature head from a Pig pasture."),
@@ -327,6 +329,9 @@ fn other_wood(item: ItemId) -> Option<String> {
 const fn b(id: BlockId) -> ItemId {
     ItemId::block(id)
 }
+
+mod jobs;
+pub use jobs::jobs;
 
 #[cfg(test)]
 mod tests;

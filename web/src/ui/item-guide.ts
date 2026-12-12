@@ -157,9 +157,11 @@ export class ItemGuide {
     const list = [...outs].filter((o) => o !== item);
     used.append(...list.slice(0, MAX_USES).map((o) => this.link(o)));
     if (list.length > MAX_USES) used.append(h('span', 'guide-note', `and ${list.length - MAX_USES} more`));
-    if (list.length === 0) used.append(h('p', 'guide-note', 'No recipe uses it.'));
+    const jobs = g.item_jobs(item);
+    if (jobs) used.prepend(h('p', 'guide-text', jobs.replaceAll('\n', ' · ')));
+    else if (list.length === 0) used.append(h('p', 'guide-note', 'No recipe uses it.'));
 
-    this.body.replaceChildren(head, h('h4', 'guide-title', 'How to get it'), get, h('h4', 'guide-title', 'Used to make'), used);
+    this.body.replaceChildren(head, h('h4', 'guide-title', 'How to get it'), get, h('h4', 'guide-title', list.length > 0 || !jobs ? 'Used to make' : 'Good for'), used);
     this.body.scrollTop = 0;
   }
 

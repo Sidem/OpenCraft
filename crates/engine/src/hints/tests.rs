@@ -220,6 +220,30 @@ fn place_at(sim: &mut crate::sim::Sim, block: crate::block::BlockId, pos: IVec3)
     sim.factory.place(&mut sim.world, block, pos, 0, pos, 0);
 }
 
+/// A rod needs no tech, so coming near circling sea birds opens the fishing tip in a world without towns; walking on
+/// keeps it, and the first fish ends it.
+#[test]
+fn sea_birds_nearby_open_the_fishing_tip_before_any_town() {
+    let tip = (SIDE_BASE + super::FISH_SIDE) as u32;
+    let mut g = crate::Game::new(1337, 2);
+    assert!(g.hint_text(tip).starts_with("Go fishing"));
+    assert_eq!(g.sim.fish.ground(g.sim.world.generator(), (0, 0)).map(|f| f.hot.is_empty()), Some(false));
+    let (x, z) = g.sim.fish.ground(g.sim.world.generator(), (0, 0)).unwrap().hot[0];
+    let eye = |x: i32, z: i32| crate::math::Vec3::new(f64::from(x), 70.0, f64::from(z));
+    g.render_eye = eye(x + 5_000, z);
+    g.scan_birds();
+    let far = g.need.birds;
+    g.render_eye = eye(x + 40, z);
+    g.need.birds = false;
+    g.scan_birds();
+    assert!(g.need.birds && g.hint_side().contains(&tip), "birds 40 blocks off (far: {far})");
+    g.render_eye = eye(0, 0);
+    assert!(g.hint_side().contains(&tip), "it stays while the player walks on");
+    g.sim.settlements.made.insert(crate::item::WHITE_FISH);
+    g.run_ticks(crate::TICK_RATE + 1);
+    assert!(!g.hint_side().contains(&tip), "done with the first fish");
+}
+
 /// Tip markup the host draws comes in closed pairs, and a tech of that name exists.
 #[test]
 fn side_tips_are_well_formed() {

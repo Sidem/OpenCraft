@@ -216,7 +216,7 @@ pub const HEATER_ITEM: ItemId = ItemId(494);
 pub const PASTURE_GATE_ITEM: ItemId = ItemId(495);
 /// Wood Fence (`FARM-STOCK`): places `block::WOOD_FENCE`, split-rail timber fence enclosing pastures.
 pub const WOOD_FENCE_ITEM: ItemId = ItemId(496);
-/// What pens give (`FARM-STOCK`): Milk and Eggs (towns eat them as they are), Wool (a highland workshop's ware) and
+/// What pens give (`FARM-STOCK`): Milk and Eggs (towns eat them as they are), Wool (saves a town upkeep) and
 /// Manure (fertiliser).
 pub const MILK: ItemId = ItemId(497);
 pub const EGGS: ItemId = ItemId(498);

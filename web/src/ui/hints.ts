@@ -16,7 +16,7 @@
 // the machine, the engine ends it when the machine works again, and H teaches it away for the world. A need lesson
 // (`need_lesson.rs`: a machine short of power) comes the same way, card only; so does the no-recipe lesson
 // (`recipe_lesson.rs`), with an Open prompt over the machine. Side tips
-// (`hint_side`: towns, once Settlements is researched) come next, ahead of the main order, until done or skipped.
+// (`hint_side`: towns, once Settlements is researched) come next; they and the main tip take turns (`tip-turns.ts`).
 // A main tip can point somewhere too (`hint_marker`: Go electric's copper patch, `first_steps.rs`).
 
 import './hints.css';
@@ -26,6 +26,7 @@ import { button, h } from './dom';
 import { GhostPanel } from './ghost-panel';
 import { KeyPrompt } from './key-prompt';
 import { richText, tipParts } from './tip-text';
+import { TipTurns } from './tip-turns';
 
 const STORAGE_KEY = 'opencraft.hints.skipped';
 /** `shown` and the skipped set use this for the opening scene's tips (-1 is no tip). */
@@ -49,6 +50,7 @@ export class Hints {
   private readonly ghostPanel: GhostPanel;
   private readonly again: HTMLButtonElement;
   private readonly skipped: Set<number>;
+  private readonly turns = new TipTurns();
   private shown = -1;
   private openingStep = 0;
   /** The opening card's text as drawn: a walk to a starter patch counts its blocks down without a new animation. */
@@ -155,12 +157,8 @@ export class Hints {
       this.lesson = lesson;
       return;
     }
-    // A side tip (towns, once researched) comes ahead of the main order.
-    const side = [...g.hint_side()].find((i) => !this.skipped.has(i));
-    if (side !== undefined) {
-      if (side !== this.shown) this.show(side, 'New to try', g.hint_text(side));
-      return;
-    }
+    // The side tips (towns, once researched) and the main tip take turns.
+    const open = [...g.hint_side()].filter((i) => !this.skipped.has(i));
     const count = g.hint_count();
     let tip = -1;
     for (let i = g.hint_progress(); i < count; i++) {
@@ -168,6 +166,12 @@ export class Hints {
         tip = i;
         break;
       }
+    }
+    if (tip >= 0) open.push(tip);
+    const turn = this.turns.pick(open, performance.now());
+    if (turn >= 0 && turn !== tip) {
+      if (turn !== this.shown) this.show(turn, 'New to try', g.hint_text(turn));
+      return;
     }
     const text = tip < 0 ? '' : g.hint_text(tip);
     if (tip !== this.shown) this.show(tip, `Tip ${tip + 1} of ${count}`, text);

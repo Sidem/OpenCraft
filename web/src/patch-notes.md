@@ -7,7 +7,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 ## 2026-12-12 · v0.21.0 · Farming, animals and fishing
 - Towns like food now. They don't need it, so the towns in your old worlds keep running like before, but a town that gets some uses fewer of its other goods. Food is carbs, fat and protein, and a mix of all three saves the most. I started with a long list of foods and towns asking for each one by name, but it was getting too complicated, and I care more about simple and symmetric. So it's just the three.
 - Grow wheat, potatoes and soybeans. First by hand, later a Farm Depot sends out a tractor that tills, sows and harvests the field behind it. It starts with whatever seed you give it and keeps some of each harvest to sow again. Sprinklers help when it's dry. Nothing grows outside in winter, for that you need a greenhouse: build one out of glass, any shape, and put heaters and grow lights in it.
-- Keep cattle, sheep, pigs and chickens. Fence off some grass, put a Pasture Gate in the fence, and they graze, rest and have young by themselves. When the herd grows, the gate packs the extra ones into crates. A harbour trades you the first pair.
+- Keep cattle, sheep, pigs and chickens. Fence off some grass, put a Pasture Gate in the fence, and they graze, rest and have young by themselves. When the herd grows, the gate packs the extra ones into crates. A harbour trades you the first pair. Wool saves any town some of its goods, on top of the food.
 - Go fishing. Sea birds circle where the fish are, so craft a Fishing Rod and follow them. After your first catch there's a Fishing Platform to research, it always leaves half of the fish in the sea, so a spot never runs empty.
 - One building for each kind of food: the Mill takes any crop, the Dairy milk, the Abattoir any animal and the Fish House any fish.
 - Fields, herds and fishing grounds each have one bar that shows how they're doing. Straw, manure, wood ash, bone meal and fishmeal make a tired field fertile again.
@@ -18,7 +18,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - An aluminium ingot takes 5 bauxite, closer to the real world, or a bit less if you wash it first.
 - Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree, and their cells take aluminium plates instead of steel, for lightness.
 - If you load an older world: add iron plates to your green pack line, acid or lye to your battery line and aluminium plates to your drone cell line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
-- Four new techs, six achievements and a few tips for all of this.
+- Four new techs, eight achievements and a few tips for all of this. Tips take turns now, before one you couldn't do yet would hide all the others.
 - Fixed water being invisible with "Water reflections" off.
 - Fixed queued research getting lost in some older saves.
 

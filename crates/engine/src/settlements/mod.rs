@@ -197,16 +197,14 @@ impl Town {
     /// What its depot takes in, and up to how many it holds of each: `STOCK_MINUTES` of upkeep (the camp's already
     /// before it stands, so the player can stock up), plus, unless stalled, what the open order still misses. So the
     /// store never fills with one good, and a stalled town only takes what ends the stall. Every food with energy in a
-    /// macro it eats is taken, up to `STOCK_MINUTES` of the macro that food is richest in.
+    /// macro it eats is taken, up to a stack, and wool.
     pub fn wants(&self, made: &Made) -> Vec<Line> {
         let upkeep = upkeep(self.kind, self.built.max(1), |item| made.has(item));
         let mut wants: Vec<Line> = upkeep.iter().map(|&(i, n)| (i, n * STOCK_MINUTES)).collect();
         for f in crate::food::FOODS {
             wants.push((f.item, crate::item::stack_size(f.item)));
         }
-        if self.kind == WORKSHOP {
-            wants.push((crate::item::WOOL, STOCK_MINUTES));
-        }
+        wants.push((crate::item::WOOL, STOCK_MINUTES));
         if self.stalled {
             return wants;
         }

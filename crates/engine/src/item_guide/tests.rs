@@ -58,6 +58,24 @@ fn only_an_item_no_recipe_takes_is_offered_the_recycler() {
     assert!(!plastic.contains("Recycler"), "a recipe takes naphtha: {plastic}");
 }
 
+/// A product of the farms that no recipe takes says what it is good for, or it looks useless.
+#[test]
+fn every_farm_good_says_what_it_is_good_for() {
+    for i in item::WHEAT.0..item::ITEM_COUNT as u16 {
+        let item = ItemId(i);
+        let building = item.places().is_some() || item == item::FISHING_ROD;
+        if item.is_valid() && !building && uses(item).is_empty() {
+            assert!(!jobs(item).is_empty(), "{} has no stated use", item::name(item));
+        }
+    }
+    assert_eq!(jobs(item::BRAN), ["Animal feed"]);
+    assert_eq!(jobs(item::STRAW), ["Animal feed", "Fertiliser (nitrogen, potassium)"]);
+    assert_eq!(jobs(item::BONE_MEAL), ["Fertiliser (phosphorus)"]);
+    assert_eq!(jobs(item::FISHMEAL), ["Fertiliser (nitrogen, phosphorus)"]);
+    assert_eq!(jobs(item::POTATO), ["Seed", "Town food", "Animal feed"]);
+    assert_eq!(jobs(item::IRON_INGOT), Vec::<String>::new());
+}
+
 #[test]
 fn every_needed_item_has_a_way_in_every_generator_version() {
     for version in [1, 2, 5, 6, WorldGen::new(1).version()] {

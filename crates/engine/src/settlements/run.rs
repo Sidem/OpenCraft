@@ -13,6 +13,8 @@ use super::{Line, Made, Town, ORDERS};
 
 /// Ticks between two upkeeps.
 pub(crate) const MINUTE: u64 = 60 * TICK_RATE as u64;
+/// The food tip's bit in `Sim::taught`, set by the first minute a town eats.
+const FED: u32 = 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
 
 impl Sim {
     /// Tells each depot what its town and its perk take in now, and marks the drone ports a river town relays.
@@ -27,6 +29,12 @@ impl Sim {
         self.relay_ports();
     }
 
+    /// Tells the codex of the towns for its achievements, each tick and on load (a dormant town still counts).
+    pub(crate) fn note_towns(&mut self) {
+        self.codex.founded = !self.settlements.towns.is_empty();
+        self.codex.fed = self.taught & FED != 0;
+    }
+
     /// Runs each town on what its depot holds, then its perk, plans the buildings of a stage just built, and flies its
     /// drones.
     pub(crate) fn step_towns(&mut self) {
@@ -37,7 +45,7 @@ impl Sim {
             }
             if let Some(store) = self.factory.depot_store(t.pos) {
                 if t.step(store, made, self.tick, &mut self.events) {
-                    self.taught |= 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
+                    self.taught |= FED;
                 }
             }
             if let Some((input, out)) = self.factory.depot_perk(t.pos) {
@@ -67,7 +75,7 @@ impl Town {
                 percent = 10;
             }
         }
-        if self.kind == super::WORKSHOP && held(crate::item::WOOL) > 0 {
+        if held(crate::item::WOOL) > 0 {
             extras.push((crate::item::WOOL, 1));
             percent += 10;
         }

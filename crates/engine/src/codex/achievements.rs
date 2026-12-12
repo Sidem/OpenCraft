@@ -2,11 +2,12 @@
 //! bitset. No rewards beyond the card and a HUD toast (`docs/DECISIONS.md` 2026-11-16).
 //! To add an achievement: append a row to `ACHIEVEMENTS` (up to 32 rows fit in the `u32` toast mask).
 
-use crate::block::{IRON_ORE, SENSOR};
+use crate::block::{IRON_ORE, SENSOR, TOWN_DEPOT};
 use crate::item::{
     ItemId, ACID_BARREL, ALUMINIUM_INGOT, BONE_MEAL, BRAN, CHEESE, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, EGGS, FISHMEAL,
-    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, MANURE, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL,
-    PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY, WHITE_FISH, WOOL,
+    FLOUR, FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, MANURE, METHANE_BARREL, MILK, OILY_FISH,
+    OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY,
+    WHITE_FISH, WOOL,
 };
 
 use super::data::{ALL_ORES, ALL_PIGMENTS, ALL_SATELLITES, ELEMENTS};
@@ -30,6 +31,10 @@ pub enum Rule {
     Puzzles,
     /// A sensor has switched something back on by itself.
     Automatic,
+    /// A town has been founded.
+    Founded,
+    /// A town has eaten food it was given.
+    Fed,
 }
 
 pub struct Achievement {
@@ -191,6 +196,18 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         icon: LOGIC_BENCH_ITEM,
         rule: Rule::Puzzles,
     },
+    Achievement {
+        title: "Founder",
+        desc: "Found your first town.",
+        icon: ItemId::block(TOWN_DEPOT),
+        rule: Rule::Founded,
+    },
+    Achievement {
+        title: "Dinner Is Served",
+        desc: "Feed a town: deliver food to its depot.",
+        icon: FLOUR,
+        rule: Rule::Fed,
+    },
 ];
 
 impl Codex {
@@ -213,6 +230,8 @@ impl Codex {
                 ((self.discovered_elements() as u32).min(total), total)
             }
             Rule::Automatic => (u32::from(self.automatic), 1),
+            Rule::Founded => (u32::from(self.founded), 1),
+            Rule::Fed => (u32::from(self.fed), 1),
             Rule::Puzzles => (self.puzzles.solved(), crate::factory::PUZZLES.len() as u32),
             Rule::FullElements(need) => {
                 let full = ELEMENTS

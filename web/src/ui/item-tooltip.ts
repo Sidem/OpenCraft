@@ -160,6 +160,14 @@ export class ItemTooltip {
     const blurb = g.item_blurb(item);
     if (blurb && blurb !== gear) parts.push(h('p', 'itip-blurb', blurb));
 
+    // What it is good for without a recipe (feed, fertiliser, town food).
+    const jobs = g.item_jobs(item);
+    if (jobs) {
+      const sec = h('div', 'itip-sec');
+      sec.append(h('span', 'itip-sec-label', 'Good for'), h('p', 'itip-line', jobs.replaceAll('\n', ' · ')));
+      parts.push(sec);
+    }
+
     // Ways to obtain (compact).
     const ways = waySummary(g, item);
     if (ways.length > 0) {

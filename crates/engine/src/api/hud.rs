@@ -371,9 +371,15 @@ impl Game {
         text
     }
 
-    /// The side tips to show now, ahead of the main ones (`hints::SIDE_HINTS`: researched, not done yet).
+    /// The side tips open now (`hints::SIDE_HINTS`: researched, not done yet), and the fishing tip once the player came
+    /// near circling sea birds, tech or not.
     pub fn hint_side(&self) -> Vec<u32> {
-        hints::side(&self.sim.factory, &self.sim.settlements, self.sim.taught)
+        let mut open = hints::side(&self.sim.factory, &self.sim.settlements, self.sim.taught);
+        let fish = (hints::SIDE_BASE + hints::FISH_SIDE) as u32;
+        if self.need.birds && !self.fish_known() && !open.contains(&fish) {
+            open.push(fish);
+        }
+        open
     }
 
     /// The first hint not done yet (`hint_count` when all are): the further of the local player's live

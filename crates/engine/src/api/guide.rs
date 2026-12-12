@@ -5,7 +5,7 @@
 use wasm_bindgen::prelude::*;
 
 use crate::item::{ItemId, ITEM_COUNT};
-use crate::item_guide::{ratios, uses, ways, Way};
+use crate::item_guide::{jobs, ratios, uses, ways, Way};
 use crate::Game;
 
 #[wasm_bindgen]
@@ -40,6 +40,11 @@ impl Game {
     /// What uses `item`, as flat (kind, recipe) pairs: kind 0 a hand recipe, 1 a machine recipe.
     pub fn item_uses(&self, item: u16) -> Vec<u32> {
         uses(ItemId(item)).into_iter().flat_map(|(machine, r)| [u32::from(machine), r as u32]).collect()
+    }
+
+    /// What `item` is good for without a recipe ("Animal feed"), one a line; empty for most items.
+    pub fn item_jobs(&self, item: u16) -> String {
+        jobs(ItemId(item)).join("\n")
     }
 
     /// Every item the guide has something to say about (a way to get it or a use), in id order.

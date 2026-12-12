@@ -29,7 +29,7 @@ mod tests;
 pub use crops::{crop_of_item, CropId, HAND_RECOVERY_PCT};
 use field::MAX_HAND_SPAN;
 pub use field::{Field, FieldKind, FieldStatus};
-pub use soil::{is_fertiliser, Limiting, Soil};
+pub use soil::{fertiliser_of_item, is_fertiliser, Limiting, Soil};
 
 /// World-wide collection of agricultural field records (`Sim::farms`).
 #[derive(Default, Clone, Debug)]

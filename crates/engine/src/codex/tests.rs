@@ -94,6 +94,31 @@ fn food_achievements_follow_the_sources_and_the_four_processors() {
     assert!(c.achievement_done(index("Food Industries")));
 }
 
+/// The town achievements read the towns and the food tip's lesson, so they need no save bytes of their own.
+#[test]
+fn town_achievements_follow_the_first_town_and_its_first_meal_and_survive_a_load() {
+    let done = |s: &Sim| {
+        let index = |title| ACHIEVEMENTS.iter().position(|a| a.title == title).unwrap();
+        (s.codex.achievement_done(index("Founder")), s.codex.achievement_done(index("Dinner Is Served")))
+    };
+    let mut sim = Sim::new(42, 1);
+    sim.step();
+    assert_eq!(done(&sim), (false, false));
+    sim.settlements.towns.push(crate::settlements::Town::new(crate::math::IVec3::new(0, 70, 900), 0));
+    sim.step();
+    assert_eq!(done(&sim), (true, false));
+    sim.taught |= 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
+    sim.step();
+    assert_eq!(done(&sim), (true, true));
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut back = Sim::new(42, 1);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = crate::save::SAVE_VERSION;
+    back.read_state(&mut r).expect("loads");
+    assert_eq!(done(&back), (true, true), "at once on load, so nothing is announced again");
+}
+
 #[test]
 fn sim_step_folds_events_deterministically_and_give_records_items() {
     let (mut a, mut b) = (Sim::new(42, 1), Sim::new(42, 1));

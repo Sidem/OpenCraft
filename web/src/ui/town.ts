@@ -78,7 +78,7 @@ export class TownSection {
     }
     upkeep.push(h('p', 'mp-note', extras.length
       ? 'Discount included · using ' + extras.join(' + ') + '. Ordinary rates resume when supplies run out.'
-      : 'Optional · deliver food here to save materials. A balanced supply saves more.'));
+      : 'Optional · food and wool save materials here, carbs, fat and protein together the most.'));
     this.upkeep.replaceChildren(...upkeep);
     return true;
   }

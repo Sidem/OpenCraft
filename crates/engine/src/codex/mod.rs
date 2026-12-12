@@ -31,6 +31,10 @@ pub struct Codex {
     pub puzzles: Puzzles,
     /// Whether a sensor has ever turned a machine on here by itself (saved apart, from `SAVE_VERSION` 117).
     pub automatic: bool,
+    /// Whether a town stands or ever stood here, and whether one ever ate. Not saved: read off the towns and the food
+    /// tip's lesson, which are (`Sim::note_towns`).
+    pub founded: bool,
+    pub fed: bool,
 }
 
 impl Codex {

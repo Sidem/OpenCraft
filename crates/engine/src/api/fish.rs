@@ -8,6 +8,8 @@ use wasm_bindgen::prelude::*;
 use crate::chunk::CHUNK_SHIFT;
 use crate::daytime::DAY_TICKS;
 use crate::fish::{Ground, Layout, CELL, KINDS};
+use crate::hints::FISH_SIDE;
+use crate::lessons::{mask, SIDE_BIT};
 use crate::math::hash2;
 use crate::minimap::atlas::column_index;
 use crate::research::{Feature, Unlock};
@@ -22,6 +24,8 @@ const BIRDS_FULL: f32 = 11.0;
 const BIRDS_EMPTY: f32 = 2.0;
 /// Floats per flock in `sea_birds`.
 const FLOCK_FLOATS: usize = 5;
+/// How near a flock (blocks, on the ground plane) brings the fishing tip: near enough to see the birds and walk there.
+const BIRDS_NOTICED: f32 = 80.0;
 
 #[wasm_bindgen]
 impl Game {
@@ -90,12 +94,24 @@ impl Game {
 }
 
 impl Game {
-    /// `g`'s stock now, thousandths of unfished.
     /// Whether the map shows the grounds (the Fishing Grounds tech is done).
     pub(crate) fn fish_mapped(&self) -> bool {
         self.sim.factory.research.locked_by(Unlock::Feature(Feature::FishingGrounds)).is_none()
     }
 
+    /// Whether the world knows how to fish: its fishing tip is done (`hints::FISH_SIDE`).
+    pub(crate) fn fish_known(&self) -> bool {
+        self.sim.taught & mask(SIDE_BIT as u8 + FISH_SIDE as u8) != 0
+    }
+
+    /// Called once a second by `watch_needs` until the world fishes: notes that the player came near circling birds.
+    pub(crate) fn scan_birds(&mut self) {
+        let eye = self.render_eye;
+        let near = |f: &[f32]| (f[0] - eye.x as f32).hypot(f[2] - eye.z as f32) < BIRDS_NOTICED;
+        self.need.birds = self.need.birds || self.sea_birds().chunks_exact(FLOCK_FLOATS).any(near);
+    }
+
+    /// `g`'s stock now, thousandths of unfished.
     fn fish_permille(&self, g: &Ground) -> u32 {
         let today = (self.sim.tick / DAY_TICKS) as u32;
         (self.sim.fish.stock_kg(g, today) * 1000 / g.k_kg.max(1)) as u32

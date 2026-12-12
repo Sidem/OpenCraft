@@ -25,7 +25,7 @@ use crate::satellites::{COMMS, POWER, SCIENCE};
 use crate::sim::Sim;
 
 mod side;
-pub use side::{side, FOOD_NO_WILD, FOOD_SIDE, SIDE_BASE, SIDE_HINTS, SLAG_SIDE};
+pub use side::{side, FISH_SIDE, FOOD_NO_WILD, FOOD_SIDE, SIDE_BASE, SIDE_HINTS, SLAG_SIDE};
 
 pub struct Hint {
     pub text: &'static str,

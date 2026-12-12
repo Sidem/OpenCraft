@@ -2,7 +2,8 @@
 //! is researched, ahead of the main tips, until it is done once. They never move `hints::progress`.
 //!
 //! The host numbers them from `SIDE_BASE`, so main tips appended later don't renumber the ones a player skipped. The
-//! first one open shows. To add one: append a row to `SIDE_HINTS` (its place is its bit in `Sim::taught`, `lessons.rs`).
+//! open ones take turns on the card (`web/src/ui/tip-turns.ts`), so a tip a player can't act on yet hides no other.
+//! To add one: append a row to `SIDE_HINTS` (its place is its bit in `Sim::taught`, `lessons.rs`).
 
 use crate::block::{CRUSHER, FARM_DEPOT, PASTURE_GATE, POD_LAUNCHER, SLAG};
 use crate::factory::{Factory, Kind};
@@ -64,8 +65,9 @@ pub const SIDE_HINTS: &[SideHint] = &[
     SideHint {
         after: "Fields & Crops",
         text: "Farm by machine: set a *Farm Depot* with its back to flat grass and wire it to a pole. Put wheat, \
-               potatoes or soybeans in as *seed*: its tractor tills, sows and harvests the 16×16 field behind it, and \
-               the crop comes out of the front, ready for a *Mill*. The depot keeps seed. Store the surplus for cold weather.",
+               potatoes or soybeans in as *seed* (a *harbour* trades some): its tractor tills, sows and harvests the \
+               16×16 field behind it, and the crop comes out of the front, ready for a *Mill*. The depot keeps seed. \
+               Store the surplus for cold weather.",
         done: |f, _| f.any_running(FARM_DEPOT),
     },
     SideHint {
@@ -96,6 +98,9 @@ pub const SLAG_SIDE: usize = 3;
 /// The food tip (`SIDE_HINTS[FOOD_SIDE]`, `FARM-FACE`): taught the first minute a town eats (`settlements/run.rs`), so
 /// its `done` is never true by itself. Older worlds see it too: food is new to everyone in the farming update.
 pub const FOOD_SIDE: usize = 4;
+/// The fishing tip (`SIDE_HINTS[FISH_SIDE]`): a rod needs no tech, so it also shows to a player who comes near circling
+/// sea birds before any town (`Game::scan_birds`, `api/fish.rs`).
+pub const FISH_SIDE: usize = 7;
 /// The food tip in a world without wild fields (`WorldGen::has_wild_fields`): its first seed comes from a harbour
 /// (`settlements/perks/harbour`).
 pub const FOOD_NO_WILD: &str =

@@ -275,6 +275,7 @@ impl Sim {
         self.farms.step(&self.world, &self.atmosphere, self.tick);
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
+        self.note_towns();
         self.factory.research.note_finds(&self.codex);
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
         self.milestones.note(self.tick + 1, &self.events[events_from..], elevator_done);

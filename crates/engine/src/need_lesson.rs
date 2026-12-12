@@ -59,6 +59,8 @@ pub struct NeedWatch {
     pub(crate) planner: Option<crate::planner_lesson::Watch>,
     /// The map lesson's start (`map_lesson.rs`).
     pub(crate) map: Option<crate::map_lesson::Watch>,
+    /// Whether the player came near circling sea birds, which opens the fishing tip (`api/fish.rs`).
+    pub(crate) birds: bool,
 }
 
 impl Game {
@@ -95,6 +97,9 @@ impl Game {
         }
         if self.sim.taught & mask(MAP_BIT) == 0 {
             self.scan_map();
+        }
+        if !self.need.birds && !self.fish_known() {
+            self.scan_birds();
         }
     }
 
