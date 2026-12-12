@@ -291,45 +291,48 @@ def lab_top():
 
 
 def center_side():
-    """Research Center architectural cleanroom facade: porcelain-white modular panels with dark titanium mullions,
-    panoramic cyan-and-gold spectral observation window, brass sensor strip, and clean intake plinth."""
-    f = Face(567, STEEL, 7)
-    f.rect((8, 8, 120, 120), IVORY_LAB, 0.74, 1.0, 4, grain=0.08)
-    # Architectural vertical titanium structural mullions dividing modular facade bays.
-    f.rect((42, 8, 48, 120), STEEL, 0.38, 1.0, 2)
-    f.rect((80, 8, 86, 120), STEEL, 0.38, 1.0, 2)
-    # Panoramic horizontal cleanroom observation window with glowing spectral data lattice.
-    f.rect((14, 22, 114, 72), STEEL, 0.32, 1.0, 3)
-    f.screen((18, 26, 110, 68), AETHER, glow=0.80, style="grid")
-    # Accent gold spectral wave inside the panoramic window.
-    f.bar((24, 52), (54, 38), 3, GOLD, 0.78, glow=0.65)
-    f.bar((54, 38), (82, 56), 3, GOLD, 0.78, glow=0.65)
-    f.bar((82, 56), (104, 36), 3, GOLD, 0.78, glow=0.65)
-    # Brass instrument cornice & recessed lower cleanroom intake vents.
-    f.rect((10, 76, 118, 84), BRONZE, 0.54, 1.0, 2)
-    f.slots((18, 92, 58, 112), 3, False, DARK)
-    f.slots((70, 92, 110, 112), 3, False, DARK)
-    f.bolts(((14, 14), (114, 14), (14, 114), (114, 114)), 2, BRONZE)
+    """Research Center wall: ivory panels with a ribbon of windows along the top. The face is 1.74 wide and 0.68 high and the
+    belt ports cover all but its top third and a strip in the middle, so everything to see is painted there; a texel is
+    2.5 times as wide as high."""
+    f = Face(567, IVORY_LAB, 1)
+    f.rect((0, 0, 128, 128), IVORY_LAB, 0.70, 0.0, 1, grain=0.14, outline=False)
+    f.rect((0, 46, 128, 50), BRONZE, 0.56, 0.0, 1, grain=0.05, outline=False)
+    f.rect((0, 50, 128, 128), IVORY_LAB, 0.52, 0.0, 1, grain=0.14, outline=False)
+    for x0 in (5, 70):
+        f.rect((x0, 8, x0 + 53, 38), STEEL, 0.30, 0.0, 1, grain=0.05)
+        for k in range(4):
+            x = x0 + 2 + k * 13
+            f.rect((x, 12, x + 10, 34), AETHER, 0.50, 0.0, 1, 0.45, 0.05, outline=False)
+            f.rect((x, 12, x + 10, 17), AETHER, 0.30, 0.0, 1, 0.25, 0.05, outline=False)
     return f.rgba()
 
 
 def center_top():
-    """Research Center observatory rotunda dome cladding: segmented ivory-titanium shell with concentric bronze
-    shutter seams, glowing cyan skylight slits, and central optical telemetry crown."""
-    f = Face(568, STEEL, 7)
-    f.rect((8, 8, 120, 120), IVORY_LAB, 0.72, 1.0, 4, grain=0.08)
-    # Concentric observatory shutter rings & radial panel seams.
-    f.disc((64, 64), 50, IVORY_LAB, 0.76, 1.0, 5, grain=0.06)
-    for p0, p1 in (((16, 64), (112, 64)), ((64, 16), (64, 112)), ((28, 28), (100, 100)), ((100, 28), (28, 100))):
-        f.bar(p0, p1, 3, STEEL, 0.42)
-    f.disc((64, 64), 34, BRONZE, 0.54, 1.0, 4)
-    f.disc((64, 64), 26, DARK, 0.18, -1.0, 4)
-    f.disc((64, 64), 22, AETHER, 0.72, -1.0, 5, glow=0.85)
-    f.disc((64, 64), 9, STEEL, 0.48, 1.0, 3)
-    f.disc((64, 64), 4, GOLD, 0.80, 1.0, 2, glow=0.65)
-    for k in range(8):
-        a = k * np.pi / 4.0
-        f.bolts(((int(64 + np.cos(a) * 44), int(64 + np.sin(a) * 44)),), 2, BRONZE)
+    """Research Center deck: a plain ivory floor in square slabs with one bronze ring let in under the dome's rim. The
+    dome, its posts and the core's pedestal stand on it, so it carries no picture of its own."""
+    f = Face(568, IVORY_LAB, 1)
+    f.rect((0, 0, 128, 128), IVORY_LAB, 0.66, 0.0, 1, grain=0.08, outline=False)
+    for k in (32, 64, 96):
+        f.rect((k - 1, 0, k + 1, 128), IVORY_LAB, 0.40, 0.0, 1, grain=0.04, outline=False)
+        f.rect((0, k - 1, 128, k + 1), IVORY_LAB, 0.40, 0.0, 1, grain=0.04, outline=False)
+    f.disc((64, 64), 53, BRONZE, 0.56, 0.0, 1, grain=0.05)
+    f.disc((64, 64), 49, STEEL, 0.50, 0.0, 1, grain=0.10)
+    edge = np.minimum(np.minimum(XS, 127 - XS), np.minimum(YS, 127 - YS))
+    f.fill(edge < 4, STEEL, 0.34, None, 0.06)
+    return f.rgba()
+
+
+def center_dome():
+    """Research Center dome shell, wrapped round it four times, every other copy mirrored: ivory panels between steel ribs (one
+    in the middle, half of one at each edge) over a bronze rim. A texel is four times as wide as high on the dome, so the
+    lines that run round it are thick here."""
+    f = Face(619, IVORY_LAB, 1)
+    v = 0.54 + 0.20 * (1 - YS / 127.0) + (fbm(f.X, f.Y, 6, 2, 619) - 0.5) * 0.05
+    f.img[:] = paint(IVORY_LAB, v, 0.25)
+    rib = (np.abs(XS - 63.5) < 2) | (XS < 2) | (XS > 125)
+    f.fill(rib, STEEL, 0.46, None, 0.05)
+    f.fill(YS >= 108, BRONZE, 0.58, None, 0.06)
+    f.fill((YS >= 100) & (YS < 108), STEEL, 0.30, None, 0.05)
     return f.rgba()
 
 

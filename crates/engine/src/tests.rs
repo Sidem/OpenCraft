@@ -959,3 +959,4 @@ fn the_console_finds_items_by_name_and_knows_the_day_length() {
     assert!(g.find_item("").is_empty() && g.find_item("no such thing").is_empty());
     assert_eq!(g.day_seconds(), 1200.0);
 }
+mod works_gallery;

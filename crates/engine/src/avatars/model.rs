@@ -88,6 +88,10 @@ pub(super) fn push_avatar_muzzle(
     }
     rig.part(torso + v(0.0, 0.10, -0.184), [0.10, 0.035, 0.016], lean, roll, 1.0, tex::AVATAR_TRIM);
 
+    for x in [-0.065, 0.0, 0.065] {
+        rig.part(torso + v(x, -0.025, -0.179), [0.038, 0.086, 0.014], lean, roll, 0.86, tex::AVATAR_JOINT);
+    }
+
     // What is worn on the back and round the waist (packs, their flame and antenna, exo frame, tool belt).
     worn::back(&mut rig, &outfit.worn, torso, waist, lean, roll, m);
     worn::waist(&mut rig, &outfit.worn, waist, lean);
@@ -105,7 +109,19 @@ pub(super) fn push_avatar_muzzle(
     rig.head_part(head, v(0.0, 0.145, -0.01), [0.34, 0.06, 0.29], tilt, 0.0, 0.88, tex::AVATAR_HELMET);
     rig.head_part(head, v(0.0, 0.082, -0.175), [0.38, 0.035, 0.055], tilt, 0.0, 0.92, tex::AVATAR_HELMET);
     rig.head_part(head, v(0.0, 0.005, -0.167), [0.37, 0.115, 0.025], tilt, 0.0, 0.88, tex::AVATAR_VISOR);
-    rig.head_part(head, v(0.0, 0.013, -0.184), [0.27, 0.032, 0.012], tilt, 0.0, 1.0, tex::AVATAR_TRIM);
+    // Paired recessed optics under the brim, with a central bridge and cheek guards.
+    for side in [-1.0, 1.0] {
+        rig.head_part(head, v(side * 0.082, 0.012, -0.183), [0.085, 0.038, 0.012], tilt, 0.0, 0.86, tex::AVATAR_TRIM);
+        rig.head_part(
+            head,
+            v(side * 0.15, -0.073, -0.151),
+            [0.065, 0.065, 0.047],
+            tilt,
+            side * 0.22,
+            0.8,
+            tex::AVATAR_SUIT,
+        );
+    }
     rig.head_part(head, v(0.0, -0.105, -0.125), [0.26, 0.06, 0.11], tilt, 0.0, 0.84, tex::AVATAR_JOINT);
     worn::head(&mut rig, &outfit.worn, head, tilt);
 
@@ -142,6 +158,7 @@ pub(super) fn push_avatar_muzzle(
         rig.part(ankle + Vec3::new(0.0, 0.02, 0.0), [0.155, 0.055, 0.17], 0.0, 0.0, 0.92, tex::AVATAR_JOINT);
         rig.part(ankle + Vec3::new(0.0, -0.07, -0.05), [0.22, 0.19, 0.34], 0.0, 0.0, 0.82, tex::AVATAR_JOINT);
         rig.part(ankle + Vec3::new(0.0, -0.025, -0.19), [0.18, 0.06, 0.035], 0.0, 0.0, 0.9, tex::AVATAR_HELMET);
+        rig.part(ankle + v(0.0, -0.095, -0.175), [0.216, 0.075, 0.117], 0.0, 0.0, 0.83, tex::AVATAR_SUIT);
         worn::ankle(&mut rig, &outfit.worn, ankle, side);
 
         // Articulated arms + shared forearm gauntlet + modelled hand.
@@ -256,10 +273,8 @@ pub(super) fn grip_for(held: ItemId, mining: f64) -> HandGrip {
         HandGrip::Tool
     } else if held != ItemId::NONE {
         HandGrip::Item
-    } else if mining > 0.25 {
-        HandGrip::Fist
     } else {
-        HandGrip::Open
+        HandGrip::Bare((mining * 1.6).clamp(0.0, 1.0))
     }
 }
 

@@ -21,7 +21,7 @@ const FLOOR_Y: i32 = 140;
 const SIGN_BG: u32 = 0x1e2430;
 const SIGN_INK: u32 = 0xf5f0e1;
 
-fn place_direct_machine(g: &mut Game, pos: IVec3, block: BlockId, facing: u8, tier: u8) {
+pub(super) fn place_direct_machine(g: &mut Game, pos: IVec3, block: BlockId, facing: u8, tier: u8) {
     if let Some(fp) = footprint::of(block) {
         let cells = fp.cells(pos, footprint::layout_dir(block, facing));
         for (i, &c) in cells.iter().enumerate() {
@@ -33,7 +33,7 @@ fn place_direct_machine(g: &mut Game, pos: IVec3, block: BlockId, facing: u8, ti
     g.sim.factory.place(&mut g.sim.world, block, pos, facing, pos - IVec3::new(0, 1, 0), tier);
 }
 
-fn fp_size(block: BlockId) -> [i32; 3] {
+pub(super) fn fp_size(block: BlockId) -> [i32; 3] {
     footprint::of(block).map_or([1, 1, 1], |fp| fp.size)
 }
 

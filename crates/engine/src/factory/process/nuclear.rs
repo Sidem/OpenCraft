@@ -23,6 +23,7 @@ use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::{Power, NOT_WIRED};
 use super::super::power_mix::Source;
 use super::super::render::{Axis, Form};
+use super::instruments::Drive;
 use super::model::{part, round, tapered, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 use crate::inventory::Stack;
@@ -86,15 +87,21 @@ const DOME: [u16; 3] = [tex::REACTOR_TOP, tex::CONCRETE, tex::CONCRETE];
 
 /// Across and deep 2, 3 high (±1.5): a banded plinth, a cascade of four slim spinning tubes (two crossed parts each)
 /// under a header pipe, a status lamp and the product display on the header pipe.
-const CENTRIFUGE_PARTS: [Part; 8] = [
+const CENTRIFUGE_PARTS: [Part; 14] = [
     part([0.0, -1.4, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     round([-0.45, -0.05, -0.45], [0.6, 2.5, 0.6], Look::Tex(CENTRIFUGE_BODY)),
     round([0.45, -0.05, -0.45], [0.6, 2.5, 0.6], Look::Tex(CENTRIFUGE_BODY)),
     round([-0.45, -0.05, 0.45], [0.6, 2.5, 0.6], Look::Tex(CENTRIFUGE_BODY)),
     round([0.45, -0.05, 0.45], [0.6, 2.5, 0.6], Look::Tex(CENTRIFUGE_BODY)),
-    part([0.0, 1.32, 0.0], [1.3, 0.12, 0.12], STEEL),
+    part([0.0, 1.32, 0.0], [1.34, 0.12, 0.22], STEEL),
     part([0.85, -1.2, 0.92], [0.14, 0.1, 0.14], Look::Lamp),
     part([0.0, 1.68, 0.0], super::parts::DISPLAY, Look::Product),
+    part([-0.45, 1.25, 0.0], [0.14, 0.12, 0.92], STEEL),
+    part([0.45, 1.25, 0.0], [0.14, 0.12, 0.92], STEEL),
+    part([-0.45, 1.26, -0.45], [0.0; 3], Look::Instrument(Drive::Spindle)),
+    part([-0.45, 1.26, 0.45], [0.0; 3], Look::Instrument(Drive::Spindle)),
+    part([0.45, 1.26, -0.45], [0.0; 3], Look::Instrument(Drive::Spindle)),
+    part([0.45, 1.26, 0.45], [0.0; 3], Look::Instrument(Drive::Spindle)),
 ];
 
 /// Across, deep and high 3 (±1.5): a pressurized-water nuclear reactor containment building — banded foundation mat,
@@ -102,7 +109,7 @@ const CENTRIFUGE_PARTS: [Part; 8] = [
 /// buttresses, steel polar-crane ring beam, smooth two-stage tapered concrete containment dome crowned by an exposed
 /// forged-steel reactor pressure-vessel head with control-rod drive housings, a bolted circular front steel airlock
 /// bulkhead with bronze wheel, an external primary coolant heat-exchanger loop with steam vent, and a status lamp.
-const REACTOR_PARTS: [Part; 18] = [
+const REACTOR_PARTS: [Part; 20] = [
     part([0.0, -1.40, 0.0], [2.96, 0.20, 2.96], Look::Band(tex::FRAME)),
     round([0.0, -1.06, 0.0], [2.72, 0.50, 2.72], Look::Tex([tex::CONCRETE, tex::REACTOR_SIDE, tex::FRAME])),
     round([0.0, -0.14, 0.0], [2.42, 1.38, 2.42], Look::Tex(REACTOR_BODY)),
@@ -130,14 +137,16 @@ const REACTOR_PARTS: [Part; 18] = [
     },
     Part {
         at: [0.0, -0.58, 1.32],
-        size: [0.52, 0.52, 0.06],
-        look: Look::Tex([tex::MAT_BRASS; 3]),
+        size: [0.49, 0.49, 0.06],
+        look: Look::Tex([tex::WHEEL, tex::MAT_BRASS, tex::WHEEL]),
         turn: 0.0,
         form: Form::Round(Axis::Z, 1.0),
     },
     // External primary coolant heat-exchanger vessel on the right flank.
     round([1.14, -0.24, 0.38], [0.46, 1.20, 0.46], Look::Tex([tex::STEEL, tex::PIPE_STEAM, tex::STEEL])),
     part([1.25, -1.20, 1.35], [0.14, 0.10, 0.14], Look::Lamp),
+    round([1.14, 0.39, 0.38], [0.36, 0.08, 0.36], Look::Tex([tex::MAT_BRASS; 3])),
+    part([1.25, -1.25, 1.33], [0.22, 0.10, 0.21], STEEL),
 ];
 
 impl Processor {

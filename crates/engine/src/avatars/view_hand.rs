@@ -61,9 +61,10 @@ pub(super) fn push_view_hand(
     let eff_lift = if item_hold { pose.lift * 0.3 + strike_drop } else { pose.lift };
     let aim_dx = if aiming { -0.03 } else { 0.0 };
     let aim_dy = if aiming { 0.03 } else { 0.0 };
+    let rest_y = if stroke == Stroke::Rod { -0.342 } else { -0.291 };
     let hand = Vec3::new(
-        0.31 + aim_dx + sweep_x + breath_x - 0.03 * push,
-        -0.31 + aim_dy + 0.045 * push + eff_lift + 0.04 * eff_thrust + breath_y + 0.012 * brace,
+        0.325 + aim_dx + sweep_x + breath_x - 0.03 * push,
+        rest_y + aim_dy + 0.045 * push + eff_lift + 0.04 * eff_thrust + breath_y + 0.012 * brace,
         -0.46 + near - 0.36 * eff_thrust - 0.03 * push + 0.025 * brace,
     ) * VIEW_SCALE;
     // Elbow enters diagonally from the lower-right corner (natural shoulder line) while staying strictly ahead (z < 0).
@@ -80,6 +81,8 @@ pub(super) fn push_view_hand(
     let hand_own = match tool {
         Some(s) => {
             let (_, rest_lean, rest_roll) = grip::rest(s, true);
+            // Turn the palm inward around the shaft. Keep the rod closer to the body for the cast.
+            let twist = if s == Stroke::Rod { 0.74 } else { -0.42 };
             // A shovel's rest_lean is near PI (blade forward-down); keep the wrist upright around the T-handle.
             let wrist_lean = if s == Stroke::Dig { 0.35 } else { rest_lean };
             let wrist_swing = if matches!(s, Stroke::Pick | Stroke::Axe) { -pose.swing * 0.75 } else { 0.0 };
@@ -87,16 +90,16 @@ pub(super) fn push_view_hand(
                 yaw_m(pose.sweep),
                 mul(
                     rx_m(wrist_lean + pose.lean + wrist_swing + 0.2 * push),
-                    mul(rz_m(rest_roll + pose.roll), rz_m(-FRAC_PI_2)),
+                    mul(rz_m(rest_roll + pose.roll), mul(rz_m(-FRAC_PI_2), rx_m(twist))),
                 ),
             )
         }
         None => {
             // Bare hand or block: follow the forearm's gentle inward diagonal so wrist and palm flow as one piece.
             let (rest_yaw, rest_pitch, rest_roll) = match hand_grip {
-                HandGrip::Fist => (0.28, 0.24, -0.78),
-                HandGrip::Item => (0.22, 0.28, -0.48),
-                _ => (0.28, 0.28, -0.45),
+                HandGrip::Bare(q) => (-0.64 + 0.38 * q, 0.41 - 0.22 * q, 0.46 - 0.81 * q),
+                HandGrip::Item => (-0.29, 0.20, -0.52),
+                HandGrip::Tool => unreachable!(),
             };
             mul(
                 yaw_m(rest_yaw + pose.sweep * 0.90),
@@ -145,7 +148,7 @@ pub(super) fn push_view_left_hand(
             * VIEW_SCALE;
         let left_lean = -0.24 + 0.14 * raise;
         let left_roll = 0.08;
-        let hand_own = mul(rx_m(left_lean), mul(rz_m(left_roll), rz_m(FRAC_PI_2)));
+        let hand_own = mul(rx_m(left_lean), mul(rz_m(left_roll), mul(rz_m(FRAC_PI_2), rx_m(-0.42))));
         let basis = mul(rx_m(pitch), hand_own);
         let dorsal = apply(basis, Vec3::new(0.0, 1.0, 0.0));
         rig.hand_parts(&hand::forearm_parts(at(elbow), at(hand), dorsal, VIEW_SCALE));
@@ -157,7 +160,7 @@ pub(super) fn push_view_left_hand(
         return rig.torch_flames.pop();
     }
     let hand = Vec3::new(-0.37 + 0.05 * raise, -0.43 + 0.09 * raise + breath_y, -0.46 + 0.04 * raise) * VIEW_SCALE;
-    let basis = mul(rx_m(pitch), mul(yaw_m(-0.26), mul(rx_m(0.24 + 0.34 * raise), rz_m(0.52))));
+    let basis = mul(rx_m(pitch), mul(yaw_m(0.29), mul(rx_m(0.24 + 0.34 * raise), rz_m(0.52))));
     let dorsal = apply(basis, Vec3::new(0.0, 1.0, 0.0));
     rig.hand_parts(&hand::forearm_parts(at(elbow), at(hand), dorsal, VIEW_SCALE));
     rig.hand_parts(&hand::hand_parts(at(hand), basis, VIEW_SCALE, -1.0, HandGrip::Item));

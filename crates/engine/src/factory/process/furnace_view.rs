@@ -225,7 +225,7 @@ pub(super) fn draw_blast(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f
 }
 
 /// Draws the Research Center's animated holographic core prism and counter-rotating gyroscopic analyzer rings inside
-/// the circular glass observatory rotunda.
+/// the circular open observatory rotunda.
 pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: f32, time: f64) {
     let working = p.status == Status::Working;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
@@ -236,14 +236,14 @@ pub(super) fn draw_center(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
 
     // Pedestal optical emitter base + hovering holographic prism core.
     push_round(out, loc(0.0, 0.08, 0.0), yaw, Axis::Up, [0.54, 0.08, 0.54], 0.85, [tex::MAT_BRASS; 3], false);
-    let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::CENTER_TOP; 3] };
+    let core_tex = if working { [tex::LAMP_BLUE; 3] } else { [tex::MAT_AETHER; 3] };
     push_box(out, loc(0.0, 0.34 + bob, 0.0), yaw + spin_a, [0.30, 0.30, 0.30], 0.0, core_tex, false);
     if working {
         let pulse = 0.82 + 0.18 * anim_sin(time * 4.5) as f32;
         mark_beacon_tinted(out, rgb(0.28 * pulse, 0.92 * pulse, 1.0));
     }
 
-    // Two counter-rotating tilted brass & cyan analyzer arms orbiting the core inside the glass drum.
+    // Two counter-rotating tilted brass & cyan analyzer arms orbiting the core under the dome.
     push_shape(
         out,
         Form::Lean(0.52),

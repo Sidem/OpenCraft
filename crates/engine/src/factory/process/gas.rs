@@ -19,6 +19,7 @@ use crate::TICK_RATE;
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::{Power, NOT_WIRED};
 use super::super::power_mix::Source;
+use super::instruments::Drive;
 use super::model::{part, round, round_x, Look, Part};
 use super::parts::DISPLAY;
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
@@ -173,7 +174,7 @@ const PLANT_BODY: [u16; 3] = [tex::GAS_PLANT_TOP, tex::GAS_PLANT_SIDE, tex::FRAM
 const PLANT_COL: [u16; 3] = [tex::FRAME, tex::GAS_PLANT_SIDE, tex::FRAME];
 /// Gas plant (3×3×4, ±1.5, ±2, ±1.5): banded plinth, horizontal scrubber vessel in front, tall amine absorber column
 /// with catwalk ring, second fractionator tower linked by an overhead pipe bridge, flare stack, lamp and product display.
-const GAS_PLANT_PARTS: [Part; 12] = [
+const GAS_PLANT_PARTS: [Part; 17] = [
     part([0.0, -1.9, 0.0], [2.96, 0.2, 2.96], Look::Band(tex::FRAME)),
     part([-0.6, -1.5, 0.75], [0.24, 0.6, 0.9], FRAME),
     part([0.6, -1.5, 0.75], [0.24, 0.6, 0.9], FRAME),
@@ -181,11 +182,16 @@ const GAS_PLANT_PARTS: [Part; 12] = [
     round([-0.55, 0.05, -0.55], [1.06, 3.7, 1.06], Look::Tex(PLANT_COL)),
     part([-0.55, 0.55, -0.55], [1.32, 0.08, 1.32], FRAME),
     round([0.78, -0.3, -0.65], [0.78, 3.0, 0.78], Look::Tex(PLANT_COL)),
-    part([0.12, 0.98, -0.6], [1.3, 0.12, 0.12], STEEL),
-    part([1.05, 0.2, -1.05], [0.16, 2.2, 0.16], STEEL),
-    part([1.05, 1.4, -1.05], [0.2, 0.2, 0.2], Look::Fire(tex::SOOT)),
+    round_x([0.12, 0.98, -0.6], [1.3, 0.12, 0.12], STEEL),
+    round([1.05, -0.24, -1.05], [0.16, 3.08, 0.16], STEEL),
+    round([1.05, 1.36, -1.05], [0.24, 0.12, 0.24], BRASS),
     part([1.25, -1.62, 1.42], [0.14, 0.1, 0.14], Look::Lamp),
     part([-0.55, 2.2, -0.55], DISPLAY, Look::Product),
+    part([1.05, 1.42, -1.05], [0.0; 3], Look::Instrument(Drive::Flare)),
+    round([0.78, 1.24, -0.65], [0.70, 0.08, 0.70], BRASS),
+    round_x([-0.93, -1.05, 0.75], [0.09, 0.86, 0.86], BRASS),
+    round_x([0.93, -1.05, 0.75], [0.09, 0.86, 0.86], BRASS),
+    round([-0.55, 1.72, -0.55], [1.13, 0.10, 1.13], BRASS),
 ];
 
 const TURB_BODY: [u16; 3] = [tex::GAS_TURBINE_TOP, tex::GAS_TURBINE_SIDE, tex::FRAME];

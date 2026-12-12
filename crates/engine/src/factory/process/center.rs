@@ -75,25 +75,27 @@ pub const CENTER_SPEC: ProcessSpec = ProcessSpec {
 };
 
 const BODY: [u16; 3] = [tex::CENTER_TOP, tex::CENTER_SIDE, tex::FRAME];
-const DOME: [u16; 3] = [tex::CENTER_TOP, tex::CENTER_TOP, tex::FRAME];
+const DOME: [u16; 3] = [tex::CENTER_DOME, tex::CENTER_DOME, tex::FRAME];
 
 /// Across and deep 2, 2 high (±1): architectural 2×2×2 scientific research observatory — banded foundation plinth,
 /// cleanroom laboratory podium recessed cleanly behind all 4-sided belt ports, cantilevered cornice deck, circular
-/// crystal-glass observatory rotunda framed by four diagonal structural arches, smooth two-stage tapered dome,
+/// open observatory rotunda framed by four diagonal structural arches, smooth two-stage tapered dome with a skylight on top,
 /// cylindrical telemetry dish spire, animated gyroscopic holographic research core (`Look::ResearchCenter`), and lamp.
-const CENTER_PARTS: [Part; 15] = [
+const CENTER_PARTS: [Part; 17] = [
     part([0.0, -0.90, 0.0], [1.96, 0.20, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.46, 0.0], [1.74, 0.68, 1.74], Look::Tex(BODY)),
     part([0.0, -0.05, 0.0], [1.92, 0.14, 1.92], Look::Tex([tex::CENTER_TOP, tex::STEEL, tex::FRAME])),
-    round([0.0, 0.34, 0.0], [1.44, 0.64, 1.44], Look::Tex([tex::CENTER_TOP, tex::FLASK_GLASS, tex::CENTER_TOP])),
+    round([0.0, 0.636, 0.0], [1.48, 0.06, 1.48], Look::Tex([tex::MAT_BRASS; 3])),
     part([-0.54, 0.34, -0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
     part([0.54, 0.34, -0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
     part([-0.54, 0.34, 0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
     part([0.54, 0.34, 0.54], [0.11, 0.60, 0.11], Look::Tex([tex::FRAME; 3])),
     tapered([0.0, 0.77, 0.0], [1.56, 0.24, 1.56], Look::Tex(DOME), 0.78),
-    tapered([0.0, 0.94, 0.0], [1.22, 0.14, 1.22], Look::Tex([tex::CENTER_TOP, tex::STEEL, tex::FRAME]), 0.46),
+    tapered([0.0, 0.94, 0.0], [1.22, 0.14, 1.22], Look::Tex(DOME), 0.46),
+    round([0.0, 1.015, 0.0], [0.56, 0.05, 0.56], Look::Tex([tex::MAT_BRASS; 3])),
+    tapered([0.0, 1.05, 0.0], [0.44, 0.07, 0.44], Look::Tex([tex::MAT_AETHER; 3]), 0.7),
     round([-0.74, 0.38, -0.74], [0.09, 0.70, 0.09], Look::Tex([tex::STEEL; 3])),
-    round([-0.74, 0.79, -0.74], [0.30, 0.09, 0.30], Look::Tex([tex::MAT_BRASS, tex::CENTER_TOP, tex::MAT_BRASS])),
+    round([-0.74, 0.79, -0.74], [0.30, 0.09, 0.30], Look::Tex([tex::MAT_BRASS, tex::STEEL, tex::MAT_BRASS])),
     round([-0.74, 0.91, -0.74], [0.05, 0.16, 0.05], Look::Tex([tex::MAT_BRASS; 3])),
     part([0.0, 0.0, 0.0], [0.0; 3], Look::ResearchCenter),
     part([0.84, 0.07, 0.84], [0.14, 0.10, 0.14], Look::Lamp),

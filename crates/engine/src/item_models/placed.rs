@@ -31,6 +31,16 @@ struct Placed {
 const ALONG_X: u8 = 0b11;
 
 const PLACED: &[Placed] = &[
+    Placed { block: block::CRUSHER, facing: 0, joined: 0 },
+    Placed { block: block::TOWN_DEPOT, facing: 0, joined: 0 },
+    Placed { block: block::CHIP_FAB, facing: 0, joined: 0 },
+    Placed { block: block::DATACENTER, facing: 0, joined: 0 },
+    Placed { block: block::AI_LAB, facing: 0, joined: 0 },
+    Placed { block: block::WEATHER_STATION, facing: 0, joined: 0 },
+    Placed { block: block::ACCUMULATOR, facing: 0, joined: 0 },
+    Placed { block: block::CRACKER, facing: 0, joined: 0 },
+    Placed { block: block::RESEARCH_CENTER, facing: 0, joined: 0 },
+    Placed { block: block::ASSEMBLER, facing: 0, joined: 0 },
     Placed { block: block::STORAGE, facing: 0, joined: 0 },
     Placed { block: block::SMELTER, facing: 2, joined: 0 },
     Placed { block: block::PIPE, facing: 1, joined: ALONG_X },
@@ -61,7 +71,8 @@ pub(super) fn is_building() -> bool {
 /// The parts of a machine in `PLACED`, else none.
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     static BUILT: OnceLock<Vec<(ItemId, Vec<Part>)>> = OnceLock::new();
-    if item.as_block().is_none() || !PLACED.iter().any(|p| ItemId::block(p.block) == item) || BUILDING.get() {
+    let Some(block) = item.places() else { return &[] };
+    if BUILDING.get() || !PLACED.iter().any(|p| p.block == block) {
         return &[];
     }
     let built = BUILT.get_or_init(|| {
@@ -71,7 +82,7 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         BUILDING.set(false);
         all
     });
-    built.iter().find(|(i, _)| *i == item).map_or(&[], |(_, parts)| parts.as_slice())
+    built.iter().find(|(i, _)| *i == ItemId::block(block)).map_or(&[], |(_, parts)| parts.as_slice())
 }
 
 /// One machine's parts: placed, drawn from its centre, fitted to the item cube.

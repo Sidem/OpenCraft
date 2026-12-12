@@ -55,13 +55,16 @@ pub(super) const BENCH_SPEC: ProcessSpec = ProcessSpec {
     parts: &PARTS,
 };
 
-const PARTS: [Part; 6] = [
+const PARTS: [Part; 9] = [
     part([0.0, -0.02, 0.0], [4.90, 0.10, 0.84], Look::Tex([tex::PLANKS; 3])),
     part([0.0, -0.11, 0.0], [4.70, 0.08, 0.70], Look::Tex([tex::MAT_GUNMETAL; 3])),
     part([-2.25, -0.32, 0.0], [0.12, 0.36, 0.64], Look::Tex([tex::STEEL; 3])),
     part([2.25, -0.32, 0.0], [0.12, 0.36, 0.64], Look::Tex([tex::STEEL; 3])),
     part([0.0, -0.32, 0.0], [0.12, 0.36, 0.64], Look::Tex([tex::STEEL; 3])),
     part([0.0, 0.0, 0.0], [4.9, 1.0, 1.0], Look::Bench),
+    part([0.0, 0.048, 0.0], [4.74, 0.036, 0.51], Look::Tex([tex::MAT_RUBBER; 3])),
+    part([-1.0, 0.056, 0.245], [2.65, 0.035, 0.032], Look::Tex([tex::MAT_BRASS; 3])),
+    part([1.5, 0.056, 0.245], [1.65, 0.035, 0.032], Look::Tex([tex::MAT_AETHER; 3])),
 ];
 
 /// Where a run stands.

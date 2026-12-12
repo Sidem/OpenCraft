@@ -1,12 +1,12 @@
 //! Icons of the plant machines, built after the real thing as `machines.rs` builds the rest: a pumpjack's nodding beam
-//! and horsehead, a refinery's columns and flare, a centrifuge's rotor of tubes, an ore washer's drum over its trough,
+//! and horsehead, an ore washer's drum over its trough,
 //! a constructor's robot arm over its bench, a forester's harvester crane gripping a tree. Parts back to front (the viewer
 //! looks from +x and +z), floor at -0.5.
 
-use std::f32::consts::{FRAC_PI_2, FRAC_PI_3, FRAC_PI_4, PI};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
 use super::machines::lean;
-use super::shapes::{bar_x, cylinder, faced, frustum, Build};
+use super::shapes::{bar_x, cylinder, faced, frustum};
 use super::{part, turned, Axis, Form, Part};
 use crate::block::{self, tex, BlockId};
 
@@ -14,7 +14,6 @@ use crate::block::{self, tex, BlockId};
 pub(super) fn parts(block: BlockId) -> &'static [Part] {
     match block {
         block::PUMPJACK => &PUMPJACK,
-        block::REFINERY => &REFINERY,
         block::CENTRIFUGE => &CENTRIFUGE,
         block::WASHER => &WASHER,
         block::CONSTRUCTOR => &CONSTRUCTOR,
@@ -45,52 +44,18 @@ const PUMPJACK: [Part; 14] = [
     cylinder([0.43, -0.39, 0.0], 0.1, 0.1, tex::STEEL),
 ];
 
-/// Three distillation columns of falling height side by side, a platform ring on each, the flare burning behind.
-const REFINERY: [Part; 12] = [
-    part([0.0, -0.47, 0.0], [0.9, 0.06, 0.9], tex::CONCRETE),
-    cylinder([0.32, -0.04, -0.36], 0.05, 0.8, tex::STEEL),
-    frustum([0.32, 0.41, -0.36], 0.14, 0.16, 0.2, tex::LAMP_YELLOW),
-    cylinder([-0.06, -0.01, -0.06], 0.24, 0.86, tex::STEEL),
-    frustum([-0.06, 0.45, -0.06], 0.24, 0.06, 0.4, tex::STEEL),
-    cylinder([-0.06, 0.16, -0.06], 0.3, 0.02, tex::FRAME),
-    cylinder([0.25, -0.15, 0.0], 0.22, 0.58, tex::STEEL),
-    frustum([0.25, 0.16, 0.0], 0.22, 0.05, 0.4, tex::STEEL),
-    cylinder([0.25, 0.0, 0.0], 0.28, 0.02, tex::FRAME),
-    cylinder([-0.22, -0.24, 0.26], 0.28, 0.4, tex::STEEL),
-    frustum([-0.22, -0.02, 0.26], 0.28, 0.05, 0.4, tex::STEEL),
-    cylinder([-0.22, -0.14, 0.26], 0.34, 0.02, tex::FRAME),
+/// Four distinct spindles. Widen the gaps and omit the overhead bridge at hotbar scale.
+const CENTRIFUGE: [Part; 9] = [
+    faced([0.0, -0.45, 0.0], [0.85, 0.10, 0.85], tex::FRAME, tex::CENTRIFUGE_SIDE),
+    cylinder([-0.25, 0.0, -0.25], 0.24, 0.80, tex::CENTRIFUGE_SIDE),
+    cylinder([-0.25, 0.43, -0.25], 0.26, 0.06, tex::MAT_BRASS),
+    cylinder([-0.25, 0.0, 0.25], 0.24, 0.80, tex::CENTRIFUGE_SIDE),
+    cylinder([-0.25, 0.43, 0.25], 0.26, 0.06, tex::MAT_BRASS),
+    cylinder([0.25, 0.0, -0.25], 0.24, 0.80, tex::CENTRIFUGE_SIDE),
+    cylinder([0.25, 0.43, -0.25], 0.26, 0.06, tex::MAT_BRASS),
+    cylinder([0.25, 0.0, 0.25], 0.24, 0.80, tex::CENTRIFUGE_SIDE),
+    cylinder([0.25, 0.43, 0.25], 0.26, 0.06, tex::MAT_BRASS),
 ];
-
-/// One of the rotor's tubes `k` sixths of a turn round, leaning out from it, its cap coloured.
-const fn tube(k: usize) -> Part {
-    const TILT: f32 = 0.5;
-    let a = k as f32 * FRAC_PI_3;
-    // cos and sin of a sixth turn, exactly enough for the six spots (const fns have no trig).
-    const C: [f32; 6] = [1.0, 0.5, -0.5, -1.0, -0.5, 0.5];
-    const S: [f32; 6] = [0.0, 0.866, 0.866, 0.0, -0.866, -0.866];
-    let r = 0.21;
-    Part {
-        center: [r * C[k], 0.12, r * S[k]],
-        size: [0.13, 0.38, 0.13],
-        yaw: a - FRAC_PI_2,
-        tex: [tex::LAMP_RED, tex::LAMP_BLUE, tex::LAMP_BLUE],
-        form: Form::Lean(TILT),
-    }
-}
-
-/// A white benchtop centrifuge open, tubes leaning out of its rotor, the panel at the front.
-const CENTRIFUGE: [Part; 9] = Build::new()
-    .with(Part { tex: [tex::SOOT, tex::MAT_METAL, tex::MAT_METAL], ..cylinder([0.0, -0.3, 0.0], 0.9, 0.4, 0) })
-    // Back to front: the tubes' order by x + z, the hub among them.
-    .with(tube(4))
-    .with(tube(3))
-    .with(tube(5))
-    .with(frustum([0.0, -0.06, 0.0], 0.3, 0.08, 0.6, tex::MAT_METAL))
-    .with(tube(2))
-    .with(tube(0))
-    .with(tube(1))
-    .with(faced([0.36, -0.36, 0.3], [0.14, 0.1, 0.14], tex::LAMP_GREEN, tex::MAT_GUNMETAL))
-    .done();
 
 /// A washing tank: ore lying in water under a spray bar on two posts, the water falling on it.
 const WASHER: [Part; 14] = [

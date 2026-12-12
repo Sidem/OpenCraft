@@ -18,7 +18,8 @@ use crate::TICK_RATE;
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
 use super::super::power::NOT_WIRED;
-use super::model::{part, Look, Part};
+use super::instruments::Drive;
+use super::model::{part, round, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// What a datacenter draws at full load, in kW.
@@ -113,16 +114,24 @@ const STEEL: Look = Look::Tex([tex::STEEL; 3]);
 
 /// Across and deep 4, 3 high (±2, ±2, ±1.5): a banded plinth, the server hall, its roof deck with two cooling fan
 /// units and a steel manifold, a blue water stub on the left, a dark door on the front and a status lamp.
-const PARTS: [Part; 9] = [
+const PARTS: [Part; 17] = [
     part([0.0, -1.4, 0.0], [3.96, 0.2, 3.96], Look::Band(tex::FRAME)),
     part([0.0, -0.3, 0.0], [3.8, 2.0, 3.8], Look::Tex(BODY)),
     part([0.0, 0.78, 0.0], [3.9, 0.12, 3.9], FRAME),
-    part([-1.0, 1.1, -0.6], [1.3, 0.5, 1.3], Look::Tex([tex::DC_TOP; 3])),
-    part([1.0, 1.1, -0.6], [1.3, 0.5, 1.3], Look::Tex([tex::DC_TOP; 3])),
-    part([0.0, 1.05, 1.1], [3.2, 0.3, 0.5], STEEL),
+    part([-1.0, 1.1, -0.6], [1.3, 0.54, 1.3], Look::Tex([tex::DC_TOP; 3])),
+    part([1.0, 1.1, -0.6], [1.3, 0.54, 1.3], Look::Tex([tex::DC_TOP; 3])),
+    part([0.0, 0.99, 1.1], [3.2, 0.32, 0.5], STEEL),
     part([-1.96, -0.3, -0.5], [0.2, 0.5, 0.5], Look::Tex([tex::PIPE_WATER; 3])),
     part([0.0, -0.58, 1.92], [1.6, 1.4, 0.1], Look::Tex([tex::DC_SIDE; 3])),
     part([1.6, 0.3, 1.94], [0.16, 0.12, 0.14], Look::Lamp),
+    round([-1.0, 1.39, -0.60], [1.22, 0.052, 1.22], FRAME),
+    round([1.0, 1.39, -0.60], [1.22, 0.052, 1.22], FRAME),
+    part([-1.0, 1.43, -0.60], [0.0; 3], Look::Instrument(Drive::Fan(1.07))),
+    part([1.0, 1.43, -0.60], [0.0; 3], Look::Instrument(Drive::Fan(1.07))),
+    part([-1.32, -0.30, 1.91], [0.82, 1.86, 0.10], Look::Tex(BODY)),
+    part([1.32, -0.30, 1.91], [0.82, 1.86, 0.10], Look::Tex(BODY)),
+    part([0.0, 0.38, 1.94], [1.92, 0.20, 0.10], FRAME),
+    part([0.0, 0.38, 1.997], [0.0; 3], Look::Instrument(Drive::Flow)),
 ];
 
 #[cfg(test)]

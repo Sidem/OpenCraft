@@ -78,6 +78,8 @@ pub enum Look {
     Net,
     /// Feed in a pasture gate's trough: only drawn while there is some (`pasture_gate.rs`).
     Feed,
+    /// Moving fittings use their own local pivot and stay seated when powered down.
+    Instrument(super::instruments::Drive),
     /// A logic bench's lettered posts, their lamps and the strip of lights that follows a run (`bench/view.rs`).
     Bench,
 }
@@ -345,6 +347,10 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             }
             Look::Net => {
                 super::fishing::draw_net(p, out, centre, yaw, time);
+                continue;
+            }
+            Look::Instrument(drive) => {
+                drive.draw(p, out, at, yaw, time);
                 continue;
             }
             Look::Bench => {

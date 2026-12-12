@@ -185,6 +185,7 @@ fn boxed(p: &Part) -> bool {
             | Look::Product
             | Look::Rocket
             | Look::Pour
+            | Look::Instrument(_)
             | Look::Bench
             | Look::Work
             | Look::Crane
@@ -260,6 +261,34 @@ fn every_car_fits_through_both_docks() {
             let [x0, x1, y0, y1] = spans(p.at, p.size);
             let inside = x0 < CAR_HALF - EPS && x1 > -CAR_HALF + EPS && y0 < CAR_TOP - EPS && y1 > rail + EPS;
             assert!(!inside, "{} has a part in the cars' way: {:?} {:?}", spec.verb, p.at, p.size);
+        }
+    }
+}
+
+#[test]
+fn powered_fittings_move_only_while_working() {
+    use super::super::instruments::Drive;
+    use crate::math::IVec3;
+    for spec in SPECS {
+        for part in spec.parts {
+            let Look::Instrument(drive) = part.look else { continue };
+            let mut p = Processor::new(IVec3::ZERO, spec, 0);
+            let draw = |p: &Processor, t| {
+                let mut out = Vec::new();
+                drive.draw(p, &mut out, Vec3::ZERO, 0.5, t);
+                assert!(out.iter().all(|n| n.is_finite()));
+                out
+            };
+            p.status = Status::NoInput;
+            assert_eq!(draw(&p, 0.0), draw(&p, 0.32), "idle {}", spec.block);
+            if matches!(drive, Drive::Charge) {
+                let empty = draw(&p, 0.0);
+                p.store.charge = super::super::solar::CHARGE_CAP;
+                assert_ne!(empty, draw(&p, 0.0));
+            } else {
+                p.status = Status::Working;
+                assert_ne!(draw(&p, 0.0), draw(&p, 0.32), "working {}", spec.block);
+            }
         }
     }
 }

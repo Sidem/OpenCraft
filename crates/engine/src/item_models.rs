@@ -29,6 +29,7 @@ mod fixtures;
 mod gas;
 mod grader;
 mod icon_frame;
+mod industry;
 mod kiln;
 mod larder;
 mod livestock;

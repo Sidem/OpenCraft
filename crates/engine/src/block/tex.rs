@@ -352,7 +352,7 @@ pub const QUARRY_TRUSS: u16 = QUARRY_TOP + 1;
 pub const PUMP_SIDE: u16 = QUARRY_TRUSS + 1;
 pub const PUMP_TOP: u16 = PUMP_SIDE + 1;
 pub const OUTLET_SIDE: u16 = PUMP_TOP + 1;
-/// Research Center cleanroom facade and observatory dome (`factory/process/center.rs`, `textures/compute.rs`).
+/// Research Center wall and deck (`factory/process/center.rs`, `textures/compute.rs`; its dome is `CENTER_DOME`).
 pub const CENTER_SIDE: u16 = OUTLET_SIDE + 1;
 pub const CENTER_TOP: u16 = CENTER_SIDE + 1;
 /// Handheld 3D torch materials (`item_models/fire.rs`, `textures/fire.rs`): weathered scorched hardwood shaft,
@@ -407,7 +407,9 @@ pub const FISHMEAL: u16 = FISH_OIL + 1;
 pub const LOGIC_FIRST: u16 = FISHMEAL + 1;
 pub const POST_FIRST: u16 = LOGIC_FIRST + 9;
 pub const POST_LAST: u16 = POST_FIRST + 4;
-pub const COUNT: usize = POST_LAST as usize + 1;
+/// The Research Center's dome shell (`factory/process/center.rs`, `textures/compute.rs`), made to go round it.
+pub const CENTER_DOME: u16 = POST_LAST + 1;
+pub const COUNT: usize = CENTER_DOME as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

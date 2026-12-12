@@ -28,6 +28,7 @@ pub fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::OPT_TOP => opt_top(x, y),
         tex::CENTER_SIDE => center_side(x, y),
         tex::CENTER_TOP => center_top(x, y),
+        tex::CENTER_DOME => center_dome(x, y),
         _ => fab_top(x, y),
     }
 }
@@ -82,34 +83,41 @@ fn fab_side(x: i32, y: i32) -> [u8; 4] {
 }
 
 /// A steel deck with a round fan grille in the middle.
-/// Cleanroom laboratory facade: ivory-titanium panels with a wide panoramic cyan observation window and bronze trim.
+/// Research Center wall: ivory with a ribbon of windows along the top, above the belt ports.
 fn center_side(x: i32, y: i32) -> [u8; 4] {
-    if x == 0 || y == 0 || x == 15 || y == 15 {
-        return rgb([52.0, 62.0, 78.0], 0.96);
+    if (1..=4).contains(&y) && x % 8 != 0 && x % 8 != 7 {
+        return rgb([44.0, 132.0, 148.0], 0.96);
     }
-    if (3..=8).contains(&y) && (2..=13).contains(&x) {
-        let grid = x % 3 == 0 || y == 5;
-        return rgb(if grid { [124.0, 232.0, 236.0] } else { [34.0, 128.0, 146.0] }, 0.96);
-    }
-    if y == 9 || y == 2 {
+    if y == 6 {
         return rgb([182.0, 136.0, 62.0], 0.96);
     }
-    rgb([214.0, 220.0, 228.0], 0.92 + 0.08 * n(590, x, y))
+    rgb([206.0, 212.0, 222.0], 0.92 + 0.08 * n(590, x, y))
 }
 
-/// Observatory rotunda dome cladding: segmented ivory-titanium shell with concentric bronze seams and cyan aperture.
+/// Research Center deck: ivory slabs, a steel edge and a bronze ring under the dome's rim.
 fn center_top(x: i32, y: i32) -> [u8; 4] {
-    let r2 = (x - 8) * (x - 8) + (y - 8) * (y - 8);
-    if r2 <= 10 {
-        return rgb([84.0, 224.0, 228.0], 0.96);
-    }
-    if r2 <= 18 {
-        return rgb([184.0, 138.0, 64.0], 0.96);
-    }
-    if x == 8 || y == 8 {
+    if x == 0 || y == 0 || x == 15 || y == 15 {
         return rgb([76.0, 88.0, 106.0], 0.95);
     }
+    let r2 = (2 * x - 15) * (2 * x - 15) + (2 * y - 15) * (2 * y - 15);
+    if r2 < 140 {
+        return rgb([112.0, 124.0, 144.0], 0.94 + 0.06 * n(591, x, y));
+    }
+    if r2 < 190 {
+        return rgb([184.0, 138.0, 64.0], 0.96);
+    }
     rgb([204.0, 212.0, 222.0], 0.92 + 0.08 * n(591, x, y))
+}
+
+/// Research Center dome shell: ivory panels between steel ribs over a bronze rim.
+fn center_dome(x: i32, y: i32) -> [u8; 4] {
+    if y >= 13 {
+        return rgb([182.0, 136.0, 62.0], 0.96);
+    }
+    if x == 0 || x == 15 || x == 7 || x == 8 {
+        return rgb([96.0, 108.0, 128.0], 0.95);
+    }
+    rgb([212.0, 219.0, 228.0], 0.92 + 0.08 * n(592, x, y))
 }
 
 fn fab_top(x: i32, y: i32) -> [u8; 4] {

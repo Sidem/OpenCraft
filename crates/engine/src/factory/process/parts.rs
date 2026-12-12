@@ -3,6 +3,7 @@
 
 use crate::block::tex;
 
+use super::instruments::Drive;
 use super::model::{leaned, part, round, round_x, tapered, Look, Part};
 const BRICK: [u16; 3] = [tex::SMELTER_TOP, tex::SMELTER_SIDE, tex::FRAME];
 const IVORY: [u16; 3] = [tex::CONSTRUCTOR_TOP, tex::CONSTRUCTOR_SIDE, tex::FRAME];
@@ -97,7 +98,7 @@ const JOINT: Look = Look::Tex([tex::MAT_GUNMETAL; 3]);
 /// each batch's inputs to the fixture, and the hammer that hangs from the gantry, move (`Look::Work`); a guarded frame
 /// carries the gantry, whose carriage holds the product display at the top centre; a drive cabinet at the back and a
 /// stack light on a roof corner.
-pub(super) const ASSEMBLER_PARTS: [Part; 22] = [
+pub(super) const ASSEMBLER_PARTS: [Part; 24] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.47, 0.0], [1.8, 0.66, 1.8], CABINET),
     part([0.0, -0.1, 0.0], [1.88, 0.08, 1.88], Look::Tex([tex::ASSEMBLER_TOP, tex::FRAME, tex::FRAME])),
@@ -115,6 +116,8 @@ pub(super) const ASSEMBLER_PARTS: [Part; 22] = [
     part([0.0, 0.5, -0.86], [1.62, 0.05, 0.04], Look::Tex([tex::MAT_AETHER; 3])),
     part([-0.86, 0.5, 0.0], [0.04, 0.05, 1.62], Look::Tex([tex::MAT_AETHER; 3])),
     part([0.86, 0.5, 0.0], [0.04, 0.05, 1.62], Look::Tex([tex::MAT_AETHER; 3])),
+    part([0.0, 0.885, 0.86], [1.32, 0.052, 0.065], Look::Tex([tex::MAT_EMBER; 3])),
+    part([-0.58, 0.18, -0.70], [0.38, 0.36, 0.16], Look::Tex([tex::FRAME, tex::LAB_SIDE, tex::FRAME])),
     // The arms, the inputs they carry, the work cloud, the gantry's hammer and the product (`assembly_view.rs`).
     part([0.0, 0.08, 0.0], [0.0; 3], Look::Work),
     // The overhead gantry: its beam and the carriage.
@@ -207,7 +210,7 @@ const HAZARD: [u16; 3] = [tex::CRUSHER_TOP, tex::CRUSHER_SIDE, tex::FRAME];
 /// pounds while crushing, an eccentric shaft through a bearing housing at the back with a flywheel on each end, a
 /// motor at the front foot belted up to one flywheel, a discharge chute, a lamp and the product display on the
 /// bearing housing.
-pub(super) const CRUSHER_PARTS: [Part; 18] = [
+pub(super) const CRUSHER_PARTS: [Part; 19] = [
     part([0.0, -0.42, 0.0], [0.94, 0.16, 0.94], Look::Band(tex::FRAME)),
     part([0.0, -0.05, 0.0], [0.56, 0.58, 0.8], Look::Tex(HAZARD)),
     part([0.0, 0.245, 0.16], [0.42, 0.01, 0.3], SOOT),
@@ -216,7 +219,7 @@ pub(super) const CRUSHER_PARTS: [Part; 18] = [
     leaned([-0.24, 0.37, 0.16], [0.36, 0.28, 0.04], STEEL, 1.0, 0.227),
     leaned([0.24, 0.37, 0.16], [0.36, 0.28, 0.04], STEEL, 1.0, -0.227),
     part([0.0, 0.33, 0.25], [0.36, 0.16, 0.04], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, 0.36, 0.08], [0.36, 0.2, 0.05], Look::Press(1.0, [tex::MAT_GUNMETAL; 3])),
+    part([0.0, 0.36, 0.08], [0.36, 0.2, 0.05], Look::Instrument(Drive::Jaw)),
     round_x([0.0, 0.28, -0.16], [0.8, 0.07, 0.07], STEEL),
     round_x([-0.36, 0.28, -0.16], [0.07, 0.54, 0.54], FLYWHEEL),
     round_x([0.36, 0.28, -0.16], [0.07, 0.54, 0.54], FLYWHEEL),
@@ -224,6 +227,7 @@ pub(super) const CRUSHER_PARTS: [Part; 18] = [
     part([0.37, -0.22, 0.27], [0.2, 0.2, 0.24], Look::Tex([tex::FRAME, tex::MOTOR, tex::FRAME])),
     leaned([0.43, 0.03, 0.06], [0.03, 0.7, 0.06], Look::Tex([tex::MAT_RUBBER; 3]), 0.0, -0.721),
     part([0.0, -0.26, 0.45], [0.32, 0.08, 0.1], STEEL),
+    part([0.0, -0.15, 0.404], [0.34, 0.14, 0.018], SOOT),
     part([-0.17, 0.0, 0.415], [0.1, 0.08, 0.03], Look::Lamp),
     part([0.0, 0.62, -0.26], SMALL_DISPLAY, Look::Product),
 ];
@@ -238,7 +242,7 @@ const ROOF: [u16; 3] = [tex::ARC_TOP; 3];
 /// roof, a rear electrode mast, `Look::ArcFurnace` (three independently regulating graphite electrodes on copper bus
 /// arms, crackling plasma arcs, sparks, and pulsing molten glow at the slag door and tap spout), a status lamp and the
 /// product display on the mast's head.
-pub(super) const ARC_PARTS: [Part; 10] = [
+pub(super) const ARC_PARTS: [Part; 11] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.58, 0.0], [1.8, 0.44, 1.8], Look::Tex([tex::FRAME, tex::STEEL, tex::FRAME])),
     round([0.0, -0.08, 0.0], [1.5, 0.56, 1.5], Look::Tex(COOLED)),
@@ -246,6 +250,7 @@ pub(super) const ARC_PARTS: [Part; 10] = [
     tapered([0.0, 0.43, 0.0], [1.5, 0.3, 1.5], Look::Tex(ROOF), 0.55),
     part([0.0, 0.48, -0.82], [0.4, 1.66, 0.2], STEEL),
     part([0.0, 1.35, -0.74], [0.62, 0.08, 0.5], FRAME),
+    round([0.0, -0.30, 0.0], [1.56, 0.068, 1.56], Look::Tex([tex::MAT_BRASS; 3])),
     part([0.0, 0.0, 0.0], [0.0; 3], Look::ArcFurnace),
     part([0.84, -0.3, 0.84], [0.14, 0.12, 0.14], Look::Lamp),
     part([0.0, 1.69, -0.7], DISPLAY, Look::Product),
@@ -285,11 +290,15 @@ const CONCRETE_RINGS: [u16; 3] = [tex::SILO_TOP, tex::SILO_SIDE, tex::FRAME];
 
 /// A tall round concrete drum (two crossed parts) on a banded plinth with two steel rings, a low round roof with a
 /// hatch, and a status lamp on its front.
-pub(super) const SILO_PARTS: [Part; 6] = [
+pub(super) const SILO_PARTS: [Part; 10] = [
     part([0.0, -1.4, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     round([0.0, -0.05, 0.0], [1.8, 2.6, 1.8], Look::Tex(CONCRETE_RINGS)),
     round([0.0, 0.5, 0.0], [1.9, 0.1, 1.9], FRAME),
     round([0.0, -0.6, 0.0], [1.9, 0.1, 1.9], FRAME),
     round([0.0, 1.32, 0.0], [1.3, 0.14, 1.3], Look::Tex([tex::SILO_TOP, tex::FRAME, tex::FRAME])),
     part([0.0, -1.1, 0.92], [0.14, 0.1, 0.06], Look::Lamp),
+    tapered([0.0, 1.30, 0.0], [1.81, 0.15, 1.81], STEEL, 0.71),
+    round([0.0, 1.43, 0.0], [0.46, 0.08, 0.46], Look::Tex([tex::SILO_TOP, tex::MAT_BRASS, tex::FRAME])),
+    part([0.48, 0.0, 0.79], [0.32, 2.52, 0.045], Look::Tex([tex::LADDER; 3])),
+    part([0.0, -0.93, 0.874], [0.62, 0.64, 0.09], JOINT),
 ];

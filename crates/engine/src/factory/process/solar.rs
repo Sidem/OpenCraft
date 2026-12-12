@@ -21,7 +21,8 @@ use crate::TICK_RATE;
 use super::super::footprint::{Footprint, Port};
 use super::super::power::Power;
 use super::super::power_mix::Source;
-use super::model::{leaned, part, round_x, Look, Part};
+use super::instruments::Drive;
+use super::model::{leaned, part, round, round_x, Look, Part};
 use super::{Energy, Kinds, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
 /// What a panel gives in full sun, in kW.
@@ -117,15 +118,19 @@ const SOLAR_PARTS: [Part; 13] = [
     part([0.78, -0.32, 0.78], [0.12, 0.08, 0.12], Look::Lamp),
 ];
 
-/// A casing with lit charge cells on the front (they glow while it charges or gives), a roof plate, two
+/// A casing with a five-step charge gauge, a roof plate, two
 /// copper terminals and a status lamp.
-const ACCUMULATOR_PARTS: [Part; 6] = [
+const ACCUMULATOR_PARTS: [Part; 10] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.05, 0.0], [1.8, 1.5, 1.8], Look::Tex(CASING)),
     part([0.0, 0.74, 0.0], [1.9, 0.1, 1.9], FRAME),
-    part([-0.45, 0.95, 0.0], [0.24, 0.3, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
-    part([0.45, 0.95, 0.0], [0.24, 0.3, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
+    round([-0.45, 0.93, 0.0], [0.24, 0.26, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
+    round([0.45, 0.93, 0.0], [0.24, 0.26, 0.24], Look::Tex([tex::COPPER_INGOT; 3])),
     part([0.78, 0.86, 0.78], [0.14, 0.12, 0.14], Look::Lamp),
+    round([-0.45, 0.815, 0.0], [0.44, 0.082, 0.44], Look::Tex([tex::MAT_EMBER; 3])),
+    round([0.45, 0.815, 0.0], [0.44, 0.082, 0.44], Look::Tex([tex::MAT_AETHER; 3])),
+    part([0.0, -0.03, 0.91], [0.66, 1.08, 0.06], FRAME),
+    part([0.0, -0.39, 0.95], [0.0; 3], Look::Instrument(Drive::Charge)),
 ];
 
 impl Processor {

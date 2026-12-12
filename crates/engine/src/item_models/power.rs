@@ -21,8 +21,8 @@ const fn pole(tier: u8) -> [Part; 8] {
         part([0.0, 0.0, 0.0], [0.14, 0.92, 0.14], frame),
         part([0.0, -0.3, 0.0], [0.2, 0.16, 0.2], band),
         part([0.0, 0.3, 0.0], [0.86, 0.08, 0.12], frame),
-        part([-0.34, 0.41, 0.0], [0.12, 0.14, 0.12], tex::FLASK_GLASS),
-        part([0.34, 0.41, 0.0], [0.12, 0.14, 0.12], tex::FLASK_GLASS),
+        cylinder([-0.34, 0.41, 0.0], 0.15, 0.14, tex::PIGMENT_WHITE),
+        cylinder([0.34, 0.41, 0.0], 0.15, 0.14, tex::PIGMENT_WHITE),
         part([-0.34, 0.475, 0.0], [0.08, 0.04, 0.08], tex::COPPER_WIRE),
         part([0.34, 0.475, 0.0], [0.08, 0.04, 0.08], tex::COPPER_WIRE),
     ]

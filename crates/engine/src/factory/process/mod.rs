@@ -49,6 +49,7 @@ mod heater;
 mod hoist;
 mod hub;
 mod hydro;
+mod instruments;
 mod intake;
 mod kiln;
 mod kinds;

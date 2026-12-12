@@ -285,3 +285,40 @@ fn belts_lifts_underpasses_and_ejectors_have_different_silhouettes_and_a_belt_is
         assert!(iou(a, b) < 0.8, "{name} look alike: {:.2}", iou(a, b));
     }
 }
+
+#[test]
+fn industrial_icons_keep_their_machine_silhouette_across_tiers() {
+    use crate::block::*;
+    for id in 1..crate::item::ITEM_COUNT as u16 {
+        let item = ItemId(id);
+        if matches!(
+            item.places(),
+            Some(
+                CRUSHER
+                    | TOWN_DEPOT
+                    | CHIP_FAB
+                    | DATACENTER
+                    | AI_LAB
+                    | WEATHER_STATION
+                    | REACTOR
+                    | ACCUMULATOR
+                    | GAS_PLANT
+                    | CENTRIFUGE
+                    | ELECTROLYSER
+                    | CHEMICAL_PLANT
+                    | CRACKER
+                    | REFINERY
+                    | RESEARCH_CENTER
+                    | ASSEMBLER
+                    | ARC_FURNACE
+                    | POLE
+                    | LONG_POLE
+                    | SILO
+                    | BELT_EJECTOR
+                    | LOGIC_BENCH
+            )
+        ) {
+            assert!(parts(item).len() > 1, "{item:?} needs a silhouette beyond a cube");
+        }
+    }
+}

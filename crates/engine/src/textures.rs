@@ -269,7 +269,9 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::COIN..=tex::RECYCLER_TOP => recycling::pixel(layer, x, y),
         tex::PURE_WATER_BARREL..=tex::FAB_TOP => compute::pixel(layer, x, y),
         tex::GRID_FIRST..=tex::GRID_LAST => grid::pixel(layer, x, y),
-        tex::NODE_SIDE..=tex::OPT_TOP | tex::CENTER_SIDE..=tex::CENTER_TOP => compute::pixel(layer, x, y),
+        tex::NODE_SIDE..=tex::OPT_TOP | tex::CENTER_SIDE..=tex::CENTER_TOP | tex::CENTER_DOME => {
+            compute::pixel(layer, x, y)
+        }
         tex::EMIT_SIDE..=tex::BEAM | tex::MIRROR..=tex::DATA_TOP => laser::pixel(layer, x, y),
         tex::HUB_SIDE..=tex::HUB_TOP => hub::pixel(layer, x, y),
         tex::LAUNCH_SIDE..=tex::POD_PAD_TOP => orbit::pixel(layer, x, y),

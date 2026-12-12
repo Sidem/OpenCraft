@@ -41,7 +41,20 @@ impl Pole {
         push_box(out, rel + Vec3::new(0.0, 0.34 + top, 0.0), 0.0, [0.72, 0.08, 0.11], 0.0, frame, false);
         for x in [-INSULATOR_X, INSULATOR_X] {
             let (glass, wire) = ([tex::FLASK_GLASS; 3], [tex::COPPER_WIRE; 3]);
-            push_box(out, rel + Vec3::new(x, INSULATOR_Y - 0.1 + top, 0.0), 0.0, [0.12, 0.17, 0.12], 0.0, glass, false);
+            let seat = rel + Vec3::new(x, INSULATOR_Y - 0.105 + top, 0.0);
+            push_round(out, seat, 0.0, Axis::Up, [0.085, 0.18, 0.085], 1.0, glass, false);
+            for h in [-0.04, 0.032] {
+                push_round(
+                    out,
+                    seat + Vec3::new(0.0, h, 0.0),
+                    0.0,
+                    Axis::Up,
+                    [0.15, 0.045, 0.15],
+                    0.74,
+                    [tex::PIGMENT_WHITE; 3],
+                    false,
+                );
+            }
             push_box(out, rel + Vec3::new(x, INSULATOR_Y + top, 0.0), 0.0, [0.08, 0.05, 0.08], 0.0, wire, false);
         }
     }

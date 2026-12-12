@@ -332,6 +332,7 @@ BELT_RAILS = [
     Entry(569, "torch_wood", materials.torch_wood, real=True),
     Entry(570, "torch_wrap", materials.torch_wrap, real=True),
     Entry(571, "torch_ember", materials.torch_ember, real=True),
+    Entry(619, "center_dome", industry.center_dome),
 ]
 
 LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS

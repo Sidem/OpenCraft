@@ -177,8 +177,8 @@ fn pov_arm_and_hand_match_the_characters_body_materials_and_have_articulated_fin
     let mut view = Vec::new();
     view_hand::push_view_hand(&mut view, 0.0, 0.0, &Motion::default(), ItemId::NONE);
     let parts: Vec<&[f32]> = view.chunks_exact(INSTANCE_FLOATS).collect();
-    // Forearm (5) + palm/dorsal/knuckle (3) + thumb (2) + 4 articulated fingers (8) = 18 parts.
-    assert!(parts.len() >= 18, "modelled forearm and articulated hand have 18+ parts, got {}", parts.len());
+    // Forearm (6), palm and guards (6), thumb (2), four three-joint fingers (12).
+    assert!(parts.len() >= 26, "modelled forearm and articulated hand have 26+ parts, got {}", parts.len());
     for layer in [tex::AVATAR_SKIN, tex::AVATAR_SUIT, tex::AVATAR_HELMET, tex::AVATAR_JOINT, tex::AVATAR_TRIM] {
         assert!(parts.iter().any(|p| p[9] == layer as f32), "POV arm/hand includes Kestrel body layer {layer}");
     }
@@ -193,17 +193,17 @@ fn bare_hand_mining_clenches_into_a_fist_and_drives_forward() {
     view_hand::push_view_hand(&mut strike, 0.0, 0.0, &punch, ItemId::NONE);
     let palm_z = |v: &[f32]| v[6 * INSTANCE_FLOATS + 2] as f64;
     assert!(palm_z(&strike) < palm_z(&idle) - 0.015, "punch drives the fist forward toward the target");
-    // Fingers curl tighter into a fist: their bounding span along local reach shrinks compared to open fingers.
-    let finger_span = |v: &[f32]| {
-        let mut lo = f32::MAX;
-        let mut hi = f32::MIN;
-        for p in v.chunks_exact(INSTANCE_FLOATS).skip(9) {
-            lo = lo.min(p[2]);
-            hi = hi.max(p[2]);
-        }
-        hi - lo
+    // Curl brings each fingertip closer to the palm, independent of wrist rotation and camera angle.
+    let reach = |v: &[f32], finger: usize| {
+        let center = |i: usize| {
+            let p = &v[i * INSTANCE_FLOATS..];
+            Vec3::new(p[0] as f64, p[1] as f64, p[2] as f64)
+        };
+        (center(14 + 3 * finger + 2) - center(6)).length()
     };
-    assert!(finger_span(&strike) < finger_span(&idle), "clenched fist curls fingers tighter than idle hand");
+    for finger in 0..4 {
+        assert!(reach(&strike, finger) < reach(&idle, finger) * 0.75, "finger {finger} curls into the palm");
+    }
 }
 
 #[test]

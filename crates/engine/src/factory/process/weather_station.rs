@@ -10,6 +10,7 @@ use crate::math::IVec3;
 
 use super::super::footprint::Footprint;
 use super::super::Factory;
+use super::instruments::Drive;
 use super::model::{part, round, Look, Part};
 use super::{Energy, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
@@ -73,19 +74,21 @@ const STEEL: Look = Look::Tex([tex::STEEL; 3]);
 const BRASS: Look = Look::Tex([tex::MAT_BRASS; 3]);
 
 /// 3 high (±1.5): a concrete pad, the mast, a white louvred screen with the status lamp, a rain gauge, and at the top
-/// two crossed arms with three anemometer cups and a wind vane.
-const PARTS: [Part; 11] = [
+/// three radial arms with three anemometer cups and a wind vane.
+const PARTS: [Part; 13] = [
     part([0.0, -1.42, 0.0], [0.92, 0.16, 0.92], Look::Tex([tex::CONCRETE; 3])),
     part([0.0, 0.0, 0.0], [0.1, 2.7, 0.1], POLE),
     part([0.0, -0.55, 0.0], [0.56, 0.5, 0.56], WHITE),
     part([0.0, -0.27, 0.0], [0.64, 0.06, 0.64], WHITE),
     part([0.2, -0.62, 0.29], [0.08, 0.08, 0.02], Look::Lamp),
     round([0.3, -1.17, -0.3], [0.16, 0.34, 0.16], STEEL),
-    part([0.0, 1.05, 0.0], [0.8, 0.05, 0.05], POLE),
-    round([0.38, 1.13, 0.0], [0.13, 0.1, 0.13], BRASS),
-    round([-0.19, 1.13, 0.33], [0.13, 0.1, 0.13], BRASS),
-    round([-0.19, 1.13, -0.33], [0.13, 0.1, 0.13], BRASS),
-    part([0.0, 1.38, -0.12], [0.03, 0.16, 0.42], POLE),
+    round([0.0, 1.02, 0.0], [0.16, 0.18, 0.16], BRASS),
+    part([0.0, 1.02, 0.0], [0.0; 3], Look::Instrument(Drive::Cups)),
+    part([0.0, 1.34, 0.0], [0.04, 0.04, 0.82], POLE),
+    part([0.0, 1.36, -0.30], [0.055, 0.19, 0.23], Look::Tex([tex::MAT_EMBER; 3])),
+    part([0.0, -0.41, 0.0], [0.58, 0.04, 0.58], STEEL),
+    part([0.0, -0.50, 0.0], [0.59, 0.04, 0.59], STEEL),
+    round([0.30, -0.98, -0.3], [0.23, 0.06, 0.23], BRASS),
 ];
 
 #[cfg(test)]

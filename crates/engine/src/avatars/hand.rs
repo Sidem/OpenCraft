@@ -12,15 +12,13 @@ use crate::math::Vec3;
 
 /// Center of the cylinder enclosed by the curled palm, fingers and thumb when gripping a tool handle (hand-local,
 /// in avatar-scale blocks). Tool grips attach here so shafts pass right through the fist.
-pub(super) const GRIP_POCKET: Vec3 = Vec3::new(0.0, -0.028, -0.062);
+pub(super) const GRIP_POCKET: Vec3 = Vec3::new(0.0, -0.035, -0.067);
 
 /// Finger and thumb curl state for the articulated hand.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum HandGrip {
-    /// Relaxed open hand when empty-handed and idle.
-    Open,
-    /// Tightly clenched fist when mining/punching bare-handed.
-    Fist,
+    /// Curl from a loose rest to a closed fist as the work gesture blends in.
+    Bare(f64),
     /// Fingers wrapped cleanly around a tool handle with the thumb braced over it.
     Tool,
     /// Gently cupped hand supporting a held block or non-tool item.
@@ -39,7 +37,7 @@ pub(super) struct HandPart {
 }
 
 /// Builds the Kestrel forearm from `elbow` to `wrist`: petrol-teal under-sleeve, tapered ivory ceramic gauntlet,
-/// amber outer armor rib, sleek graphite wrist collar, wrist joint ball and gold telemetry pip.
+/// amber outer armor rib, teal wrist collar, wrist joint ball and gold telemetry pip.
 pub(super) fn forearm_parts(elbow: Vec3, wrist: Vec3, dorsal_hint: Vec3, scale: f64) -> Vec<HandPart> {
     let delta = wrist - elbow;
     let len = delta.length().max(1e-5);
@@ -71,17 +69,17 @@ pub(super) fn forearm_parts(elbow: Vec3, wrist: Vec3, dorsal_hint: Vec3, scale: 
     // Petrol-teal inner sleeve connecting from upper arm into the wrist.
     add(Vec3::new(0.0, len * 0.48, 0.0), [0.098 * s, len * 0.94, 0.102 * s], 0.88, tex::AVATAR_SUIT);
     // Sculpted ivory ceramic gauntlet covering the forearm (matches torso & shin armor).
-    add(Vec3::new(0.008 * s, len * 0.47, 0.0), [0.122 * s, len * 0.68, 0.128 * s], 0.83, tex::AVATAR_SKIN);
+    add(Vec3::new(0.008 * s, len * 0.50, 0.0), [0.122 * s, len * 0.64, 0.128 * s], 0.83, tex::AVATAR_SKIN);
     // Amber outer gauntlet guard ridge along the dorsal face.
-    add(Vec3::new(0.062 * s, len * 0.48, 0.0), [0.022 * s, len * 0.50, 0.054 * s], 0.88, tex::AVATAR_HELMET);
-    // Sleek graphite wrist collar seated near the end of the gauntlet.
-    add(Vec3::new(0.0, len * 0.88, 0.0), [0.106 * s, (0.034 * s).min(len * 0.20), 0.112 * s], 0.92, tex::AVATAR_JOINT);
+    add(Vec3::new(0.063 * s, len * 0.54, 0.0), [0.022 * s, len * 0.40, 0.046 * s], 0.88, tex::AVATAR_HELMET);
+    // Teal wrist collar seated near the end of the gauntlet.
+    add(Vec3::new(0.0, len * 0.88, 0.0), [0.119 * s, (0.042 * s).min(len * 0.20), 0.122 * s], 0.92, tex::AVATAR_SUIT);
     // Rounded graphite wrist joint bridging seamlessly into the heel of the palm at any wrist angle.
     add(Vec3::new(0.0, len * 0.98, 0.0), [0.084 * s, (0.062 * s).min(len * 0.25), 0.088 * s], 0.95, tex::AVATAR_JOINT);
     // Small glowing gold telemetry indicator on the outer wrist cuff.
     add(
-        Vec3::new(0.056 * s, len * 0.86, 0.0),
-        [0.016 * s, (0.022 * s).min(len * 0.14), 0.036 * s],
+        Vec3::new(0.060 * s, len * 0.88, 0.0),
+        [0.016 * s, (0.022 * s).min(len * 0.14), 0.054 * s],
         1.0,
         tex::AVATAR_TRIM,
     );
@@ -92,7 +90,7 @@ pub(super) fn forearm_parts(elbow: Vec3, wrist: Vec3, dorsal_hint: Vec3, scale: 
 /// `+X`, `+Y` dorsal, `+Z` toward wrist; fingers extend along `-Z`), scaled by `scale`, for `side` (`+1.0` right,
 /// `-1.0` left) in pose `grip`.
 pub(super) fn hand_parts(wrist: Vec3, basis: M3, scale: f64, side: f64, grip: HandGrip) -> Vec<HandPart> {
-    let mut out = Vec::with_capacity(13);
+    let mut out = Vec::with_capacity(20);
     let s = scale;
     let push_local = |out: &mut Vec<HandPart>, pos: Vec3, local_m: M3, size: [f64; 3], taper: f32, layer: u16| {
         let (yaw, roll, pitch) = euler(mul(basis, local_m));
@@ -107,77 +105,56 @@ pub(super) fn hand_parts(wrist: Vec3, basis: M3, scale: f64, side: f64, grip: Ha
         });
     };
     let id = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    // Mechanical graphite palm chassis, seated directly into the wrist ball at z = 0.
-    push_local(&mut out, Vec3::new(0.0, -0.008, -0.042), id, [0.106, 0.046, 0.088], 0.92, tex::AVATAR_JOINT);
-    // Sculpted ivory ceramic dorsal plate over the back of the hand.
-    push_local(&mut out, Vec3::new(0.0, 0.018, -0.040), id, [0.110, 0.024, 0.080], 0.90, tex::AVATAR_SKIN);
-    // Warm amber knuckle guard bar across the metacarpals.
-    push_local(&mut out, Vec3::new(0.0, 0.015, -0.082), id, [0.114, 0.026, 0.022], 1.0, tex::AVATAR_HELMET);
+    // A soft palm under a narrower shell. The inset and the two raised guards leave the hinge line visible.
+    let mut plate =
+        |x: f64, y, z, size, taper, layer| push_local(&mut out, Vec3::new(side * x, y, z), id, size, taper, layer);
+    plate(0.0, -0.002, -0.041, [0.111, 0.043, 0.094], 0.92, tex::AVATAR_JOINT);
+    plate(0.0, 0.019, -0.042, [0.109, 0.026, 0.077], 0.86, tex::AVATAR_SKIN);
+    plate(0.0, 0.032, -0.038, [0.064, 0.007, 0.043], 0.91, tex::AVATAR_SUIT);
+    plate(0.0, 0.036, -0.038, [0.034, 0.005, 0.009], 1.0, tex::AVATAR_TRIM);
+    for x in [-0.027, 0.027] {
+        plate(x, 0.017, -0.081, [0.050, 0.025, 0.023], 0.85, tex::AVATAR_HELMET);
+    }
 
-    // Articulated 2-segment thumb on the radial (-x * side) edge.
-    let (thumb_yaw, thumb_c1, thumb_c2) = match grip {
-        HandGrip::Open => (0.46, 0.20, 0.26),
-        HandGrip::Item => (0.52, 0.32, 0.34),
-        HandGrip::Tool => (0.64, 0.56, 0.72),
-        HandGrip::Fist => (0.98, 0.78, 0.88),
+    // Negative yaw sends the right thumb outwards (-x). It opposes the index across the shaft when gripping.
+    let (spread, fold, opposition, proximal, middle, tip) = match grip {
+        HandGrip::Bare(q) => {
+            (0.68 - 0.58 * q, 0.30 + 0.97 * q, 0.22 + 0.70 * q, 0.15 + 1.29 * q, 0.28 + 1.14 * q, 0.18 + 0.78 * q)
+        }
+        HandGrip::Item => (0.70, 0.32, 0.39, 0.33, 0.46, 0.26),
+        HandGrip::Tool => (0.16, 1.21, 0.75, 1.26, 0.69, 0.77),
     };
-    let thumb_base = Vec3::new(-side * 0.054, -0.006, -0.030);
-    let m1 = mul(yaw_m(side * thumb_yaw), rx_m(-thumb_c1));
-    let t_len1 = 0.040;
-    let t_len2 = 0.034;
-    let thumb_mid = thumb_base + apply(m1, Vec3::new(0.0, 0.0, -t_len1));
+    let root = Vec3::new(-side * 0.048, -0.004, -0.026);
+    let thumb = mul(yaw_m(-side * spread), rx_m(-fold));
+    let end = root + apply(thumb, Vec3::new(0.0, 0.0, -0.042));
+    push_local(&mut out, (root + end) * 0.5, thumb, [0.035, 0.033, 0.049], 0.91, tex::AVATAR_SUIT);
+    let pad = mul(yaw_m(side * opposition), rx_m(-0.25));
     push_local(
         &mut out,
-        thumb_base + apply(m1, Vec3::new(0.0, 0.0, -t_len1 * 0.5)),
-        m1,
-        [0.027, 0.026, t_len1],
-        0.92,
-        tex::AVATAR_JOINT,
-    );
-    let m2 = mul(m1, rx_m(-thumb_c2));
-    push_local(
-        &mut out,
-        thumb_mid + apply(m2, Vec3::new(0.0, 0.0, -t_len2 * 0.5)),
-        m2,
-        [0.024, 0.023, t_len2],
+        end + apply(pad, Vec3::new(0.0, 0.0, -0.020)),
+        pad,
+        [0.030, 0.029, 0.047],
         0.88,
         tex::AVATAR_SKIN,
     );
 
-    // Four articulated fingers (Index, Middle, Ring, Pinky), staggered in length and curl.
-    let (base_c1, base_c2) = match grip {
-        HandGrip::Open => (0.22, 0.30),
-        HandGrip::Item => (0.42, 0.38),
-        HandGrip::Tool => (1.08, 1.18),
-        HandGrip::Fist => (1.42, 1.48),
-    };
-    const FINGERS: [(f64, f64, f64, f64); 4] = [
-        (-0.040, 0.042, 0.035, 0.00), // Index
-        (-0.013, 0.046, 0.038, 0.04), // Middle
-        (0.014, 0.042, 0.035, 0.08),  // Ring
-        (0.040, 0.034, 0.029, 0.14),  // Pinky
-    ];
-    for (fx, len1, len2, extra) in FINGERS {
-        let knuckle = Vec3::new(side * fx, 0.004, -0.084);
-        let f1 = rx_m(-(base_c1 + extra));
-        let joint = knuckle + apply(f1, Vec3::new(0.0, 0.0, -len1));
-        push_local(
-            &mut out,
-            knuckle + apply(f1, Vec3::new(0.0, 0.0, -len1 * 0.5)),
-            f1,
-            [0.022, 0.023, len1],
-            0.94,
-            tex::AVATAR_JOINT,
-        );
-        let f2 = rx_m(-(base_c1 + base_c2 + extra));
-        push_local(
-            &mut out,
-            joint + apply(f2, Vec3::new(0.0, 0.0, -len2 * 0.5)),
-            f2,
-            [0.020, 0.020, len2],
-            0.88,
-            tex::AVATAR_SKIN,
-        );
+    // Independent knuckle, middle and fingertip joints. Small overlaps cover the hinges through the full curl.
+    for (x, length, extra) in [(-0.041, 1.0, 0.0), (-0.014, 1.08, 0.045), (0.013, 1.0, 0.095), (0.039, 0.82, 0.17)] {
+        // The short outer finger reaches over the near face of a handle before its pad folds in.
+        let (length, extra) =
+            if grip == HandGrip::Tool { (0.65 + 0.35 * length, extra * 0.55) } else { (length, extra) };
+        let mut joint = Vec3::new(side * x, 0.004, -0.086);
+        let splay = if matches!(grip, HandGrip::Bare(_)) { (1.45 - proximal) * x * 1.35 } else { 0.0 };
+        for (len, curl, width, layer) in [
+            (0.038, proximal, 0.025, tex::AVATAR_SKIN),
+            (0.025, proximal + middle, 0.023, tex::AVATAR_JOINT),
+            (0.020, proximal + middle + tip, 0.022, tex::AVATAR_SUIT),
+        ] {
+            let m = mul(yaw_m(side * splay), rx_m(-curl - extra));
+            let next = joint + apply(m, Vec3::new(0.0, 0.0, -len * length));
+            push_local(&mut out, (joint + next) * 0.5, m, [width, width, len * length + 0.006], 0.92, layer);
+            joint = next;
+        }
     }
     out
 }

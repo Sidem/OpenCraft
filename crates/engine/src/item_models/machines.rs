@@ -1,7 +1,7 @@
 //! Icons of machines whose placed model does not say what they are at hotbar size (`placed.rs` draws the rest), each
 //! built after the real thing's silhouette: a cooling tower's waisted shell, a turbine's bladed rotor, a headframe's
 //! wheel on its tower, a winch's drum and hook, an outlet pouring water, a water wheel's paddles, a coil of cable.
-//! The plant machines (pumpjack, refinery, centrifuge, washer, constructor) are in `machines_plant.rs`.
+//! The plant machines (pumpjack, centrifuge, washer, constructor) are in `machines_plant.rs`.
 //! Judged blind at 40 px (DEV_PLAN change log 2026-10-30). Parts back to front, floor at -0.5; add a const and a row.
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_8};
@@ -14,6 +14,10 @@ use crate::item::ItemId;
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     // A tier's item (Constructor Mk3) places the same machine and shares its icon; the icon's tier chip tells them apart.
     let Some(block) = item.places() else { return &[] };
+    let industry = super::industry::parts(block);
+    if !industry.is_empty() {
+        return industry;
+    }
     match block {
         block::COOLING_TOWER => &COOLING_TOWER,
         block::TURBINE => &TURBINE,
