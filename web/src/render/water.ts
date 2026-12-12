@@ -68,6 +68,9 @@ export class WaterPass {
     gl.useProgram(this.prog);
     gl.uniformMatrix4fv(u.u_viewProj, false, viewProj);
     gl.uniform1i(u.u_tex, 0);
+    // Also without `fx`: left at unit 0 they would share it with u_tex, another sampler type, and WebGL drops every draw.
+    gl.uniform1i(u.u_sceneColor, SCENE_UNIT);
+    gl.uniform1i(u.u_sceneDepth, DEPTH_UNIT);
     gl.uniform1f(u.u_waterLayer, c.layer);
     gl.uniform4f(u.u_wind, wind[0], wind[1], wind[2], wind[3]);
     gl.uniform3f(u.u_fogColor, ...fog.color);
@@ -86,8 +89,6 @@ export class WaterPass {
       gl.activeTexture(gl.TEXTURE0 + DEPTH_UNIT);
       gl.bindTexture(gl.TEXTURE_2D, fx.depth);
       gl.activeTexture(gl.TEXTURE0);
-      gl.uniform1i(u.u_sceneColor, SCENE_UNIT);
-      gl.uniform1i(u.u_sceneDepth, DEPTH_UNIT);
       gl.uniform4f(u.u_waterFx, 1, 0, 1 / fx.w, 1 / fx.h);
       gl.uniform4f(u.u_waterProj, 1 / fx.proj[0], 1 / fx.proj[5], fx.proj[10], fx.proj[14]);
       gl.uniformMatrix4fv(u.u_waterViewProj, false, viewProj);
