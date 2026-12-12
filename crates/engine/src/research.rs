@@ -288,15 +288,11 @@ impl Research {
         for (p, t) in res.progress.iter_mut().zip(&TECHS[..n]) {
             *p = r.u32()?.min(t.units);
         }
-        res.read_queue(r)?;
+        let queue = Research::read_queue(r)?;
         res.open_rings = r.u8()? | Ring::Red.bit();
         res.belts_laid = r.u32()?.min(BELT_DEED_TARGET);
         res.refresh();
-        if current != u8::MAX && res.state(current) == TechState::Available && !is_deed(current) {
-            res.current = Some(current);
-        }
-        res.prune();
-        res.advance();
+        res.restore_choices(std::iter::once(current).chain(queue));
         Some(res)
     }
 }

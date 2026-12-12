@@ -172,19 +172,6 @@ pub(super) fn read_legacy(r: &mut ByteReader) -> Option<Research> {
         }
     }
     res.refresh();
-    if old_current != u8::MAX {
-        if let Some(new_c) = map_tech_id(old_current) {
-            res.set_current(Some(new_c));
-        }
-    }
-    for old_q in old_queue {
-        if let Some(new_q) = map_tech_id(old_q) {
-            if !res.queue.contains(&new_q) {
-                res.queue.push(new_q);
-            }
-        }
-    }
-    res.prune();
-    res.advance();
+    res.restore_choices(std::iter::once(old_current).chain(old_queue).filter_map(map_tech_id));
     Some(res)
 }

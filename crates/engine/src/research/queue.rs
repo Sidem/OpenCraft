@@ -8,6 +8,8 @@
 //! - Queueing a locked tech adds the prerequisites it is missing in front of it (`enqueue`). Choosing a tech to
 //!   research now (`set_current`) puts the one it replaces at the front of the queue, and giving the current one
 //!   up (`set_current(None)`) moves on to the next.
+//! - A loaded save puts its choices back the same way (`restore_choices`), so a prerequisite a tech got since is added
+//!   in front of it instead of dropping the tech.
 //!
 //! To change how long the queue may be: `MAX_QUEUE`. The queue is core state, saved after the progress.
 
@@ -28,11 +30,23 @@ impl Research {
     /// takes the first one at once). Ignored when it is done, already chosen or queued, would pass `MAX_QUEUE`,
     /// or would come after an endless tech.
     pub fn enqueue(&mut self, tech: u8) {
+        if !self.hidden(tech) {
+            self.append(tech);
+        }
+    }
+
+    /// Chooses a save's techs again, in order: its current one, then its queue. Finds are not asked for (the codex is
+    /// not read yet), since a save only holds techs that could be chosen.
+    pub(super) fn restore_choices(&mut self, techs: impl IntoIterator<Item = u8>) {
+        techs.into_iter().for_each(|t| self.append(t));
+    }
+
+    /// `enqueue` for a tech known not to be hidden.
+    fn append(&mut self, tech: u8) {
         let after_endless = self.queue.last().copied().or(self.current).is_some_and(is_bonus);
         let Some(t) = TECHS.get(tech as usize) else { return };
         if after_endless
             || is_deed(tech)
-            || self.hidden(tech)
             || !self.ring_open(t.ring)
             || self.state(tech) == TechState::Done
             || self.is_chosen(tech)
@@ -42,7 +56,10 @@ impl Research {
         // Collect missing prerequisites in topological post-order so every prerequisite sits ahead of its dependents.
         let mut missing = Vec::new();
         self.collect_missing(tech, &mut missing);
-        if missing.iter().any(|&m| is_deed(m) || self.hidden(m) || !self.ring_open(TECHS[m as usize].ring)) {
+        if missing
+            .iter()
+            .any(|&m| is_deed(m) || (m != tech && self.hidden(m)) || !self.ring_open(TECHS[m as usize].ring))
+        {
             return;
         }
         // The first one becomes current when nothing is, so it doesn't count against the queue.
@@ -111,16 +128,13 @@ impl Research {
         self.queue.iter().for_each(|&q| w.u8(q));
     }
 
-    /// Reads the raw queued tech ids (`read_state` calls `prune` once `open_rings` is read too).
-    pub(super) fn read_queue(&mut self, r: &mut ByteReader) -> Option<()> {
+    /// Reads the raw queued tech ids (`read_state` chooses them with `restore_choices` once `open_rings` is read too).
+    pub(super) fn read_queue(r: &mut ByteReader) -> Option<Vec<u8>> {
         let n = r.count()?;
         if n > MAX_QUEUE {
             return None;
         }
-        for _ in 0..n {
-            self.queue.push(r.u8()?);
-        }
-        Some(())
+        (0..n).map(|_| r.u8()).collect()
     }
 }
 
