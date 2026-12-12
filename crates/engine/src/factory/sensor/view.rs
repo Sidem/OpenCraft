@@ -40,13 +40,21 @@ impl Sensor {
         part(
             at(0.0, -0.03, 0.06),
             [0.56, 0.04, 0.50],
-            [tex::LOGIC_FIRST + self.op as u16, tex::FRAME, tex::FRAME],
+            [tex::LOGIC_FIRST + self.op as u16, tex::LOGIC_FIRST + self.op as u16, tex::FRAME],
             false,
         );
         // The output nose with its lamp in front, the input nose at the back.
         part(at(0.0, -0.22, -0.38), [0.26, 0.22, 0.18], [tex::MAT_BRASS; 3], false);
         part(at(0.0, -0.08, -0.36), [0.18, 0.10, 0.14], [lamp; 3], false);
         part(at(0.0, -0.22, 0.40), [0.22, 0.18, 0.14], [tex::MAT_GUNMETAL; 3], false);
+        if self.op == LogicOp::Or {
+            part(
+                at(0.0, 0.06, 0.31),
+                [0.47, 0.15, 0.1],
+                [if self.on { tex::LAMP_GREEN } else { tex::MAT_RUBBER }; 3],
+                self.on,
+            );
+        }
         if self.op == LogicOp::Switch {
             let lean = if self.on { -LEVER_LEAN } else { LEVER_LEAN };
             let tilt = Vec3::new(0.0, 0.0, f64::from(lean.sin()) * 0.15);

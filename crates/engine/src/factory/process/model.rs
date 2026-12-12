@@ -76,6 +76,8 @@ pub enum Look {
     Heater,
     /// A fishing platform's pilings and its net, going down and up (`fishing/view.rs`).
     Net,
+    /// Feed in a pasture gate's trough: only drawn while there is some (`pasture_gate.rs`).
+    Feed,
     /// A logic bench's lettered posts, their lamps and the strip of lights that follows a run (`bench/view.rs`).
     Bench,
 }
@@ -269,6 +271,8 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
                 continue;
             }
             Look::Smoke => continue,
+            Look::Feed if p.progress == 0 => continue,
+            Look::Feed => [tex::WHEAT_GRAIN; 3],
             Look::Product => {
                 super::display::draw(p, out, at, yaw, part.size, time);
                 continue;

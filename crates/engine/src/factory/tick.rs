@@ -107,8 +107,14 @@ impl Factory {
             }
         }
         process::run_pods(sinks.processors, kinds, pods, orbit, tick, events);
+        // Logic has sampled the previous tick. Mergers can withdraw before the belts advance.
+        for belt in belts.iter_mut() {
+            belt.pulse = false;
+        }
         for r in sinks.routers.iter_mut() {
-            r.step(belts);
+            if !power.off.contains(&r.pos) {
+                r.step(belts);
+            }
         }
         step_labs(
             sinks.labs,

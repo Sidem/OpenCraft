@@ -102,7 +102,10 @@ fn works(p: &Processor) -> bool {
     !p.energy().is_source()
         && p.energy() != Energy::Beam
         && !p.spec.pick.stores()
-        && !matches!(p.spec.pick, Pick::Bulk | Pick::Irrigate | Pick::Hangar | Pick::Research)
+        && !matches!(
+            p.spec.pick,
+            Pick::Bulk | Pick::Farm | Pick::Pasture | Pick::Fish | Pick::Irrigate | Pick::Hangar | Pick::Research
+        )
 }
 
 fn process_sample(p: &Processor) -> Option<Sample> {

@@ -321,14 +321,14 @@ impl Animal {
         tick: u64,
     ) -> AgentStepResult {
         let mut res = AgentStepResult::default();
-        self.age_ticks = self.age_ticks.saturating_add(1);
-        self.repro_cooldown = self.repro_cooldown.saturating_sub(1);
+        self.age_ticks = self.age_ticks.saturating_add(super::pen::COLLECTIONS);
+        self.repro_cooldown = self.repro_cooldown.saturating_sub(super::pen::COLLECTIONS as u32);
 
         let spec = self.species.spec();
 
         // Gestation countdown -> real Mendelian birth!
         if self.gestation_ticks > 0 {
-            self.gestation_ticks -= 1;
+            self.gestation_ticks = self.gestation_ticks.saturating_sub(super::pen::COLLECTIONS as u32);
             if self.gestation_ticks == 0 {
                 res.newborn = Some((self.sire_genome, self.id));
                 self.repro_cooldown = (DAY_TICKS * 2) as u32;

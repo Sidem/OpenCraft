@@ -17,8 +17,8 @@ const MOVE_POLL_SQ = 2.25;
 const FADE_START = 36.0;
 const FADE_END = 48.0;
 
-/** 3 crossed tapered blades/stalks per clump: 5 verts / 3 tris each (15 verts, 9 tris).
- *  Each vertex stores (across -1..1, height 0..1, subBlade 0..2). */
+/** 3 blades per clump: 5 verts / 3 tris each (15 verts, 9 tris). Each vertex stores (across -1..1, height 0..1,
+ *  subBlade 0..2); `VERT` bends the same blades into each crop's own plant. */
 const CLUMP_VERTS = new Float32Array([
   -1.0, 0.0, 0, 1.0, 0.0, 0, -0.72, 0.52, 0, 0.72, 0.52, 0, 0.0, 1.0, 0,
   -1.0, 0.0, 1, 1.0, 0.0, 1, -0.72, 0.52, 1, 0.72, 0.52, 1, 0.0, 1.0, 1,
@@ -61,8 +61,8 @@ uint hash3(uvec3 p) {
 
 // Young sprout RGB -> mature ripe RGB per crop id (engine farm/crops.rs: 0 Wheat, 1 Soybeans, 2 Potatoes).
 const vec3 YOUNG_COL[3] = vec3[3](vec3(0.28, 0.56, 0.20), vec3(0.26, 0.52, 0.22), vec3(0.22, 0.48, 0.20));
-const vec3 RIPE_COL[3] = vec3[3](vec3(0.84, 0.68, 0.24), vec3(0.66, 0.58, 0.28), vec3(0.30, 0.54, 0.24));
-const vec3 TIP_COL[3] = vec3[3](vec3(0.96, 0.80, 0.32), vec3(0.82, 0.74, 0.44), vec3(0.86, 0.84, 0.94));
+const vec3 RIPE_COL[3] = vec3[3](vec3(0.84, 0.68, 0.24), vec3(0.54, 0.42, 0.26), vec3(0.30, 0.54, 0.24));
+const vec3 TIP_COL[3] = vec3[3](vec3(0.96, 0.80, 0.32), vec3(0.68, 0.52, 0.34), vec3(0.86, 0.84, 0.94));
 
 void main() {
   int cellIdx = gl_InstanceID / ${STALKS_PER_CELL};
@@ -112,17 +112,69 @@ void main() {
   float wPhase = u_wind.w * 1.15 - dot(root.xz, u_wind.xy) * 0.55 + r2 * 2.5;
   float sway = (sin(wPhase) * 0.55 + sin(wPhase * 2.1 + 1.1) * 0.25 + 0.25) * u_wind.z * 0.16 * height * h * h;
 
+  // Sprouts of every crop are the same three blades; 'grown' bends them into the crop's own outline, so a field can be
+  // told apart by its shape alone.
+  float grown = smoothstep(0.12, 0.55, progress);
+  bool foot = h < 0.25, tip = h > 0.75;
+  float x = a_blade.x * width, out2 = lean, y = height * h;
+  float gx, gout, gy;
+  float bloom = 0.0; // how much of TIP_COL this vertex wears
+  if (crop == 0u) {
+    // Wheat: one thin straight stem, its heavy ear two crossed spindles on top, nodding as it ripens.
+    float ear = smoothstep(0.40, 0.75, progress);
+    float nod = 0.07 * smoothstep(0.7, 1.0, progress);
+    if (sb == 0) {
+      gx = sign(a_blade.x) * (foot ? 0.016 : 0.010);
+      gy = height * h * 0.80;
+      gout = nod * h * h * 0.5;
+    } else {
+      gx = sign(a_blade.x) * (foot ? 0.010 : tip ? 0.0 : 0.040 * ear + 0.010);
+      gy = height * (foot ? 0.70 : tip ? 1.04 : 0.84);
+      gout = foot ? nod * 0.4 : tip ? nod * 1.3 : nod * 0.8;
+      ang = r2 * 6.2831853 + float(sb) * 1.5707963;
+      side = vec2(-sin(ang), cos(ang));
+      bloom = ear;
+    }
+    fwd = vec2(cos(r2 * 6.2831853), sin(r2 * 6.2831853));
+  } else if (crop == 1u) {
+    // Soybeans: a bush. An upright stem and two branches forking off it, each ending in a broad pointed leaf; ripe, the
+    // leaves shrink to hanging pods.
+    float pods = smoothstep(0.75, 1.0, progress);
+    float from = sb == 0 ? 0.0 : 0.22 + 0.10 * float(sb);
+    float reach = (sb == 0 ? 0.05 : 0.17) * (0.8 + 0.4 * r1);
+    gx = sign(a_blade.x) * (foot ? 0.014 : tip ? 0.0 : mix(0.095, 0.050, pods));
+    gout = foot ? 0.0 : tip ? reach * 1.35 : reach;
+    gy = height * (foot ? from : tip ? mix(1.0, 0.62, pods * float(sb > 0)) - 0.12 * float(sb) : 0.80 - 0.12 * float(sb));
+    bloom = pods * (tip ? 1.0 : foot ? 0.0 : 0.7);
+  } else {
+    // Potatoes: a low mound of broad leaves arching out and down, and a few white flowers held above it.
+    bool flower = sb == 0 && stalkIdx % 3 == 0;
+    if (flower) {
+      bloom = smoothstep(0.50, 0.75, progress) * (foot ? 0.0 : 1.0);
+      gx = sign(a_blade.x) * (foot ? 0.008 : tip ? 0.0 : 0.050);
+      gy = height * (foot ? 0.55 : tip ? 1.12 : 1.02);
+      gout = foot ? 0.0 : 0.02;
+    } else {
+      float reach = 0.22 * (0.8 + 0.4 * r1);
+      gx = sign(a_blade.x) * (foot ? 0.020 : tip ? 0.0 : 0.110);
+      gout = foot ? 0.0 : tip ? reach : reach * 0.55;
+      gy = height * (foot ? 0.0 : tip ? 0.42 : 0.74);
+    }
+  }
+  x = mix(x, gx * fade, grown);
+  out2 = mix(out2, gout * (status == 4u ? 1.6 : 1.0) * fade, grown);
+  y = mix(y, gy, grown);
+
   vec3 pos = root;
-  pos.xz += side * (a_blade.x * width) + fwd * lean + u_wind.xy * sway;
-  pos.y += height * h - sway * 0.12;
+  pos.xz += side * x + fwd * out2 + u_wind.xy * sway;
+  pos.y += y - sway * 0.12;
   vec3 rel = pos - u_eye;
   gl_Position = u_viewProj * vec4(rel, 1.0);
 
   // Colour transitions smoothly from fresh sprout green to mature golden/blossom tips (or brown-grey when frosted).
   float ripeMix = smoothstep(0.45, 0.98, progress);
   vec3 baseCol = mix(YOUNG_COL[crop], RIPE_COL[crop], ripeMix);
-  float tipZone = smoothstep(0.62, 0.95, h) * smoothstep(0.55, 0.95, progress);
-  vec3 col = mix(baseCol, TIP_COL[crop], tipZone);
+  vec3 col = mix(baseCol, TIP_COL[crop], bloom * grown);
   // Dry soil gently dulls foliage; frosted crops turn withered taupe-brown.
   col = mix(col * vec3(1.02, 0.92, 0.76), col, clamp(moist * 1.4, 0.0, 1.0));
   if (status == 4u) col = mix(col, vec3(0.42, 0.36, 0.28), 0.72);

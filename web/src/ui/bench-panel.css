@@ -168,3 +168,14 @@
     grid-template-columns: 1fr;
   }
 }
+
+.lb-key, .lb-help { color: #b7c8db; font-size: 13px; line-height: 1.5; margin-top: 8px; }
+.lb-help summary { color: #80d5ff; cursor: pointer; font-weight: 700; }
+.lb-help p { margin: 8px 0; }
+.lb-example { white-space: pre-line; font: 700 14px/1.65 var(--mono); color: #ffcd73; padding: 8px 12px; background: #101621; border-radius: 6px; }
+@media (max-width: 700px) {
+  .lb-body { grid-template-columns: minmax(0, 1fr); }
+  .lb-list { grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .lb-row { display: none; }
+  .lb-tile { height: 32px; width: auto; }
+}

@@ -55,7 +55,7 @@ pub const PUZZLES: [Puzzle; 16] = [
     Puzzle {
         name: "Straight through",
         job: "Start a machine from across the room.",
-        hint: "Take Copper Wire in hand, click post A, then post X.",
+        hint: "Close this panel. Hold Copper Wire. Right-click A, then X. Put the wire away, reopen the bench and press Run.",
         ins: &[("Switch", "0101")],
         outs: &[("Machine", "0101")],
         par: 0,
@@ -63,7 +63,7 @@ pub const PUZZLES: [Puzzle; 16] = [
     Puzzle {
         name: "Room for more",
         job: "Stop the miner while its box is full.",
-        hint: "A sensor set to NOT says the opposite of what it hears.",
+        hint: "Disconnect the old leads. Place a Sensor, select NOT, then wire A to the Sensor and the Sensor to X.",
         ins: &[("Box full", "01101")],
         outs: &[("Miner", "10010")],
         par: 1,
@@ -79,7 +79,7 @@ pub const PUZZLES: [Puzzle; 16] = [
     Puzzle {
         name: "Either end",
         job: "Start the pump from the well or from the house.",
-        hint: "OR is on while any of its inputs is on.",
+        hint: "OR passes any active signal. Try both leads directly into X for a shortcut.",
         ins: &[("At the well", "010110"), ("At the house", "001101")],
         outs: &[("Pump", "011111")],
         par: 1,
@@ -166,7 +166,7 @@ pub const PUZZLES: [Puzzle; 16] = [
     },
     Puzzle {
         name: "Count the boxes",
-        job: "Count 0, 1, 2, 3 and start over: X is the ones, Y the twos.",
+        job: "Count pulses from 0 to 3, then repeat. X is ones, Y is twos.",
         hint: "A Toggle halves the beat. When X goes off, the second one has to flip.",
         ins: &[("Box", "01010101010")],
         outs: &[("Ones", "01100110011"), ("Twos", "00011110000")],

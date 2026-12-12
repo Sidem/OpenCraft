@@ -18,7 +18,7 @@ fn grazing_leaves_patches_where_the_herd_fed() {
     let (sim, mut pen) = cattle_pen(3);
     assert_eq!(grass_blocks(&pen).len(), 49);
     for tick in DAY_TICKS + 1..DAY_TICKS + DAY_TICKS / 2 {
-        pen.step(&sim.world, &sim.atmosphere, tick);
+        pen.step(&sim.world, &sim.atmosphere, tick, true);
     }
     let blocks = grass_blocks(&pen);
     let (lo, hi) = (*blocks.iter().min().unwrap(), *blocks.iter().max().unwrap());
@@ -35,7 +35,7 @@ fn condition_stays_green_in_a_grazed_pen_and_falls_when_the_herd_starves() {
     let (sim, mut pen) = cattle_pen(1);
     let (mut lowest, mut hungriest) = (100, 0);
     for tick in DAY_TICKS + 1..DAY_TICKS * 2 {
-        pen.step(&sim.world, &sim.atmosphere, tick);
+        pen.step(&sim.world, &sim.atmosphere, tick, true);
         lowest = lowest.min(pen.card().pct.unwrap());
         hungriest = hungriest.max(pen.animals.iter().map(|a| a.hunger).max().unwrap());
     }
@@ -67,7 +67,7 @@ fn a_hungry_grazer_on_bare_grass_walks_to_lush_grass_and_eats_it() {
     let patch_cover = |p: &Pen| patch.iter().map(|&(x, z)| u32::from(p.grass().at(x, z))).sum::<u32>();
     let full = patch_cover(&pen);
     for tick in DAY_TICKS / 2..DAY_TICKS / 2 + 3600 {
-        pen.step(&sim.world, &sim.atmosphere, tick);
+        pen.step(&sim.world, &sim.atmosphere, tick, true);
     }
     assert!(patch_cover(&pen) + 50 <= full, "the patch was grazed: {} of {full}", patch_cover(&pen));
     let rest = grass_blocks(&pen).iter().filter(|c| **c > MIN_GRAZE_COVER).count();

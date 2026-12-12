@@ -296,6 +296,9 @@ impl Factory {
     /// The anchor of the machine at `cell` if a sensor can switch it (powered machines, sprinklers, grow lights).
     pub(super) fn controlled(&self, cell: IVec3) -> Option<IVec3> {
         let slot = *self.at.get(&cell)?;
+        if let Slot::Router(i) = slot {
+            return Some(self.routers[i as usize].pos);
+        }
         if let Slot::Process(i) = slot {
             let p = &self.processors[i as usize];
             if logic::switchable_process(p.spec.pick) {
@@ -392,6 +395,13 @@ impl Machine for Sensor {
             LogicOp::Timer => format!("Timer · {}s on, {}s off", self.on_at.max(1), self.off_at.max(1)),
             LogicOp::Switch if self.off_at > 0 => format!("Button · springs back after {}s", self.off_at),
             LogicOp::Delay => format!("Delay · on after {}s, off after {}s", self.on_at.max(0), self.off_at.max(0)),
+            LogicOp::Threshold if self.stat == StatKind::BeltPulse => {
+                if self.last_val.is_some() {
+                    "Belt pulse".to_string()
+                } else {
+                    "No belt behind".to_string()
+                }
+            }
             LogicOp::Threshold => {
                 let unit = self.stat.unit();
                 let storage_like = matches!(self.stat, StatKind::Auto | StatKind::StorageFill);
@@ -414,7 +424,7 @@ impl Machine for Sensor {
         }
         if let (Some(_), Some(name)) = (f.controlled(self.front()), f.name_at(self.front())) {
             lines.push(format!("Switches: {name}"));
-        } else if outs == 0 && self.out_ch == 0 {
+        } else if outs == 0 && self.out_ch == 0 && self.op != LogicOp::Or {
             lines.push("Sends nowhere: nothing in front to switch".to_string());
         }
         if self.out_ch > 0 {

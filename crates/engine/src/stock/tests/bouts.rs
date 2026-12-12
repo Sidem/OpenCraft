@@ -34,7 +34,12 @@ pub(super) fn cattle_pen(pairs: u32) -> (Sim, Pen) {
     for _ in 0..5 {
         sim.step();
     }
-    let pen = sim.stock.pen_at(gate).expect("pen").clone();
+    let mut pen = sim.stock.pen_at(gate).expect("pen").clone();
+    // Keep the measured herd constant across the faster breeding and crating cycles.
+    pen.target_head = (pairs * 2) as u8;
+    for a in &mut pen.animals {
+        a.repro_cooldown = u32::MAX;
+    }
     assert_eq!(pen.animals.len() as u32, pairs * 2);
     (sim, pen)
 }
@@ -68,7 +73,7 @@ fn measure(sim: &Sim, mut pen: Pen, days: u64) -> Day {
     let start = DAY_TICKS;
     for tick in start..start + days * DAY_TICKS {
         let (cover, fert) = (pen.cover_kg_ha, pen.dung_fertility);
-        let out = pen.step(&sim.world, &sim.atmosphere, tick);
+        let out = pen.step(&sim.world, &sim.atmosphere, tick, true);
         milk += u64::from(out.main_count);
         manure += u64::from(out.manure_count);
         if tick % DAY_TICKS != 0 {
@@ -112,7 +117,9 @@ fn measure(sim: &Sim, mut pen: Pen, days: u64) -> Day {
 #[test]
 fn cattle_graze_and_lie_down_in_long_bouts_mostly_at_night() {
     let (sim, pen) = cattle_pen(1);
-    let day = measure(&sim, pen, 3);
+    // Noon is short: over 3 days the pair's share of it lying down is still noisy (373, then 349, 329 and 314 permille
+    // over 6, 12 and 24).
+    let day = measure(&sim, pen, 6);
     // A game hour is 50 s: grazing bouts of about an hour, lying bouts of one to two, a third of the day grazing
     // and about half lying, nearly all night lying and much less at noon.
     assert!(day.graze_bout_s >= 30 && day.rest_bout_s >= 60, "{day:?}");

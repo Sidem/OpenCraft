@@ -44,7 +44,7 @@ pub const FARM_DEPOT_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(IRON_PLATE, 20), (GEAR, 8), (MOTOR, 4), (b(PLANKS), 12)],
     blurb: "An electric 2×2×2 farm depot (30 kW while working, 0 kW idle). Dispatches a mobile tractor/combine over \
-            the 16×16 field behind it: tills, sows from the left port, and harvests 100% crop out front + straw on \
+            the 16×16 field behind it: tills as far as seeds allow, keeps seed to replant, and sends surplus out front + straw on \
             the right.",
 };
 
@@ -100,7 +100,7 @@ pub const PASTURE_GATE_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(b(PLANKS), 8), (b(LOG), 4), (IRON_PLATE, 4)],
     blurb: "Anchors a fenced livestock grazing pasture. Takes starter livestock crates and grain/hay feed in, grazes \
-            enclosed grass blocks, and outputs milk, eggs, wool, surplus crates, and manure (right port).",
+            enclosed grass blocks, and outputs milk, eggs, wool, surplus pairs and manure together. Filter the output belt.",
 };
 
 pub const WOOD_FENCE_RECIPE: Recipe = Recipe {

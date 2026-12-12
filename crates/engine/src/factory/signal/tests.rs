@@ -353,3 +353,61 @@ fn bench_a_thousand_gates() {
     };
     println!("empty {:?} us a tick, 1000 gates {:?}", time(0), time(1000));
 }
+
+/// A stopped splitter holds the line. Pulses count successful departures, never blocked items.
+#[test]
+fn switched_splitter_and_delivery_pulses() {
+    use crate::block::{BELT, SPLITTER};
+    use crate::factory::StatKind;
+    use crate::item::POTATO;
+    let mut sim = Sim::new(1, 2);
+    for (z, b) in [(4, STORAGE), (3, BELT), (2, SPLITTER), (1, BELT), (0, STORAGE)] {
+        let p = at(0, z);
+        sim.factory.place(&mut sim.world, b, p, 0, p, 0);
+    }
+    let (enable, read) = (at(-2, 2), at(1, 1));
+    switch(&mut sim, enable);
+    sim.apply(P, Action::ConnectSignal { from: enable, to: at(0, 2) });
+    sim.factory.place(&mut sim.world, SENSOR, read, 1, read, 0);
+    let config =
+        SensorConfig { op: LogicOp::Threshold, stat: StatKind::BeltPulse, ..SensorConfig::from_legacy_rule(0) };
+    sim.apply(P, Action::ConfigureSensor { pos: read, config });
+    let Some(&Slot::Storage(i)) = sim.factory.at.get(&at(0, 4)) else { unreachable!() };
+    sim.factory.storages[i as usize].buf.add(POTATO, 3);
+    steps(&mut sim, 240);
+    let received = |s: &Sim| s.factory.storage_at(at(0, 0)).unwrap().buf.count(POTATO);
+    assert_eq!(received(&sim), 0);
+    assert!(!on(&sim, read));
+    sim.apply(P, Action::FlipSwitch { pos: enable });
+    let mut pulses = 0;
+    for _ in 0..360 {
+        sim.step();
+        pulses += u32::from(on(&sim, read));
+    }
+    assert_eq!(received(&sim), 3);
+    assert_eq!(pulses, 3);
+    assert!(!sim.codex.automatic, "a hand on the switch is not a sensor at work");
+}
+
+/// The first circuit that works by itself: a timer that turns a splitter on again. A new sensor starts on, so its first
+/// going off says nothing yet.
+#[test]
+fn a_sensor_that_turns_a_machine_back_on_is_noted() {
+    use crate::block::SPLITTER;
+    let mut sim = Sim::new(1, 2);
+    let (timer, splitter) = (at(-2, 2), at(0, 2));
+    sim.factory.place(&mut sim.world, SPLITTER, splitter, 0, splitter, 0);
+    sensor(&mut sim, timer, LogicOp::Timer, (1, 1));
+    steps(&mut sim, 300);
+    assert!(!sim.codex.automatic, "it switches nothing yet");
+    sim.apply(P, Action::ConnectSignal { from: timer, to: splitter });
+    steps(&mut sim, 300);
+    assert!(sim.codex.automatic);
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut back = Sim::new(1, 2);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = crate::save::SAVE_VERSION;
+    back.read_state(&mut r).expect("loads");
+    assert!(back.codex.automatic, "a world keeps it");
+}

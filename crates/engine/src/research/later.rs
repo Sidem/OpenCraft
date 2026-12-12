@@ -105,7 +105,7 @@ pub(super) const LATER: [Tech; 9] = [
     },
     Tech {
         name: "Fields & Crops",
-        blurb: "The Farm Depot's tractor tills, sows and harvests the 16×16 field behind it. The Mill splits any crop \
+        blurb: "The Farm Depot's tractor tills, sows and harvests the 16×16 field behind it. The Mill sorts different crops \
                 into flour, vegetable oil and vegetable protein; sprinklers water dry fields, and a grain silo keeps \
                 the harvest for the winter.",
         ring: Ring::Blue,
@@ -138,7 +138,7 @@ pub(super) const LATER: [Tech; 9] = [
     },
     Tech {
         name: "Greenhouses",
-        blurb: "Nothing grows outside in winter. Glass a field in, warm it with greenhouse heaters and light it with \
+        blurb: "Cold and frost threaten outdoor harvests. Glass a field in, warm it with greenhouse heaters and light it with \
                 grow lights, and crops grow all year.",
         ring: Ring::Violet,
         wedge: Wedge::TownsLife,

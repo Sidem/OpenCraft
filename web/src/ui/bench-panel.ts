@@ -28,6 +28,14 @@ export class BenchPanel {
   private readonly hintButton = button('secondary-btn', '? Hint', () => this.hint.classList.toggle('hidden'));
   private readonly nextButton = button('secondary-btn lb-next', 'Next ▸', () => this.pick(this.nextUnsolved()));
   private at: [number, number, number] = [0, 0, 0];
+  private readonly help = h('details', 'lb-help');
+  private readonly example = h('div', 'lb-example');
+  private readonly disconnect = button('secondary-btn', 'Disconnect posts', () => {
+    if (this.disconnect.textContent === 'Confirm disconnect') {
+      this.game.bench_disconnect(...this.at);
+      this.disconnect.textContent = 'Disconnect posts';
+    } else this.disconnect.textContent = 'Confirm disconnect';
+  });
   private shown = '';
   private puzzle = -1;
 
@@ -56,11 +64,14 @@ export class BenchPanel {
 
     const top = h('div', 'lb-top');
     top.append(this.title, this.parts);
-    this.parts.title = 'Sensors used: your best / what it can be done with';
+    this.parts.title = 'Your best sensor count and the reference circuit target. Fewer earns a star too.';
     const actions = h('div', 'lb-actions');
     actions.append(this.runButton, this.hintButton, this.nextButton);
     const work = h('div', 'lb-work');
-    work.append(top, this.job, this.chart.el, this.verdict, actions, this.hint);
+    this.help.append(h('summary', '', 'Wiring guide & worked solution'), h('p', '',
+      'Close the panel to build. Place one Sensor per # and choose its mode. Hold Copper Wire and right-click each source, then its destination. A + means two separate leads. Repeat a link to remove it.'),
+      this.example, h('p', '', 'Changing puzzles keeps your circuit. Disconnect removes only the leads touching this desk.'), this.disconnect);
+    work.append(top, this.job, this.chart.el, h('div', 'lb-key', 'Amber = input   ·   Grey band = goal   ·   Thin line = your output'), this.verdict, actions, this.hint, this.help);
     const body = h('div', 'mp-body lb-body');
     body.append(list, work);
     this.dialog.append(head, body);
@@ -116,6 +127,7 @@ export class BenchPanel {
     this.showVerdict(run, step, wrong);
     this.showSolved(puzzle, best);
     const busy = run === 1 || run === 2;
+    this.disconnect.disabled = busy;
     this.runButton.textContent = busy ? '■ Stop' : '▶ Run';
     this.runButton.classList.toggle('busy', busy);
     this.nextButton.classList.toggle('hidden', run !== 4 || best.every((b) => b >= 0));
@@ -127,6 +139,9 @@ export class BenchPanel {
 
   private showPuzzle(i: number): void {
     this.puzzle = i;
+    this.help.open = false;
+    this.disconnect.textContent = 'Disconnect posts';
+    this.example.textContent = this.game.bench_example(i);
     const p = this.puzzles[i];
     this.title.textContent = `${i + 1}. ${p.name}`;
     this.job.textContent = p.job;
@@ -148,7 +163,7 @@ export class BenchPanel {
   }
 
   private showSolved(puzzle: number, best: number[]): void {
-    this.count.textContent = `★ ${best.filter((b) => b >= 0).length} / ${best.length}`;
+    this.count.textContent = best.filter(b => b >= 0).length + ' / ' + best.length + ' solved';
     this.tiles.forEach((tile, i) => {
       const solved = best[i] >= 0;
       tile.classList.toggle('active', i === puzzle);
@@ -158,7 +173,7 @@ export class BenchPanel {
       tile.setAttribute('aria-label', `${this.puzzles[i].name}${solved ? ', solved' : ''}`);
     });
     const par = this.puzzles[puzzle].par;
-    this.parts.textContent = `${best[puzzle] < 0 ? '–' : best[puzzle]} / ${par} sensors`;
+    this.parts.textContent = par === 0 ? 'Wire only' : (best[puzzle] < 0 ? '' : 'Best ' + best[puzzle] + ' · ') + '★ ' + par + ' sensors or fewer';
     this.parts.classList.toggle('par', best[puzzle] >= 0 && best[puzzle] <= par);
   }
 

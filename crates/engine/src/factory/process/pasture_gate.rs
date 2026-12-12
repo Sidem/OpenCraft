@@ -32,17 +32,22 @@ pub(super) const PASTURE_GATE_SPEC: ProcessSpec = ProcessSpec {
 };
 
 /// Bespoke 1×1×1 Pasture Gate 3D model (zero coplanar faces): concrete threshold, twin heavy log posts,
-/// cross-braced timber gate frame, brass latch hardware, and front wooden feed trough with golden grain.
-const PASTURE_GATE_PARTS: [Part; 10] = [
+/// cross-braced timber gate frame, brass latch hardware, and front wooden feed trough, with grain in it while there is feed.
+const PASTURE_GATE_PARTS: [Part; 14] = [
     part([0.0, -0.45, 0.0], [0.92, 0.10, 0.78], Look::Tex([tex::CONCRETE; 3])),
     part([-0.36, 0.02, -0.06], [0.14, 0.84, 0.14], Look::Tex([tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP])),
     part([0.36, 0.02, -0.06], [0.14, 0.84, 0.14], Look::Tex([tex::LOG_TOP, tex::LOG_SIDE, tex::LOG_TOP])),
     part([0.0, 0.40, -0.06], [0.88, 0.10, 0.12], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, 0.16, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, -0.08, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
-    part([0.20, 0.16, 0.02], [0.10, 0.10, 0.05], Look::Tex([tex::MAT_BRASS; 3])),
+    part([0.0, 0.20, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
+    part([0.0, -0.19, -0.06], [0.60, 0.09, 0.08], Look::Tex([tex::PLANKS; 3])),
+    // The fence's two rails meet the posts: at its heights, on its line.
+    part([-0.46, 0.20, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
+    part([-0.46, -0.19, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
+    part([0.46, 0.20, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
+    part([0.46, -0.19, 0.0], [0.08, 0.12, 0.09], Look::Tex([tex::PLANKS; 3])),
+    part([0.20, 0.20, 0.02], [0.10, 0.10, 0.05], Look::Tex([tex::MAT_BRASS; 3])),
     part([0.0, -0.32, 0.24], [0.58, 0.16, 0.26], Look::Tex([tex::PLANKS; 3])),
-    part([0.0, -0.22, 0.24], [0.48, 0.05, 0.18], Look::Tex([tex::WHEAT_GRAIN; 3])),
+    part([0.0, -0.22, 0.24], [0.48, 0.05, 0.18], Look::Feed),
     part([-0.36, 0.34, 0.04], [0.08, 0.08, 0.04], Look::Lamp),
 ];
 
@@ -83,26 +88,31 @@ impl Processor {
         }
 
         // 2. Step the pen's autonomous neural-net livestock and collect daily yields.
-        let out = pen.step(world, atmosphere, tick);
-        if out.main_item != ItemId::NONE && out.main_count > 0 {
-            let added = out.main_count - self.out.add(out.main_item, out.main_count);
-            if added > 0 {
-                events.push(SimEvent::Produced { item: out.main_item, count: added });
-            }
-        }
+        let can_pack = pen.species.is_some_and(|s| self.out.space_for(s.spec().crate_item) > 0);
+        let out = pen.step(world, atmosphere, tick, can_pack);
         if out.crate_item != ItemId::NONE && out.crate_count > 0 {
             let added = out.crate_count - self.out.add(out.crate_item, out.crate_count);
             if added > 0 {
                 events.push(SimEvent::Produced { item: out.crate_item, count: added });
             }
         }
+        if out.main_item != ItemId::NONE && out.main_count > 0 {
+            let added = out.main_count - self.out.add(out.main_item, out.main_count);
+            pen.product_milli = pen.product_milli.saturating_add((out.main_count - added) * 1000);
+            if added > 0 {
+                events.push(SimEvent::Produced { item: out.main_item, count: added });
+            }
+        }
         if out.manure_count > 0 {
             let added = out.manure_count - self.side.add(item::MANURE, out.manure_count);
+            pen.manure_milli = pen.manure_milli.saturating_add((out.manure_count - added) * 1000);
             if added > 0 {
                 events.push(SimEvent::Produced { item: item::MANURE, count: added });
             }
         }
 
+        // The gate has no batches: its progress says whether the trough has feed in it (`Look::Feed`).
+        self.progress = u32::from(pen.trough_dm_tenths > 0);
         self.status = if !pen.enclosed || pen.animals.is_empty() { Status::NoInput } else { Status::Working };
     }
 
@@ -112,8 +122,8 @@ impl Processor {
             return None;
         }
         Some(match self.status {
-            Status::Working => "Pasture active (feed in · milk/eggs/wool out · manure right)".to_string(),
-            _ => "Enclose grass with Wood Fence and insert a Livestock Crate".to_string(),
+            Status::Working => "Mixed output · filter produce, crates and manure on the belt".to_string(),
+            _ => "Fence grass around this gate · trade stone and logs for a pair at a Harbour".to_string(),
         })
     }
 }

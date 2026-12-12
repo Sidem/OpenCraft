@@ -32,7 +32,9 @@ pub const MIN_GRAZE_COVER: u16 = 1500;
 /// Starting grass cover on a freshly fenced natural meadow.
 pub const INITIAL_COVER_KG_HA: u16 = 3400;
 /// Default target herd size before surplus mature animals are crated for output/abattoir.
-pub const DEFAULT_TARGET_HEAD: u8 = 12;
+pub const DEFAULT_TARGET_HEAD: u8 = 2;
+/// Collect dairy, eggs and fleece ten times per game day. Grass still follows the daily weather.
+pub const COLLECTIONS: u64 = 10;
 
 /// Compact 32×32 O(1) walkable-cell bitset (128 bytes, zero heap allocations).
 pub type CellMask = [u64; 16];
@@ -223,7 +225,7 @@ impl Pen {
     }
 
     /// Advances all autonomous agents in this pen by one 60 Hz tick, plus daily pasture growth & production.
-    pub fn step(&mut self, world: &World, atmosphere: &Atmosphere, tick: u64) -> PenOutput {
+    pub fn step(&mut self, world: &World, atmosphere: &Atmosphere, tick: u64, crate_space: bool) -> PenOutput {
         let mut out = PenOutput::default();
         if !self.enclosed || self.total_cells == 0 {
             return out;
@@ -231,9 +233,13 @@ impl Pen {
 
         // 1. Daily pasture grass growth, animal product yield, manure yield, and surplus crating.
         let day = tick / DAY_TICKS;
-        if day > self.last_day {
+        let new_day = day > self.last_day;
+        if new_day {
             self.last_day = day;
-            self.step_day(world, atmosphere, tick, &mut out);
+            self.step_day(world, atmosphere, tick);
+        }
+        if new_day || tick.is_multiple_of(DAY_TICKS / COLLECTIONS) {
+            self.collect(&mut out, crate_space, new_day);
         }
 
         if self.animals.is_empty() {
@@ -365,7 +371,7 @@ impl Pen {
     }
 
     /// Daily pasture grass regrowth (`k = 6`, seasonal 2×/1.5×/0.5×/0×, ATMOS rain + dung N/P/K) & herd outputs.
-    fn step_day(&mut self, world: &World, atmosphere: &Atmosphere, tick: u64, out: &mut PenOutput) {
+    fn step_day(&mut self, world: &World, atmosphere: &Atmosphere, tick: u64) {
         // 1. Seasonal grass cover growth (saturating at MAX_COVER_KG_HA = 5,000 kg DM/ha).
         let season = ((tick / DAY_TICKS) / (YEAR_DAYS / 4)) % 4;
         let season_mul: u32 = match season {
@@ -382,8 +388,9 @@ impl Pen {
             self.grow_grass(growth as u16);
             self.dung_fertility = self.dung_fertility.saturating_sub(18);
         }
+    }
 
-        // 2. Compute herd daily renewable production (milk/eggs/wool) & manure, weighted by each animal's genome!
+    fn collect(&mut self, out: &mut PenOutput, crate_space: bool, new_day: bool) {
         let Some(sp) = self.species else { return };
         let spec = sp.spec();
         for a in &self.animals {
@@ -394,7 +401,10 @@ impl Pen {
             let fed_factor = if a.hunger < WELL_FED { 1000u32 } else { 500 };
             if a.is_mature() {
                 // Manure output from every fed adult.
-                self.manure_milli += (u32::from(spec.manure_milli_day) * fed_factor) / 1000;
+                if new_day {
+                    self.manure_milli =
+                        self.manure_milli.saturating_add(u32::from(spec.manure_milli_day) * fed_factor / 1000);
+                }
                 // Renewable product: females produce Milk / Eggs; all sheep produce Wool (scaled by fleece gene!).
                 if spec.product_milli_day > 0 && (!a.male || sp == Species::Sheep) {
                     let trait_mul = if sp == Species::Sheep {
@@ -402,11 +412,13 @@ impl Pen {
                     } else {
                         (u32::from(p.yield_mul) * u32::from(p.docility_mul)) / 1000
                     };
-                    self.product_milli += ((u32::from(spec.product_milli_day) * trait_mul) / 1000 * fed_factor) / 1000;
+                    self.product_milli = self
+                        .product_milli
+                        .saturating_add(((u32::from(spec.product_milli_day) * trait_mul) / 1000 * fed_factor) / 1000);
                 }
-            } else {
+            } else if new_day {
                 // Growing young produce 1/3 adult manure.
-                self.manure_milli += u32::from(spec.manure_milli_day) / 3;
+                self.manure_milli = self.manure_milli.saturating_add(u32::from(spec.manure_milli_day) / 3);
             }
         }
 
@@ -423,19 +435,19 @@ impl Pen {
         // 3. Auto-crate surplus mature animals above target_head (preserving breeding stock & high-yield genetics!).
         let target = usize::from(if self.target_head == 0 { DEFAULT_TARGET_HEAD } else { self.target_head });
         let mature_count = self.animals.iter().filter(|a| a.is_mature()).count();
-        if mature_count > target {
-            let males = self.animals.iter().filter(|a| a.is_mature() && a.male).count();
-            let females = self.animals.iter().filter(|a| a.is_mature() && !a.male).count();
-            // Pick one surplus mature non-pregnant animal (preferring surplus males > 2, else oldest mature).
-            let cull_idx = if males > 2 {
-                self.animals.iter().position(|a| a.is_mature() && a.male)
-            } else if females > 2 {
-                self.animals.iter().position(|a| a.is_mature() && !a.male && a.gestation_ticks == 0)
-            } else {
-                None
+        // One crate always represents a pair. Keep a breeding pair and never remove an animal into a blocked belt.
+        if crate_space && mature_count >= target + 2 {
+            let adult = |male| {
+                self.animals
+                    .iter()
+                    .enumerate()
+                    .filter(move |(_, a)| a.is_mature() && a.male == male && a.gestation_ticks == 0)
+                    .map(|(i, _)| i)
+                    .nth(1)
             };
-            if let Some(idx) = cull_idx {
-                self.animals.remove(idx);
+            if let (Some(m), Some(f)) = (adult(true), adult(false)) {
+                self.animals.remove(m.max(f));
+                self.animals.remove(m.min(f));
                 out.crate_item = spec.crate_item;
                 out.crate_count = 1;
             }

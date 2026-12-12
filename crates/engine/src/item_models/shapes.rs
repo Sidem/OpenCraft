@@ -120,6 +120,20 @@ pub(super) const fn sack(foot: [f32; 3], d: f32, h: f32, cloth: u16, print: u16)
     ]
 }
 
+/// An open cloth sack standing on `foot`, `d` across and `h` high: a straight body with a band in `fill`, its rim rolled
+/// down round a heap of what is in it.
+pub(super) const fn open_sack(foot: [f32; 3], d: f32, h: f32, cloth: u16, fill: u16) -> [Part; 6] {
+    let [x, y, z] = foot;
+    [
+        frustum([x, y + h * 0.12, z], d * 0.86, h * 0.24, 1.14, cloth),
+        cylinder([x, y + h * 0.36, z], d * 0.98, h * 0.24, fill),
+        frustum([x, y + h * 0.60, z], d * 0.98, h * 0.24, 1.0, cloth),
+        cylinder([x, y + h * 0.77, z], d * 1.10, h * 0.14, cloth),
+        frustum([x, y + h * 0.88, z], d * 0.90, h * 0.12, 0.66, fill),
+        frustum([x, y + h * 0.97, z], d * 0.56, h * 0.08, 0.45, fill),
+    ]
+}
+
 /// Lumps of a heap 0.4 high (centre x, y, z, size x, y, z, turn), back to front and bottom up for the icon.
 const LUMPS: [[f32; 7]; 8] = [
     [-0.15, -0.12, -0.14, 0.22, 0.16, 0.2, 0.3],

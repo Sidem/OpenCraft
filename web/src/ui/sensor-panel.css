@@ -271,3 +271,13 @@ summary.lg-label {
   gap: 8px;
   margin-top: 4px;
 }
+
+.lg-dialog .lg-section:has(> details) { padding: 0; border: 0; }
+.lg-dialog summary { cursor: pointer; color: #a4d8ff; }
+.lg-dialog .lg-rule { line-height: 1.5; margin: 8px 0; color: #ced9e8; }
+.lg-dialog .mp-head { position: sticky; top: 0; z-index: 3; background: #14171f; }
+@media (max-height: 620px) {
+  .lg-dialog { max-height: 96vh; }
+  .lg-dialog .lg-mode canvas { width: 24px; height: 24px; }
+  .lg-dialog .lg-section { margin: 5px 0; padding: 8px; }
+}

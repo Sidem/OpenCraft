@@ -58,16 +58,14 @@ pub const SIDE_HINTS: &[SideHint] = &[
     SideHint {
         after: "Settlements",
         text:
-            "Food: a town also eats *Carbs*, *Fat* and *Protein*, the three bars on its depot's panel. The ruin near \
-               where you started has a wild field of *potatoes*: [Right-click] them and bring them to the depot. Later \
-               the *Mill*, *Dairy*, *Abattoir* and *Fish House* turn crops, milk, animals and fish into all three.",
+            "Food: deliver it to a depot for an optional local discount. For seeds, pick the wild field of *potatoes* by the first ruin. With a potato selected, [Right-click] grass to till, then again to sow.",
         done: |_, _| false,
     },
     SideHint {
         after: "Fields & Crops",
         text: "Farm by machine: set a *Farm Depot* with its back to flat grass and wire it to a pole. Put wheat, \
                potatoes or soybeans in as *seed*: its tractor tills, sows and harvests the 16×16 field behind it, and \
-               the crop comes out of the front, ready for a *Mill*. Nothing grows in winter.",
+               the crop comes out of the front, ready for a *Mill*. The depot keeps seed. Store the surplus for cold weather.",
         done: |f, _| f.any_running(FARM_DEPOT),
     },
     SideHint {
@@ -101,10 +99,7 @@ pub const FOOD_SIDE: usize = 4;
 /// The food tip in a world without wild fields (`WorldGen::has_wild_fields`): its first seed comes from a harbour
 /// (`settlements/perks/harbour`).
 pub const FOOD_NO_WILD: &str =
-    "Food: a town also eats *Carbs*, *Fat* and *Protein*, the three bars on its depot's panel. For the first \
-     *potatoes*, pick them in the depot of a *harbour*, which trades them for stone and logs: plant them on grass \
-     with [Right-click] and bring the crop to a depot. Later the *Mill*, *Dairy*, *Abattoir* and *Fish House* turn \
-     crops, milk, animals and fish into all three.";
+    "A *harbour* trades stone and logs for starter crops. With a crop selected, [Right-click] grass to till, then again to sow. Deliver food to a town to reduce its upkeep.";
 
 /// The side tips to show now, by the host's numbers (`SIDE_BASE` on): researched and not yet done. `taught` is
 /// `Sim::taught`, which keeps a done tip done (`Sim::step_tips`).

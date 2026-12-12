@@ -9,9 +9,9 @@
 //!   village stalls on a good its players cannot make yet. A standing order: it pauses the town, never takes back.
 //! - **Wares** ([`WARES`], MAT-CLAY): from the hamlet on, a kind also uses up what it is built from, [`WARES_PER_MINUTE`]
 //!   split by weight, under the same rule: only goods the players' machines have made (river towns: brick and tiles).
-//! - **Food** ([`food_need`], FOOD-MACROS, `docs/specs/archive/food.md`): from the camp on, every town also eats
-//!   [`FOOD_KCAL_PER_MINUTE`] of energy (1/3 of upkeep) as Carbs, Fat and Protein in its kind's [`DIET`], any foods that
-//!   fill it (`food::pick`). A macro counts only once the players have made a food rich enough in it (`food::diet`).
+//! - **Food** ([`food_need`], FOOD-MACROS) is never asked for. While a depot holds some, the town eats a little with each
+//!   payment and needs fewer goods (`Town::next_payment`): most for a meal in its kind's mix of Carbs, Fat and Protein
+//!   ([`DIET`], a share of [`FOOD_KCAL_PER_MINUTE`]), less for any single food. Wool does the same for a highland workshop.
 //!
 //! To tune: the tables below. Orders' shape is saved (a town keeps one delivered count per line of its open order), so
 //! changing a line's count is safe, but adding or removing order lines needs a save version. Upkeep is not saved.
@@ -19,7 +19,7 @@
 use crate::block::{CLAY_BRICKS, COAL_ORE, CONCRETE, GLASS, LAMP, PLANKS, STONE_BRICKS, TERRACOTTA};
 use crate::item::{
     ItemId, AI_ACCELERATOR, ALUMINIUM_PLATE, BATTERY, CIRCUIT, DRONE, GEAR, MOTOR, PLASTIC, PROCESSOR, QUICKLIME,
-    STEEL_BEAM, STEEL_PLATE, WOOL,
+    STEEL_BEAM, STEEL_PLATE,
 };
 
 /// How many stages a town can build (camp, hamlet, village, town, city).
@@ -66,10 +66,9 @@ pub const LATE: [ItemId; 4] = [BATTERY, DRONE, AI_ACCELERATOR, ALUMINIUM_PLATE];
 /// Late goods a minute, by stages built minus 1: none before the village.
 pub const LATE_PER_MINUTE: [u32; STAGES] = [0, 0, 2, 4, 8];
 
-/// Each kind's wares (`KINDS` order) and their weights: what its houses are built from or its people wear. River towns
-/// build in clay brick under terracotta roofs; highland workshops dress in wool (`docs/specs/archive/food.md` section 2); the
-/// other kinds' come with their materials (`docs/ROADMAP_WORLD.md`).
-pub const WARES: [&[Line]; 4] = [&[], &[(b(CLAY_BRICKS), 2), (b(TERRACOTTA), 1)], &[(WOOL, 1)], &[]];
+/// Each kind's wares (`KINDS` order) and their weights: what its houses are built from. River towns build in clay brick
+/// under terracotta roofs; the other kinds' come with their materials (`docs/ROADMAP_WORLD.md`).
+pub const WARES: [&[Line]; 4] = [&[], &[(b(CLAY_BRICKS), 2), (b(TERRACOTTA), 1)], &[], &[]];
 
 /// Wares a minute in all, by stages built minus 1: none before the hamlet.
 pub const WARES_PER_MINUTE: [u32; STAGES] = [0, 12, 24, 36, 48];

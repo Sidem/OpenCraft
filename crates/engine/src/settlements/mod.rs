@@ -189,6 +189,7 @@ impl Town {
     }
 
     /// A minute's food energy (kcal per macro) it eats; zeros before its camp or before any food is made.
+    #[cfg(test)]
     pub fn food_need(&self, made: &Made) -> [u64; 3] {
         food_need(self.kind, self.built, |item| made.has(item))
     }
@@ -200,13 +201,11 @@ impl Town {
     pub fn wants(&self, made: &Made) -> Vec<Line> {
         let upkeep = upkeep(self.kind, self.built.max(1), |item| made.has(item));
         let mut wants: Vec<Line> = upkeep.iter().map(|&(i, n)| (i, n * STOCK_MINUTES)).collect();
-        let need = food_need(self.kind, self.built.max(1), |item| made.has(item));
         for f in crate::food::FOODS {
-            let (e, share) = (crate::food::kcal(f.item), crate::food::shares(f.item));
-            let main = (0..3).filter(|&m| need[m] > 0 && e[m] > 0).max_by_key(|&m| (share[m], 3 - m));
-            if let Some(m) = main {
-                wants.push((f.item, (u64::from(STOCK_MINUTES) * need[m]).div_ceil(e[m]) as u32));
-            }
+            wants.push((f.item, crate::item::stack_size(f.item)));
+        }
+        if self.kind == WORKSHOP {
+            wants.push((crate::item::WOOL, STOCK_MINUTES));
         }
         if self.stalled {
             return wants;

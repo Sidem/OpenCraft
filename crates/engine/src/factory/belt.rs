@@ -102,6 +102,8 @@ pub struct Belt {
     /// Items handed on so far this [`FLOW_SECS`] window, in the last [`FLOW_WINDOWS`] whole ones (newest first), and
     /// how many of those have closed (derived, not saved: the readout's flow).
     pub passed: u16,
+    /// A successful transfer this tick. Sampled by logic at the start of the next.
+    pub pulse: bool,
     pub recent: [u16; FLOW_WINDOWS],
     pub windows: u8,
 }
@@ -171,6 +173,7 @@ impl Belt {
             fed_by_port: false,
             tier,
             passed,
+            pulse: false,
             recent,
             windows,
         }
@@ -289,6 +292,7 @@ pub fn belt_step(belts: &mut [Belt], sinks: &mut Sinks, order: &[u32], dt: f64, 
             }
             if deliver(belts, sinks, out, (front.item, front.n, front.tag), front.p - 1.0) {
                 belts[bi].items.remove(0);
+                belts[bi].pulse = true;
                 belts[bi].passed = belts[bi].passed.saturating_add(1);
             } else {
                 belts[bi].items[0].p = 1.0;
@@ -319,6 +323,7 @@ impl Machine for Belt {
             w.f32(it.p);
             it.tag.write_state(w);
         }
+        w.bool(self.pulse);
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Belt> {
@@ -333,6 +338,9 @@ impl Machine for Belt {
             let n = if r.version >= 39 { r.u32()? } else { 1 };
             let p = r.f32()?;
             belt.items.push(BeltItem { item, n, p, tag: Tag::read_state(r)? });
+        }
+        if r.version >= 116 {
+            belt.pulse = r.bool()?;
         }
         let bend_ok = belt.bend == BEND_STRAIGHT || (belt.bend < BENDS && shape == Shape::Flat);
         (dir < 4 && (tier as usize) < BELT_TIERS.len() && bend_ok).then_some(belt)

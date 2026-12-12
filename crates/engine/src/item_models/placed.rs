@@ -45,7 +45,6 @@ const PLACED: &[Placed] = &[
     Placed { block: block::FISH_HOUSE, facing: 0, joined: 0 },
     Placed { block: block::POWER_BREAKER, facing: 0, joined: 0 },
     Placed { block: block::FISHING_PLATFORM, facing: 0, joined: 0 },
-    Placed { block: block::LOGIC_BENCH, facing: 0, joined: 0 },
 ];
 
 thread_local! {

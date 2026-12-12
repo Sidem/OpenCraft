@@ -46,9 +46,7 @@ export class HarbourSection {
     }
     this.price.replaceChildren(...lines);
 
-    this.note.textContent = offers.length === 0
-      ? 'Nothing yet: it takes on products your machines have made from at least two raw materials (not bauxite or uranium).'
-      : `Each one costs ${g.harbour_price_factor()} times its raw materials, paid in raw goods.`;
+    this.note.textContent = 'Choose a trade to see its cost. Select again to stop. Seed and animal trades stay open during shortages.';
     this.offers.replaceChildren(...[...offers].map((item) => {
       const b = button('secondary-btn mp-insert', '', () => g.set_harbour_product(...pos, item === product ? 0 : item));
       b.classList.toggle('active', item === product);

@@ -52,20 +52,41 @@ impl Sim {
 }
 
 impl Town {
+    /// Local deliveries discount only the next payment. Shared by simulation, panel and HUD.
+    pub(crate) fn next_payment(&self, made: &Made, store: Option<&Buffer>) -> (Vec<Line>, Vec<Line>) {
+        let mut goods = super::upkeep(self.kind, self.built.max(1), |i| made.has(i));
+        let Some(store) = store.filter(|_| self.built > 0) else { return (goods, vec![]) };
+        let held = |item| store.count_like(item);
+        let need = super::food_need(self.kind, self.built, |_| true).map(|k| k.div_ceil(16));
+        let mut extras = crate::food::pick(held, need).unwrap_or_default();
+        let mut percent = if extras.is_empty() { 0 } else { 20 };
+        if extras.is_empty() {
+            let n = u32::from(self.built);
+            if let Some(f) = crate::food::FOODS.iter().find(|f| held(f.item) >= n) {
+                extras.push((f.item, n));
+                percent = 10;
+            }
+        }
+        if self.kind == super::WORKSHOP && held(crate::item::WOOL) > 0 {
+            extras.push((crate::item::WOOL, 1));
+            percent += 10;
+        }
+        for (_, n) in goods.iter_mut().take(usize::from(self.built) + 1) {
+            *n = n.saturating_sub(*n * percent / 100).max(1);
+        }
+        (goods, extras)
+    }
+
     /// One tick: the upkeep (goods and food) when due, then deliveries toward the open order unless stalled. True on a
     /// minute it ate food.
     pub fn step(&mut self, store: &mut Buffer, made: &Made, tick: u64, events: &mut Vec<SimEvent>) -> bool {
         let upkeep = self.upkeep(made);
-        let need = self.food_need(made);
         let mut ate = false;
-        if (!upkeep.is_empty() || need != [0; 3]) && tick >= self.due {
-            self.stalled = match crate::food::pick(|item| store.count_like(item), need) {
-                Ok(eat) => {
-                    ate = !eat.is_empty();
-                    !take_upkeep(store, &[upkeep.as_slice(), eat.as_slice()].concat(), events)
-                }
-                Err(_) => true,
-            };
+        if !upkeep.is_empty() && tick >= self.due {
+            let (mut bill, extras) = self.next_payment(made, Some(store));
+            ate = extras.iter().any(|l| crate::food::food(l.0).is_some());
+            bill.extend(extras);
+            self.stalled = !take_upkeep(store, &bill, events);
             ate &= !self.stalled;
             if !self.stalled {
                 self.due = tick + MINUTE;

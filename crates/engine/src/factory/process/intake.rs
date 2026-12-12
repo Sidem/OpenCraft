@@ -53,12 +53,33 @@ impl Processor {
         if self.spec.pick == Pick::Grade {
             return self.grader_room(item);
         }
+        if self.spec.pick == Pick::Farm {
+            let slots = if crate::farm::crop_of_item(item).is_some() {
+                &self.input.slots[..2]
+            } else if crate::farm::is_fertiliser(item) {
+                &self.input.slots[2..]
+            } else {
+                return 0;
+            };
+            return slots
+                .iter()
+                .map(|s| {
+                    if s.is_empty() {
+                        stack_size(item)
+                    } else if s.item == item {
+                        stack_size(item).saturating_sub(s.count)
+                    } else {
+                        0
+                    }
+                })
+                .sum();
+        }
         let wanted = match self.spec.pick {
             Pick::Chosen => self.chosen().is_some_and(|r| r.inputs.iter().any(|x| wood::like(item, x.0))),
             Pick::ByInput => self.spec.recipe_using(item, unlocked).is_some(),
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
-            Pick::Farm => crate::farm::crop_of_item(item).is_some() || crate::farm::is_fertiliser(item),
+            Pick::Farm => unreachable!(),
             Pick::Pasture => crate::stock::is_livestock_crate(item) || crate::stock::is_feed_item(item),
             Pick::Grade
             | Pick::Bulk
@@ -122,6 +143,11 @@ impl Processor {
             return self.bulk_insert(item, n);
         }
         let put = n.min(self.room_for(item, unlocked));
+        if self.spec.pick == Pick::Farm {
+            let slots =
+                if crate::farm::is_fertiliser(item) { &mut self.input.slots[2..] } else { &mut self.input.slots[..2] };
+            return put - crate::inventory::add_to_slots(slots, item, put);
+        }
         let buf = match () {
             _ if self.is_fuel(item) => &mut self.fuel,
             _ if self.takes_pod(item) || self.for_perk(item) => &mut self.input,

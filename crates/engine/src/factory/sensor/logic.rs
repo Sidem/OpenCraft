@@ -76,9 +76,10 @@ pub enum StatKind {
     SoilK = 15,
     PastureCover = 16,
     HerdCount = 17,
+    BeltPulse = 18,
 }
 
-pub const STAT_COUNT: usize = 18;
+pub const STAT_COUNT: usize = 19;
 
 impl StatKind {
     pub const fn from_u8(v: u8) -> Option<StatKind> {
@@ -101,6 +102,7 @@ impl StatKind {
             15 => Some(StatKind::SoilK),
             16 => Some(StatKind::PastureCover),
             17 => Some(StatKind::HerdCount),
+            18 => Some(StatKind::BeltPulse),
             _ => None,
         }
     }
@@ -125,6 +127,7 @@ impl StatKind {
             StatKind::SoilK => "Soil K",
             StatKind::PastureCover => "Pasture Grass",
             StatKind::HerdCount => "Herd Count",
+            StatKind::BeltPulse => "Belt Pulse",
         }
     }
 
@@ -132,7 +135,7 @@ impl StatKind {
         match self {
             StatKind::ClockHour => "h",
             StatKind::Temperature => "°C",
-            StatKind::HerdCount => "",
+            StatKind::HerdCount | StatKind::BeltPulse => "",
             _ => "%",
         }
     }
@@ -141,6 +144,7 @@ impl StatKind {
     pub const fn first_dials(self) -> Option<(i16, i16)> {
         match self {
             StatKind::ClockHour => Some((18, 6)),
+            StatKind::BeltPulse => Some((1, 0)),
             _ => None,
         }
     }
@@ -148,6 +152,7 @@ impl StatKind {
     pub const fn bounds(self) -> (i16, i16) {
         match self {
             StatKind::ClockHour => (0, 23),
+            StatKind::BeltPulse => (0, 1),
             StatKind::Temperature => (-30, 50),
             StatKind::HerdCount => (0, MAX_PEN_AGENTS as i16),
             _ => (0, 100),
@@ -227,14 +232,14 @@ impl LogicOp {
     /// When it is on, in a few words (tooltips and the panel).
     pub const fn rule(self) -> &'static str {
         match self {
-            LogicOp::Threshold => "On between the dials of what it reads",
+            LogicOp::Threshold => "At each threshold the output changes. Between them it holds its previous state.",
             LogicOp::Switch => "On or off by your hand",
             LogicOp::Timer => "On and off by the clock",
             LogicOp::And => "On while every input is on",
-            LogicOp::Or => "On while any input is on",
+            LogicOp::Or => "Lights up while any input is on. Use as a signal lamp or pass the signal on.",
             LogicOp::Not => "On while no input is on",
             LogicOp::Xor => "On while an odd number of inputs is on",
-            LogicOp::Toggle => "Flips each time an input comes on",
+            LogicOp::Toggle => "Flips when the combined input changes from off to on",
             LogicOp::Delay => "Follows its input, but late",
         }
     }
@@ -301,6 +306,10 @@ pub struct LogicWorld<'a> {
 /// Evaluates `stat` for a sensor at `pos` looking behind at `behind`.
 pub(super) fn read_stat(f: &Factory, ctx: &LogicWorld<'_>, stat: StatKind, pos: IVec3, behind: IVec3) -> Option<i16> {
     match stat {
+        StatKind::BeltPulse => match *f.at.get(&behind)? {
+            Slot::Belt(i) => Some(i16::from(f.belts[i as usize].pulse)),
+            _ => None,
+        },
         StatKind::Auto => read_storage(f, behind)
             .or_else(|| nearest_field(ctx.farms, behind).map(|fld| (fld.moisture / 10) as i16))
             .or_else(|| read_pipe_water(f, behind))
@@ -365,6 +374,9 @@ pub(super) fn read_stat(f: &Factory, ctx: &LogicWorld<'_>, stat: StatKind, pos: 
 
 /// Evaluates threshold hysteresis (or wrap-around day/night window for `ClockHour`).
 pub(super) fn eval_threshold(stat: StatKind, val: i16, on_at: i16, off_at: i16, prev: bool) -> bool {
+    if stat == StatKind::BeltPulse {
+        return val != 0;
+    }
     if stat == StatKind::ClockHour {
         return if on_at <= off_at { val >= on_at && val < off_at } else { val >= on_at || val < off_at };
     }
@@ -475,12 +487,19 @@ fn read_power_grid(f: &Factory, cell: IVec3) -> Option<i16> {
 }
 
 fn read_town(settlements: &Settlements, cell: IVec3) -> Option<i16> {
-    if let Some(t) =
-        settlements.towns.iter().find(|t| !t.dormant && (t.pos - cell).x.abs() <= 4 && (t.pos - cell).z.abs() <= 4)
-    {
-        return Some(if t.stalled { 0 } else { 100 });
-    }
-    settlements.towns.iter().find(|t| !t.dormant).map(|t| if t.stalled { 0 } else { 100 })
+    settlements
+        .towns
+        .iter()
+        .filter(|t| !t.dormant)
+        .filter(|t| {
+            let d = t.pos - cell;
+            d.x.abs() <= 4 && d.z.abs() <= 4 && d.y.abs() <= 4
+        })
+        .min_by_key(|t| {
+            let d = t.pos - cell;
+            d.x.abs() + d.z.abs() + d.y.abs()
+        })
+        .map(|t| if t.stalled { 0 } else { 100 })
 }
 
 /// Checks if a processor at `cell` can be switched directly by an adjacent sensor (Sprinklers, Grow Lights, Heaters).

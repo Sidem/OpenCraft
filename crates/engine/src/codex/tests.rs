@@ -66,8 +66,8 @@ fn full_element_and_split_water_rules_work() {
     assert!(c.achievement_done(12), "Atomic Era");
 }
 
-/// The food achievements: one per source, and Full Plate once every processor (`food::SORTING`) has run, whichever raw
-/// good it was fed, since the good it looks for comes out of every batch of that processor and of no other machine.
+/// The food achievements: one per source, and Food Industries once every processor (`food::SORTING`) has run, whichever
+/// raw good it was fed, since the good it looks for comes out of every batch of that processor and of no other machine.
 #[test]
 fn food_achievements_follow_the_sources_and_the_four_processors() {
     use crate::item::{BONE_MEAL, BRAN, FISHMEAL, MILK, OILY_FISH, POTATO, WHEY};
@@ -88,10 +88,10 @@ fn food_achievements_follow_the_sources_and_the_four_processors() {
     }
     let mut c = Codex::default();
     for (i, good) in goods.into_iter().enumerate() {
-        assert_eq!(c.achievement_progress(index("Full Plate")), (i as u32, 4));
+        assert_eq!(c.achievement_progress(index("Food Industries")), (i as u32, 4));
         c.record(good);
     }
-    assert!(c.achievement_done(index("Full Plate")));
+    assert!(c.achievement_done(index("Food Industries")));
 }
 
 #[test]

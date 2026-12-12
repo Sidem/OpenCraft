@@ -9,7 +9,6 @@
 import './town.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
-import { macroChip } from './food-strip';
 import { HarbourSection } from './harbour';
 
 type Pos = [number, number, number];
@@ -33,7 +32,7 @@ export class TownSection {
     private readonly icon: (item: number) => HTMLCanvasElement,
   ) {
     this.harbour = new HarbourSection(game, icon);
-    this.el.append(this.heading, this.stall, this.perk, this.harbour.el, this.orderHead, this.order, this.upkeepHead, this.upkeep);
+    this.el.append(this.heading, this.stall, this.upkeepHead, this.upkeep, this.perk, this.harbour.el, this.orderHead, this.order);
   }
 
   /** Redraws for the depot at `pos`; false (and hidden) when no town's depot is there. */
@@ -49,7 +48,7 @@ export class TownSection {
 
     const [, built, stages, stalled, orderLines] = data;
     this.heading.textContent = g.town_heading(...pos);
-    this.stall.textContent = stalled ? 'Stalled: a minute of its upkeep is missing. Its order and perk wait until it is here.' : '';
+    this.stall.textContent = stalled ? 'Stalled: a minute of its upkeep is missing. The order waits for supplies.' : '';
     this.stall.classList.toggle('hidden', !stalled);
     this.perk.textContent = g.town_perk(...pos);
 
@@ -62,28 +61,24 @@ export class TownSection {
     this.order.replaceChildren(...order);
 
     const at = 5 + orderLines * 3;
-    this.upkeepHead.textContent = built === 0 ? 'The camp will use a minute' : 'Uses a minute';
+    this.upkeepHead.textContent = built === 0 ? 'Camp upkeep per minute' : 'Next payment · once a minute';
     const upkeep: HTMLElement[] = [];
     for (let i = 0; i < data[at]; i++) {
       const [item, n, held] = data.slice(at + 1 + i * 3, at + 4 + i * 3);
-      const minutes = Math.floor(held / Math.max(n, 1));
-      const stock = minutes === 0 ? 'less than a minute held' : `${fmt(held)} held, ${minutes} min`;
-      const row = this.line(item, `${fmt(n)} · ${stock}`, -1, minutes > 0);
-      row.classList.toggle('short', built > 0 && minutes === 0);
+      const stock = held < n ? 'add ' + fmt(n - held) : fmt(held) + ' held';
+      const row = this.line(item, fmt(n) + ' · ' + stock, -1, held >= n);
+      row.classList.toggle('short', built > 0 && held < n);
       upkeep.push(row);
     }
     const food = at + 1 + data[at] * 3;
-    const names = g.food_macro_names();
-    for (let m = 0; m < 3; m++) {
-      const [need, held] = [data[food + m], data[food + 3 + m]];
-      if (need === 0) continue;
-      const minutes = Math.floor(held / need);
-      const stock = minutes === 0 ? 'less than a minute held' : `${minutes} min held`;
-      const row = h('div', minutes > 0 ? 'tp-line done' : 'tp-line');
-      row.append(macroChip(m), h('span', 'tp-name', names[m]), h('span', 'tp-figure', `${fmt(need)} Mcal · ${stock}`));
-      row.classList.toggle('short', built > 0 && minutes === 0);
-      upkeep.push(row);
+    const extras: string[] = [];
+    for (let i = 0; i < data[food]; i++) {
+      const k = food + 1 + 2 * i;
+      extras.push(data[k + 1] + ' × ' + g.item_name(data[k]));
     }
+    upkeep.push(h('p', 'mp-note', extras.length
+      ? 'Discount included · using ' + extras.join(' + ') + '. Ordinary rates resume when supplies run out.'
+      : 'Optional · deliver food here to save materials. A balanced supply saves more.'));
     this.upkeep.replaceChildren(...upkeep);
     return true;
   }

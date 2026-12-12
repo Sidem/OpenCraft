@@ -112,6 +112,7 @@ impl Game {
                     self.play(kind, block::sound::METAL, at, vol);
                 }
                 SimEvent::PuzzleSolved { .. } => self.sounds.push(sound::ALL_BUILT, 0, Vec3::new(0.0, -0.6, 0.0), 0.8),
+                SimEvent::SensorSwitched => {}
             }
         }
         if picked_up {

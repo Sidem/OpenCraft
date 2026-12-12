@@ -48,7 +48,7 @@ pub(super) const FARM_DEPOT_SPEC: ProcessSpec = ProcessSpec {
     block: FARM_DEPOT,
     categories: &[],
     pick: Pick::Farm,
-    buffers: [2, 0, 4],
+    buffers: [3, 0, 4],
     side: 2,
     tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: FARM_DEPOT_KW }],
     footprint: Footprint { size: [2, 2, 2], ports: &[IN_LEFT, OUT_FRONT, SIDE_RIGHT] },
@@ -217,13 +217,21 @@ impl Processor {
             (_, FarmJob::Harvest) => format!("Combine harvesting {crop_name} · {pct}%"),
             (_, FarmJob::Return) => "Returning tractor to bay".to_string(),
             (_, FarmJob::Idle) => {
-                let seeds: u32 = self.input.slots.iter().map(|s| s.count).sum();
-                if seeds == 0 {
-                    "Idle (0 kW) · load seeds at left port".to_string()
+                if f.cells_total > 0 && f.cells_done == 0 && f.crop_id().is_some() {
+                    format!("{crop_name} planted · {} cells · waiting for harvest", f.cells_total)
+                } else if let Some(seed) =
+                    self.input.slots.iter().find(|s| !s.is_empty() && crate::farm::crop_of_item(s.item).is_some())
+                {
+                    let crop = crate::farm::crop_of_item(seed.item).unwrap();
+                    let n = self.input.count(seed.item);
+                    let need = crop.spec().seed_items(f.cells_total);
+                    if n < need {
+                        format!("{n} / {need} {} · add {} to resow", item::name(seed.item), need - n)
+                    } else {
+                        format!("{} {n} · checking field behind depot", item::name(seed.item))
+                    }
                 } else {
-                    let seed_name =
-                        self.input.slots.iter().find(|s| !s.is_empty()).map_or("seed", |s| item::name(s.item));
-                    format!("Idle (0 kW) · {seeds} {seed_name} ready")
+                    "Load one crop at left · two seed slots, then fertiliser".to_string()
                 }
             }
         };

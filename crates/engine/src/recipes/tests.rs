@@ -142,7 +142,8 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             errors.push(format!("{} has no source", item::name(each)));
         }
         let input = |ins: &[(ItemId, u32)]| ins.iter().any(|i| i.0 == it);
-        let town_used = crate::food::food(it).is_some()
+        let town_used = it == item::WOOL
+            || crate::food::food(it).is_some()
             || (0..crate::settlements::KINDS.len() as u8).any(|k| {
                 (1..=crate::settlements::STAGES as u8)
                     .any(|s| crate::settlements::upkeep(k, s, |_| true).iter().any(|l| l.0 == it))

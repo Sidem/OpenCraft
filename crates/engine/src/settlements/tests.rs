@@ -142,11 +142,11 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     let mut world = ByteWriter::default();
     sim.world.write_state(&mut world);
     let world_at = w.bytes.windows(world.bytes.len()).position(|s| s == world.bytes).expect("the world's bytes");
-    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102), no ghost setups (5, save 104), empty farms (8, save 106), empty stock (8, save 111), no fished grounds or lines in the water (8, save 113) and no signal wires or solved puzzles (24, save 115) off the
+    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102), no ghost setups (5, save 104), empty farms (8, save 106), empty stock (8, save 111), no fished grounds or lines in the water (8, save 113) and no signal wires or solved puzzles (24, save 115) nor a sensor at work (1, save 117) off the
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 137]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 138]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;
@@ -529,7 +529,7 @@ fn a_river_town_asks_for_brick_and_terracotta_from_the_hamlet_once_made() {
     for kind in [HARBOUR, FORGE] {
         assert!(WARES[kind as usize].is_empty(), "the other kinds' wares come with their materials");
     }
-    assert_eq!(WARES[WORKSHOP as usize], &[(crate::item::WOOL, 1)], "highland workshops dress in wool");
+    assert!(WARES[usize::from(WORKSHOP)].is_empty(), "wool is a bonus for a highland workshop, never a bill");
 }
 
 #[test]
@@ -537,7 +537,7 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
     use super::orders::{DIET, FOOD_KCAL_PER_MINUTE};
     use crate::factory::Buffer;
     use crate::food::{kcal, FOODS};
-    use crate::item::{BEEF, BUTTER, CHEESE, FLOUR, VEG_OIL, WHITE_FISH};
+    use crate::item::{BEEF, BUTTER, CHEESE, FLOUR, WHITE_FISH};
 
     // Every food can be made by a machine or a pasture, or caught on a rod, so `Settlements::made` can turn it on.
     let made_somehow = |item: ItemId| {
@@ -578,33 +578,34 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
         town.step(&mut store, &made, 0, &mut Vec::new());
         assert!(!town.stalled, "{menu:?} feeds a harbour village");
         let eaten: u64 = menu.iter().map(|&i| u64::from(2000 - store.count(i)) * kcal(i).iter().sum::<u64>()).sum();
-        let need: u64 = town.food_need(&made).iter().sum();
-        assert!(eaten >= need && eaten < need * 2, "{menu:?}: ate {eaten} kcal for {need}");
+        let need: u64 = town.food_need(&made).iter().map(|k| k.div_ceil(16)).sum();
+        assert!(eaten >= need && eaten < need * 3, "{menu:?}: ate {eaten} kcal for {need}");
     }
-
-    // Short of protein: plenty of oil, forty crates of flour (11% of their energy is protein) and two cod. It stalls,
-    // takes nothing, and is short of Protein only. Plenty of flour would have fed it, at about twice the flour.
     let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
-    (town.built, town.delivered) = (3, vec![0; ORDERS[3].len()]);
-    let mut store = Buffer::new(240);
-    goods(&mut store);
-    for (item, n) in [(FLOUR, 40), (VEG_OIL, 2000), (WHITE_FISH, 2)] {
-        assert_eq!(store.add(item, n), 0);
+    (town.built, town.delivered) = (1, vec![0; ORDERS[1].len()]);
+    let mut store = Buffer::new(24);
+    let base = town.upkeep(&made);
+    assert_eq!(town.next_payment(&made, Some(&store)), (base.clone(), vec![]));
+    for &(item, n) in &base {
+        store.add(item, n);
     }
     town.step(&mut store, &made, 0, &mut Vec::new());
-    assert!(town.stalled, "a harbour village short of protein stalls");
-    assert_eq!((store.count(FLOUR), store.count(WHITE_FISH)), (40, 2), "a stalled minute takes nothing");
-    let short = crate::food::pick(|i| store.count_like(i), town.food_need(&made));
-    assert_eq!(short, Err(2), "short of protein only");
-    assert_eq!(store.add(WHITE_FISH, 2000), 0);
-    town.step(&mut store, &made, 1, &mut Vec::new());
-    assert!(!town.stalled, "cod ends the stall");
-
-    // The depot takes every food with energy in a macro the town eats, up to two minutes of its richest one.
-    let wants = town.wants(&made);
-    let cod = wants.iter().find(|w| w.0 == WHITE_FISH).expect("the harbour takes cod");
-    let protein = town.food_need(&made)[2];
-    assert_eq!(u64::from(cod.1), (u64::from(STOCK_MINUTES) * protein).div_ceil(kcal(WHITE_FISH)[2]));
+    assert!(!town.stalled, "discovery alone cannot change upkeep");
+    store.add(FLOUR, 1);
+    let (bill, extra) = town.next_payment(&made, Some(&store));
+    assert_eq!(extra, vec![(FLOUR, 1)]);
+    assert_eq!(bill[0].1, 9);
+    town.step(&mut store, &made, MINUTE, &mut Vec::new());
+    assert!(town.stalled);
+    assert_eq!(store.count(FLOUR), 1, "a short payment consumes nothing");
+    for &(item, n) in &bill {
+        store.add(item, n);
+    }
+    town.step(&mut store, &made, MINUTE + 1, &mut Vec::new());
+    assert!(!town.stalled);
+    assert_eq!(store.count(FLOUR), 0);
+    assert_eq!(town.next_payment(&made, Some(&store)).0, base);
+    assert!(!upkeep(WORKSHOP, 2, |_| true).iter().any(|l| l.0 == crate::item::WOOL));
 }
 
 /// The food tip (`hints::FOOD_SIDE`): potatoes from the spawn ruin's wild field, harvested by hand, are asked for by a

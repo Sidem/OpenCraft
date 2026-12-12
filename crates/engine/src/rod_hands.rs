@@ -158,6 +158,17 @@ impl Game {
         self.rod_held().then(|| {
             let cast = self.sim.fish.cast(self.local);
             let keys = hud_keys(&[("RMB", if cast.is_some() { "Reel in" } else { "Cast" })]);
+            if let Some(c) = cast {
+                let elapsed = self.sim.tick.saturating_sub(c.bite.unwrap_or(self.sim.tick));
+                match c.bite {
+                    None => return format!("No bites here · try nearer the circling birds\n{keys}"),
+                    Some(b) if self.sim.tick >= b && elapsed <= crate::fish::rod::BITE_TICKS => {
+                        return format!("Bite! Reel in now\n{keys}")
+                    }
+                    Some(b) if self.sim.tick > b => return format!("It escaped · reel in and cast again\n{keys}"),
+                    _ => {}
+                }
+            }
             let gen = self.sim.world.generator();
             let water = cast.map(|c| c.pos).or_else(|| self.water_aimed(CAST_REACH));
             let ground = water.filter(|_| self.fish_mapped()).and_then(|w| self.sim.fish.ground_at(gen, w.x, w.z));

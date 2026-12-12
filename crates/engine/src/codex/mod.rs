@@ -29,6 +29,8 @@ pub struct Codex {
     obtained: [u64; WORDS],
     /// The logic bench's puzzles solved here (saved apart, `puzzles.rs`).
     pub puzzles: Puzzles,
+    /// Whether a sensor has ever turned a machine on here by itself (saved apart, from `SAVE_VERSION` 117).
+    pub automatic: bool,
 }
 
 impl Codex {
@@ -67,6 +69,7 @@ impl Codex {
                     self.record(item);
                 }
                 SimEvent::PuzzleSolved { puzzle, parts } => self.puzzles.solved_with(puzzle, parts),
+                SimEvent::SensorSwitched => self.automatic = true,
                 _ => {}
             }
         }

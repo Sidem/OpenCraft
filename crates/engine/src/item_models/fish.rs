@@ -3,10 +3,13 @@
 //! A fish lies along x, head at -x: a pale belly under a darker back, narrowing to a forked tail. The rod
 //! has two models: bowed with its line out for the icon and the ground, straight for the hand, which bends it.
 
+use std::f32::consts::FRAC_PI_4;
+
 use crate::block::tex;
 use crate::item::{self, ItemId};
 
-use super::shapes::{bar_x, cylinder, flank, frustum, sack, Build};
+use super::machines::lean;
+use super::shapes::{bar_x, cylinder, flank, frustum, open_sack, Build};
 use super::{part, turned, Form, Part};
 
 /// A fish `long` blocks long and `deep` deep, its back `back` and its belly `belly`, its head at -x: a snout, a full
@@ -33,11 +36,11 @@ const fn fish(long: f32, deep: f32, back: u16, belly: u16, dark: u16) -> [Part; 
     ]
 }
 
-/// A cod: deep, sand-brown over a white belly (bottom = -0.15).
-const WHITE_FISH_MODEL: [Part; 15] = fish(0.96, 0.30, tex::SAND, tex::PIGMENT_WHITE, tex::HANDLE);
+/// A cod: short and deep, sand-brown over a white belly (bottom = -0.19).
+const WHITE_FISH_MODEL: [Part; 15] = fish(0.88, 0.38, tex::SAND, tex::PIGMENT_WHITE, tex::HANDLE);
 
-/// A herring: slimmer, steel-blue over silver (bottom = -0.11).
-const OILY_FISH_MODEL: [Part; 15] = fish(0.84, 0.22, tex::MAT_METAL, tex::PIGMENT_WHITE, tex::MAT_GUNMETAL);
+/// A herring: long and slim, steel-blue over silver, so the two differ in outline too (bottom = -0.09).
+const OILY_FISH_MODEL: [Part; 15] = fish(0.98, 0.18, tex::MAT_METAL, tex::PIGMENT_WHITE, tex::MAT_GUNMETAL);
 
 /// A thin box leaned by `pitch` towards +z: a length of the bent rod.
 const fn leant(center: [f32; 3], size: [f32; 3], pitch: f32, layer: u16) -> Part {
@@ -141,13 +144,13 @@ const FISH_OIL_MODEL: [Part; 11] = [
     cylinder([0.14, 0.305, 0.05], 0.11, 0.05, tex::MAT_BRASS),
 ];
 
-/// A sack of Fishmeal with a small dried fish leaning at its foot (bottom = -0.34).
-const FISHMEAL_MODEL: [Part; 11] = Build::new()
-    .all(sack([-0.04, -0.34, -0.06], 0.50, 0.68, tex::SAND, tex::FISHMEAL))
-    .with(flank([-0.12, -0.27, 0.26], [0.12, 0.05, 0.06], 2.2, 0.0, tex::MAT_METAL))
-    .with(flank([0.02, -0.27, 0.26], [0.18, 0.11, 0.08], 0.35, 0.0, tex::MAT_METAL))
-    .with(turned([0.13, -0.27, 0.26], [0.05, 0.12, 0.02], 0.0, tex::MAT_GUNMETAL))
-    .with(turned([-0.10, -0.255, 0.26], [0.02, 0.02, 0.075], 0.0, tex::PIGMENT_BLACK))
+/// An open sack of brown Fishmeal, a fish's tail standing out of it: nothing like Bone Meal's tied sack, even small
+/// (bottom = -0.34).
+const FISHMEAL_MODEL: [Part; 9] = Build::new()
+    .all(open_sack([0.0, -0.34, 0.0], 0.50, 0.38, tex::SAND, tex::FISHMEAL))
+    .with(frustum([0.0, 0.09, 0.0], 0.20, 0.18, 0.40, tex::MAT_METAL))
+    .with(lean([0.06, 0.245, -0.06], [0.04, 0.20, 0.09], FRAC_PI_4, -0.75, tex::MAT_METAL))
+    .with(lean([-0.06, 0.245, 0.06], [0.04, 0.20, 0.09], FRAC_PI_4, 0.75, tex::MAT_METAL))
     .done();
 
 pub(super) fn parts(id: ItemId) -> &'static [Part] {

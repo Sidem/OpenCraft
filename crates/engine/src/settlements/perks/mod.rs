@@ -44,9 +44,14 @@ pub fn period(built: u8) -> u64 {
 }
 
 impl Town {
+    fn starter_trade(&self) -> bool {
+        self.kind == HARBOUR
+            && (crate::farm::crop_of_item(self.product).is_some() || crate::stock::is_livestock_crate(self.product))
+    }
+
     /// Whether its perk works now: a camp at least, awake and supplied.
     pub fn perk_on(&self) -> bool {
-        self.built >= 1 && !self.dormant && !self.stalled
+        self.built >= 1 && !self.dormant && (!self.stalled || self.starter_trade())
     }
 
     /// What its perk takes in, and up to how many its depot holds of each (nothing before the camp).
@@ -72,10 +77,13 @@ impl Town {
             WORKSHOP => "hauler packs, tool belts, jetpacks and gloves cost half to craft".to_string(),
             RIVER_TOWN => format!("drone ports within {} blocks reach and fly twice as far", relay::RELAY_RANGE),
             HARBOUR if self.product == crate::item::ItemId::NONE => format!(
-                "pick a product your machines have made below: it comes out the front for {} times its raw \
+                "choose starter goods or a product you have made: it comes out the front for {} times its raw \
                  materials, {rate} of them a minute in",
                 harbour::PRICE
             ),
+            HARBOUR if self.starter_trade() => {
+                format!("{} · starter trade stays open during shortages", crate::item::name(self.product))
+            }
             HARBOUR => format!(
                 "{} out the front for {} times its raw materials, {rate} of them a minute in",
                 crate::item::name(self.product),
@@ -85,7 +93,7 @@ impl Town {
         };
         let state = match (self.built, self.stalled) {
             (0, _) => " (from the camp on)",
-            (_, true) => " (paused while stalled)",
+            (_, true) if !self.starter_trade() => " (paused while stalled)",
             _ => "",
         };
         Some(format!("Perk: {text}{state}"))

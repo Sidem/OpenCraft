@@ -86,7 +86,9 @@ const B: PlayerId = PlayerId(1);
 // The research table has the farming techs 82 to 84 (previous: 14_773_449_088_364_637_334).
 // Save 115 (LOGIC-WIRE): the core ends with the signal wires and the solved puzzles, 24 bytes when there are none
 // (previous: 6_738_546_570_426_149_935, which leaving them out still gives).
-const GOLDEN_HASH: u64 = 14_264_959_243_276_015_167;
+// Saves 116 and 117: each belt saves its pulse, and the core ends with whether a sensor was at work (previous:
+// 14_264_959_243_276_015_167, which leaving both out still gives).
+const GOLDEN_HASH: u64 = 12_291_952_802_061_760_615;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

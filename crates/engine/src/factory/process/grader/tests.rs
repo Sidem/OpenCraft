@@ -150,6 +150,7 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         g.sim.fish.write_state(&mut tail_w);
         g.sim.factory.write_signals(&mut tail_w);
         g.sim.codex.puzzles.write_state(&mut tail_w);
+        tail_w.bool(g.sim.codex.automatic);
         let mut core_w = ByteWriter::default();
         g.sim.write_state(&mut core_w);
         let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");
@@ -163,6 +164,13 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         p.inventory.write_state_v104(&mut old);
         let at = v3.windows(cur.bytes.len()).position(|b| b == cur.bytes.as_slice()).expect("inv bytes");
         v3.splice(at..at + cur.bytes.len(), old.bytes);
+    }
+    // Belts wrote no pulse before save 116: drop it from each belt's bytes.
+    for b in &g.sim.factory.belts {
+        let mut w = ByteWriter::default();
+        crate::factory::Machine::write_state(b, &mut w);
+        let at = v3.windows(w.bytes.len()).position(|b| b == w.bytes.as_slice()).expect("belt bytes in the save");
+        v3.remove(at + w.bytes.len() - 1);
     }
     // Boxes wrote no lock count before save 98 (`box_locks.rs`): drop it from each box's bytes.
     for s in &g.sim.factory.storages {

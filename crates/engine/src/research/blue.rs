@@ -240,7 +240,7 @@ pub(super) const BLUE: [Tech; 16] = [
     Tech {
         name: "Settlements",
         blurb: "Found towns. A town depot (3×3, 2 high) placed at a fitting site founds a harbour, river town, \
-                highland workshop or basalt forge. Belts fill it from any side. Towns eat, so this opens farming too.",
+                highland workshop or basalt forge. Belts fill it from any side. Optional food deliveries reduce local upkeep.",
         ring: Ring::Blue,
         wedge: Wedge::TownsLife,
         deed: None,

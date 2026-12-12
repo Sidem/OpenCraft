@@ -6,7 +6,7 @@
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_8};
 
-use super::shapes::{bar_x, cylinder, frustum};
+use super::shapes::{bar_x, cylinder, frustum, Build};
 use super::{part, turned, Axis, Form, Part};
 use crate::block::{self, tex};
 use crate::item::ItemId;
@@ -22,6 +22,7 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         block::OUTLET => &OUTLET,
         block::WATER_WHEEL => &WATER_WHEEL,
         block::CABLE => &CABLE,
+        block::LOGIC_BENCH => &LOGIC_BENCH,
         _ => {
             let plant = super::machines_plant::parts(block);
             if !plant.is_empty() {
@@ -37,6 +38,32 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
 pub(super) const fn lean(c: [f32; 3], size: [f32; 3], yaw: f32, pitch: f32, layer: u16) -> Part {
     Part { center: c, size, yaw, tex: [layer; 3], form: Form::Lean(pitch) }
 }
+
+/// A lettered post at `x` with its lamp on top.
+const fn post(x: f32, face: u16, lamp: u16) -> [Part; 2] {
+    [
+        Part { tex: [tex::FRAME, face, tex::FRAME], ..part([x, -0.07, 0.14], [0.34, 0.34, 0.30], 0) },
+        part([x, 0.14, 0.14], [0.17, 0.08, 0.17], lamp),
+    ]
+}
+
+/// The Logic Bench, five blocks long as placed and a plank at this size: here a bench with post A and post X before a
+/// dark board with a signal's trace across it.
+const LOGIC_BENCH: [Part; 15] = Build::new()
+    .with(part([-0.40, -0.40, 0.02], [0.08, 0.20, 0.46], tex::FRAME))
+    .with(part([0.40, -0.40, 0.02], [0.08, 0.20, 0.46], tex::FRAME))
+    .with(part([0.0, -0.27, 0.02], [0.98, 0.07, 0.62], tex::PLANKS))
+    .with(part([0.0, 0.10, -0.24], [0.96, 0.68, 0.06], tex::STEEL))
+    .with(part([0.0, 0.11, -0.205], [0.88, 0.58, 0.02], tex::MAT_RUBBER))
+    .with(part([-0.34, 0.14, -0.19], [0.17, 0.05, 0.015], tex::LAMP_GREEN))
+    .with(part([-0.25, 0.23, -0.19], [0.05, 0.23, 0.015], tex::LAMP_GREEN))
+    .with(part([-0.12, 0.32, -0.19], [0.27, 0.05, 0.015], tex::LAMP_GREEN))
+    .with(part([0.0, 0.23, -0.19], [0.05, 0.23, 0.015], tex::LAMP_GREEN))
+    .with(part([0.13, 0.14, -0.19], [0.27, 0.05, 0.015], tex::LAMP_GREEN))
+    .with(part([0.33, 0.14, -0.19], [0.17, 0.05, 0.015], tex::LAMP_GREEN))
+    .all(post(-0.26, tex::POST_FIRST, tex::LAMP_YELLOW))
+    .all(post(0.26, tex::POST_FIRST + 3, tex::LAMP_YELLOW))
+    .done();
 
 /// A hyperboloid concrete shell, dark inside its mouth, steam rising from it.
 const COOLING_TOWER: [Part; 6] = [

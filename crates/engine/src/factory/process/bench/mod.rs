@@ -21,6 +21,7 @@ use super::super::Factory;
 use super::model::{part, Look, Part};
 use super::{Energy, Extra, Pick, ProcessSpec, ProcessTier, Processor, Status};
 
+mod examples;
 pub mod puzzles;
 mod view;
 
@@ -191,6 +192,21 @@ impl Processor {
 }
 
 impl Factory {
+    pub(crate) fn bench_example(i: usize) -> String {
+        examples::instructions(i)
+    }
+
+    /// Return only the physical terminals of this bench. Leave shared gates and their wires intact.
+    pub(crate) fn bench_terminals(&self, cell: IVec3) -> Vec<IVec3> {
+        let Some(&Slot::Process(i)) = self.at.get(&cell) else { return Vec::new() };
+        let p = &self.processors[i as usize];
+        if p.is_bench() {
+            p.cells()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The bench with a cell at `cell`.
     pub fn bench_at(&self, cell: IVec3) -> Option<&Bench> {
         match self.at.get(&cell) {

@@ -52,8 +52,21 @@ impl Processor {
         p.batch = read_opt(r)?;
         let [input, fuel, out] = spec.buffers;
         let old_depot = depot::before_perks(spec, r.version);
-        p.input = Buffer::read_state(r, if old_depot { 0 } else { launch::saved_input_slots(spec, r.version) })?;
+        let old_farm = spec.block == crate::block::FARM_DEPOT && r.version < 116;
+        let slots = if old_depot {
+            0
+        } else if old_farm {
+            2
+        } else {
+            launch::saved_input_slots(spec, r.version)
+        };
+        p.input = Buffer::read_state(r, slots)?;
         p.input.slots.resize(input, Stack::default());
+        if old_farm {
+            if let Some(i) = p.input.slots.iter().position(|s| crate::farm::is_fertiliser(s.item)) {
+                p.input.slots.swap(i, 2);
+            }
+        }
         p.fuel = Buffer::read_state(r, fuel)?;
         let saved_out = if r.grader_v2_layout && spec.block == crate::block::SITE_GRADER { 12 } else { out };
         let mut out_buf = Buffer::read_state(r, saved_out)?;

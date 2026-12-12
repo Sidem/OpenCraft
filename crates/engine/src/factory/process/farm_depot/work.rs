@@ -55,7 +55,7 @@ impl Processor {
                 *status = step_sow(f, pos, dir, min, share, world, farms, tick);
             }
             FarmJob::Harvest => {
-                *status = step_harvest(f, pos, dir, min, share, world, farms, out, side, events);
+                *status = step_harvest(f, pos, dir, min, share, world, farms, input, out, side, events);
             }
             FarmJob::Return => {
                 f.step_ticks = f.step_ticks.saturating_add(work_ticks(share));
@@ -139,7 +139,18 @@ fn poll_idle(
             let Some(crop) = first_seed(input) else {
                 return Status::NoInput;
             };
-            if has_tillable_cell(world, pos, dir) {
+            f.cells_total = field.cells;
+            f.cells_done = field.cells;
+            let available = input.count(crop.spec().item);
+            if field.cells < FIELD_CELLS
+                && crop.spec().seed_items(field.cells + 1) <= available
+                && has_tillable_cell(world, pos, dir)
+            {
+                // Commit only ground the loaded seed can cover. The next harvest grows the footprint.
+                f.cells_total = FIELD_CELLS;
+                while f.cells_total > 0 && crop.spec().seed_items(f.cells_total) > available {
+                    f.cells_total -= 1;
+                }
                 f.job = FarmJob::Till;
                 f.col = 0;
                 f.crop = crop as u8;
@@ -171,13 +182,19 @@ fn poll_idle(
             }
             input.remove(spec.item, cost);
             events.push(SimEvent::Consumed { item: spec.item, count: cost });
+            f.cells_total = cells;
+            f.cells_done = 0;
             f.job = FarmJob::Sow;
             f.col = 0;
             f.crop = crop as u8;
             f.step_ticks = 0;
             Status::Working
         }
-        FieldStatus::Waiting | FieldStatus::Growing => Status::NoInput,
+        FieldStatus::Waiting | FieldStatus::Growing => {
+            f.cells_total = field.cells;
+            f.cells_done = 0;
+            Status::NoInput
+        }
     }
 }
 
@@ -193,6 +210,9 @@ fn step_till(
     tick: u64,
     changed: &mut Vec<(IVec3, BlockId)>,
 ) -> Status {
+    if f.cells_total > 0 && f.cells_done >= f.cells_total {
+        f.col = FIELD_CELLS;
+    }
     // Advance past non-tillable cells (existing farmland, water channels, sprinklers, paths).
     while f.col < FIELD_CELLS {
         let cell = patch_cell(pos, dir, f.col);
@@ -214,6 +234,7 @@ fn step_till(
         f.step_ticks = 0;
         let cell = patch_cell(pos, dir, f.col);
         if let Some(old) = farms.till(world, cell) {
+            f.cells_done = f.cells_done.saturating_add(1);
             changed.push((cell, old));
         }
         f.col += 1;
@@ -263,6 +284,7 @@ fn step_harvest(
     share: u32,
     world: &mut World,
     farms: &mut Farms,
+    input: &mut crate::factory::Buffer,
     out: &mut crate::factory::Buffer,
     side: &mut crate::factory::Buffer,
     events: &mut Vec<SimEvent>,
@@ -285,7 +307,7 @@ fn step_harvest(
         {
             return Status::OutputFull;
         }
-        emit_harvest(out, side, main_item, rem_main, rem_straw, events);
+        emit_harvest(input, out, side, crop, rem_main, rem_straw, events);
         f.main_done = f.main_total;
         f.straw_done = f.straw_total;
         if let Some(field) = farms.find_machine_field_mut(min) {
@@ -312,7 +334,7 @@ fn step_harvest(
     f.step_ticks = f.step_ticks.saturating_add(work_ticks(share));
     if f.step_ticks >= CELL_TICKS {
         f.step_ticks = 0;
-        emit_harvest(out, side, main_item, add_main, add_straw, events);
+        emit_harvest(input, out, side, crop, add_main, add_straw, events);
         f.main_done += add_main;
         f.straw_done += add_straw;
         f.cells_done = next_done;
@@ -322,15 +344,20 @@ fn step_harvest(
 }
 
 fn emit_harvest(
+    input: &mut crate::factory::Buffer,
     out: &mut crate::factory::Buffer,
     side: &mut crate::factory::Buffer,
-    main_item: crate::item::ItemId,
+    crop: CropId,
     add_main: u32,
     add_straw: u32,
     events: &mut Vec<SimEvent>,
 ) {
     if add_main > 0 {
-        out.add(main_item, add_main);
+        let main_item = crop.spec().item;
+        let wanted = crop.spec().seed_items(FIELD_CELLS).saturating_sub(input.count(main_item));
+        let reserve = if first_seed(input).is_none_or(|s| s == crop) { add_main.min(wanted) } else { 0 };
+        let overflow = crate::inventory::add_to_slots(&mut input.slots[..2], main_item, reserve);
+        out.add(main_item, add_main - reserve + overflow);
         events.push(SimEvent::Produced { item: main_item, count: add_main });
     }
     if add_straw > 0 {

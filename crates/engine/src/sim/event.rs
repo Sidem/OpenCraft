@@ -145,4 +145,6 @@ pub enum SimEvent {
         puzzle: u8,
         parts: u8,
     },
+    /// A sensor other than a switch turned something on: a machine it faces or is wired to, or a breaker.
+    SensorSwitched,
 }

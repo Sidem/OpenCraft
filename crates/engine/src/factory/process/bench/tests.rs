@@ -1,46 +1,17 @@
 //! Every puzzle with its reference circuit wired up and run as a player would, and circuits that must not pass.
 
+use super::examples::{Circuit, REFERENCE};
 use super::puzzles::{Puzzle, INPUTS, MAX_STEPS, OUTPUTS, PUZZLES, ROWS};
 use super::*;
 use crate::action::Action;
 use crate::block::{LOGIC_BENCH, SENSOR};
 use crate::bytes::{ByteReader, ByteWriter};
-use crate::factory::{LogicOp, SensorConfig};
+use crate::factory::LogicOp::{And, Not, Or, Toggle, Xor};
+use crate::factory::SensorConfig;
 use crate::sim::{PlayerId, Sim};
-use LogicOp::{And, Delay, Not, Or, Toggle, Xor};
 
 const P: PlayerId = PlayerId(0);
 const BENCH: IVec3 = IVec3::new(0, 100, 0);
-
-/// One sensor of a circuit: its mode, its dials and what it hears (`A`.. or the number of another sensor).
-type Gate = (LogicOp, (i16, i16), &'static str);
-/// A puzzle's reference circuit, and what each output post hears.
-type Circuit = (&'static [Gate], &'static [&'static str]);
-
-const PLAIN: (i16, i16) = (0, 0);
-
-/// A circuit a puzzle, in the puzzles' order.
-const REFERENCE: [Circuit; PUZZLES.len()] = [
-    (&[], &["A"]),
-    (&[(Not, PLAIN, "A")], &["0"]),
-    (&[(And, PLAIN, "AB")], &["0"]),
-    (&[(Or, PLAIN, "AB")], &["0"]),
-    (&[(Not, PLAIN, "B"), (And, PLAIN, "A0")], &["1"]),
-    (&[(Xor, PLAIN, "AB")], &["0"]),
-    (&[(And, PLAIN, "AB"), (And, PLAIN, "BC"), (And, PLAIN, "AC"), (Or, PLAIN, "012")], &["3"]),
-    (&[(Not, PLAIN, "C"), (And, PLAIN, "A0"), (And, PLAIN, "BC"), (Or, PLAIN, "12")], &["3"]),
-    (&[(Not, PLAIN, "B1"), (Not, PLAIN, "A0")], &["0"]),
-    (&[(Toggle, PLAIN, "A")], &["0"]),
-    (&[(Delay, (1, 0), "A")], &["0"]),
-    (&[(Delay, (0, 1), "A")], &["0"]),
-    (&[(Xor, PLAIN, "AB"), (And, PLAIN, "AB")], &["0", "1"]),
-    (
-        &[(Xor, PLAIN, "ABC"), (And, PLAIN, "AB"), (And, PLAIN, "BC"), (And, PLAIN, "AC"), (Or, PLAIN, "123")],
-        &["0", "4"],
-    ),
-    (&[(Toggle, PLAIN, "A"), (Not, PLAIN, "0"), (Toggle, PLAIN, "1")], &["0", "2"]),
-    (&[(Not, PLAIN, "C1"), (Not, PLAIN, "A0"), (And, PLAIN, "B0"), (Not, PLAIN, "C4"), (Not, PLAIN, "23")], &["3"]),
-];
 
 fn gate_cell(k: usize) -> IVec3 {
     BENCH + IVec3::new(k as i32 % 5, 0, 3 + 2 * (k as i32 / 5))
@@ -138,7 +109,7 @@ fn one_gate_never_beats_a_higher_par() {
     for (k, p) in PUZZLES.iter().enumerate().filter(|(_, p)| p.par > 1 && p.outs.len() == 1) {
         for op in [And, Or, Not, Xor, Toggle] {
             for from in ["A", "B", "C", "AB", "BC", "AC", "ABC"].iter().filter(|f| f.len() <= p.ins.len()) {
-                let gates = [(op, PLAIN, *from)];
+                let gates = [(op, (0, 0), *from)];
                 // A `'static` circuit made on the spot (tests only).
                 let circuit: Circuit = (Box::leak(Box::new(gates)), &["0"]);
                 assert_eq!(run(&mut bench_with(k, circuit)).run, Run::Wrong, "{} by {op:?} of {from}", p.name);

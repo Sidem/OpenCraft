@@ -19,8 +19,8 @@ fn the_town_panel_reads_its_depot_and_the_news_follows_a_stall_and_its_end() {
     let p = g.town_panel(cell.x, cell.y, cell.z);
     assert_eq!(p[..5], [u32::from(FORGE), 1, 5, 0, ORDERS[1].len() as u32]);
     let upkeep_at = 5 + 3 * ORDERS[1].len();
-    assert_eq!(p[upkeep_at] as usize * 3 + upkeep_at + 1 + 6, p.len(), "upkeep lines, then six food figures");
-    assert_eq!(p[p.len() - 6..], [0; 6], "nothing eaten before any food is made");
+    assert_eq!(p[upkeep_at] as usize * 3 + upkeep_at + 1 + 1, p.len(), "upkeep lines, then substitutions");
+    assert_eq!(p[p.len() - 1..], [0; 1], "nothing eaten before any food is made");
     assert!(g.town_heading(cell.x, cell.y, cell.z).starts_with("Basalt Forge, a camp, "));
     assert!(g.town_perk(cell.x, cell.y, cell.z).starts_with("Perk: 20 iron or copper ore a minute"));
     assert!(g.town_panel(0, 0, 0).is_empty());

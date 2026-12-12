@@ -80,6 +80,7 @@ impl Sim {
         self.fish.write_state(w);
         self.factory.write_signals(w);
         self.codex.puzzles.write_state(w);
+        w.bool(self.codex.automatic);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -184,6 +185,7 @@ impl Sim {
             self.factory.read_signals(r)?;
             self.codex.puzzles = crate::codex::Puzzles::read_state(r)?;
         }
+        self.codex.automatic = r.version >= 117 && r.bool()?;
         Some(())
     }
 }

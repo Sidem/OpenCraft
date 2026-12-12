@@ -109,7 +109,7 @@ impl Sensor {
             }
             LogicOp::Threshold => {
                 let val = read_stat(f, ctx, self.stat, self.pos, self.behind());
-                let on = val.is_none_or(|v| eval_threshold(self.stat, v, self.on_at, self.off_at, self.on));
+                let on = val.is_some_and(|v| eval_threshold(self.stat, v, self.on_at, self.off_at, self.on));
                 return Next { on, val, ..still };
             }
             _ => {}
@@ -149,12 +149,19 @@ impl Factory {
         let prev_ch = self.channel_states();
         let next: Vec<Next> =
             self.sensors.iter().zip(&nets.feeds).map(|(s, feeds)| s.next(self, ctx, feeds, &prev_ch)).collect();
+        let (mut rose, mut switched) = (false, false);
         for ((s, n), &switches) in self.sensors.iter_mut().zip(next).zip(&nets.switches) {
             self.dirty |= switches && n.on != s.on;
+            // A new sensor starts on, so only coming back on tells that it works.
+            let up = n.on && !s.on && s.op != LogicOp::Switch;
+            (rose, switched) = (rose || up, switched || up && switches);
             (s.on, s.last_val, s.heard, s.held) = (n.on, n.val, n.heard, n.held);
         }
         self.channels = self.channel_states();
-        self.step_breakers(&nets);
+        let closed = self.step_breakers(&nets);
+        if switched || rose && closed {
+            events.push(SimEvent::SensorSwitched);
+        }
         self.nets = nets;
     }
 
@@ -166,7 +173,9 @@ impl Factory {
     }
 
     /// Closes and opens the breakers that something drives: signal wires and a channel, else a sensor facing them.
-    fn step_breakers(&mut self, nets: &Nets) {
+    /// Returns whether one closed.
+    fn step_breakers(&mut self, nets: &Nets) -> bool {
+        let mut closed = false;
         for i in 0..self.poles.len() {
             let p = &self.poles[i];
             if !p.is_breaker() {
@@ -183,8 +192,10 @@ impl Factory {
             if p.breaker_closed != desired {
                 self.poles[i].breaker_closed = desired;
                 self.dirty = true;
+                closed |= desired;
             }
         }
+        closed
     }
 
     /// Whether `src` is on now.

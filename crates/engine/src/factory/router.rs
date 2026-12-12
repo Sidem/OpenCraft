@@ -180,6 +180,7 @@ impl Router {
             let belt = &mut belts[b as usize];
             let Some(front) = belt.items.first().copied().filter(|it| it.p >= 1.0) else { continue };
             belt.items.remove(0);
+            belt.pulse = true;
             belt.passed = belt.passed.saturating_add(1);
             (self.held, self.held_n, self.held_tag) = (front.item, front.n, front.tag);
             self.turn = ((slot + 1) % 3) as u8;

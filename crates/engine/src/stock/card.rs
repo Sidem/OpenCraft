@@ -32,7 +32,7 @@ impl Pen {
             format!("{} grass cells", self.grass_cells),
         ];
         let Some(species) = self.species.filter(|_| !self.animals.is_empty()) else {
-            card.state = "Empty pen · bring a crate of animals".to_string();
+            card.state = "Empty pen · buy a pair at a Harbour".to_string();
             card.tone = "off";
             return card;
         };
@@ -48,12 +48,17 @@ impl Pen {
         // Produce a day: what each grown producer gives (females; every sheep is shorn).
         let producers =
             self.animals.iter().filter(|a| a.is_mature() && (!a.male || species == Species::Sheep)).count() as u32;
-        let produce = producers * u32::from(spec.product_milli_day) / 1000;
+        let produce = producers * u32::from(spec.product_milli_day) * super::pen::COLLECTIONS as u32 / 1000;
+        card.detail.push("Produce per day · meat per crate at Abattoir".to_string());
+        if !spec.grazes_grass && self.trough_dm_tenths == 0 {
+            card.tone = "warn";
+            card.state.push_str(" · Add wheat, bran, straw, potatoes or whey");
+        }
         if spec.product_milli_day > 0 {
             card.yields.push((spec.product_item, produce));
         }
         if let Some((meat, per_head)) = meat_of(spec.crate_item) {
-            card.yields.push((meat, per_head * adults));
+            card.yields.push((meat, per_head));
         }
         card
     }

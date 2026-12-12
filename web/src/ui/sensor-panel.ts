@@ -39,6 +39,9 @@ export class LogicPanel {
   private readonly readingEl = h('span', 'lg-reading hidden');
 
   private readonly sensorBody = h('div', 'mp-body');
+  private readonly advanced = h('details', 'lg-section');
+  private readonly sources = h('details', 'lg-section');
+  private readonly sourceTitle = h('summary', 'lg-label');
   private readonly modes: Mode[] = [];
   private readonly modeButtons: HTMLButtonElement[] = [];
   private readonly ruleEl = h('p', 'lg-rule');
@@ -86,6 +89,8 @@ export class LogicPanel {
     head.append(this.heading, meta, closeBtn);
 
     const modeGrid = h('div', 'lg-modes');
+    const gates = h('div', 'lg-modes');
+    this.advanced.append(h('summary', 'lg-label', 'Logic gates & memory'), gates);
     for (let i = 0; i < game.logic_op_count(); i++) {
       const [hears, on, off, ...s] = game.logic_op_dials(i);
       const seconds: [number, number][] = s.length ? [[s[0], s[1]], [s[2], s[3]]] : [];
@@ -95,7 +100,7 @@ export class LogicPanel {
       b.append(tile(game.logic_op_layer(i)), h('span', '', game.logic_op_name(i)));
       b.title = this.modes[i].rule;
       this.modeButtons.push(b);
-      modeGrid.append(b);
+      (hears ? gates : modeGrid).append(b);
     }
 
     const statGrid = h('div', 'lg-grid');
@@ -104,7 +109,8 @@ export class LogicPanel {
       this.statButtons.push(b);
       statGrid.append(b);
     }
-    this.statSection.append(h('span', 'lg-label', 'Reads'), statGrid);
+    this.sources.append(this.sourceTitle, statGrid);
+    this.statSection.append(this.sources);
 
     this.onDial = makeDial((v) => {
       this.onAt = v;
@@ -126,7 +132,8 @@ export class LogicPanel {
     const fold = h('summary', 'lg-label', 'Radio channels');
     fold.title = 'Signals over any distance, without a wire';
     this.radio.append(fold, this.hearLabel, this.hearRow, h('span', 'lg-label', 'Sends'), sendRow);
-    this.sensorBody.append(modeGrid, this.ruleEl, this.statSection, this.dialSection, this.radio, this.footer());
+    this.sensorBody.append(modeGrid, this.advanced, this.statSection, this.ruleEl, this.dialSection, this.radio,
+      h('p', 'lg-rule', 'Copper Wire · right-click this block, then a machine or gate. Repeat to disconnect. Power is separate.'), this.footer());
 
     const brState = h('div', 'lg-section');
     brState.append(this.breakerToggle);
@@ -189,6 +196,8 @@ export class LogicPanel {
     if (s.length) {
       [, this.stat, this.op, this.onAt, this.offAt, this.outCh] = s;
       this.hears = [s[6], s[7]].filter((ch) => ch > 0);
+      this.advanced.open = this.modes[this.op].hears;
+      this.sources.open = false;
       this.radio.open = this.outCh > 0 || this.hears.length > 0;
     } else {
       this.breakerClosed = b[0] !== 0;
@@ -220,6 +229,7 @@ export class LogicPanel {
 
   private setStat(stat: number): void {
     this.stat = stat;
+    this.sources.open = false;
     const [lo, hi] = this.game.logic_stat_bounds(stat);
     const [on, off] = this.game.logic_stat_dials(stat);
     const fit = (v: number) => Math.max(lo, Math.min(hi, v));
@@ -270,11 +280,19 @@ export class LogicPanel {
     this.livePill.disabled = !isSwitch;
     this.livePill.title = isSwitch ? 'Click: flip' : '';
     const unit = reading ? this.game.logic_stat_unit(this.stat) : 's';
-    const live = mode.hears ? `${s[10]} / ${s[11]} inputs` : s[8] !== 0 && !isSwitch ? `${s[9]}${unit}` : '';
-    this.readingEl.textContent = live;
-    this.readingEl.classList.toggle('hidden', live === '');
+    const pulse = reading && this.game.logic_stat_name(this.stat) === 'Belt Pulse';
+    const live = pulse ? (s[8] ? 'Belt connected' : '') : mode.hears ? `${s[10]} / ${s[11]} inputs` : s[8] !== 0 && !isSwitch ? `${s[9]}${unit}` : '';
+    const missing = reading && !s[8];
+    this.readingEl.textContent = missing ? 'No source' : live;
+    this.sourceTitle.textContent = 'Reads · ' + this.game.logic_stat_name(this.stat) + '   /   Change';
+    this.readingEl.classList.toggle('hidden', !missing && live === '');
     this.modeButtons.forEach((b, i) => b.classList.toggle('active', i === this.op));
-    this.ruleEl.textContent = mode.rule;
+    const low = this.onAt <= this.offAt;
+    this.ruleEl.textContent = missing ? 'No reading · output off. Turn the rear towards the source or change the reading.'
+      : pulse ? 'One tick per transfer off the belt behind. Connect to Toggle to see each change, or Delay with a longer OFF time.'
+      : reading && unit === 'h' ? 'Runs from ' + this.onAt + ':00 until ' + this.offAt + ':00, including across midnight.'
+      : reading ? 'ON ' + (low ? '≤ ' : '≥ ') + this.onAt + unit + '   ·   OFF ' + (low ? '≥ ' : '≤ ') + this.offAt + unit + '   ·   Holds its state between thresholds.'
+      : isSwitch ? 'Right-click to flip. Ctrl + right-click to edit. Set a return time for a button.' : mode.rule;
     this.statSection.classList.toggle('hidden', !reading);
     this.statButtons.forEach((b, i) => b.classList.toggle('active', i === this.stat));
 
@@ -282,7 +300,7 @@ export class LogicPanel {
     const [onRange, offRange] = reading ? [[lo, hi], [lo, hi]] : mode.seconds;
     setDial(this.onDial, mode.names[0], onRange, this.onAt, unit);
     setDial(this.offDial, mode.names[1], offRange, this.offAt, unit, isSwitch ? 'never' : undefined);
-    this.dialSection.classList.toggle('hidden', onRange[1] === onRange[0] && offRange[1] === offRange[0]);
+    this.dialSection.classList.toggle('hidden', pulse || (onRange[1] === onRange[0] && offRange[1] === offRange[0]));
     this.gauge.classList.toggle('hidden', !reading);
     const share = (v: number) => Math.max(0, Math.min(100, ((v - lo) / Math.max(1, hi - lo)) * 100));
     const [a, b] = [share(Math.min(this.onAt, this.offAt)), share(Math.max(this.onAt, this.offAt))];
@@ -299,7 +317,7 @@ export class LogicPanel {
 
   private showBreaker(s: Int32Array, closed: boolean): void {
     this.breakerClosed = closed;
-    this.liveText.textContent = closed ? 'CLOSED' : 'OPEN';
+    this.liveText.textContent = closed ? 'CONNECTED' : 'ISOLATED';
     this.livePill.disabled = true;
     this.livePill.title = '';
     const wires = s[2];
@@ -308,7 +326,7 @@ export class LogicPanel {
     this.breakerToggle.disabled = wires > 0;
     this.breakerToggle.title = wires > 0 ? 'Its signal wires switch it' : '';
     this.breakerToggle.className = `lg-breaker-btn ${closed ? 'closed' : 'open'}`;
-    this.breakerToggle.textContent = closed ? 'Power flows · cut it' : 'Power cut · restore it';
+    this.breakerToggle.textContent = wires ? 'Controlled by signal wire' : closed ? 'Isolate this branch' : 'Connect this branch';
     this.showChips(this.breakerChips, [this.breakerCh]);
   }
 

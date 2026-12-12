@@ -1176,3 +1176,5 @@ fn farm_glass_freeform_enclosure_passive_warmth_winter_heater_and_power_cut() {
     sim.farms.block_changed(&mut sim.world, IVec3::new(2, y + 2, 0), sim.tick);
     assert!(!sim.farms.field_at(plot).unwrap().enclosed, "breaking a greenhouse pane immediately opens enclosure");
 }
+
+mod starter;

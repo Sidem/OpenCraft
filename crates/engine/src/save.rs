@@ -54,7 +54,10 @@ use crate::Game;
 /// renumbered densely after its cuts. 107..=113 were only ever written by unreleased test builds, so they are refused.
 /// 115 = Signal wires (`factory/signal.rs`) and the solved logic puzzles (`codex/puzzles.rs`) end the core; a sensor's
 /// modes are renumbered and it saves what a toggle and a delay remember (`SensorConfig::read_v114`).
-pub const SAVE_VERSION: u32 = 115;
+/// 116 = Farm Depot has a third input dedicated to fertiliser (old mixed stacks are retained), and a belt saves whether it
+/// handed an item on this tick (`Belt::pulse`).
+/// 117 = whether a sensor has ever switched a machine by itself (`Codex::automatic`) ends the core.
+pub const SAVE_VERSION: u32 = 117;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

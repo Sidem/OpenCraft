@@ -51,6 +51,18 @@ impl Game {
         out
     }
 
+    /// Optional wiring help, generated from the same circuits as the simulation tests.
+    pub fn bench_example(&self, puzzle: u32) -> String {
+        crate::factory::Factory::bench_example(puzzle as usize)
+    }
+
+    /// Disconnect only this bench via regular replicated wire actions.
+    pub fn bench_disconnect(&mut self, x: i32, y: i32, z: i32) {
+        for cell in self.sim.factory.bench_terminals(IVec3::new(x, y, z)) {
+            self.act(Action::CutSignal { from: cell, to: cell });
+        }
+    }
+
     pub fn bench_pick(&mut self, x: i32, y: i32, z: i32, puzzle: u8) {
         self.act(Action::BenchPick { pos: IVec3::new(x, y, z), puzzle });
     }

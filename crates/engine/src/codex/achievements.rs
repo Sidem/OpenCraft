@@ -2,10 +2,10 @@
 //! bitset. No rewards beyond the card and a HUD toast (`docs/DECISIONS.md` 2026-11-16).
 //! To add an achievement: append a row to `ACHIEVEMENTS` (up to 32 rows fit in the `u32` toast mask).
 
-use crate::block::IRON_ORE;
+use crate::block::{IRON_ORE, SENSOR};
 use crate::item::{
     ItemId, ACID_BARREL, ALUMINIUM_INGOT, BONE_MEAL, BRAN, CHEESE, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, EGGS, FISHMEAL,
-    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL,
+    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, MANURE, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL,
     PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY, WHITE_FISH, WOOL,
 };
 
@@ -28,6 +28,8 @@ pub enum Rule {
     FullElements(u32),
     /// Every puzzle of the logic bench solved.
     Puzzles,
+    /// A sensor has switched something back on by itself.
+    Automatic,
 }
 
 pub struct Achievement {
@@ -161,9 +163,9 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
     },
     Achievement {
         title: "Good Shepherd",
-        desc: "Get milk, eggs or wool from a herd of your own.",
+        desc: "Get milk, eggs, wool or manure from a herd of your own.",
         icon: MILK,
-        rule: Rule::Any(&[MILK, EGGS, WOOL]),
+        rule: Rule::Any(&[MILK, EGGS, WOOL, MANURE]),
     },
     Achievement {
         title: "Catch of the Day",
@@ -172,10 +174,16 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         rule: Rule::Any(&[WHITE_FISH, OILY_FISH]),
     },
     Achievement {
-        title: "Full Plate",
+        title: "Food Industries",
         desc: "Run all four food buildings: the Mill, the Dairy, the Abattoir and the Fish House.",
         icon: CHEESE,
         rule: Rule::All(&[BRAN, WHEY, BONE_MEAL, FISHMEAL]),
+    },
+    Achievement {
+        title: "Hands Free",
+        desc: "Let a sensor turn a machine on for you.",
+        icon: ItemId::block(SENSOR),
+        rule: Rule::Automatic,
     },
     Achievement {
         title: "Clear Signal",
@@ -204,6 +212,7 @@ impl Codex {
                 let total = ELEMENTS.len() as u32;
                 ((self.discovered_elements() as u32).min(total), total)
             }
+            Rule::Automatic => (u32::from(self.automatic), 1),
             Rule::Puzzles => (self.puzzles.solved(), crate::factory::PUZZLES.len() as u32),
             Rule::FullElements(need) => {
                 let full = ELEMENTS

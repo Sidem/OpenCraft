@@ -9,7 +9,7 @@ use crate::action::Action;
 use crate::item::{ItemId, ITEM_COUNT};
 use crate::math::IVec3;
 use crate::settlements::harbour::price;
-use crate::settlements::{food_need, upkeep, HARBOUR, KINDS, STAGES};
+use crate::settlements::{upkeep, HARBOUR, KINDS, STAGES};
 use crate::Game;
 
 #[cfg(test)]
@@ -30,7 +30,7 @@ impl Game {
         let kinds = 0..KINDS.len() as u8;
         let upkeeps =
             kinds.flat_map(|k| (1..=STAGES as u8).flat_map(move |built| upkeep(k, built, |_| true))).map(|l| l.0 .0);
-        let all: Vec<u16> = orders.chain(upkeeps).collect();
+        let all: Vec<u16> = orders.chain(upkeeps).chain([crate::item::WOOL.0]).collect();
         (1..ITEM_COUNT as u16).filter(|i| all.contains(i)).collect()
     }
 
@@ -41,9 +41,7 @@ impl Game {
 
     /// The town whose depot has a cell at (x, y, z) as `[kind, stages built, stages in all, stalled, order lines, then
     /// (item, delivered, wanted) per line of the open order, upkeep lines, then (item, a minute, held) per upkeep good,
-    /// then its food: Carbs, Fat, Protein eaten a minute, then held, in Mcal]` (held counts every macro of every food
-    /// in its depot). Before its camp the upkeep and food are the camp's to come. Empty when no awake town's depot is
-    /// there.
+    /// then the count of optional local substitutions and (item, count) per substitution]. Empty for other blocks.
     pub fn town_panel(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
         let Some(t) = self.town_at(IVec3::new(x, y, z)) else { return Vec::new() };
         let mut out = vec![u32::from(t.kind), u32::from(t.built), STAGES as u32, u32::from(t.stalled)];
@@ -53,19 +51,15 @@ impl Game {
         }
         let held = self.sim.factory.depot_held(t.pos);
         let made = &self.sim.settlements.made;
-        let upkeep = upkeep(t.kind, t.built.max(1), |item| made.has(item));
+        let (upkeep, extras) = t.next_payment(made, held);
         out.push(upkeep.len() as u32);
         for (item, n) in upkeep {
             out.extend([u32::from(item.0), n, held.map_or(0, |b| b.count_like(item))]);
         }
-        let need = food_need(t.kind, t.built.max(1), |item| made.has(item));
-        out.extend(need.map(|kcal| (kcal / 1000) as u32));
-        let mut have = [0u64; 3];
-        for f in crate::food::FOODS {
-            let (n, e) = (held.map_or(0, |b| b.count_like(f.item)), crate::food::kcal(f.item));
-            (0..3).for_each(|m| have[m] += u64::from(n) * e[m]);
+        out.push(extras.len() as u32);
+        for (item, n) in extras {
+            out.extend([u32::from(item.0), n]);
         }
-        out.extend(have.map(|kcal| (kcal / 1000).min(u64::from(u32::MAX)) as u32));
         out
     }
 
