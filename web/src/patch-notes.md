@@ -15,8 +15,8 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - Sensors read a lot more, e.g. soil moisture, the time of day or how full a box is, and they also work as timers and logic gates. A Power Breaker switches a whole grid on and off.
 - I also went through the recipes of the kits and science packs, since blue and purple kits were too similar, both needed steel plates and motors. Purple kits take a servo and a steel beam now, gold kits take servos and lubricant, and each pack costs clearly more than the one before it. The green pack needs an iron plate too.
 - An aluminium ingot takes 5 bauxite, closer to the real world, or a bit less if you wash it first.
-- Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree.
-- If you load an older world: add iron plates to your green pack line and acid or lye to your battery line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
+- Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree, and their cells take aluminium plates instead of steel, for lightness.
+- If you load an older world: add iron plates to your green pack line, acid or lye to your battery line and aluminium plates to your drone cell line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
 - Four new techs, four achievements and a few tips for all of this.
 - Fixed water being invisible with "Water reflections" off.
 - Fixed queued research getting lost in some older saves.

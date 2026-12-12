@@ -1,8 +1,11 @@
 //! Building blocks for item models: `Build` puts parts and shapes together into one const assembly, round bodies are
-//! real ones (`cylinder` and `frustum` upright, `bar_x` and `cone_x` lying along x), and heaps come from a fixed set
-//! of lumps (`pile`). All sizes are fractions of the item cube, y up.
+//! real ones (`cylinder`, `frustum` and `oval` upright, `bar_x`, `cone_x` and `flank` lying along x), things that bulge
+//! are a few of them end to end (`egg`, `plump`, `sack`), and heaps come from a fixed set of lumps (`pile`).
+//! A band or hoop is a part between two others, drawn in order, never a wider body over a whole one: the icon has no
+//! depth test and would show it as a board or a disc. All sizes are fractions of the item cube, y up.
 
 use super::{turned, Axis, Form, Part};
+use crate::block::tex;
 
 /// An unused slot while an assembly is filled in.
 pub(super) const EMPTY: Part = turned([0.0; 3], [0.0; 3], 0.0, 0);
@@ -65,6 +68,56 @@ pub(super) const fn bar_x(c: [f32; 3], len: f32, d: f32, layer: u16) -> Part {
 /// A round body lying along x, `d` across its -x end and `end` times that across its +x end (a boule's shoulder).
 pub(super) const fn cone_x(c: [f32; 3], len: f32, d: f32, end: f32, layer: u16) -> Part {
     Part { center: c, size: [len, d, d], yaw: 0.0, tex: [layer; 3], form: Form::Round(Axis::X, end) }
+}
+
+/// A round body lying along its own x, turned by `yaw`, its width across (z) and height apart: a fish's flank, a ham.
+pub(super) const fn flank(c: [f32; 3], size: [f32; 3], end: f32, yaw: f32, layer: u16) -> Part {
+    Part { center: c, size, yaw, tex: [layer; 3], form: Form::Round(Axis::X, end) }
+}
+
+/// An upright round body with an oval foot `size[0]` by `size[2]` (a steak, a loaf), `top` times as wide at its top.
+pub(super) const fn oval(c: [f32; 3], size: [f32; 3], top: f32, layer: u16) -> Part {
+    Part { center: c, size, yaw: 0.0, tex: [layer; 3], form: Form::Round(Axis::Up, top) }
+}
+
+/// An egg standing in a cup, `d` across and `h` of it showing above `foot`: a full belly rounding to its narrow end.
+pub(super) const fn egg(foot: [f32; 3], d: f32, h: f32, layer: u16) -> [Part; 3] {
+    let [x, y, z] = foot;
+    [
+        frustum([x, y + h * 0.22, z], d, h * 0.44, 0.92, layer),
+        frustum([x, y + h * 0.60, z], d * 0.92, h * 0.32, 0.70, layer),
+        frustum([x, y + h * 0.88, z], d * 0.644, h * 0.24, 0.35, layer),
+    ]
+}
+
+/// A plump body lying along its own x, `len` long and `d` across, turned by `yaw` (its cosine and sine in `turn`):
+/// rounded towards both ends (a potato, a bean, a bird's breast).
+pub(super) const fn plump(c: [f32; 3], len: f32, d: f32, yaw: f32, turn: (f32, f32), layer: u16) -> [Part; 4] {
+    let (cos, sin) = turn;
+    let [x, y, z] = c;
+    let (out, inn) = (len * 0.39, len * 0.14);
+    let (end, mid) = ([len * 0.22, d * 0.5, d * 0.5], [len * 0.28, d * 0.86, d * 0.86]);
+    [
+        flank([x - out * cos, y, z - out * sin], end, 1.72, yaw, layer),
+        flank([x - inn * cos, y, z - inn * sin], mid, 1.16, yaw, layer),
+        flank([x + inn * cos, y, z + inn * sin], [mid[0], d, d], 0.86, yaw, layer),
+        flank([x + out * cos, y, z + out * sin], [end[0], d * 0.86, d * 0.86], 0.58, yaw, layer),
+    ]
+}
+
+/// A filled cloth sack standing on `foot`, `d` across and `h` high: a full belly with a band printed in `print`, drawn
+/// in and tied at the neck, its mouth flaring above the cord.
+pub(super) const fn sack(foot: [f32; 3], d: f32, h: f32, cloth: u16, print: u16) -> [Part; 7] {
+    let [x, y, z] = foot;
+    [
+        frustum([x, y + h * 0.07, z], d * 0.84, h * 0.14, 1.16, cloth),
+        frustum([x, y + h * 0.21, z], d * 0.97, h * 0.14, 1.03, cloth),
+        cylinder([x, y + h * 0.37, z], d * 1.01, h * 0.18, print),
+        frustum([x, y + h * 0.53, z], d, h * 0.14, 0.92, cloth),
+        frustum([x, y + h * 0.70, z], d * 0.92, h * 0.20, 0.34, cloth),
+        cylinder([x, y + h * 0.83, z], d * 0.30, h * 0.06, tex::HANDLE),
+        frustum([x, y + h * 0.93, z], d * 0.26, h * 0.14, 1.9, cloth),
+    ]
 }
 
 /// Lumps of a heap 0.4 high (centre x, y, z, size x, y, z, turn), back to front and bottom up for the icon.

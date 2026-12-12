@@ -48,7 +48,7 @@ impl Game {
         if !self.using {
             return true;
         }
-        self.using = false;
+        self.spend_use();
         let Some(b) = self.target.map(|h| h.block) else { return true };
         match self.planner.corner.take() {
             Some(a) if (a.x, a.z) == (b.x, b.z) => {}

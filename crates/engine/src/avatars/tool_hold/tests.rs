@@ -1,6 +1,6 @@
 use super::*;
 
-const STROKES: [Stroke; 5] = [Stroke::Pick, Stroke::Axe, Stroke::Dig, Stroke::Sweep, Stroke::Punch];
+const STROKES: [Stroke; 6] = [Stroke::Pick, Stroke::Axe, Stroke::Dig, Stroke::Sweep, Stroke::Rod, Stroke::Punch];
 
 fn at(stroke: Stroke, t: f64) -> Pose {
     pose(stroke, t * TAU, 1.0)

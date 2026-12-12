@@ -1,5 +1,5 @@
 //! How an item sits in a hand (`model.rs` draws it, on an avatar and in first person): every item at one size, its
-//! largest side [`HELD_SIZE`] (a block's cube is that size; a tool with a handle [`TOOL_SIZE`] times that), held by its
+//! largest side [`HELD_SIZE`] (a block's cube is that size; a tool with a handle `Hold::size` times that), held by its
 //! middle; a tool is held at its grip (`tool_hold.rs`), its working end leading its stroke. Each part's turn (its own yaw, lean or round axis) is
 //! composed with the wrist's exactly and split back into the yaw, roll and pitch the box shader applies
 //! (`render/box-glsl.ts`: yaw · roll · pitch), so a held item keeps its shape at any wrist angle: in first person it stays
@@ -16,9 +16,6 @@ use std::f64::consts::{FRAC_PI_2, PI};
 /// The largest side of a held item on an avatar, in blocks (first person scales it with the view hand). A block's
 /// cube was 0.21; every item is now that size and 30% more.
 pub const HELD_SIZE: f64 = 0.273;
-/// A tool with a handle is this much longer than other items are large: a long, thin thing at a block's size looks
-/// like a toy, and its handle should reach past the fist.
-pub const TOOL_SIZE: f64 = 1.3;
 /// Where a tool's grip sits from the hand's attachment point (`model.rs` passes `hand::GRIP_POCKET`, so zero offset).
 const TOOL_AT: [f64; 3] = [0.0, 0.0, 0.0];
 /// Where the middle of anything else sits from the hand's centre: about as far ahead as the old block cube's middle,
@@ -62,6 +59,10 @@ pub(super) fn rest(stroke: Stroke, view: bool) -> (M3, f64, f64) {
         // Flamethrower: model points along +x; turn -π/2 so the chrome torch bell aims straight ahead (-z) toward the crosshair.
         (Stroke::Aim, false) => (yaw_m(-FRAC_PI_2), 0.0, 0.0),
         (Stroke::Aim, true) => (yaw_m(-FRAC_PI_2 - 0.11), 0.03, 0.0),
+        // Fishing rod: along the handle's line with the reel ahead, so an avatar's forearm sets its slope; in POV up
+        // and ahead, tipped a little towards the crosshair.
+        (Stroke::Rod, false) => (IDENTITY, 0.0, 0.0),
+        (Stroke::Rod, true) => (IDENTITY, -0.60, 0.10),
         // Handheld torch: upright on an avatar, tilted slightly forward-outward in POV so the flame dances in view.
         (Stroke::Punch, false) => (IDENTITY, 0.0, 0.0),
         (Stroke::Punch, true) => (yaw_m(0.18), -0.24, -0.05),
@@ -81,7 +82,7 @@ pub(super) fn held_parts(
     view: bool,
     pose: &Pose,
 ) -> Vec<HeldPart> {
-    let parts = model(held);
+    let mut parts = model(held);
     if parts.is_empty() {
         return Vec::new();
     }
@@ -97,9 +98,12 @@ pub(super) fn held_parts(
     }
     let largest = (0..3).map(|a| hi[a] - lo[a]).fold(1e-6, f64::max);
     let tool = tool_hold::hold(held);
-    let size = if tool.is_some() { TOOL_SIZE } else { 1.0 } * if view { VIEW_GROW } else { 1.0 };
+    let size = tool.as_ref().map_or(1.0, |t| t.size[usize::from(view)]) * if view { VIEW_GROW } else { 1.0 };
     let k = HELD_SIZE * size * scale / largest;
     let v = |a: [f64; 3]| Vec3::new(a[0], a[1], a[2]);
+    if let Some(t) = tool.as_ref().filter(|t| t.stroke == Stroke::Rod) {
+        flex_rod(&mut parts, t.grip[1], pose);
+    }
     // The item's own turn about its pivot, in the hand's frame. A tool swings along its edge (about its model z), then
     // rolls, leans and sweeps with the wrist.
     let (pivot, anchor, own) = match tool {
@@ -137,6 +141,30 @@ pub(super) fn held_parts(
         .collect()
 }
 
+/// Turns a rod's reel (its first parts, `item_models::ROD_REEL`) by `pose.crank` and bows its blank above the grip at
+/// height `grip` forward (-z), softer towards the tip, until the tip points `pose.bend` further down.
+fn flex_rod(parts: &mut [ModelPart], grip: f64, pose: &Pose) {
+    let (reel, count) = item_models::ROD_REEL;
+    let turn = rx_m(pose.crank);
+    for p in &mut parts[..count] {
+        let at = apply(turn, Vec3::new(p.center[0], p.center[1] - reel[0], p.center[2] - reel[1]));
+        p.center = [at.x, at.y + reel[0], at.z + reel[1]];
+        p.basis = mul(turn, p.basis);
+    }
+    let long = 0.5 - grip;
+    for p in parts.iter_mut().skip(count) {
+        let up = p.center[1] - grip;
+        if up <= 0.0 {
+            continue;
+        }
+        let bow = rx_m(-pose.bend * (up / long) * (up / long));
+        let off = apply(bow, Vec3::new(p.center[0], 0.0, p.center[2]));
+        let ahead = pose.bend * up * up * up / (3.0 * long * long);
+        p.center = [off.x, grip + up + off.y, off.z - ahead];
+        p.basis = mul(bow, p.basis);
+    }
+}
+
 /// `item`'s model placed on a body (worn gear, `worn.rs`): its origin at `at`, turned by `turn`, `k` blocks a model unit.
 pub(super) fn placed_parts(item: ItemId, at: Vec3, turn: M3, k: f64) -> Vec<HeldPart> {
     model(item)
@@ -161,7 +189,7 @@ struct ModelPart {
 
 /// The parts of `held`'s model, or a block's cube (none for nothing or an unknown item).
 fn model(held: ItemId) -> Vec<ModelPart> {
-    let parts = item_models::parts(held);
+    let parts = item_models::held_parts(held);
     if parts.is_empty() {
         return item::def(held)
             .filter(|_| held != ItemId::NONE)

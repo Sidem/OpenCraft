@@ -51,8 +51,9 @@ fn every_item_in_hand_is_one_size() {
             v.iter().cloned().fold(f64::MIN, f64::max) - v.iter().cloned().fold(f64::MAX, f64::min)
         };
         let largest = span(|p| p.x).max(span(|p| p.y)).max(span(|p| p.z));
-        let tool = tool_hold::hold(item).is_some();
-        let want = HELD_SIZE * if tool { TOOL_SIZE } else { 1.0 };
+        let hold = tool_hold::hold(item);
+        let tool = hold.is_some();
+        let want = HELD_SIZE * hold.map_or(1.0, |h| h.size[0]);
         assert!((largest - want).abs() < 1e-4, "{} is {largest:.3} across", item::name(item));
         if !tool {
             let bottom = pts.iter().map(|p| p.y).fold(f64::MAX, f64::min);
@@ -114,6 +115,7 @@ fn a_tools_head_comes_down_and_forward_onto_the_strike() {
             Stroke::Sweep => (at(0.46), at(0.68)),
             Stroke::Punch => (at(0.36), at(0.58)),
             Stroke::Aim => (at(0.0), at(0.5)),
+            Stroke::Rod => (at(0.35), at(0.60)),
         };
         let name = item::name(item);
         match stroke {
@@ -129,6 +131,9 @@ fn a_tools_head_comes_down_and_forward_onto_the_strike() {
                 assert!(hit.z < back.z, "{name} drives forward into the wood: {back:?} {hit:?}");
             }
             Stroke::Aim => assert!(hit.z < -0.08, "{name} aims ahead of the hand: {hit:?}"),
+            Stroke::Rod => {
+                assert!(hit.z < back.z - 0.01 && hit.y > 0.02, "{name} flicks its tip ahead: {back:?} {hit:?}")
+            }
             Stroke::Punch => {}
         }
     }

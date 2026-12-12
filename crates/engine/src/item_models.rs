@@ -30,6 +30,7 @@ mod gas;
 mod grader;
 mod icon_frame;
 mod kiln;
+mod larder;
 mod livestock;
 mod machines;
 mod machines_plant;
@@ -39,6 +40,7 @@ mod power;
 mod shapes;
 mod space;
 mod stock;
+pub use fish::ROD_REEL;
 pub use stock::is_heap;
 mod street;
 mod thumper;
@@ -356,6 +358,15 @@ pub fn parts(item: ItemId) -> &'static [Part] {
     table.get(item.0 as usize).copied().unwrap_or(&[])
 }
 
+/// The parts of `item` in a hand: a fishing rod's are its straight rod alone, which the hand bends and the line is
+/// drawn from (`avatars/rod.rs`); anything else is held as it lies.
+pub fn held_parts(item: ItemId) -> &'static [Part] {
+    if item == crate::item::FISHING_ROD {
+        return &fish::ROD_IN_HAND;
+    }
+    parts(item)
+}
+
 fn parts_uncached(item: ItemId) -> &'static [Part] {
     match item {
         IRON_INGOT => &IRON_BAR,
@@ -398,6 +409,7 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 wear::parts,
                 farm::parts,
                 livestock::parts,
+                larder::parts,
                 fish::parts,
                 fire::parts,
                 fixtures::parts,

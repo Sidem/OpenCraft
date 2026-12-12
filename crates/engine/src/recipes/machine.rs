@@ -268,7 +268,7 @@ const MAIN: &[MachineRecipe] = &[
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(BATTERY, 1), (CIRCUIT, 2), (STEEL_PLATE, 2)],
+        inputs: &[(BATTERY, 1), (CIRCUIT, 2), (ALUMINIUM_PLATE, 2)],
         outputs: &[(DRONE_CELL, 1)],
         seconds: 14.0,
     },

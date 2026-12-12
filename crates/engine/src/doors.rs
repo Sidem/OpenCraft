@@ -138,16 +138,11 @@ impl Game {
         if !self.using {
             return false;
         }
-        if self.door_use_down {
-            self.using = false;
-            return true;
-        }
         if self.body().input.crouch {
             return false;
         }
         let Some(hit) = self.target.filter(|h| block::toggled(h.id).is_some()) else { return false };
-        self.door_use_down = true;
-        self.using = false;
+        self.spend_use();
         let body = self.body().aabb();
         let shuts_on_body = block::is_open_door(hit.id)
             && (-STACK_REACH..=STACK_REACH).any(|k| {

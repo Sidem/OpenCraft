@@ -98,7 +98,39 @@ fn model(world: &mut World, p: &Placed) -> Vec<Part> {
         })
         .collect();
     fit(&mut parts);
-    parts
+    back_to_front(parts)
+}
+
+/// The parts in the order the icon paints them (it has no depth test): one that lies wholly behind, left of or under
+/// another comes before it, seen from +x, +z and above; parts neither way keep the order the machine drew them in.
+fn back_to_front(parts: Vec<Part>) -> Vec<Part> {
+    const TOUCH: f32 = 1e-3;
+    let boxes: Vec<[[f32; 2]; 3]> = parts
+        .iter()
+        .map(|p| {
+            let mut b = [[f32::MAX, f32::MIN]; 3];
+            for q in outline_points(p) {
+                for k in 0..3 {
+                    b[k] = [b[k][0].min(q[k]), b[k][1].max(q[k])];
+                }
+            }
+            b
+        })
+        .collect();
+    let behind = |a: usize, b: usize| (0..3).any(|k| boxes[a][k][1] <= boxes[b][k][0] + TOUCH);
+    let before = |a: usize, b: usize| behind(a, b) && !behind(b, a);
+    // How many of the parts not yet out each one waits for.
+    let n = parts.len();
+    let mut waits: Vec<usize> = (0..n).map(|i| (0..n).filter(|&j| before(j, i)).count()).collect();
+    let mut left: Vec<usize> = (0..n).collect();
+    let mut out = Vec::with_capacity(n);
+    while !left.is_empty() {
+        // The first that waits for none; in a ring of parts, simply the first.
+        let i = left.remove(left.iter().position(|&i| waits[i] == 0).unwrap_or(0));
+        left.iter().filter(|&&j| before(i, j)).for_each(|&j| waits[j] = waits[j].saturating_sub(1));
+        out.push(parts[i]);
+    }
+    out
 }
 
 /// Scales a model bigger than a block to fit the cube and stands it on the cube's floor, centred across.

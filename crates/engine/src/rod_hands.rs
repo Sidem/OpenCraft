@@ -1,19 +1,22 @@
 //! The local hands' side of the fishing rod (`FISH-HAND`): with a rod in the selected slot, the use button casts the
 //! bobber onto the water looked at, up to [`CAST_REACH`] blocks away (`Action::CastRod`), or reels the line in when it
-//! is out (`Action::ReelRod`); putting the rod away reels it in too. Draws the line and the bobber, which bobs and,
-//! when a fish bites, dips under with a splash (the bite is the core's: `fish/rod.rs`).
+//! is out (`Action::ReelRod`); putting the rod away reels it in too. Draws every player's line and bobber: hanging from
+//! the rod's tip, flying out, bobbing, dipping under with a splash when a fish bites (the bite is the core's:
+//! `fish/rod.rs`), and coming in, with the fish on it if one was landed. The rod's own motion is `avatars/rod.rs`.
 //!
 //! Invariants: presentation only, one action a click; whether a fish is on is decided in the core. To change the
 //! look: the constants.
 
 use crate::action::Action;
+use crate::avatars::rod::{push_catch, Line, SPLASH_TICKS};
 use crate::block::{self, tex, AIR, WATER};
 use crate::daytime::DAY_TICKS;
-use crate::factory::{hud_keys, push_box, push_strand};
+use crate::factory::{hud_keys, push_box, push_round, push_strand, Axis};
 use crate::fish::card::ground_card;
-use crate::fish::rod::BITE_TICKS;
+use crate::fish::rod::{catch_of, BITE_TICKS};
 use crate::item::FISHING_ROD;
 use crate::math::{anim_sin, IVec3, Vec3};
+use crate::sim::PlayerId;
 use crate::sound;
 use crate::Game;
 
@@ -23,18 +26,25 @@ const AIM_STEP: f64 = 0.2;
 /// How far the bobber bobs, and sinks when a fish bites (blocks).
 const BOB: f64 = 0.04;
 const DIP: f64 = 0.22;
-/// The bobber: a red cap over a white body (blocks; larger than life, so it reads at a cast's length).
-const FLOAT: [f32; 3] = [0.32, 0.18, 0.32];
-/// The line: how thick, in how many pieces, and how far it sags in the middle (a share of its length).
-const LINE: f32 = 0.008;
-const LINE_PIECES: usize = 12;
-const SAG: f64 = 0.06;
-/// Where the held rod's tip is drawn, from the eye: ahead, right and down (blocks).
-const TIP: [f64; 3] = [1.2, 1.05, 0.52];
+/// The bobber: its red upper half and white lower half, each this wide and high (blocks; larger than life, so it reads at a cast's length).
+const FLOAT: [f32; 3] = [0.30, 0.16, 0.30];
+/// The line: how thick at a block's distance and at most, in how many pieces, and how far it sags in the middle (a
+/// share of its length).
+const LINE: f64 = 0.0016;
+const LINE_MOST: f64 = 0.03;
+const LINE_PIECES: usize = 14;
+const SAG: f64 = 0.03;
+/// How far below the tip the float hangs while the line is in, and its size then, on an avatar and in first person.
+const HUNG: [f64; 2] = [0.42, 0.3];
+const HUNG_NEAR: [f64; 2] = [0.075, 0.05];
+/// How long a fish on the line is drawn (blocks).
+const CATCH: f64 = 0.75;
 
-/// The local hands' memory of the rod: the bite already splashed, and the tick a reel was last sent.
+/// The local hands' memory of the rod: the splash a cast is to make (its tick and place), the bite already splashed,
+/// and the tick a reel was last sent.
 #[derive(Default)]
 pub struct Rod {
+    landing: Option<(u64, Vec3)>,
     splashed: u64,
     reeled: u64,
 }
@@ -49,13 +59,13 @@ impl Game {
         if !self.using || !self.rod_held() {
             return false;
         }
-        self.using = false;
+        self.spend_use();
         if self.sim.fish.cast(self.local).is_some() {
             self.act(Action::ReelRod);
         } else if let Some(pos) = self.water_aimed(CAST_REACH) {
             let slot = self.inventory().selected as u8;
             self.act(Action::CastRod { pos, slot });
-            self.play(sound::SPLASH, 0, pos.as_vec3() + Vec3::new(0.5, 1.0, 0.5), 0.25);
+            self.rod.landing = Some((self.sim.tick + SPLASH_TICKS, pos.as_vec3() + Vec3::new(0.5, 1.0, 0.5)));
         }
         true
     }
@@ -76,10 +86,14 @@ impl Game {
         None
     }
 
-    /// Each tick: the splash of a bite, and reeling in once the rod is put away.
+    /// Each tick: the splashes of a float landing and of a bite, and reeling in once the rod is put away.
     pub(crate) fn step_rod(&mut self) {
         let Some(cast) = self.sim.fish.cast(self.local) else { return };
         let tick = self.sim.tick;
+        if let Some((_, at)) = self.rod.landing.filter(|l| tick >= l.0) {
+            self.rod.landing = None;
+            self.play(sound::SPLASH, 0, at, 0.25);
+        }
         if !self.rod_held() && tick > self.rod.reeled + 30 {
             self.rod.reeled = tick;
             self.act(Action::ReelRod);
@@ -90,22 +104,52 @@ impl Game {
         }
     }
 
-    /// The line from the rod's tip to the bobber, and the bobber (camera-relative instances).
-    pub(crate) fn write_rod(&mut self, eye: Vec3) {
-        let Some(cast) = self.sim.fish.cast(self.local).filter(|_| self.rod_held()) else { return };
+    /// Every player's line, from the tip of their rod as it is drawn this frame (`avatars/rod.rs`) to the float, and
+    /// the float or the fish on it (camera-relative instances).
+    pub(crate) fn write_rods(&mut self, eye: Vec3) {
         let tick = self.sim.tick;
-        let biting = cast.bite.is_some_and(|b| (b..=b + BITE_TICKS).contains(&tick));
-        let bob = anim_sin(tick as f64 * 0.08) * BOB - if biting { DIP } else { 0.0 };
-        let float = cast.pos.as_vec3() + Vec3::new(0.5, 1.0 + bob, 0.5);
-        let body = self.body();
-        let (sy, cy) = body.yaw.sin_cos();
-        let right = Vec3::new(cy, 0.0, sy);
-        let tip = body.eye() + body.look_dir() * TIP[0] + right * TIP[1] - Vec3::new(0.0, TIP[2], 0.0);
-        line(&mut self.instances, tip - eye, float + Vec3::new(0.0, 0.1, 0.0) - eye);
-        let cap = [FLOAT[0] * 0.7, FLOAT[1], FLOAT[2] * 0.7];
-        push_box(&mut self.instances, float - eye, 0.0, FLOAT, 0.0, [tex::PIGMENT_WHITE; 3], false);
-        let top = float + Vec3::new(0.0, f64::from(FLOAT[1]), 0.0) - eye;
-        push_box(&mut self.instances, top, 0.0, cap, 0.0, [tex::LAMP_RED; 3], false);
+        for i in 0..self.avatars.muzzles.len() {
+            let (slot, tip, ..) = self.avatars.muzzles[i];
+            let player = PlayerId(slot);
+            let held = self.sim.player(player).map(|p| p.inventory.selected_stack().item);
+            let Some(line) = self.avatars.rod_line(player, self.local).filter(|_| held == Some(FISHING_ROD)) else {
+                continue;
+            };
+            let near = player == self.local && self.third_person.feet.is_none();
+            let hung = if near { HUNG_NEAR } else { HUNG };
+            let sway = anim_sin(tick as f64 * 0.045) * hung[0] * 0.12;
+            let mut float = tip + Vec3::new(sway, -hung[0], sway * 0.6);
+            let mut size = hung[1];
+            if let Line::Out { cast, out, arc, fish } = line {
+                let biting = out >= 1.0 && cast.bite.is_some_and(|b| (b..=b + BITE_TICKS).contains(&tick));
+                let bob = anim_sin(tick as f64 * 0.08) * BOB - if biting { DIP } else { 0.0 };
+                let way = cast.pos.as_vec3() + Vec3::new(0.5, 1.0 + bob, 0.5) - float;
+                let rise = way.length() * arc * 4.0 * out * (1.0 - out);
+                float = float + way * out + Vec3::new(0.0, rise, 0.0);
+                size += (1.0 - size) * out;
+                if fish {
+                    let gen = self.sim.world.generator();
+                    if let Some(ground) = self.sim.fish.ground_at(gen, cast.pos.x, cast.pos.z) {
+                        let long = CATCH * (size / HUNG[1]).min(1.0);
+                        let turn = self.body().yaw + anim_sin(tick as f64 * 0.5) * 0.7;
+                        push_catch(&mut self.instances, catch_of(&ground).0, float - eye, turn, long);
+                    }
+                }
+                let slack = SAG * out * if biting || fish { 0.2 } else { 1.0 };
+                line_to(&mut self.instances, tip - eye, float - eye, slack);
+            } else {
+                line_to(&mut self.instances, tip - eye, float - eye, 0.0);
+            }
+            let body = FLOAT.map(|s| s * size as f32);
+            let low = float - eye - Vec3::new(0.0, f64::from(body[1]), 0.0) * (1.0 - size.min(1.0));
+            let above = |h: f32| low + Vec3::new(0.0, f64::from(body[1] * h), 0.0);
+            let foot = [body[0] * 0.6, body[1], body[2] * 0.6];
+            let pin = [body[0] * 0.16, body[1] * 0.7, body[2] * 0.16];
+            let (white, red) = ([tex::PIGMENT_WHITE; 3], [tex::PIGMENT_RED; 3]);
+            push_round(&mut self.instances, low, 0.0, Axis::Up, foot, 1.0 / 0.6, white, false);
+            push_round(&mut self.instances, above(1.0), 0.0, Axis::Up, body, 0.5, red, false);
+            push_box(&mut self.instances, above(1.8), 0.0, pin, 0.0, white, false);
+        }
     }
 
     /// The HUD label with a rod in hand; `None` otherwise. Over a fishing ground the world knows of (its tech is done),
@@ -129,12 +173,21 @@ impl Game {
     }
 }
 
-/// A fine line from `a` to `b` (camera-relative), sagging a little: thin boxes pitched along each piece.
-fn line(out: &mut Vec<f32>, a: Vec3, b: Vec3) {
-    let sag = (b - a).length() * SAG;
-    let point = |t: f64| a + (b - a) * t - Vec3::new(0.0, sag * 4.0 * t * (1.0 - t), 0.0);
+/// A fine line from `a` to `b` (camera-relative), sagging by a share of its length: thin boxes pitched along each piece,
+/// as thin as reads at their distance, so it is one fine line from the tip before the eye to the far float.
+fn line_to(out: &mut Vec<f32>, a: Vec3, b: Vec3, sag: f64) {
+    let sag = (b - a).length() * sag;
+    // Closer pieces near the tip, where the eye is.
+    let point = |i: usize| {
+        let t = (i as f64 / LINE_PIECES as f64).powi(2);
+        a + (b - a) * t - Vec3::new(0.0, sag * 4.0 * t * (1.0 - t), 0.0)
+    };
     for i in 0..LINE_PIECES {
-        let (from, to) = (point(i as f64 / LINE_PIECES as f64), point((i + 1) as f64 / LINE_PIECES as f64));
-        push_strand(out, from, to, LINE, tex::PIGMENT_WHITE);
+        let (from, to) = (point(i), point(i + 1));
+        let thick = ((from + to).length() * 0.5 * LINE).min(LINE_MOST) as f32;
+        push_strand(out, from, to, thick, tex::PIGMENT_WHITE);
     }
 }
+
+#[cfg(test)]
+mod tests;

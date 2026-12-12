@@ -23,7 +23,7 @@ impl Game {
             let slot = self.inventory().selected as u8;
             self.act(Action::HangRope { pos, slot });
         }
-        self.using = false;
+        self.spend_use();
         true
     }
 

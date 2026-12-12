@@ -68,8 +68,13 @@ function paintRound(ctx: CanvasRenderingContext2D, layers: HTMLCanvasElement[], 
   // Across the side, pointing right on screen (an end-on axis has no direction: take the screen's x).
   let across: P2 = len > 1e-3 ? [-along[1] / len, along[0] / len] : [1, 0];
   if (across[0] < 0) across = [-across[0], -across[1]];
-  let reach = 0;
-  for (const q of shape) reach = Math.max(reach, Math.abs((q[0] - near[0]) * across[0] + (q[1] - near[1]) * across[1]));
+  let reach = 0, past = 0.5; // past: how far the rims bulge beyond the ends, in lengths (far on a thin disc)
+  for (const q of shape) {
+    reach = Math.max(reach, Math.abs((q[0] - near[0]) * across[0] + (q[1] - near[1]) * across[1]));
+    if (len <= 1e-3) continue;
+    const s = ((q[0] - near[0]) * along[0] + (q[1] - near[1]) * along[1]) / (len * len);
+    past = Math.max(past, -s, s - 1);
+  }
   ctx.save();
   ctx.beginPath();
   shape.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])));
@@ -84,8 +89,8 @@ function paintRound(ctx: CanvasRenderingContext2D, layers: HTMLCanvasElement[], 
     const o: P2 = [far[0] + across[0] * reach * k, far[1] + across[1] * reach * k];
     const f = 16 / side.width;
     ctx.setTransform(-k * tile[0] * f, -k * tile[1] * f, rows[0] * f, rows[1] * f, o[0], o[1]);
-    // Reach a little past both ends so a tapered rim is covered.
-    ctx.drawImage(side, 0, -side.height * 0.5, side.width, side.height * 2);
+    // Reach past both ends so the whole of both rims is covered.
+    ctx.drawImage(side, 0, -side.height * past, side.width, side.height * (1 + 2 * past));
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const g = ctx.createLinearGradient(near[0] - across[0] * reach, near[1] - across[1] * reach,

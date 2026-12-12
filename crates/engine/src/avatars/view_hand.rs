@@ -26,13 +26,18 @@ pub(super) fn push_view_hand(
     let tool = tool_hold::hold(held).map(|h| h.stroke);
     let stroke = tool.unwrap_or(Stroke::Punch);
     let sweeping = stroke == Stroke::Sweep && m.using > m.mining;
-    let pose = if sweeping {
+    let mut pose = if sweeping {
         tool_hold::pose(Stroke::Sweep, m.use_phase, m.using)
     } else {
         tool_hold::pose(stroke, m.work_phase, m.mining)
     };
+    if stroke == Stroke::Rod {
+        pose = pose.with(&m.rod.pose());
+        // Looking up, the long rod stands steeper in the view: its tip stays inside the body.
+        pose.lean += ROD_RISE * pitch.max(0.0);
+    }
     let aiming = stroke == Stroke::Aim;
-    let push = if sweeping || aiming { 0.0 } else { m.using * m.use_phase.sin().abs() };
+    let push = if sweeping || aiming || stroke == Stroke::Rod { 0.0 } else { m.using * m.use_phase.sin().abs() };
     let brace = if aiming { m.using } else { 0.0 };
     // Subtle living idle breathing (quieted during active strokes; never tied to walking).
     let idle = (1.0 - m.mining).max(0.0) * (1.0 - m.using).max(0.0);
@@ -43,7 +48,8 @@ pub(super) fn push_view_hand(
     // Tools sit slightly nearer so their working heads stay inside the body across their full strike arc;
     // bulky non-tool items strike slightly lower and closer so they never poke above the eye while looking up.
     let item_hold = held != ItemId::NONE && tool.is_none();
-    let near = if tool.is_some() { 0.09 } else { 0.0 };
+    // A fishing rod reaches furthest ahead, so it is held nearest.
+    let near = if stroke == Stroke::Rod { 0.18 } else { 0.09 * f64::from(u8::from(tool.is_some())) };
     let thrust_scale = if item_hold { 0.45 } else { 1.0 };
     let strike_drop = if item_hold { -0.05 * pose.thrust.max(0.0) / 0.15 } else { 0.0 };
     let sweep_x = match stroke {
@@ -133,7 +139,7 @@ pub(super) fn push_view_left_hand(
     let breath_x = (m.breath * 0.5).cos() * 0.003 * (1.0 - raise);
     let at = |p: Vec3| rotate(p, pitch);
     let elbow = Vec3::new(-0.54 + 0.03 * raise, -0.64 + 0.05 * raise, -0.20) * VIEW_SCALE;
-    if tool_hold::hold(held).is_some() {
+    if let Some(hold) = tool_hold::hold(held) {
         // Gripped handheld torch: fingers wrap right around the leather grip sleeve, tilted gently forward-outward.
         let hand = Vec3::new(-0.38 + 0.04 * raise + breath_x, -0.37 + 0.07 * raise + breath_y, -0.40 + 0.03 * raise)
             * VIEW_SCALE;
@@ -146,7 +152,8 @@ pub(super) fn push_view_left_hand(
         rig.hand_parts(&hand::hand_parts(at(hand), basis, VIEW_SCALE, -1.0, HandGrip::Tool));
         let anchor = at(hand) + apply(basis, hand::GRIP_POCKET * VIEW_SCALE);
         let pose = Pose { lean: left_lean, roll: left_roll, ..Pose::default() };
-        rig.held_item(anchor, pitch, 0.0, held, VIEW_SCALE * LEFT_TORCH_SCALE, false, &pose);
+        let scale = VIEW_SCALE * LEFT_TORCH_SCALE * hold.size[1] / hold.size[0];
+        rig.held_item(anchor, pitch, 0.0, held, scale, false, &pose);
         return rig.torch_flames.pop();
     }
     let hand = Vec3::new(-0.37 + 0.05 * raise, -0.43 + 0.09 * raise + breath_y, -0.46 + 0.04 * raise) * VIEW_SCALE;
@@ -165,6 +172,8 @@ const LEFT_ITEM_SCALE: f64 = 0.78;
 const LEFT_LIGHT_SCALE: f64 = 0.56;
 /// Scale of a gripped torch in the left hand: slim and life-sized without crowding the viewport.
 const LEFT_TORCH_SCALE: f64 = 0.90;
+/// How much steeper a fishing rod stands for each radian the view looks up.
+const ROD_RISE: f64 = 1.0;
 /// How far a held item that isn't a tool tips its top towards the eye in first person, radians.
 pub(super) const VIEW_TIP_BACK: f64 = 0.45;
 

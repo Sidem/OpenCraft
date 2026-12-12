@@ -106,7 +106,7 @@ pub(super) const VIOLET: [Tech; 27] = [
     Tech {
         name: "Construction Drones",
         blurb:
-            "Drone cells (a battery in a steel case), guidance modules, drones and the drone port (3×3 pad): drones \
+            "Drone cells (a battery in a light aluminium case), guidance modules, drones and the drone port (3×3 pad): drones \
                 automatically build your ghosts and tear down what you mark from storage boxes beside the pad.",
         ring: Ring::Violet,
         wedge: Wedge::RobotsDrones,

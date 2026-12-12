@@ -61,7 +61,7 @@ impl Pole {
 /// Static heavy-duty switchgear cabinet for `POWER_BREAKER`: steel base, side housing, copper busbars, twin ceramic insulators.
 fn breaker_static(out: &mut Vec<f32>, rel: Vec3) {
     let dark = [tex::MAT_GUNMETAL; 3];
-    let steel = [tex::STEEL; 3];
+    let steel = [tex::MAT_METAL; 3];
     let brass = [tex::MAT_BRASS; 3];
     let ceramic = [tex::PIGMENT_WHITE; 3];
     push_box(out, rel + Vec3::new(0.0, -0.42, 0.0), 0.0, [0.80, 0.16, 0.72], 0.0, dark, false);

@@ -6,8 +6,9 @@ use std::f64::consts::{PI, TAU};
 
 use crate::equipment::SLOTS;
 use crate::held_light;
-use crate::item::ItemId;
+use crate::item::{ItemId, FISHING_ROD};
 use crate::math::Vec3;
+use crate::sim::PlayerId;
 use crate::tool_belt::hand_item;
 use crate::Game;
 use motion::Motion;
@@ -16,6 +17,7 @@ mod grip;
 mod hand;
 mod model;
 mod motion;
+pub(crate) mod rod;
 mod tool_hold;
 mod view_hand;
 mod worn;
@@ -43,7 +45,8 @@ pub struct Avatars {
     pub labels: Vec<f32>,
     /// The held lights this frame: `held_light::LIGHT_FLOATS` a lit player, camera-relative.
     pub lights: Vec<f32>,
-    /// Exact world-space `(player_id, muzzle_tip, barrel_dir, bell_diameter)` of every rendered flamethrower this frame.
+    /// Exact world-space `(player_id, muzzle_tip, barrel_dir, bell_diameter)` of every rendered flamethrower this frame,
+    /// and a rendered fishing rod's tip.
     pub(crate) muzzles: Vec<(u8, Vec3, Vec3, f32)>,
     /// Exact camera-relative ember-crown tips of every rendered handheld torch this frame (`fire_view/hand_torch.rs`).
     pub(crate) torch_flames: Vec<HeldTorchFlame>,
@@ -53,6 +56,14 @@ impl Avatars {
     /// World-space nozzle mouth, barrel axis and chrome bell diameter for `player`, if rendered this frame.
     pub(crate) fn muzzle_of(&self, player: u8) -> Option<(Vec3, Vec3, f32)> {
         self.muzzles.iter().find(|m| m.0 == player).map(|m| (m.1, m.2, m.3))
+    }
+
+    /// Where the line of `player`'s fishing rod runs, as their rendered rod moves.
+    pub(crate) fn rod_line(&self, player: PlayerId, local: PlayerId) -> Option<rod::Line> {
+        if player == local {
+            return Some(self.local_motion.rod.line());
+        }
+        self.shown.get(usize::from(player.0)).and_then(Option::as_ref).map(|s| s.motion.rod.line())
     }
 
     /// Interpolated world feet position and yaw of remote co-op player `slot`, if shown this frame.
@@ -107,6 +118,7 @@ impl Game {
             if slot == local {
                 a.local_motion.advance(body, dt);
                 a.local_motion.focus = Some(focus);
+                a.local_motion.rod.advance(right == FISHING_ROD, self.sim.fish.cast(self.local), self.sim.tick, dt);
                 // In first person the light sits just below the eye; seen from behind, at the avatar's chest.
                 let at = self.third_person.feet.map_or(Vec3::new(0.0, -0.3, 0.0), |feet| feet - eye + CHEST);
                 add_light(&mut a.lights, at, reach);
@@ -183,6 +195,8 @@ impl Game {
                     worn: i.worn,
                 });
             add_light(&mut a.lights, at + CHEST, inv.map_or(0.0, held_light::reach_of));
+            let player = PlayerId(slot as u8);
+            s.motion.rod.advance(outfit.hands[0] == FISHING_ROD, self.sim.fish.cast(player), self.sim.tick, dt);
             let mut muzzle = None;
             let mut torches = Vec::new();
             let shown = model::push_avatar_muzzle(

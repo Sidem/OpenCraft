@@ -56,7 +56,7 @@ impl Game {
         if !self.using {
             return;
         }
-        self.using = false;
+        self.spend_use();
         if self.stamp_held() {
             return;
         }

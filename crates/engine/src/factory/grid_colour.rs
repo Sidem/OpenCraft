@@ -84,7 +84,9 @@ impl Factory {
         }
         if p.is_breaker() {
             let layer = [self.power.pole_layer(i as u32); 3];
-            push_box(out, rel + Vec3::new(0.0, -0.32, 0.0), 0.0, [0.76, 0.06, 0.68], 0.0, layer, false);
+            for z in [-0.32, 0.32] {
+                push_box(out, rel + Vec3::new(0.0, -0.315, z), 0.0, [0.76, 0.05, 0.06], 0.0, layer, false);
+            }
             return;
         }
         if p.is_long() {

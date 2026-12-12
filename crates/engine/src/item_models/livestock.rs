@@ -1,11 +1,14 @@
-//! Bespoke 3D item icons for `FARM-STOCK` livestock, grazing enclosures, and animal products:
-//! Pasture Gate, Wood Fence, Milk Churn, Egg Tray, Wool Bale, Farmyard Manure, and four species Livestock Crates.
-//! Every item's lowest part sits exactly at `-size[1] / 2`, with zero plain cubes and zero coplanar faces.
+//! Item models for `FARM-STOCK`: the Pasture Gate and Wood Fence, what animals give (milk, eggs, wool, manure), and the
+//! four livestock crates, each with its animal looking out. Food made from them is in `larder.rs`.
+//! Every item's lowest part sits at `-size[1] / 2`. Another species: its parts and a `livestock_crate` round them.
+
+use std::f32::consts::FRAC_PI_2;
 
 use crate::block::tex;
 use crate::item::{self, ItemId};
 
-use super::{part, shapes, Part};
+use super::shapes::{self, flank, Build};
+use super::{part, turned, Part};
 
 /// Pasture Gate icon (bottom = -0.50): heavy timber gate posts, cross-braced pasture gate frame, brass latch, and feed trough.
 const PASTURE_GATE_ICON: [Part; 9] = [
@@ -29,127 +32,137 @@ const WOOD_FENCE_ICON: [Part; 5] = [
     part([0.0, -0.20, 0.0], [0.86, 0.10, 0.08], tex::PLANKS),
 ];
 
-/// Classic steel dairy Milk Churn (bottom = -0.36): tapered shoulder, brass collar, lid, and twin handles.
-const MILK_ICON: [Part; 6] = [
-    shapes::cylinder([0.0, -0.08, 0.0], 0.52, 0.56, tex::MILK_CHURN),
-    shapes::cylinder([0.0, 0.25, 0.0], 0.40, 0.10, tex::STEEL),
-    shapes::cylinder([0.0, 0.35, 0.0], 0.28, 0.10, tex::MILK_CHURN),
-    shapes::cylinder([0.0, 0.43, 0.0], 0.32, 0.06, tex::MAT_BRASS),
-    part([-0.26, 0.16, 0.0], [0.08, 0.16, 0.08], tex::MAT_GUNMETAL),
-    part([0.26, 0.16, 0.0], [0.08, 0.16, 0.08], tex::MAT_GUNMETAL),
+/// A steel milk churn: full body, sloping shoulder with a handle on each side, narrow neck and a wide lid
+/// (bottom = -0.36).
+const MILK_ICON: [Part; 12] = [
+    shapes::cylinder([0.0, -0.34, 0.0], 0.50, 0.04, tex::MAT_METAL),
+    shapes::cylinder([0.0, -0.14, 0.0], 0.47, 0.36, tex::MILK_CHURN),
+    shapes::cylinder([0.0, 0.05, 0.0], 0.49, 0.03, tex::MAT_METAL),
+    part([-0.27, 0.15, 0.0], [0.035, 0.15, 0.05], tex::MAT_GUNMETAL),
+    part([-0.20, 0.215, 0.0], [0.14, 0.035, 0.05], tex::MAT_GUNMETAL),
+    shapes::frustum([0.0, 0.135, 0.0], 0.47, 0.15, 0.58, tex::MILK_CHURN),
+    part([0.20, 0.215, 0.0], [0.14, 0.035, 0.05], tex::MAT_GUNMETAL),
+    part([0.27, 0.15, 0.0], [0.035, 0.15, 0.05], tex::MAT_GUNMETAL),
+    shapes::cylinder([0.0, 0.25, 0.0], 0.27, 0.08, tex::MILK_CHURN),
+    shapes::cylinder([0.0, 0.31, 0.0], 0.36, 0.04, tex::MAT_METAL),
+    shapes::cylinder([0.0, 0.345, 0.0], 0.26, 0.03, tex::MAT_METAL),
+    shapes::cylinder([0.0, 0.375, 0.0], 0.09, 0.03, tex::MAT_GUNMETAL),
 ];
 
-/// Molded farm Egg Tray (bottom = -0.18) holding six warm speckled eggs in two rows.
-const EGGS_ICON: [Part; 7] = [
-    part([0.0, -0.12, 0.0], [0.76, 0.12, 0.56], tex::BRAN),
-    shapes::cylinder([-0.22, 0.04, -0.12], 0.16, 0.20, tex::EGG_SHELL),
-    shapes::cylinder([0.0, 0.04, -0.12], 0.16, 0.20, tex::EGG_SHELL),
-    shapes::cylinder([0.22, 0.04, -0.12], 0.16, 0.20, tex::EGG_SHELL),
-    shapes::cylinder([-0.22, 0.04, 0.12], 0.16, 0.20, tex::EGG_SHELL),
-    shapes::cylinder([0.0, 0.04, 0.12], 0.16, 0.20, tex::EGG_SHELL),
-    shapes::cylinder([0.22, 0.04, 0.12], 0.16, 0.20, tex::EGG_SHELL),
+/// Six brown and cream eggs standing in a moulded pulp tray (bottom = -0.18).
+const EGGS_ICON: [Part; 20] = Build::new()
+    .with(part([0.0, -0.15, 0.0], [0.76, 0.06, 0.54], tex::FISHMEAL))
+    .with(part([0.0, -0.095, 0.0], [0.70, 0.05, 0.48], tex::FISHMEAL))
+    .all(shapes::egg([-0.22, -0.07, -0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .all(shapes::egg([0.0, -0.07, -0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .all(shapes::egg([-0.22, -0.07, 0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .all(shapes::egg([0.22, -0.07, -0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .all(shapes::egg([0.0, -0.07, 0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .all(shapes::egg([0.22, -0.07, 0.12], 0.19, 0.25, tex::EGG_SHELL))
+    .done();
+
+/// A bundle of fleece bulging round its two cords (bottom = -0.27).
+const WOOL_ICON: [Part; 8] = [
+    flank([-0.34, 0.0, 0.0], [0.12, 0.36, 0.36], 1.42, 0.0, tex::WOOL_FLEECE),
+    flank([-0.22, 0.0, 0.0], [0.12, 0.51, 0.51], 0.84, 0.0, tex::WOOL_FLEECE),
+    flank([-0.145, 0.0, 0.0], [0.03, 0.43, 0.43], 1.0, 0.0, tex::HANDLE),
+    flank([-0.065, 0.0, 0.0], [0.13, 0.43, 0.43], 1.26, 0.0, tex::WOOL_FLEECE),
+    flank([0.065, 0.0, 0.0], [0.13, 0.54, 0.54], 0.80, 0.0, tex::WOOL_FLEECE),
+    flank([0.145, 0.0, 0.0], [0.03, 0.43, 0.43], 1.0, 0.0, tex::HANDLE),
+    flank([0.22, 0.0, 0.0], [0.12, 0.43, 0.43], 1.19, 0.0, tex::WOOL_FLEECE),
+    flank([0.34, 0.0, 0.0], [0.12, 0.51, 0.51], 0.70, 0.0, tex::WOOL_FLEECE),
 ];
 
-/// Fluffy cream Wool Fleece Bale (bottom = -0.29) cinched with two hemp twine bands on a slatted base.
-const WOOL_ICON: [Part; 5] = [
-    part([0.0, -0.26, 0.0], [0.76, 0.06, 0.60], tex::PLANKS),
-    part([0.0, 0.02, 0.0], [0.74, 0.50, 0.56], tex::WOOL_FLEECE),
-    part([0.0, 0.06, 0.0], [0.64, 0.54, 0.48], tex::WOOL_FLEECE),
-    part([-0.18, 0.03, 0.0], [0.06, 0.56, 0.59], tex::STRAW),
-    part([0.18, 0.03, 0.0], [0.06, 0.56, 0.59], tex::STRAW),
+/// A muck heap with straw in it and a fork standing in its top (bottom = -0.25).
+const MANURE_ICON: [Part; 10] = [
+    shapes::frustum([0.0, -0.20, 0.0], 0.74, 0.10, 0.88, tex::MANURE_FYM),
+    shapes::frustum([0.02, -0.10, -0.01], 0.62, 0.11, 0.74, tex::MANURE_FYM),
+    turned([0.12, -0.10, 0.24], [0.20, 0.018, 0.025], 0.5, tex::STRAW),
+    turned([0.25, -0.06, 0.06], [0.15, 0.018, 0.025], -0.8, tex::STRAW),
+    shapes::frustum([-0.01, 0.0, 0.0], 0.44, 0.10, 0.62, tex::MANURE_FYM),
+    turned([-0.02, 0.0, 0.18], [0.17, 0.018, 0.025], -0.3, tex::STRAW),
+    shapes::frustum([0.0, 0.075, 0.0], 0.26, 0.06, 0.4, tex::MANURE_FYM),
+    part([0.0, 0.11, 0.0], [0.10, 0.05, 0.025], tex::MAT_GUNMETAL),
+    part([0.0, 0.29, 0.0], [0.035, 0.34, 0.035], tex::HANDLE),
+    part([0.0, 0.47, 0.0], [0.15, 0.035, 0.035], tex::HANDLE),
 ];
 
-/// Wooden spreader tub heaped with dark composted Farmyard Manure (bottom = -0.25).
-const MANURE_ICON: [Part; 5] = [
-    part([0.0, -0.11, 0.0], [0.72, 0.28, 0.62], tex::PLANKS),
-    part([0.0, -0.16, 0.0], [0.76, 0.06, 0.66], tex::MAT_GUNMETAL),
-    part([0.0, 0.10, 0.0], [0.64, 0.14, 0.54], tex::MANURE_FYM),
-    part([0.0, 0.21, 0.0], [0.46, 0.08, 0.38], tex::MANURE_FYM),
-    part([0.08, 0.26, -0.04], [0.16, 0.04, 0.14], tex::STRAW),
-];
-
-/// Ventilated slatted timber Livestock Crate with species colour badge (`half_h = size[1] / 2`).
-const fn livestock_crate(badge_tex: u16, half_h: f32) -> [Part; 8] {
-    let base_y = -half_h + 0.05;
-    let body_h = (half_h * 2.0) - 0.18;
-    let post_y = base_y + 0.05 + body_h * 0.5;
-    let rail1_y = base_y + 0.05 + body_h * 0.30;
-    let rail2_y = base_y + 0.05 + body_h * 0.72;
-    let lid_y = half_h - 0.06;
-    [
-        part([0.0, base_y, 0.0], [0.78, 0.10, 0.70], tex::PLANKS),
-        part([-0.33, post_y, -0.29], [0.10, body_h, 0.10], tex::LOG_SIDE),
-        part([0.33, post_y, -0.29], [0.10, body_h, 0.10], tex::LOG_SIDE),
-        part([-0.33, post_y, 0.29], [0.10, body_h, 0.10], tex::LOG_SIDE),
-        part([0.33, post_y, 0.29], [0.10, body_h, 0.10], tex::LOG_SIDE),
-        part([0.0, rail1_y, 0.0], [0.76, 0.12, 0.68], tex::PLANKS),
-        part([0.0, rail2_y, 0.0], [0.76, 0.12, 0.68], tex::PLANKS),
-        part([0.0, lid_y, 0.0], [0.56, 0.12, 0.48], badge_tex),
-    ]
+/// A slatted timber crate `2 * half` high round `animal`, whose head looks out over its near sides: floor, posts and
+/// slats, the far ones before the animal and the near ones after it.
+const fn livestock_crate<const A: usize, const N: usize>(half: f32, animal: [Part; A]) -> [Part; N] {
+    let (low, mid) = (-half + 0.14, -half + 0.28);
+    let post = half * 1.25;
+    let up = -half + post * 0.5;
+    Build::new()
+        .with(part([0.0, -half + 0.03, 0.0], [0.80, 0.06, 0.72], tex::PLANKS))
+        .with(part([-0.37, up, -0.33], [0.06, post, 0.06], tex::LOG_SIDE))
+        .with(part([0.0, low, -0.33], [0.70, 0.08, 0.03], tex::PLANKS))
+        .with(part([0.0, mid, -0.33], [0.70, 0.08, 0.03], tex::PLANKS))
+        .with(part([-0.37, low, 0.0], [0.03, 0.08, 0.62], tex::PLANKS))
+        .with(part([-0.37, mid, 0.0], [0.03, 0.08, 0.62], tex::PLANKS))
+        .all(animal)
+        .with(part([0.37, up, -0.33], [0.06, post, 0.06], tex::LOG_SIDE))
+        .with(part([-0.37, up, 0.33], [0.06, post, 0.06], tex::LOG_SIDE))
+        .with(part([0.0, low, 0.33], [0.70, 0.08, 0.03], tex::PLANKS))
+        .with(part([0.0, mid, 0.33], [0.70, 0.08, 0.03], tex::PLANKS))
+        .with(part([0.37, low, 0.0], [0.03, 0.08, 0.62], tex::PLANKS))
+        .with(part([0.37, mid, 0.0], [0.03, 0.08, 0.62], tex::PLANKS))
+        .with(part([0.37, up, 0.33], [0.06, post, 0.06], tex::LOG_SIDE))
+        .done()
 }
 
-const CATTLE_CRATE_ICON: [Part; 8] = livestock_crate(tex::BRAN, 0.37);
-const SHEEP_CRATE_ICON: [Part; 8] = livestock_crate(tex::WOOL_FLEECE, 0.34);
-const PIG_CRATE_ICON: [Part; 8] = livestock_crate(tex::PORK_CUT, 0.32);
-const CHICKEN_CRATE_ICON: [Part; 8] = livestock_crate(tex::EGG_SHELL, 0.28);
-
-/// Wax-rinded aged golden Cheese Wheel on a wooden board (bottom = -0.18).
-const CHEESE_ICON: [Part; 4] = [
-    part([0.0, -0.15, 0.0], [0.76, 0.06, 0.76], tex::PLANKS),
-    shapes::cylinder([0.0, 0.01, 0.0], 0.66, 0.26, tex::CHEESE_WHEEL),
-    shapes::cylinder([0.0, 0.16, 0.0], 0.62, 0.04, tex::MAT_BRASS),
-    part([0.24, 0.02, 0.16], [0.22, 0.22, 0.18], tex::BUTTER_GOLD),
+/// The animals face the icon's viewer, down z. A cow: brown back, pale muzzle, ears and a pair of horns.
+const COW: [Part; 9] = [
+    flank([0.0, -0.04, -0.12], [0.36, 0.40, 0.52], 1.0, FRAC_PI_2, tex::BRAN),
+    part([0.0, 0.16, 0.10], [0.20, 0.22, 0.14], tex::BRAN),
+    part([-0.16, 0.24, 0.12], [0.12, 0.06, 0.04], tex::BRAN),
+    part([0.16, 0.24, 0.12], [0.12, 0.06, 0.04], tex::BRAN),
+    shapes::frustum([-0.10, 0.32, 0.10], 0.05, 0.10, 0.3, tex::PIGMENT_WHITE),
+    shapes::frustum([0.10, 0.32, 0.10], 0.05, 0.10, 0.3, tex::PIGMENT_WHITE),
+    part([0.0, 0.18, 0.18], [0.07, 0.18, 0.02], tex::PIGMENT_WHITE),
+    part([0.0, 0.08, 0.19], [0.17, 0.10, 0.08], tex::PORCELAIN),
+    part([0.0, 0.08, 0.235], [0.10, 0.03, 0.01], tex::PIGMENT_BLACK),
 ];
 
-/// Creamy churned Butter block wrapped on parchment board (bottom = -0.16).
-const BUTTER_ICON: [Part; 3] = [
-    part([0.0, -0.13, 0.0], [0.70, 0.06, 0.48], tex::PIGMENT_WHITE),
-    part([0.0, 0.03, 0.0], [0.60, 0.26, 0.38], tex::BUTTER_GOLD),
-    part([0.0, 0.04, 0.0], [0.16, 0.28, 0.40], tex::PIGMENT_WHITE),
+/// A sheep: a round fleece, a dark face under a woolly brow, dark ears.
+const SHEEP: [Part; 7] = [
+    flank([0.0, -0.06, -0.14], [0.20, 0.42, 0.50], 1.15, FRAC_PI_2, tex::WOOL_FLEECE),
+    flank([0.0, -0.05, 0.04], [0.18, 0.46, 0.56], 0.72, FRAC_PI_2, tex::WOOL_FLEECE),
+    part([-0.14, 0.16, 0.14], [0.11, 0.05, 0.04], tex::PIGMENT_BLACK),
+    part([0.14, 0.16, 0.14], [0.11, 0.05, 0.04], tex::PIGMENT_BLACK),
+    part([0.0, 0.10, 0.17], [0.16, 0.20, 0.14], tex::PIGMENT_BLACK),
+    shapes::oval([0.0, 0.22, 0.14], [0.20, 0.09, 0.17], 0.7, tex::WOOL_FLEECE),
+    part([0.0, 0.03, 0.245], [0.10, 0.04, 0.01], tex::MAT_GUNMETAL),
 ];
 
-/// Hooped oak Whey cask with pale cream top (bottom = -0.33).
-const WHEY_ICON: [Part; 4] = [
-    shapes::cylinder([0.0, -0.01, 0.0], 0.54, 0.64, tex::PLANKS),
-    shapes::cylinder([0.0, -0.18, 0.0], 0.56, 0.06, tex::MAT_GUNMETAL),
-    shapes::cylinder([0.0, 0.16, 0.0], 0.56, 0.06, tex::MAT_GUNMETAL),
-    shapes::cylinder([0.0, 0.32, 0.0], 0.48, 0.04, tex::WHEY_CREAM),
+/// A pig: a long pink barrel, pricked ears and a flat snout with two nostrils.
+const PIG: [Part; 8] = [
+    flank([0.0, -0.06, -0.12], [0.44, 0.38, 0.46], 1.0, FRAC_PI_2, tex::PORK_CUT),
+    part([0.0, 0.10, 0.14], [0.24, 0.22, 0.16], tex::PORK_CUT),
+    turned([-0.10, 0.24, 0.14], [0.08, 0.09, 0.03], 0.3, tex::PORK_CUT),
+    turned([0.10, 0.24, 0.14], [0.08, 0.09, 0.03], -0.3, tex::PORK_CUT),
+    flank([0.0, 0.06, 0.25], [0.06, 0.11, 0.14], 1.0, FRAC_PI_2, tex::PORK_CUT),
+    part([-0.032, 0.06, 0.282], [0.025, 0.04, 0.006], tex::PIGMENT_BLACK),
+    part([0.032, 0.06, 0.282], [0.025, 0.04, 0.006], tex::PIGMENT_BLACK),
+    part([0.0, 0.14, 0.222], [0.17, 0.025, 0.006], tex::PIGMENT_BLACK),
 ];
 
-/// Chilled wooden butcher crate with two cuts of one animal's meat inside (bottom = -0.22).
-const fn meat_crate(cut: u16) -> [Part; 5] {
-    [
-        part([0.0, -0.16, 0.0], [0.76, 0.12, 0.60], tex::PLANKS),
-        part([-0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
-        part([0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
-        part([-0.14, 0.04, 0.0], [0.26, 0.24, 0.46], cut),
-        part([0.14, 0.06, 0.0], [0.24, 0.28, 0.44], cut),
-    ]
-}
-
-const BEEF_ICON: [Part; 5] = meat_crate(tex::BEEF_CUT);
-const MUTTON_ICON: [Part; 5] = meat_crate(tex::MUTTON_CUT);
-const PORK_ICON: [Part; 5] = meat_crate(tex::PORK_CUT);
-const CHICKEN_ICON: [Part; 5] = meat_crate(tex::CHICKEN_CUT);
-
-/// Tied agricultural fertiliser sack (bottom = -0.34) for Bone Meal and Fishmeal.
-pub(super) const fn meal_sack(fill_tex: u16, band_tex: u16) -> [Part; 4] {
-    [
-        shapes::cylinder([0.0, -0.12, 0.0], 0.58, 0.44, tex::BRAN),
-        shapes::cylinder([0.0, -0.08, 0.0], 0.60, 0.12, band_tex),
-        shapes::cylinder([0.0, 0.18, 0.0], 0.44, 0.16, fill_tex),
-        shapes::cylinder([0.0, 0.30, 0.0], 0.26, 0.08, tex::STRAW),
-    ]
-}
-
-const BONE_MEAL_ICON: [Part; 4] = meal_sack(tex::BONE_MEAL, tex::PIGMENT_WHITE);
-
-/// Cast golden-ivory Animal Fat (rendered tallow) cake on timber tray (bottom = -0.20).
-const ANIMAL_FAT_ICON: [Part; 3] = [
-    part([0.0, -0.16, 0.0], [0.68, 0.08, 0.56], tex::PLANKS),
-    part([0.0, 0.0, 0.0], [0.58, 0.24, 0.46], tex::ANIMAL_FAT),
-    part([0.0, 0.15, 0.0], [0.44, 0.06, 0.34], tex::ANIMAL_FAT),
+/// A white hen: round body, upright tail, red comb and wattle, yellow beak.
+const HEN: [Part; 8] = [
+    part([0.0, 0.08, -0.20], [0.10, 0.18, 0.08], tex::PIGMENT_WHITE),
+    flank([0.0, -0.03, -0.12], [0.16, 0.16, 0.18], 1.8, FRAC_PI_2, tex::PIGMENT_WHITE),
+    flank([0.0, -0.03, 0.04], [0.16, 0.28, 0.32], 0.6, FRAC_PI_2, tex::PIGMENT_WHITE),
+    shapes::frustum([0.0, 0.13, 0.08], 0.16, 0.18, 0.75, tex::PIGMENT_WHITE),
+    part([0.0, 0.245, 0.08], [0.03, 0.07, 0.11], tex::LAMP_RED),
+    part([0.0, 0.16, 0.165], [0.045, 0.035, 0.07], tex::PIGMENT_YELLOW),
+    part([0.0, 0.11, 0.15], [0.035, 0.05, 0.03], tex::LAMP_RED),
+    part([0.0, 0.19, 0.12], [0.13, 0.025, 0.025], tex::PIGMENT_BLACK),
 ];
+
+const CATTLE_CRATE_ICON: [Part; 22] = livestock_crate(0.37, COW);
+const SHEEP_CRATE_ICON: [Part; 20] = livestock_crate(0.34, SHEEP);
+const PIG_CRATE_ICON: [Part; 21] = livestock_crate(0.32, PIG);
+const CHICKEN_CRATE_ICON: [Part; 21] = livestock_crate(0.28, HEN);
 
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     match item {
@@ -163,15 +176,6 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::SHEEP_CRATE => &SHEEP_CRATE_ICON,
         item::PIG_CRATE => &PIG_CRATE_ICON,
         item::CHICKEN_CRATE => &CHICKEN_CRATE_ICON,
-        item::CHEESE => &CHEESE_ICON,
-        item::BUTTER => &BUTTER_ICON,
-        item::WHEY => &WHEY_ICON,
-        item::BEEF => &BEEF_ICON,
-        item::MUTTON => &MUTTON_ICON,
-        item::PORK => &PORK_ICON,
-        item::CHICKEN => &CHICKEN_ICON,
-        item::BONE_MEAL => &BONE_MEAL_ICON,
-        item::ANIMAL_FAT => &ANIMAL_FAT_ICON,
         _ => &[],
     }
 }

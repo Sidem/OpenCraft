@@ -282,6 +282,13 @@ impl Game {
         self.mine_cooldown = BREAK_COOLDOWN_SECONDS;
     }
 
+    /// Ends this press of the use button: the host reports the button every frame, so a tool that does one thing a
+    /// click spends the press, and it counts as up until it is let go (`set_using`).
+    pub(crate) fn spend_use(&mut self) {
+        self.using = false;
+        self.use_spent = true;
+    }
+
     pub(crate) fn update_placing(&mut self, dt: f32) {
         self.refuse_cooldown = (self.refuse_cooldown - dt).max(0.0);
         if self.ghost_mode {

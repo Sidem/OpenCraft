@@ -10,14 +10,16 @@ use super::tool_hold::{self, Pose, Stroke};
 use super::worn::{self, Outfit};
 use crate::block::tex;
 use crate::factory::{make_round, push_box, Axis, INSTANCE_FLOATS};
-use crate::item::ItemId;
+use crate::item::{self, ItemId};
 use crate::math::Vec3;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 const NEAR: f64 = 0.9;
 const LEG_LINK: f64 = 0.35;
+/// How steep a fishing rod is carried (radians over level).
+const ROD_SLOPE: f64 = 1.0;
 
-/// Camera-relative nozzle mouth, barrel forward axis and bell diameter of a held flamethrower.
+/// Camera-relative nozzle mouth, barrel forward axis and bell diameter of a held flamethrower, or a fishing rod's tip.
 #[derive(Clone, Copy)]
 pub(super) struct Muzzle {
     pub tip: Vec3,
@@ -156,6 +158,7 @@ pub(super) fn push_avatar_muzzle(
                 Stroke::Dig => 0.85 + work_arm * 0.42 + pitch * 0.55,
                 Stroke::Sweep => 1.05 + pitch * 0.55,
                 Stroke::Aim => 0.95 + pitch * 0.75,
+                Stroke::Rod => 0.4,
                 Stroke::Punch => 0.85 + work_arm * 0.65 + pitch * 0.60,
             };
             let work_elbow = match stroke {
@@ -164,6 +167,7 @@ pub(super) fn push_avatar_muzzle(
                 Stroke::Dig => 0.55 - work_arm * 0.30,
                 Stroke::Sweep => 0.45,
                 Stroke::Aim => 0.35,
+                Stroke::Rod => 0.5,
                 Stroke::Punch => 0.95 - work_arm * 0.65,
             };
             upper = upper * (1.0 - m.mining) + work_upper * m.mining;
@@ -179,6 +183,12 @@ pub(super) fn push_avatar_muzzle(
                 // Rifle-style torch: arm_pitch = π/2 + pitch so the barrel tracks aim pitch 1:1.
                 upper = 0.85 + pitch;
                 elbow = FRAC_PI_2 - 0.85;
+            } else if stroke == Stroke::Rod {
+                // The rod runs along the fist, so shoulder and elbow together are its slope over level.
+                let rod = work_pose.with(&m.rod.pose());
+                let slope = (ROD_SLOPE + rod.lean).max(0.1);
+                (upper, elbow) = (slope * 0.4, slope * 0.6);
+                item_pose = Pose { lean: 0.0, ..rod };
             } else {
                 upper = upper * (1.0 - m.using) + (1.35 + pitch * 0.6 + m.use_phase.sin() * 0.13) * m.using;
                 elbow *= 1.0 - m.using * 0.8;
@@ -188,9 +198,14 @@ pub(super) fn push_avatar_muzzle(
             upper = 0.78 + pitch * 0.85;
             elbow = 0.76;
         } else {
-            // Left arm counterbalances right-arm strikes naturally.
+            // Left arm counterbalances right-arm strikes naturally, or turns a fishing rod's reel.
             upper += m.mining * (0.28 - work_arm * 0.22) + m.using * 0.55;
             elbow += m.mining * 0.35;
+            let reel = m.rod.off_hand();
+            let round = m.rod.pose().crank.sin() * 0.12;
+            upper += (0.62 + round - upper) * reel;
+            elbow += (1.0 - round - elbow) * reel;
+            abduct += 0.62 * reel;
         }
         let held = hands[usize::from(side < 0.0)];
         if held == ItemId::block(crate::block::TORCH) && stroke != Stroke::Aim {
@@ -320,7 +335,7 @@ impl Rig<'_> {
         pose: &Pose,
     ) {
         let parts = grip::held_parts(held, hand, pitch, tip, scale, view, pose);
-        if matches!(held, crate::item::FLAMETHROWER | crate::item::PAINT_SPRAYER) && parts.len() >= 2 {
+        if matches!(held, item::FLAMETHROWER | item::PAINT_SPRAYER | item::FISHING_ROD) && parts.len() >= 2 {
             let rim = self.world(parts[parts.len() - 1].center);
             let bell = self.world(parts[parts.len() - 2].center);
             let d = rim - bell;

@@ -1,6 +1,7 @@
 //! Distance-paced gait and eased poses for the Kestrel rig. Only reads body state.
 //! Gesture envelopes survive button release so a quick placement has a visible follow-through.
 
+use super::rod::RodMotion;
 use crate::player::Player;
 use std::f64::consts::TAU;
 
@@ -27,6 +28,8 @@ pub(super) struct Motion {
     /// The jetpack's flame (0 off, 1 full) and the phase its length flickers by.
     pub thrust: f64,
     pub flicker: f64,
+    /// The fishing rod's cast, wait and reel.
+    pub rod: RodMotion,
 }
 
 impl Motion {
