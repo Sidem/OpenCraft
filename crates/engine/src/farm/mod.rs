@@ -13,6 +13,7 @@ use crate::math::IVec3;
 use crate::weather::Atmosphere;
 use crate::world::World;
 
+mod card;
 pub mod crops;
 mod env;
 pub mod field;
@@ -129,7 +130,7 @@ impl Farms {
         true
     }
 
-    /// Applies `count` items of a fertiliser (`WOOD_ASH`, `STRAW`, `SOYMEAL`) to the farmland field at `pos`,
+    /// Applies `count` items of a fertiliser (`WOOD_ASH`, `STRAW`, `MANURE`, `BONE_MEAL`, `FISHMEAL`) to the farmland field at `pos`,
     /// creating a fallow hand soil record if `pos` is freshly tilled `FARMLAND`.
     pub fn fertilize(&mut self, world: &mut World, pos: IVec3, item: ItemId, count: u32, tick: u64) -> bool {
         if !is_fertiliser(item) || count == 0 || world.block_anywhere_or_generate(pos) != FARMLAND {
@@ -203,10 +204,8 @@ impl Farms {
         }
         let crop = world.generator().wild_crop_at(pos)?;
         self.claim_fallow_cell(world, pos, tick);
-        let spec = crop.spec();
-        let seed = (spec.seed_items(1) * 2).max(4);
-        let straw = if spec.straw_tenths > 0 { 2 } else { 0 };
-        Some((spec.item, seed, straw))
+        let (seed, straw) = wild_yield(crop);
+        Some((crop.spec().item, seed, straw))
     }
 
     /// Records `pos` inside a compact fallow `FieldKind::Hand` record (merging with adjacent fallow hand plots ≤8×8)
@@ -383,86 +382,6 @@ impl Farms {
         }
     }
 
-    /// Compact HUD description for a targeted `FARMLAND` block at `pos`, including untouched v16 wild ruin plots.
-    pub fn describe_at_in(&self, world: &World, pos: IVec3, tick: u64) -> String {
-        if self.field_at(pos).is_none() {
-            if let Some(crop) = world.generator().wild_crop_at(pos) {
-                return format!("Wild {} · Ripe (RMB harvest for seed)", crop.spec().name);
-            }
-        }
-        self.describe_at(pos, tick)
-    }
-
-    /// Compact HUD description for a targeted `FARMLAND` block at `pos` (show, don't write).
-    pub fn describe_at(&self, pos: IVec3, tick: u64) -> String {
-        let Some(f) = self.field_at(pos) else {
-            return "Fallow (RMB with seed to sow)".to_string();
-        };
-        let moist_pct = u32::from(f.moisture) / 10;
-        let light_pct = u32::from(f.effective_light()) / 10;
-        let gh_chip = if f.enclosed {
-            let boost_c = f.temp_boost_tenths() / 10;
-            if f.glass_permille > 0 {
-                format!(" · Greenhouse +{boost_c}°C")
-            } else {
-                format!(" · Indoor +{boost_c}°C")
-            }
-        } else if f.heat_tenths > 0 {
-            format!(" · Heated +{}°C", f.heat_tenths / 10)
-        } else {
-            String::new()
-        };
-        let light_chip = if f.grow_lit { " · LED" } else { "" };
-        let status = match f.crop {
-            Some(c) => {
-                let spec = c.spec();
-                let name = spec.name;
-                let tag = if spec.fixes_n {
-                    " · Legume"
-                } else if spec.paddy {
-                    " · Paddy"
-                } else {
-                    ""
-                };
-                match f.status {
-                    FieldStatus::Waiting if f.active_start_tick == 0 => {
-                        format!("{name}{tag} · Too cold / shaded")
-                    }
-                    FieldStatus::Waiting => format!("{name}{tag} · Waiting for spring"),
-                    FieldStatus::Growing => {
-                        let pct = (f.growth_progress(tick) * 100.0) as u32;
-                        let warn = if f.frost_tick > 0 { " · Frost risk" } else { "" };
-                        format!("{name}{tag} · {pct}%{warn}")
-                    }
-                    FieldStatus::Ripe => format!("{name}{tag} · Ripe (RMB harvest)"),
-                    FieldStatus::Frosted => format!("{name}{tag} · Frosted (RMB clear)"),
-                    FieldStatus::Fallow => "Fallow".to_string(),
-                }
-            }
-            None => "Fallow (RMB with seed to sow)".to_string(),
-        };
-        let unit = if f.cells == 1 { "cell" } else { "cells" };
-        let (n_pct, p_pct, k_pct, limit) = f.soil_bars();
-        let bar_tone = |pct: u8, is_lim: bool| -> &'static str {
-            if is_lim && pct < 95 {
-                "err"
-            } else if pct >= 70 {
-                "ok"
-            } else if pct >= 35 {
-                "warn"
-            } else {
-                "err"
-            }
-        };
-        let tn = bar_tone(n_pct, limit == Limiting::Nitrogen);
-        let tp = bar_tone(p_pct, limit == Limiting::Phosphorus);
-        let tk = bar_tone(k_pct, limit == Limiting::Potassium);
-        format!(
-            "{status}\nMoisture {moist_pct}% · Light {light_pct}%{light_chip}{gh_chip} · {} {unit}\n@bar|N|{n_pct}|100|{n_pct}%|{tn}\n@bar|P|{p_pct}|100|{p_pct}%|{tp}\n@bar|K|{k_pct}|100|{k_pct}%|{tk}",
-            f.cells
-        )
-    }
-
     fn alloc_id(&mut self) -> u32 {
         let id = self.next_id;
         self.next_id = self.next_id.wrapping_add(1);
@@ -502,3 +421,9 @@ impl Farms {
 
 /// Straw item id helper re-exported for harvest drops.
 pub const STRAW_ITEM: ItemId = item::STRAW;
+
+/// What a wild ruin cell of `crop` gives by hand: starter seed and a little straw.
+fn wild_yield(crop: CropId) -> (u32, u32) {
+    let spec = crop.spec();
+    ((spec.seed_items(1) * 2).max(4), if spec.straw_tenths > 0 { 2 } else { 0 })
+}

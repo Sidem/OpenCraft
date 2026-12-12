@@ -11,7 +11,8 @@
 use std::collections::{HashSet, VecDeque};
 
 use crate::block::BELT;
-use crate::item::{ItemId, BLUE_PACK, GOLD_PACK, GREEN_PACK, VIOLET_PACK};
+use crate::codex::Codex;
+use crate::item::{ItemId, BLUE_PACK, GOLD_PACK, GREEN_PACK, OILY_FISH, VIOLET_PACK, WHITE_FISH};
 use crate::math::IVec3;
 use crate::recipes::{BLUE_RECIPES, GOLD_RECIPES, VIOLET_RECIPES};
 use crate::sim::SimEvent;
@@ -146,7 +147,7 @@ pub const fn pack_part_techs(ring: Ring) -> &'static [u8] {
         Ring::Green => &[], // belts and screws are available from the start
         Ring::Blue => &[ASSEMBLY, STEELMAKING],
         Ring::Violet => &[ELECTRONICS, ASSEMBLY, STEELMAKING],
-        Ring::Gold => &[PLASTICS, BAUXITE_PROCESSING, PROCESSORS],
+        Ring::Gold => &[PLASTICS, ACIDS_LYE_AND_LUBRICANTS, PROCESSORS],
         Ring::Red | Ring::Sky => &[],
     }
 }
@@ -154,6 +155,27 @@ pub const fn pack_part_techs(ring: Ring) -> &'static [u8] {
 /// Whether `tech` is completed by a deed rather than labs.
 pub fn is_deed(tech: u8) -> bool {
     TECHS.get(tech as usize).is_some_and(|t| t.deed.is_some())
+}
+
+/// Find techs (`docs/specs/world.md` section 5, `⬡`): hidden from the research screen, and not chosen or queued, until
+/// the world gives one of the items in their row (the codex has it). To add one: a row, the tech and its items.
+pub const FINDS: &[(u8, &[ItemId])] = &[(FISHING_GROUNDS, &[WHITE_FISH, OILY_FISH])];
+
+impl Research {
+    /// Brings the found finds up to date with the codex (it only ever gains items, so finds stay found).
+    pub fn note_finds(&mut self, codex: &Codex) {
+        for (i, (_, items)) in FINDS.iter().enumerate() {
+            if items.iter().any(|&item| codex.has(item)) {
+                self.found |= 1 << i;
+            }
+        }
+    }
+
+    /// Whether `tech` is a find not found yet (and not already done, as after `complete_all`).
+    pub fn hidden(&self, tech: u8) -> bool {
+        self.state(tech) != TechState::Done
+            && FINDS.iter().enumerate().any(|(i, &(t, _))| t == tech && self.found & (1 << i) == 0)
+    }
 }
 
 impl Research {

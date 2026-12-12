@@ -1,5 +1,6 @@
 // The town part of a depot's machine panel (ui/machine.ts), shown on top: the town and its stage, whether it is stalled,
-// the open order with a progress bar a line, each upkeep good with how many minutes the depot holds, and the perk. Read
+// the open order with a progress bar a line, each upkeep good with how many minutes the depot holds, its food as
+// Carbs, Fat and Protein energy a minute (a colour chip each, `food-strip.ts`) with minutes held, and the perk. Read
 // from the engine (`town_panel`, `town_heading`, `town_perk`) and redrawn only when those numbers change; the depot's
 // slots, the take button and the put-in buttons stay the machine panel's. Hidden for any other machine. A harbour's
 // contract work and its product choice follow the perk (ui/harbour.ts).
@@ -8,6 +9,7 @@
 import './town.css';
 import type { Game } from '../wasm/engine.js';
 import { h } from './dom';
+import { macroChip } from './food-strip';
 import { HarbourSection } from './harbour';
 
 type Pos = [number, number, number];
@@ -67,6 +69,18 @@ export class TownSection {
       const minutes = Math.floor(held / Math.max(n, 1));
       const stock = minutes === 0 ? 'less than a minute held' : `${fmt(held)} held, ${minutes} min`;
       const row = this.line(item, `${fmt(n)} · ${stock}`, -1, minutes > 0);
+      row.classList.toggle('short', built > 0 && minutes === 0);
+      upkeep.push(row);
+    }
+    const food = at + 1 + data[at] * 3;
+    const names = g.food_macro_names();
+    for (let m = 0; m < 3; m++) {
+      const [need, held] = [data[food + m], data[food + 3 + m]];
+      if (need === 0) continue;
+      const minutes = Math.floor(held / need);
+      const stock = minutes === 0 ? 'less than a minute held' : `${minutes} min held`;
+      const row = h('div', minutes > 0 ? 'tp-line done' : 'tp-line');
+      row.append(macroChip(m), h('span', 'tp-name', names[m]), h('span', 'tp-figure', `${fmt(need)} Mcal · ${stock}`));
       row.classList.toggle('short', built > 0 && minutes === 0);
       upkeep.push(row);
     }

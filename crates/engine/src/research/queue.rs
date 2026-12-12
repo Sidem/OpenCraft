@@ -32,6 +32,7 @@ impl Research {
         let Some(t) = TECHS.get(tech as usize) else { return };
         if after_endless
             || is_deed(tech)
+            || self.hidden(tech)
             || !self.ring_open(t.ring)
             || self.state(tech) == TechState::Done
             || self.is_chosen(tech)
@@ -41,7 +42,7 @@ impl Research {
         // Collect missing prerequisites in topological post-order so every prerequisite sits ahead of its dependents.
         let mut missing = Vec::new();
         self.collect_missing(tech, &mut missing);
-        if missing.iter().any(|&m| is_deed(m) || !self.ring_open(TECHS[m as usize].ring)) {
+        if missing.iter().any(|&m| is_deed(m) || self.hidden(m) || !self.ring_open(TECHS[m as usize].ring)) {
             return;
         }
         // The first one becomes current when nothing is, so it doesn't count against the queue.

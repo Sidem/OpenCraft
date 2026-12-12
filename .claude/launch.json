@@ -13,6 +13,12 @@
       "runtimeExecutable": "node",
       "runtimeArgs": ["hub/serve.mjs"],
       "port": 5180
+    },
+    {
+      "name": "wiki",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "wiki"],
+      "port": 5190
     }
   ]
 }

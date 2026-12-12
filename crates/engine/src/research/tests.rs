@@ -163,6 +163,45 @@ fn the_site_grader_waits_for_site_grading() {
     assert!(r.has(grader));
 }
 
+/// The farming update waits for the towns that eat: a new world's crafting menu offers none of its machines, each food
+/// source opens with one tech (its gatherer and its processor), and what hand farming needs is free.
+#[test]
+fn each_food_source_opens_with_one_tech_and_none_at_the_start() {
+    use crate::item::*;
+    let r = Research::default();
+    let sources: [(u8, &[ItemId]); 5] = [
+        (ids::FIELDS_AND_CROPS, &[FARM_DEPOT_ITEM, MILL_ITEM, SPRINKLER_ITEM, GRAIN_SILO_ITEM]),
+        (ids::PASTURES, &[PASTURE_GATE_ITEM, DAIRY_ITEM, ABATTOIR_ITEM]),
+        (ids::FISHING_GROUNDS, &[FISHING_PLATFORM_ITEM, FISH_HOUSE_ITEM]),
+        (ids::GREENHOUSES, &[HEATER_ITEM, GROW_LIGHT_ITEM]),
+        (ids::LOGIC, &[POWER_BREAKER_ITEM]),
+    ];
+    for (tech, items) in sources {
+        for &item in items {
+            assert_eq!(r.locked_by(Unlock::Recipe(item)), Some(tech), "{}", crate::item::name(item));
+        }
+    }
+    for block in crate::block::FARMLAND + 1..=crate::block::FISH_HOUSE {
+        let free = r.has(Unlock::Recipe(ItemId::block(block)));
+        assert_eq!(free, block == crate::block::WOOD_FENCE, "{}", crate::item::name(ItemId::block(block)));
+    }
+    for item in [FISHING_ROD, WOOD_ASH] {
+        assert!(r.has(Unlock::Recipe(item)), "{} is free from the start", crate::item::name(item));
+    }
+    // Both land sources come straight after Settlements (with what their parts need), winter growing a ring later.
+    let mut r = Research::default();
+    r.open_ring(Ring::Violet);
+    for t in [ids::MECHANICS, ids::MASONRY, ids::ASSEMBLY, ids::FLUID_HANDLING, ids::STEELMAKING] {
+        finish(&mut r, t);
+    }
+    let states = |r: &Research| [ids::FIELDS_AND_CROPS, ids::PASTURES, ids::GREENHOUSES].map(|t| r.state(t));
+    assert_eq!(states(&r), [TechState::Locked; 3], "no towns yet");
+    finish(&mut r, ids::SETTLEMENTS);
+    assert_eq!(states(&r), [TechState::Available, TechState::Available, TechState::Locked]);
+    finish(&mut r, ids::FIELDS_AND_CROPS);
+    assert_eq!(r.state(ids::GREENHOUSES), TechState::Available);
+}
+
 /// Every tech that has been done by the time `tech` is: it and its prerequisites, all the way back.
 fn closure(tech: usize) -> Vec<bool> {
     let mut done = vec![false; TECHS.len()];
@@ -272,7 +311,11 @@ fn every_declared_need_is_real() {
         ("AI Survey", "Processors"),
         ("Diesel Power", "Oil Refining"),
         ("Flamethrower", "Oil Refining"),
-        ("Natural Gas", "Acids and Lubricants"),
+        ("Natural Gas", "Acids, Lye and Lubricants"),
+        // Towns are what eats, and a harbour trades the first animals; a greenhouse warms a field.
+        ("Fields & Crops", "Settlements"),
+        ("Pastures", "Settlements"),
+        ("Greenhouses", "Fields & Crops"),
     ];
     let mut errors = Vec::new();
     for (i, tech) in TECHS.iter().enumerate() {

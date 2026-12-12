@@ -4,8 +4,9 @@
 
 use crate::block::IRON_ORE;
 use crate::item::{
-    ItemId, ACID_BARREL, ALUMINIUM_INGOT, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT,
-    METHANE_BARREL, OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC, ROCKET_FUEL_BARREL, SILICON, STEEL_INGOT,
+    ItemId, ACID_BARREL, ALUMINIUM_INGOT, BONE_MEAL, BRAN, CHEESE, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, EGGS, FISHMEAL,
+    FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, METHANE_BARREL, MILK, OILY_FISH, OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC,
+    POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY, WHITE_FISH, WOOL,
 };
 
 use super::data::{ALL_ORES, ALL_PIGMENTS, ALL_SATELLITES, ELEMENTS};
@@ -148,6 +149,31 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         desc: "Obtain every chemical form of 3 different elements.",
         icon: ACID_BARREL,
         rule: Rule::FullElements(3),
+    },
+    // Food: one for each source, then one for all four processors, told by the farm good only each one makes.
+    Achievement {
+        title: "First Harvest",
+        desc: "Bring in wheat, potatoes or soybeans.",
+        icon: WHEAT,
+        rule: Rule::Any(&[WHEAT, POTATO, SOYBEANS]),
+    },
+    Achievement {
+        title: "Good Shepherd",
+        desc: "Get milk, eggs or wool from a herd of your own.",
+        icon: MILK,
+        rule: Rule::Any(&[MILK, EGGS, WOOL]),
+    },
+    Achievement {
+        title: "Catch of the Day",
+        desc: "Land your first fish.",
+        icon: WHITE_FISH,
+        rule: Rule::Any(&[WHITE_FISH, OILY_FISH]),
+    },
+    Achievement {
+        title: "Full Plate",
+        desc: "Run all four food buildings: the Mill, the Dairy, the Abattoir and the Fish House.",
+        icon: CHEESE,
+        rule: Rule::All(&[BRAN, WHEY, BONE_MEAL, FISHMEAL]),
     },
 ];
 

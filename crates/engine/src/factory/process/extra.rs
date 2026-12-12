@@ -18,6 +18,7 @@ use super::bulk::Bulk;
 use super::center::Study;
 use super::depot::Want;
 use super::farm_depot::FarmState;
+use super::fishing::Net;
 use super::forester::Forest;
 use super::grader::Grader;
 use super::hangar::Hangar;
@@ -59,6 +60,8 @@ pub enum Extra {
     Bulk(Bulk),
     /// A farm depot's mobile tractor/combine pass state (farm_depot/; saved).
     Farm(FarmState),
+    /// A fishing platform's haul (fishing.rs; saved).
+    Net(Net),
 }
 
 impl Extra {
@@ -75,6 +78,7 @@ impl Extra {
             Pick::Grade => Extra::Grader(Grader::default()),
             Pick::Bulk => Extra::Bulk(Bulk::default()),
             Pick::Farm => Extra::Farm(FarmState::default()),
+            Pick::Fish => Extra::Net(Net::default()),
             _ if spec.block == LAUNCH_SITE => Extra::Launch { launches: 0, lifted: None },
             _ => Extra::None,
         }
@@ -91,6 +95,7 @@ impl Extra {
             Extra::Grader(grader) => grader.write_state(w),
             Extra::Bulk(bulk) => bulk.write_state(w),
             Extra::Farm(farm) => farm.write_state(w),
+            Extra::Net(net) => net.write_state(w),
             Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
     }
@@ -107,6 +112,7 @@ impl Extra {
             Extra::Grader(grader) => *grader = Grader::read_state(r)?,
             Extra::Bulk(bulk) => *bulk = Bulk::read_state(r)?,
             Extra::Farm(farm) => *farm = FarmState::read_state(r)?,
+            Extra::Net(net) => *net = Net::read_state(r)?,
             Extra::Channel(_) | Extra::None | Extra::Depot { .. } | Extra::Hangar(_) | Extra::Ejector(_) => {}
         }
         Some(())

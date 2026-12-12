@@ -1,0 +1,109 @@
+//! The side tips: a feature that can come at many points of the main order (towns, slag, food) is taught when its tech
+//! is researched, ahead of the main tips, until it is done once. They never move `hints::progress`.
+//!
+//! The host numbers them from `SIDE_BASE`, so main tips appended later don't renumber the ones a player skipped. The
+//! first one open shows. To add one: append a row to `SIDE_HINTS` (its place is its bit in `Sim::taught`, `lessons.rs`).
+
+use crate::block::{CRUSHER, FARM_DEPOT, PASTURE_GATE, POD_LAUNCHER, SLAG};
+use crate::factory::{Factory, Kind};
+use crate::item::{OILY_FISH, WHITE_FISH};
+use crate::lessons::SIDE_BIT;
+use crate::settlements::Settlements;
+
+use super::tech_done;
+
+/// A side tip: shown once the tech named `after` is researched, until `done`.
+pub struct SideHint {
+    pub after: &'static str,
+    pub text: &'static str,
+    pub(super) done: fn(&Factory, &Settlements) -> bool,
+}
+
+/// The host's number for `SIDE_HINTS[0]`.
+pub const SIDE_BASE: usize = 1000;
+
+pub const SIDE_HINTS: &[SideHint] = &[
+    SideHint {
+        after: "Settlements",
+        text: "Found a town: hold a *town depot* and its outline turns green where a town fits, while the map ([M]) \
+               shades the places each kind fits. A *harbour* stands on a sea shore, a *river town* on a river or lake \
+               bank, a *highland workshop* in the granite highlands and a *basalt forge* in the basalt fields, 300 \
+               blocks apart and away from spawn. Each kind gives a perk once its camp stands.",
+        done: |_, s| !s.towns.is_empty(),
+    },
+    SideHint {
+        after: "Settlements",
+        text: "Feed your town: belt goods into the depot's back and sides, or [Right-click] it to put them in. Its \
+               panel shows the order that builds the next stage and, once the camp stands, the *upkeep* it uses every \
+               minute. Without a minute's upkeep it *stalls*: it stops growing and its perk pauses until supplied.",
+        done: |_, s| s.towns.iter().any(|t| t.built >= 1),
+    },
+    SideHint {
+        after: "Settlements",
+        text: "Supply it from far: towns stand far from your base, so carry their goods with *cargo drones* between \
+               two drone ports, a *train* line or *drop pods*. The maps mark each town, ringed red while it stalls.",
+        done: |f, s| {
+            let far = f.count(Kind::Rail) > 0
+                || f.processors_of(POD_LAUNCHER) > 0
+                || f.ports().iter().any(|p| p.couriers > 0);
+            s.towns.iter().any(|t| t.built >= 2) || (!s.towns.is_empty() && far)
+        },
+    },
+    SideHint {
+        after: "Ore Crushing",
+        text: "Slag into sand: a *crusher* grinds the slag of your blast furnaces into *sand*, so steel feeds your \
+               glass and concrete. Belt a furnace's slag hatch into a crusher.",
+        done: |f, _| f.any_fed(CRUSHER, SLAG.into()),
+    },
+    SideHint {
+        after: "Settlements",
+        text:
+            "Food: a town also eats *Carbs*, *Fat* and *Protein*, the three bars on its depot's panel. The ruin near \
+               where you started has a wild field of *potatoes*: [Right-click] them and bring them to the depot. Later \
+               the *Mill*, *Dairy*, *Abattoir* and *Fish House* turn crops, milk, animals and fish into all three.",
+        done: |_, _| false,
+    },
+    SideHint {
+        after: "Fields & Crops",
+        text: "Farm by machine: set a *Farm Depot* with its back to flat grass and wire it to a pole. Put wheat, \
+               potatoes or soybeans in as *seed*: its tractor tills, sows and harvests the 16×16 field behind it, and \
+               the crop comes out of the front, ready for a *Mill*. Nothing grows in winter.",
+        done: |f, _| f.any_running(FARM_DEPOT),
+    },
+    SideHint {
+        after: "Pastures",
+        text: "Keep animals: close off some grass with *Wood Fence*, with a *Pasture Gate* in the line. A *harbour* \
+               trades stone and logs for a crate of *cattle*, *sheep*, *pigs* or *chickens*: pick it in the harbour's \
+               depot, then put the crate in the gate. Cattle and sheep graze; pigs and chickens need feed.",
+        done: |f, _| f.any_running(PASTURE_GATE),
+    },
+    SideHint {
+        after: "Settlements",
+        text: "Go fishing: *sea birds* circle where fish live. Craft a *Fishing Rod* from sticks and rope, \
+               [Right-click] the water under the birds, and again when the float *dips*. Your first catch opens \
+               research for a *Fishing Platform*, which nets fish by itself.",
+        done: |_, s| s.made.has(WHITE_FISH) || s.made.has(OILY_FISH),
+    },
+];
+
+/// The side tip on slag into sand (`SIDE_HINTS[SLAG_SIDE]`; older saves count it as taught: `lessons.rs`).
+pub const SLAG_SIDE: usize = 3;
+/// The food tip (`SIDE_HINTS[FOOD_SIDE]`, `FARM-FACE`): taught the first minute a town eats (`settlements/run.rs`), so
+/// its `done` is never true by itself. Older worlds see it too: food is new to everyone in the farming update.
+pub const FOOD_SIDE: usize = 4;
+/// The food tip in a world without wild fields (`WorldGen::has_wild_fields`): its first seed comes from a harbour
+/// (`settlements/perks/harbour`).
+pub const FOOD_NO_WILD: &str =
+    "Food: a town also eats *Carbs*, *Fat* and *Protein*, the three bars on its depot's panel. For the first \
+     *potatoes*, pick them in the depot of a *harbour*, which trades them for stone and logs: plant them on grass \
+     with [Right-click] and bring the crop to a depot. Later the *Mill*, *Dairy*, *Abattoir* and *Fish House* turn \
+     crops, milk, animals and fish into all three.";
+
+/// The side tips to show now, by the host's numbers (`SIDE_BASE` on): researched and not yet done. `taught` is
+/// `Sim::taught`, which keeps a done tip done (`Sim::step_tips`).
+pub fn side(f: &Factory, s: &Settlements, taught: u32) -> Vec<u32> {
+    let open = |k: usize, h: &SideHint| {
+        taught & (1 << (SIDE_BIT as usize + k)) == 0 && tech_done(f, h.after) && !(h.done)(f, s)
+    };
+    SIDE_HINTS.iter().enumerate().filter(|&(k, h)| open(k, h)).map(|(k, _)| (SIDE_BASE + k) as u32).collect()
+}

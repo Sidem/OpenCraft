@@ -80,7 +80,11 @@ const B: PlayerId = PlayerId(1);
 // Save 107 (FARM-FIELD): the core ends with agricultural fields (`farm/`, 8 zero bytes when empty; previous: 3_271_612_048_584_698_022).
 // Worldgen 16 (FARM-WILD): new worlds record `[16; 4]` in `Layers` for v16 wild volunteer ruin plots (previous: 16_097_885_451_331_030_374).
 // Save 111 (FARM-STOCK): the core ends with livestock pens (`stock/`, 8 zero bytes when empty) and `ITEM_COUNT` crossed 512 (previous: 16_204_506_251_521_513_478).
-const GOLDEN_HASH: u64 = 1_149_683_785_252_226_131;
+// Save 113 (FISH-GROUND): the core ends with the fished grounds (`fish/`, 4 zero bytes when none; previous: 1_149_683_785_252_226_131).
+// FISH-HAND: the fish section adds the lines in the water (4 more zero bytes) and the research table has the Fishing
+// Grounds tech 81 (previous: 14_421_916_758_059_605_891).
+// The research table has the farming techs 82 to 84 (previous: 14_773_449_088_364_637_334).
+const GOLDEN_HASH: u64 = 6_738_546_570_426_149_935;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

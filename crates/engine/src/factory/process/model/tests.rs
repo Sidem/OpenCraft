@@ -199,6 +199,7 @@ fn boxed(p: &Part) -> bool {
             | Look::FarmRig
             | Look::Sprinkler
             | Look::GrowLight
+            | Look::Net
     )
 }
 

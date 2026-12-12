@@ -117,6 +117,7 @@ impl Game {
                 self.planner_label(),
                 self.blade_label(),
                 self.rope_label(),
+                self.rod_label(),
                 self.flamethrower_label(),
                 self.paint_sprayer_label(),
             ]
@@ -288,16 +289,16 @@ impl Game {
                 Some(town) => format!("{town}\n{text}"),
                 None => text,
             };
-            let text = if hit.id == block::PASTURE_GATE {
-                if let Some(pen) = self.sim.stock.pen_at(hit.block) {
-                    format!("{}\n{text}", pen.describe())
-                } else {
-                    text
+            let pen = self.sim.stock.pen_at(hit.block).filter(|_| hit.id == block::PASTURE_GATE);
+            let pen = pen.map(|p| p.card().render(self.body().input.crouch));
+            let mut lines = match pen.or_else(|| self.platform_card(hit.block)) {
+                // A food source's card says how its machine is doing: of the machine's own lines only its keys stay.
+                Some(card) => {
+                    let keys = text.lines().filter(|l| l.starts_with('\t')).map(str::to_string);
+                    [card].into_iter().chain(keys).collect()
                 }
-            } else {
-                text
+                None => vec![text, self.efficiency_line(hit.block)],
             };
-            let mut lines = vec![text, self.efficiency_line(hit.block)];
             lines.extend(self.stuck_lines(hit.block));
             if self.sim.factory.can_rotate_machine(hit.block) && !lines.iter().any(|l| l.contains("\tR=")) {
                 lines.push("\tR=Turn".to_string());
@@ -311,7 +312,8 @@ impl Game {
             return with_keys(text);
         }
         if hit.id == block::FARMLAND {
-            return with_keys(self.sim.farms.describe_at_in(&self.sim.world, hit.block, self.sim.tick));
+            let card = self.sim.farms.card_at(&self.sim.world, hit.block, self.sim.tick);
+            return with_keys(card.render(self.body().input.crouch));
         }
         if !block::is_ore(hit.id) && hit.id != SPENT_ROCK {
             return keys;
@@ -354,8 +356,12 @@ impl Game {
     }
 
     /// Tip `i`'s text: a main tip below `hint_count`, a side tip from `hint_side`'s numbers. Go electric also says
-    /// which way the copper patch lies while it sends the player there (`first_steps.rs`).
+    /// which way the copper patch lies while it sends the player there (`first_steps.rs`), and the food tip names the
+    /// harbour where no wild field grows.
     pub fn hint_text(&self, i: u32) -> String {
+        if i as usize == hints::SIDE_BASE + hints::FOOD_SIDE && !self.sim.world.generator().has_wild_fields() {
+            return hints::FOOD_NO_WILD.to_string();
+        }
         let mut text = hints::text(i as usize).to_string();
         if i as usize == hints::GO_ELECTRIC {
             if let Some(cell) = self.copper_goal() {

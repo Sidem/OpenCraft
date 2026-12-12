@@ -3,14 +3,17 @@ use crate::bytes::{ByteReader, ByteWriter};
 use crate::daytime::DAY_TICKS;
 use crate::factory::{LogicOp, SensorConfig, StatKind};
 use crate::item::{CATTLE_CRATE, CHICKEN_CRATE, EGGS, MANURE, MILK, PIG_CRATE, SHEEP_CRATE, WHEAT, WOOL};
-use crate::math::{IVec3, Vec3};
+use crate::math::IVec3;
 use crate::sim::Sim;
 
-use super::agent::{AnimalAction, PenEnv};
+use super::agent::AnimalAction;
 use super::brain::{eval_brain, Inputs};
 use super::genetics::{Genome, L_COAT_BASE, L_COAT_DENSITY, L_GROWTH_IGF1, L_HORN_CREST, L_NEURAL_CREST};
 use super::pen::{MAX_COVER_KG_HA, MIN_GRAZE_COVER};
 use super::species::Species;
+
+mod bouts;
+mod pasture;
 
 #[test]
 fn mendelian_crossover_phenotypes_and_pleiotropy_follow_genetics() {
@@ -164,6 +167,8 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     assert!(pen.enclosed, "fenced grass paddock is detected as enclosed");
     assert_eq!(pen.grass_cells, 49, "7×7 interior grass cells counted");
     assert_eq!(pen.total_cells, 49);
+    let card = pen.card();
+    assert!(card.state.starts_with("Empty pen") && card.pct.is_none(), "an empty pen: {}", card.state);
 
     // Stock a starter Cattle Crate + Wheat feed into the Pasture Gate -> spawns a breeding pair (♂ + ♀)!
     assert_eq!(sim.factory.insert(gate, CATTLE_CRATE, 1), 1);
@@ -175,10 +180,13 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     assert_eq!(pen.species, Some(Species::Cattle));
     assert_eq!(pen.animals.len(), 2, "starter crate spawns a breeding pair");
     assert!(pen.trough_dm_tenths > 0, "wheat feed filled the trough");
-
-    // Visible GPU animal packer returns 2 × 12 floats!
-    let packed = sim.stock.pack_visible_animals(&mut sim.world, Vec3::new(0.0, f64::from(y + 2), 0.0));
-    assert_eq!(packed.len(), 24, "2 visible animals × 12 floats");
+    // Its card: the herd, how well fed it is, and milk and beef (`stock/card.rs`).
+    let card = pen.card();
+    assert!(card.state.starts_with("Cattle · "), "{}", card.state);
+    assert!(card.pct.is_some_and(|p| p > 0 && p <= 100), "Condition {:?}", card.pct);
+    let yields: Vec<_> = card.yields.iter().map(|y| y.0).collect();
+    assert_eq!(yields, [crate::item::MILK, crate::item::BEEF], "cattle give milk, and beef at the Abattoir");
+    assert!(card.render(true).contains("Trough "), "grass and trough are the detail");
 
     // LOGIC-CTRL PastureCover & HerdCount sensors read real pasture stats!
     let s_grass = IVec3::new(1, y, 4);
@@ -249,22 +257,9 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     for cr in [CATTLE_CRATE, SHEEP_CRATE, PIG_CRATE, CHICKEN_CRATE] {
         assert!(sim.settlements.offers(cr), "Harbour offers starter crate {cr:?}");
     }
-    let _ = (
-        EGGS,
-        WOOL,
-        MAX_COVER_KG_HA,
-        AnimalAction::Graze,
-        PenEnv {
-            cover_kg_ha: 3000,
-            has_trough_feed: true,
-            trough_x_mm: 0,
-            trough_z_mm: 0,
-            night_or_rain: 0,
-            temp_tenths: 150,
-        },
-    );
+    let _ = (EGGS, WOOL, MAX_COVER_KG_HA, AnimalAction::Graze);
 
-    // Round-trip v111 save preserves all pens, bitset masks, grass cover, animals, and diploid genomes!
+    // Round-trip save preserves all pens, bitset masks, per-block grass cover, animals, and diploid genomes!
     let mut w = ByteWriter::default();
     sim.write_state(&mut w);
     let mut r = ByteReader::new(&w.bytes);
@@ -274,7 +269,7 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     let after = back.stock.pen_at(gate).unwrap();
     assert_eq!(before.animals, after.animals, "every autonomous animal & diploid genome round-trips bit-exact");
     assert_eq!(before.mask, after.mask, "pasture O(1) cell bitset round-trips bit-exact");
-    assert_eq!(before.cover_kg_ha, after.cover_kg_ha);
+    assert_eq!((before.cover_kg_ha, &before.cover), (after.cover_kg_ha, &after.cover));
 
     // Breaking a fence block unseals the pasture immediately (event-driven)!
     sim.world.set_block_anywhere(IVec3::new(4, y, 0), AIR);
@@ -285,8 +280,8 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
 #[test]
 fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
     use crate::block::{ABATTOIR, COAL_ORE, DAIRY, GENERATOR, POLE};
-    use crate::item::{BLOOD_MEAL, BONE_MEAL, BUTTER, CHEESE, HIDE, MEAT, TALLOW, WHEY};
-    use crate::recipes::{burn_time, MACHINE_RECIPES};
+    use crate::item::{ANIMAL_FAT, BEEF, BONE_MEAL, BUTTER, CHEESE, PORK, WHEY};
+    use crate::recipes::burn_time;
 
     let mut sim = Sim::new(77, 1);
     let y = 80;
@@ -301,51 +296,45 @@ fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
     sim.factory.place(&mut sim.world, DAIRY, dairy, 0, IVec3::new(6, y - 1, 0), 0);
     sim.factory.place(&mut sim.world, ABATTOIR, abattoir, 0, IVec3::new(6, y - 1, 4), 0);
 
-    // Select Cheese recipe on Dairy and feed 10 Milk -> 1 Cheese (front) + 3 Whey (side).
-    let cheese_row = MACHINE_RECIPES.iter().position(|r| r.main().0 == CHEESE).expect("cheese recipe");
-    sim.factory.set_recipe(dairy, Some(cheese_row as u16));
-    assert_eq!(sim.factory.insert(dairy, MILK, 10), 10);
-    // Feed 1 Cattle Crate + 1 Pig Crate to Abattoir!
+    // 20 Milk -> 2 Cheese + 1 Butter (front) + 6 Whey (side): no recipe to pick, the Dairy splits it all.
+    assert_eq!(sim.factory.insert(dairy, MILK, 20), 20);
+    // A Cattle Crate, then a Pig Crate, into the Abattoir.
     assert_eq!(sim.factory.insert(abattoir, CATTLE_CRATE, 1), 1);
 
     for _ in 0..600 {
         sim.step();
     }
     let dp = sim.factory.processor_at(dairy, DAIRY);
-    assert_eq!(dp.out.count(CHEESE), 1, "10 Milk -> 1 Cheese");
-    assert_eq!(dp.side.count(WHEY), 3, "10 Milk -> 3 Whey on side hatch");
+    assert_eq!((dp.out.count(CHEESE), dp.out.count(BUTTER)), (2, 1), "20 Milk -> 2 Cheese + 1 Butter out the front");
+    assert_eq!(dp.side.count(WHEY), 6, "20 Milk -> 6 Whey out the side");
 
     let ap = sim.factory.processor_at(abattoir, ABATTOIR);
-    assert_eq!(ap.out.count(MEAT), 10, "1 Cattle Crate -> 10 Meat");
-    assert_eq!(ap.side.count(HIDE), 2, "1 Cattle Crate -> 2 Hide");
-    assert_eq!(ap.side.count(BONE_MEAL), 2, "1 Cattle Crate -> 2 Bone Meal");
-    assert_eq!(ap.side.count(BLOOD_MEAL), 2, "1 Cattle Crate -> 2 Blood Meal");
+    assert_eq!((ap.out.count(BEEF), ap.out.count(ANIMAL_FAT)), (10, 2), "1 Cattle Crate -> 10 Beef + 2 Animal Fat");
+    assert_eq!(ap.side.count(BONE_MEAL), 2, "1 Cattle Crate -> 2 Bone Meal out the side");
 
-    // Verify Pig Crate yields Tallow biofuel + Meat + Bone/Blood Meal!
+    // Any animal: a Pig Crate gives its own meat and the same generic fat and bone meal.
     assert_eq!(sim.factory.insert(abattoir, PIG_CRATE, 1), 1);
     for _ in 0..450 {
         sim.step();
     }
     let ap = sim.factory.processor_at(abattoir, ABATTOIR);
-    assert_eq!(ap.out.count(MEAT), 14, "Pig Crate adds +4 Meat");
-    assert!(ap.side.count(TALLOW) >= 1, "Pig Crate yields Tallow fuel");
+    assert_eq!((ap.out.count(PORK), ap.out.count(ANIMAL_FAT)), (4, 4), "Pig Crate -> 4 Pork + 2 more Animal Fat");
+    assert_eq!(ap.side.count(BONE_MEAL), 3);
 
-    // Verify every output feeds an active lasting chain (D-010):
+    // Every output feeds a lasting want (D-010):
     assert!(crate::stock::is_feed_item(WHEY), "Whey feeds livestock troughs");
     assert!(crate::farm::is_fertiliser(BONE_MEAL), "Bone Meal supplies P fertiliser");
-    assert!(crate::farm::is_fertiliser(BLOOD_MEAL), "Blood Meal supplies N fertiliser");
-    assert!(crate::farm::is_fertiliser(HIDE), "Hide supplies slow-release N mulch");
-    assert!(burn_time(TALLOW).is_some_and(|t| t > 4.0), "Tallow burns as fuel");
-    // Town food upkeep includes Cheese, Butter, and Meat once produced!
-    for item in [CHEESE, BUTTER, MEAT] {
-        let wanted = (0..4u8).any(|k| crate::settlements::upkeep(k, 2, |i| i == item).iter().any(|l| l.0 == item));
-        assert!(wanted, "{item:?} is consumed by town food upkeep");
+    assert!(burn_time(ANIMAL_FAT).is_some_and(|t| t > 4.0), "Animal Fat burns as fuel");
+    // Towns eat Cheese, Butter, meat and fat once produced: each turns on the macro it is rich in (FOOD-MACROS).
+    for item in [CHEESE, BUTTER, BEEF, PORK, ANIMAL_FAT] {
+        let eaten = (0..4u8).any(|k| crate::settlements::food_need(k, 2, |i| i == item) != [0; 3]);
+        assert!(eaten, "{item:?} is eaten by towns");
     }
 }
 
 #[test]
 fn animals_push_each_other_aside_without_overlapping() {
-    use crate::stock::collide::{body_radius_mm, resolve_pen_collisions};
+    use crate::stock::collide::{gap_mm, resolve_pen_collisions};
     use crate::stock::genetics::Genome;
     use crate::stock::{Animal, Species};
 
@@ -353,7 +342,8 @@ fn animals_push_each_other_aside_without_overlapping() {
     let mut animals: Vec<Animal> = (1..=12)
         .map(|id| {
             let g = Genome::founder(Species::Cattle, &mut rng);
-            Animal::new(id, Species::Cattle, id % 2 == 0, 5_500, 80_000, 5_500, 0, 200_000, 0, g)
+            let yaw = (id as i32 * 811) % 6283;
+            Animal::new(id, Species::Cattle, id % 2 == 0, 5_500, 80_000, 5_500, yaw, 200_000, 0, g)
         })
         .collect();
     let contains = |x: i32, z: i32| (0..12).contains(&x) && (0..12).contains(&z);
@@ -362,11 +352,47 @@ fn animals_push_each_other_aside_without_overlapping() {
     }
     for i in 0..animals.len() {
         for j in (i + 1)..animals.len() {
-            let dx = i64::from(animals[j].x_mm - animals[i].x_mm);
-            let dz = i64::from(animals[j].z_mm - animals[i].z_mm);
-            let dist = ((dx * dx + dz * dz) as u64).isqrt() as i32;
-            let min_d = body_radius_mm(&animals[i]) + body_radius_mm(&animals[j]);
-            assert!(dist >= min_d - 5, "animals {i} & {j} still overlap: dist={dist}mm < min_d={min_d}mm");
+            let gap = gap_mm(&animals[i], &animals[j]);
+            assert!(gap >= -5, "animals {i} & {j} still overlap by {}mm", -gap);
         }
     }
+}
+
+#[test]
+fn cattle_stand_flank_to_flank_and_nose_to_rump() {
+    use crate::stock::collide::{body_of, body_radius_mm, resolve_pen_collisions};
+    use crate::stock::genetics::Genome;
+    use crate::stock::{Animal, Species};
+
+    // Adult cows (well past maturity) of one genome, so every cow is the same size.
+    let g = Genome::founder(Species::Cattle, &mut 0x5EED_C0DEu64);
+    let cow = |id: u32, x: i32, z: i32| Animal::new(id, Species::Cattle, false, x, 80_000, z, 0, 50_000_000, 0, g);
+    let body = body_of(&cow(9, 0, 0));
+    let length = body.front.0 - body.rear.0 + 2 * body.r;
+    assert!((1_150..1_700).contains(&length), "an adult cow's barrel is about 1.4 m long: {length} mm");
+    let contains = |x: i32, z: i32| (0..20).contains(&x) && (0..20).contains(&z);
+
+    // Side by side, a barrel's width apart plus a hand: nothing pushes them (the old round body kept 1.5 m).
+    let width = body_radius_mm(&cow(9, 0, 0)) * 2;
+    let mut pair = vec![cow(1, 10_000, 10_000), cow(2, 10_000, 10_000 + width + 60)];
+    let before = (pair[0].z_mm, pair[1].z_mm);
+    resolve_pen_collisions(&mut pair, contains);
+    assert_eq!((pair[0].z_mm, pair[1].z_mm), before, "cows a hand apart stay put");
+    assert!(pair[1].z_mm - pair[0].z_mm < 900, "flank to flank under 0.9 m centre to centre");
+
+    // Overlapping side by side: pushed apart only until the coats touch.
+    let mut pair = vec![cow(1, 10_000, 10_000), cow(2, 10_000, 10_300)];
+    for _ in 0..10 {
+        resolve_pen_collisions(&mut pair, contains);
+    }
+    let apart = pair[1].z_mm - pair[0].z_mm;
+    assert!((width - 10..width + 60).contains(&apart), "settle touching: {apart} mm vs width {width} mm");
+
+    // In a line, one behind the other: the follower's centre ends one barrel length back, nose to rump.
+    let mut line = vec![cow(1, 10_000, 10_000), cow(2, 9_400, 10_000)];
+    for _ in 0..10 {
+        resolve_pen_collisions(&mut line, contains);
+    }
+    let gap = line[0].x_mm - line[1].x_mm;
+    assert!((length - 10..length + 60).contains(&gap), "nose to rump {gap} mm vs barrel {length} mm");
 }

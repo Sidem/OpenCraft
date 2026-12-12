@@ -2,8 +2,8 @@
 //! at `k = 6`× biology speed (`D-043`, `D-052`).
 
 use crate::item::{
-    self, ItemId, BARLEY, BRAN, CATTLE_CRATE, CHICKEN_CRATE, CLOVER, EGGS, MAIZE, MILK, PIG_CRATE, POTATO, SHEEP_CRATE,
-    SOYMEAL, STRAW, WHEAT, WHEY, WOOL,
+    self, ItemId, BRAN, CATTLE_CRATE, CHICKEN_CRATE, EGGS, MILK, PIG_CRATE, POTATO, SHEEP_CRATE, STRAW, WHEAT, WHEY,
+    WOOL,
 };
 
 /// Livestock species index (saved as `u8`; append-only).
@@ -71,6 +71,16 @@ pub struct SpeciesSpec {
     pub comfort_max_t: i16,
     /// Target visual adult shoulder height in hundredths of a block (for bounding/culling & HUD).
     pub visual_height_cm: u16,
+    /// Adult torso as a capsule along the heading (mm), matching the barrel of the sculpted mesh
+    /// (`web/src/render/animal-meshes.ts`): its centre's offset forward of the animal's position, the half-length of
+    /// its core segment and its radius (half the barrel's width). Heads and tails stay outside, so herd mates can
+    /// stand flank to flank (`collide.rs`).
+    pub body_center_mm: i32,
+    pub body_half_mm: i32,
+    pub body_radius_mm: i32,
+    /// Adult walk stride (cm the body travels per full four-beat leg cycle); the renderer steps the legs by distance
+    /// walked over this, so hooves plant instead of sliding (`animal_view.rs`).
+    pub stride_cm: u16,
 }
 
 pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
@@ -94,6 +104,10 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         comfort_min_t: -40,
         comfort_max_t: 260,
         visual_height_cm: 135,
+        body_center_mm: -30,
+        body_half_mm: 400,
+        body_radius_mm: 310,
+        stride_cm: 110,
     },
     // Sheep: hardy grazers yielding wool fleece and grazing hills/pastures cleanly.
     SpeciesSpec {
@@ -115,8 +129,12 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         comfort_min_t: -80,
         comfort_max_t: 230,
         visual_height_cm: 88,
+        body_center_mm: -30,
+        body_half_mm: 200,
+        body_radius_mm: 290,
+        stride_cm: 75,
     },
-    // Pigs: fast-breeding grain/soymeal/potato trough feeders yielding high carcass crates & manure.
+    // Pigs: fast-breeding grain/whey/potato trough feeders yielding high carcass crates & manure.
     SpeciesSpec {
         id: Species::Pig,
         name: "Pig",
@@ -136,8 +154,12 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         comfort_min_t: 20,
         comfort_max_t: 270,
         visual_height_cm: 78,
+        body_center_mm: -20,
+        body_half_mm: 200,
+        body_radius_mm: 260,
+        stride_cm: 62,
     },
-    // Chickens: prolific egg layers eating grain/bran/soymeal.
+    // Chickens: prolific egg layers eating grain and bran.
     SpeciesSpec {
         id: Species::Chicken,
         name: "Chicken",
@@ -157,6 +179,10 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         comfort_min_t: 40,
         comfort_max_t: 290,
         visual_height_cm: 48,
+        body_center_mm: -20,
+        body_half_mm: 70,
+        body_radius_mm: 150,
+        stride_cm: 30,
     },
 ];
 
@@ -180,10 +206,10 @@ pub const fn is_livestock_crate(item: ItemId) -> bool {
 /// Feed dry-matter value (tenths of kg DM) of one item deposited into a Pasture Gate's feed trough.
 pub const fn feed_value_tenths(item: ItemId) -> u16 {
     match item {
-        BARLEY | WHEAT | MAIZE | SOYMEAL | BRAN => 100, // 10 kg concentrated grain/meal/bran
-        WHEY => 85,                                     // 8.5 kg liquid dairy whey (high-protein pig/cattle feed)
-        CLOVER | STRAW => 75,                           // 7.5 kg forage/hay/straw
-        POTATO => 60,                                   // 6.0 kg DM root feed
+        WHEAT | BRAN => 100, // 10 kg grain or bran
+        WHEY => 85,          // 8.5 kg liquid dairy whey
+        STRAW => 75,         // 7.5 kg forage/straw
+        POTATO => 60,        // 6.0 kg DM root feed
         _ => 0,
     }
 }

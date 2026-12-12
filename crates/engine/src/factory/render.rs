@@ -75,6 +75,18 @@ pub fn push_box(out: &mut Vec<f32>, c: Vec3, yaw: f32, s: [f32; 3], scroll: f32,
     out.extend_from_slice(&rec);
 }
 
+/// A straight piece of wire, line or net cord from `a` to `b` (camera-relative), `thick` across: a box turned and
+/// pitched to run from one to the other.
+pub fn push_strand(out: &mut Vec<f32>, a: Vec3, b: Vec3, thick: f32, layer: u16) {
+    let d = b - a;
+    let run = (d.x * d.x + d.z * d.z).sqrt();
+    let yaw = d.x.atan2(-d.z) as f32;
+    push_box(out, (a + b) * 0.5, yaw, [thick, thick, d.length() as f32 + thick], 0.0, [layer; 3], false);
+    // A local -Z face rotates upward about +X: pitch is positive where it climbs.
+    let rec = out.len() - INSTANCE_FLOATS;
+    out[rec + PITCH] = d.y.atan2(run) as f32;
+}
+
 /// Round body axis in its own frame before `yaw`.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Axis {

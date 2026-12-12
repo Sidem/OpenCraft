@@ -186,69 +186,73 @@ pub const POWER_BELT_ITEM: ItemId = ItemId(475);
 pub const POWER_BELT_MK2: ItemId = ItemId(476);
 pub const POWER_BELT_MK3: ItemId = ItemId(477);
 pub const POWER_BELT_MK4: ItemId = ItemId(478);
-/// Agricultural crops and straw (`FARM-FIELD`, `farm/crops.rs`): eight staple crops (each sows and harvests itself)
-/// plus cereal straw byproduct. Ids 479 to 487.
-pub const BARLEY: ItemId = ItemId(479);
-pub const WHEAT: ItemId = ItemId(480);
-pub const MAIZE: ItemId = ItemId(481);
-pub const RICE: ItemId = ItemId(482);
-pub const SOYBEANS: ItemId = ItemId(483);
-pub const POTATO: ItemId = ItemId(484);
-pub const CLOVER: ItemId = ItemId(485);
-pub const COVER_SEED: ItemId = ItemId(486);
-pub const STRAW: ItemId = ItemId(487);
-/// Food processing machines and products (`FOOD-MILL`): Mill, Bakery and Oil Press wide-block items (488–490)
-/// plus flour, bran, bread, milled rice, soy oil and soymeal (491–496).
-pub const MILL_ITEM: ItemId = ItemId(488);
-pub const BAKERY_ITEM: ItemId = ItemId(489);
-pub const OIL_PRESS_ITEM: ItemId = ItemId(490);
-pub const FLOUR: ItemId = ItemId(491);
-pub const BRAN: ItemId = ItemId(492);
-pub const BREAD: ItemId = ItemId(493);
-pub const MILLED_RICE: ItemId = ItemId(494);
-pub const SOY_OIL: ItemId = ItemId(495);
-pub const SOYMEAL: ItemId = ItemId(496);
+/// The three crops and straw (`FARM-FIELD`, `farm/crops.rs`, `docs/specs/archive/food.md` section 3): each sows and harvests
+/// itself.
+pub const WHEAT: ItemId = ItemId(479);
+pub const SOYBEANS: ItemId = ItemId(480);
+pub const POTATO: ItemId = ItemId(481);
+pub const STRAW: ItemId = ItemId(482);
+/// The Mill (`FOOD-SYM`): any crop into Flour (carbs), Vegetable Oil (fat), Vegetable Protein and Bran (feed).
+pub const MILL_ITEM: ItemId = ItemId(483);
+pub const FLOUR: ItemId = ItemId(484);
+pub const BRAN: ItemId = ItemId(485);
+pub const VEG_OIL: ItemId = ItemId(486);
+pub const VEG_PROTEIN: ItemId = ItemId(487);
 /// Grain Silo (`TOWN-FOOD`): places `block::GRAIN_SILO`, storing up to 1,000 t of one bulk farm good.
-pub const GRAIN_SILO_ITEM: ItemId = ItemId(497);
+pub const GRAIN_SILO_ITEM: ItemId = ItemId(488);
 /// Farm Depot (`FARM-HARVEST`): places `block::FARM_DEPOT`, dispatching a mobile tractor/combine over a 16×16 field.
-pub const FARM_DEPOT_ITEM: ItemId = ItemId(498);
+pub const FARM_DEPOT_ITEM: ItemId = ItemId(489);
 /// Piped Sprinkler (`FARM-HARVEST`): places `block::SPRINKLER`, irrigating farmland within 6 blocks from water pipes.
-pub const SPRINKLER_ITEM: ItemId = ItemId(499);
+pub const SPRINKLER_ITEM: ItemId = ItemId(490);
 /// Power Breaker (`LOGIC-CTRL`): places `block::POWER_BREAKER`, switching a wired sub-grid from sensors/channels.
-pub const POWER_BREAKER_ITEM: ItemId = ItemId(500);
+pub const POWER_BREAKER_ITEM: ItemId = ItemId(491);
 /// Grow Light (`LOGIC-CTRL`): places `block::GROW_LIGHT`, electric full-spectrum LED lamp lighting indoor/shaded crops.
-pub const GROW_LIGHT_ITEM: ItemId = ItemId(501);
+pub const GROW_LIGHT_ITEM: ItemId = ItemId(492);
 /// Wood Ash (`FARM-SOIL`): potash-rich early fertiliser burned from logs (apply to farmland or load in Farm Depot).
-pub const WOOD_ASH: ItemId = ItemId(502);
+pub const WOOD_ASH: ItemId = ItemId(493);
 /// Greenhouse Heater (`FARM-GLASS`): places `block::HEATER`, electric convector heater warming enclosed greenhouses.
-pub const HEATER_ITEM: ItemId = ItemId(503);
+pub const HEATER_ITEM: ItemId = ItemId(494);
 /// Pasture Gate (`FARM-STOCK`): places `block::PASTURE_GATE`, anchors a fenced livestock grazing pen & feed trough.
-pub const PASTURE_GATE_ITEM: ItemId = ItemId(504);
+pub const PASTURE_GATE_ITEM: ItemId = ItemId(495);
 /// Wood Fence (`FARM-STOCK`): places `block::WOOD_FENCE`, split-rail timber fence enclosing pastures.
-pub const WOOD_FENCE_ITEM: ItemId = ItemId(505);
-/// Raw Milk churn (`FARM-STOCK`, 20 kg crate): milked daily from lactating cattle; feeds Dairy & River Towns.
-pub const MILK: ItemId = ItemId(506);
-/// Egg Tray (`FARM-STOCK`, 30 eggs): laid daily by hens; feeds towns directly.
-pub const EGGS: ItemId = ItemId(507);
-/// Raw Wool fleece bale (`FARM-STOCK`): sheared from grazing sheep; wool insulation & town textiles.
-pub const WOOL: ItemId = ItemId(508);
-/// Farmyard Manure FYM (`FARM-STOCK` & `FARM-SOIL`): full N+P+K organic fertiliser from livestock pens.
-pub const MANURE: ItemId = ItemId(509);
+pub const WOOD_FENCE_ITEM: ItemId = ItemId(496);
+/// What pens give (`FARM-STOCK`): Milk and Eggs (towns eat them as they are), Wool (a highland workshop's ware) and
+/// Manure (fertiliser).
+pub const MILK: ItemId = ItemId(497);
+pub const EGGS: ItemId = ItemId(498);
+pub const WOOL: ItemId = ItemId(499);
+pub const MANURE: ItemId = ItemId(500);
 /// Livestock transport crates (`FARM-STOCK`): starter herds bought at Harbours or surplus mature animals from pens.
-pub const CATTLE_CRATE: ItemId = ItemId(510);
-pub const SHEEP_CRATE: ItemId = ItemId(511);
-pub const PIG_CRATE: ItemId = ItemId(512);
-pub const CHICKEN_CRATE: ItemId = ItemId(513);
-/// Dairy creamery (`FOOD-DAIRY`): places `block::DAIRY`, churns Milk into Cheese or Butter + Whey.
-pub const DAIRY_ITEM: ItemId = ItemId(514);
-/// Abattoir meatworks (`FOOD-DAIRY`): places `block::ABATTOIR`, processes Livestock Crates into Meat + co-products.
-pub const ABATTOIR_ITEM: ItemId = ItemId(515);
-/// Dairy & Abattoir food/fertiliser/fuel co-products (`FOOD-DAIRY`).
-pub const CHEESE: ItemId = ItemId(516);
-pub const BUTTER: ItemId = ItemId(517);
-pub const WHEY: ItemId = ItemId(518);
-pub const MEAT: ItemId = ItemId(519);
-pub const HIDE: ItemId = ItemId(520);
-pub const BONE_MEAL: ItemId = ItemId(521);
-pub const BLOOD_MEAL: ItemId = ItemId(522);
-pub const TALLOW: ItemId = ItemId(523);
+pub const CATTLE_CRATE: ItemId = ItemId(501);
+pub const SHEEP_CRATE: ItemId = ItemId(502);
+pub const PIG_CRATE: ItemId = ItemId(503);
+pub const CHICKEN_CRATE: ItemId = ItemId(504);
+/// The Dairy and the Abattoir (`FOOD-SYM`): milk into Cheese, Butter and Whey; any animal into its own meat, Animal
+/// Fat and Bone Meal.
+pub const DAIRY_ITEM: ItemId = ItemId(505);
+pub const ABATTOIR_ITEM: ItemId = ItemId(506);
+pub const CHEESE: ItemId = ItemId(507);
+pub const BUTTER: ItemId = ItemId(508);
+pub const WHEY: ItemId = ItemId(509);
+pub const BEEF: ItemId = ItemId(510);
+pub const MUTTON: ItemId = ItemId(511);
+pub const PORK: ItemId = ItemId(512);
+pub const CHICKEN: ItemId = ItemId(513);
+pub const ANIMAL_FAT: ItemId = ItemId(514);
+pub const BONE_MEAL: ItemId = ItemId(515);
+/// Lye (potassium hydroxide) in a barrel: wood ash leached with water in the chemical plant, the alkaline battery's
+/// electrolyte, as acid is the acid battery's.
+pub const LYE_BARREL: ItemId = ItemId(516);
+/// Whole fish caught on a fishing ground (`FISH-HAND`, `fish/rod.rs`): white (cod; also the cold slow stocks) and
+/// oily (herring). Towns eat them as they are; the Fish House splits them.
+pub const WHITE_FISH: ItemId = ItemId(517);
+pub const OILY_FISH: ItemId = ItemId(518);
+/// Fishing Rod (`FISH-HAND`): needs no tech; casts a bobber onto water and lands what bites (`fish/rod.rs`).
+pub const FISHING_ROD: ItemId = ItemId(519);
+/// Fishing Platform (`FISH-NET`): places `block::FISHING_PLATFORM`, netting whole fish from the ground it stands over.
+pub const FISHING_PLATFORM_ITEM: ItemId = ItemId(520);
+/// The Fish House (`FOOD-FISH`): any whole fish into Fish Fillet (protein), Fish Oil (fat) and Fishmeal (fertiliser).
+pub const FISH_HOUSE_ITEM: ItemId = ItemId(521);
+pub const FISH_FILLET: ItemId = ItemId(522);
+pub const FISH_OIL: ItemId = ItemId(523);
+pub const FISHMEAL: ItemId = ItemId(524);

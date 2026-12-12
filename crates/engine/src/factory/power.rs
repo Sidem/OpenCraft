@@ -40,7 +40,7 @@ use super::process::{
     run_diesel, run_gas, run_hydro, run_reactor, run_rectenna, run_renewables, run_turbine, Kinds, Processor,
 };
 use super::quarry::Quarry;
-use super::render::push_box;
+use super::render::push_strand;
 use super::router::Router;
 use super::wiring::{takes_pole, Hooked};
 use super::Factory;
@@ -432,21 +432,7 @@ pub fn wire(out: &mut Vec<f32>, a: Vec3, b: Vec3, layer: u16) {
     let mut from = point(0);
     for i in 1..=n {
         let to = point(i);
-        let s = to - from;
-        let run = (s.x * s.x + s.z * s.z).sqrt();
-        let piece = (run * run + s.y * s.y).sqrt();
-        push_box(
-            out,
-            (from + to) * 0.5,
-            s.x.atan2(-s.z) as f32,
-            [0.035, 0.035, piece as f32 + 0.03],
-            0.0,
-            [layer; 3],
-            false,
-        );
-        // A local -Z face rotates upward about +X: pitch is positive where the string climbs.
-        let at = out.len() - 4;
-        out[at] = s.y.atan2(run) as f32;
+        push_strand(out, from, to, 0.035, layer);
         from = to;
     }
 }

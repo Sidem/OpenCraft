@@ -66,6 +66,34 @@ fn full_element_and_split_water_rules_work() {
     assert!(c.achievement_done(12), "Atomic Era");
 }
 
+/// The food achievements: one per source, and Full Plate once every processor (`food::SORTING`) has run, whichever raw
+/// good it was fed, since the good it looks for comes out of every batch of that processor and of no other machine.
+#[test]
+fn food_achievements_follow_the_sources_and_the_four_processors() {
+    use crate::item::{BONE_MEAL, BRAN, FISHMEAL, MILK, OILY_FISH, POTATO, WHEY};
+    let index = |title| ACHIEVEMENTS.iter().position(|a| a.title == title).unwrap();
+    for (title, item) in [("First Harvest", POTATO), ("Good Shepherd", MILK), ("Catch of the Day", OILY_FISH)] {
+        let mut c = Codex::default();
+        assert!(!c.achievement_done(index(title)));
+        c.record(item);
+        assert!(c.achievement_done(index(title)), "{title}");
+    }
+    let goods = [BRAN, WHEY, BONE_MEAL, FISHMEAL];
+    assert_eq!(goods.len(), crate::food::SORTING.len());
+    for (good, category) in goods.into_iter().zip(crate::food::SORTING) {
+        for r in crate::recipes::MACHINE_RECIPES {
+            let makes = r.outputs.iter().any(|o| o.0 == good);
+            assert_eq!(makes, r.category == category, "{} from {:?}", crate::item::name(good), r.category);
+        }
+    }
+    let mut c = Codex::default();
+    for (i, good) in goods.into_iter().enumerate() {
+        assert_eq!(c.achievement_progress(index("Full Plate")), (i as u32, 4));
+        c.record(good);
+    }
+    assert!(c.achievement_done(index("Full Plate")));
+}
+
 #[test]
 fn sim_step_folds_events_deterministically_and_give_records_items() {
     let (mut a, mut b) = (Sim::new(42, 1), Sim::new(42, 1));

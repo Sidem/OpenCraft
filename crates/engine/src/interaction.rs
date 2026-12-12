@@ -299,6 +299,7 @@ impl Game {
             || self.update_lifter_hands()
             || self.update_blade()
             || self.update_rope()
+            || self.update_rod()
             || self.update_flamethrower(dt)
             || self.update_paint_sprayer(dt)
             || self.update_planner()
@@ -351,6 +352,12 @@ impl Game {
     /// the selected block against the targeted face. `None` when it would fail, so holding the
     /// button keeps trying.
     fn right_click_action(&self) -> Option<Action> {
+        // A fishing platform goes on the water, which is no target (`net_preview.rs`).
+        if let Some(pos) = self.platform_anchor() {
+            let (_, _, facing, cells) = self.footprint_ghost()?;
+            let (slot, against) = (self.inventory().selected as u8, pos - IVec3::new(0, 1, 0));
+            return cells.iter().all(|c| !c.1).then_some(Action::PlaceBlock { pos, slot, facing, against });
+        }
         let hit = self.target?;
         let body = self.body();
         if !body.input.crouch && factory::machine(hit.id).is_some_and(|m| m.slots > 0) {

@@ -6,7 +6,7 @@
 // is (map-info.ts). The image is redrawn only when the view or the explored map changes; marks, pins and players at most
 // 10 times a second. Pins live in pins.ts, their list in map-pin-list.ts. `showMachines` (analytics' "Show on map")
 // rings every machine of a kind and fits the view to them (map-focus-layer.ts); the pin editor is map-pin-editor.ts and the
-// weather measured by Weather Stations, with its layer buttons, map-weather.ts.
+// weather measured by Weather Stations, with its layer buttons, map-weather.ts; fishing grounds, map-fish.ts.
 // The dialog frame reuses the machine panel's styles (machine.css).
 
 import './machine.css';
@@ -16,6 +16,7 @@ import { button, h } from './dom';
 import { FilterPanel } from './map-filter-panel';
 import { MapKey } from './map-key';
 import { fitView } from './map-focus';
+import { MapFish } from './map-fish';
 import { MapFocus } from './map-focus-layer';
 import { MapWeather } from './map-weather';
 import { infoAt, type MapInfo } from './map-info';
@@ -55,6 +56,7 @@ export class WorldMap {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly focus: MapFocus;
   private readonly weather: MapWeather;
+  private readonly fish: MapFish;
   private readonly editor: PinEditor;
   private centre = { x: 0, z: 0 };
   private zoom = START_ZOOM;
@@ -72,6 +74,7 @@ export class WorldMap {
     this.ctx = this.image.getContext('2d')!;
     this.focus = new MapFocus(game);
     this.weather = new MapWeather(game);
+    this.fish = new MapFish(game);
     this.editor = new PinEditor(pins);
     this.focus.onClear = () => {
       this.focus.clear();
@@ -215,6 +218,7 @@ export class WorldMap {
       c.fillRect(x, y, size, size);
     }
     c.globalAlpha = 1;
+    this.fish.draw(c, at, dpr, v);
     this.weather.draw(c, at, dpr, v);
     const n = this.game.minimap_mark_fields();
     const marks = this.filter.marks(this.game.world_map_marks(Math.floor(v.left), Math.floor(v.top), x1, z1), n);
@@ -290,7 +294,7 @@ export class WorldMap {
     // A ringed machine's line replaces the engine's plain line for its kind.
     const rest = infoAt(this.game, this.filter, this.pins, this.pinNear(clientX, clientY), world.x, world.z, reach);
     const others = rest.filter((l) => ringed.length === 0 || l.title !== this.focus.name);
-    const lines = [...ringed, ...others, ...this.weather.near(world.x, world.z)].slice(0, 3);
+    const lines = [...ringed, ...others, ...this.weather.near(world.x, world.z), ...this.fish.near(world.x, world.z)].slice(0, 3);
     this.info.show(lines, clientX, clientY);
   }
 

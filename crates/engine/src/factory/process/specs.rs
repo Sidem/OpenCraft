@@ -120,6 +120,8 @@ pub enum Pick {
     Heat,
     /// Livestock Pasture Gate anchoring a fenced grazing pen & feed trough (pasture_gate.rs).
     Pasture,
+    /// Fishing Platform: hauls whole fish from the ground it stands over (fishing.rs).
+    Fish,
 }
 
 impl Pick {
@@ -221,16 +223,16 @@ pub const SPECS: &[ProcessSpec] = &[
     super::weather_station::WEATHER_STATION_SPEC,
     super::grader::GRADER_SPEC,
     super::food::MILL_SPEC,
-    super::food::BAKERY_SPEC,
-    super::food::OIL_PRESS_SPEC,
     super::food::GRAIN_SILO_SPEC,
     super::food::DAIRY_SPEC,
     super::food::ABATTOIR_SPEC,
+    super::food::FISH_HOUSE_SPEC,
     super::farm_depot::FARM_DEPOT_SPEC,
     super::sprinkler::SPRINKLER_SPEC,
     super::grow_light::GROW_LIGHT_SPEC,
     super::heater::HEATER_SPEC,
     super::pasture_gate::PASTURE_GATE_SPEC,
+    super::fishing::FISHING_PLATFORM_SPEC,
     super::basic::SMELTER_SPEC,
     super::basic::CONSTRUCTOR_SPEC,
     super::basic::ASSEMBLER_SPEC,

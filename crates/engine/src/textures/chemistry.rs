@@ -16,6 +16,7 @@ const ACID_BAND: [f64; 3] = [150.0, 220.0, 60.0];
 const LUBRICANT_BAND: [f64; 3] = [226.0, 188.0, 70.0];
 const HYDROGEN_BAND: [f64; 3] = [120.0, 190.0, 240.0];
 const OXYGEN_BAND: [f64; 3] = [236.0, 240.0, 246.0];
+const LYE_BAND: [f64; 3] = [168.0, 120.0, 200.0];
 
 /// A glossy white-blue sheet with a bright edge and a faint grain.
 fn plastic(x: i32, y: i32) -> [u8; 4] {
@@ -39,6 +40,7 @@ pub fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::CHEM_TOP => plant_top(x, y, 2),
         tex::HYDROGEN_BARREL => barrel(x, y, HYDROGEN_BAND),
         tex::OXYGEN_BARREL => barrel(x, y, OXYGEN_BAND),
+        tex::LYE_BARREL => barrel(x, y, LYE_BAND),
         tex::DIESEL_SIDE => plant_side(x, y, [176.0, 108.0, 40.0]),
         tex::DIESEL_TOP => plant_top(x, y, 5),
         tex::ELECTROLYSER_SIDE => plant_side(x, y, [70.0, 120.0, 150.0]),

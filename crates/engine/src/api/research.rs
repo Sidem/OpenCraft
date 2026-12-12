@@ -161,9 +161,14 @@ impl Game {
         self.tech_state_of(t) == TechState::Done
     }
 
-    /// Every prerequisite is done and it isn't.
+    /// Every prerequisite is done and it isn't (and it isn't a find still hidden).
     pub fn tech_available(&self, t: u32) -> bool {
-        self.tech_state_of(t) == TechState::Available
+        self.tech_state_of(t) == TechState::Available && !self.tech_hidden(t)
+    }
+
+    /// A find tech not found yet (`research::rings::FINDS`): the research screen neither shows nor teases it.
+    pub fn tech_hidden(&self, t: u32) -> bool {
+        self.sim.factory.research.hidden(t.min(u32::from(u8::MAX)) as u8)
     }
 
     /// The tech labs work on, or -1 for none.

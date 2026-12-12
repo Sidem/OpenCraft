@@ -12,9 +12,7 @@ import './target-card.css';
 import type { FrameTimes } from '../render/frame-stats';
 import type { Game } from '../wasm/engine.js';
 import { HeldName } from './held-name';
-import { paintLeftMark, paintTierChip } from './icon-marks';
-import { paintBox, paintParts } from './icon-paint';
-import { drawSprite } from './icon-sprite';
+import { layerCanvases, paintItemIcon } from './item-icon';
 import { keyLabels } from './keyboard-layout';
 import { OffhandSlot } from './offhand';
 import { parseTargetCard, renderTargetCard } from './target-card';
@@ -123,14 +121,7 @@ export class Hud {
   private readonly mutedBadge = $<HTMLDivElement>('muted');
 
   constructor(private readonly game: Game, texPixels: Uint8Array, texSize: number) {
-    const layerBytes = texSize * texSize * 4;
-    for (let i = 0; i * layerBytes < texPixels.length; i++) {
-      const c = document.createElement('canvas');
-      c.width = c.height = texSize;
-      const data = new ImageData(new Uint8ClampedArray(texPixels.slice(i * layerBytes, (i + 1) * layerBytes)), texSize, texSize);
-      c.getContext('2d')!.putImageData(data, 0, 0);
-      this.layers.push(c);
-    }
+    this.layers.push(...layerCanvases(texPixels, texSize));
     for (let id = 0; id < game.block_count(); id++) this.names.push(game.block_name(id));
 
     const bar = $<HTMLDivElement>('hotbar');
@@ -390,32 +381,10 @@ export class Hud {
     this.toasts.set(key, { el, label, count, until: now + TOAST_MS });
   }
 
-  /** Isometric icon using the same box assembly as the loose item (blocks keep their single box), fitted to fill the
-   * box; a plant-drawn block is its flat picture (`icon-sprite.ts`). */
+  /** The item's icon (`item-icon.ts`), painted once and kept. */
   itemIcon(item: number): HTMLCanvasElement {
     let c = this.icons.get(item);
-    if (c) return c;
-    c = document.createElement('canvas');
-    c.width = c.height = ICON_PX;
-    const ctx = c.getContext('2d')!;
-    ctx.imageSmoothingQuality = 'high'; // layers are 64 px and drawn at about 16: filter them down
-    const info = this.game.item_icon(item);
-    this.icons.set(item, c);
-    if (info.length < 10) return c;
-    if (info[9]) {
-      drawSprite(ctx, this.layers[info[1]], ICON_PX, info[6]);
-      return c;
-    }
-    // The engine's fit (`item_models::icon_frame`) scales each icon to its own bounds, so a thin tool fills the box as
-    // a block does.
-    const view = { px: ICON_PX, S: ICON_PX * info[6], cx: info[7], cy: info[8] };
-    const model = this.game.item_model(item);
-    if (model.length) paintParts(ctx, this.layers, view, model, this.game.item_model_floats());
-    else paintBox(ctx, this.layers, view, 0, 0, 0, info[3], info[4], info[5], 0, info[0], info[1]);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    const tier = this.game.item_tier(item), mk = this.game.tier_numbers_shown() ? tier + 1 : undefined;
-    if (tier >= 0) paintTierChip(ctx, ICON_PX, this.game.item_tier_colour(item), mk);
-    if (this.game.item_left_hand(item)) paintLeftMark(ctx, ICON_PX);
+    if (!c) this.icons.set(item, (c = paintItemIcon(this.game, this.layers, item, ICON_PX)));
     return c;
   }
 }

@@ -90,14 +90,14 @@ const fn livestock_crate(badge_tex: u16, half_h: f32) -> [Part; 8] {
 
 const CATTLE_CRATE_ICON: [Part; 8] = livestock_crate(tex::BRAN, 0.37);
 const SHEEP_CRATE_ICON: [Part; 8] = livestock_crate(tex::WOOL_FLEECE, 0.34);
-const PIG_CRATE_ICON: [Part; 8] = livestock_crate(tex::CLOVER_BLOOM, 0.32);
+const PIG_CRATE_ICON: [Part; 8] = livestock_crate(tex::PORK_CUT, 0.32);
 const CHICKEN_CRATE_ICON: [Part; 8] = livestock_crate(tex::EGG_SHELL, 0.28);
 
 /// Wax-rinded aged golden Cheese Wheel on a wooden board (bottom = -0.18).
 const CHEESE_ICON: [Part; 4] = [
     part([0.0, -0.15, 0.0], [0.76, 0.06, 0.76], tex::PLANKS),
     shapes::cylinder([0.0, 0.01, 0.0], 0.66, 0.26, tex::CHEESE_WHEEL),
-    shapes::cylinder([0.0, 0.16, 0.0], 0.62, 0.04, tex::PRESS_BRASS),
+    shapes::cylinder([0.0, 0.16, 0.0], 0.62, 0.04, tex::MAT_BRASS),
     part([0.24, 0.02, 0.16], [0.22, 0.22, 0.18], tex::BUTTER_GOLD),
 ];
 
@@ -116,25 +116,24 @@ const WHEY_ICON: [Part; 4] = [
     shapes::cylinder([0.0, 0.32, 0.0], 0.48, 0.04, tex::WHEY_CREAM),
 ];
 
-/// Chilled wooden butcher Meat crate with marbled cuts inside (bottom = -0.22).
-const MEAT_ICON: [Part; 5] = [
-    part([0.0, -0.16, 0.0], [0.76, 0.12, 0.60], tex::PLANKS),
-    part([-0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
-    part([0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
-    part([-0.14, 0.04, 0.0], [0.26, 0.24, 0.46], tex::MEAT_CUT),
-    part([0.14, 0.06, 0.0], [0.24, 0.28, 0.44], tex::MEAT_CUT),
-];
+/// Chilled wooden butcher crate with two cuts of one animal's meat inside (bottom = -0.22).
+const fn meat_crate(cut: u16) -> [Part; 5] {
+    [
+        part([0.0, -0.16, 0.0], [0.76, 0.12, 0.60], tex::PLANKS),
+        part([-0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
+        part([0.34, 0.02, 0.0], [0.08, 0.24, 0.56], tex::PLANKS),
+        part([-0.14, 0.04, 0.0], [0.26, 0.24, 0.46], cut),
+        part([0.14, 0.06, 0.0], [0.24, 0.28, 0.44], cut),
+    ]
+}
 
-/// Rolled tanned Leather Hide bundle tied with leather cord (bottom = -0.20).
-const HIDE_ICON: [Part; 4] = [
-    shapes::bar_x([0.0, -0.08, -0.11], 0.72, 0.24, tex::HIDE_LEATHER),
-    shapes::bar_x([0.0, -0.08, 0.11], 0.72, 0.24, tex::HIDE_LEATHER),
-    shapes::bar_x([0.0, 0.10, 0.0], 0.72, 0.22, tex::HIDE_LEATHER),
-    part([0.0, 0.0, 0.0], [0.10, 0.36, 0.48], tex::STRAW),
-];
+const BEEF_ICON: [Part; 5] = meat_crate(tex::BEEF_CUT);
+const MUTTON_ICON: [Part; 5] = meat_crate(tex::MUTTON_CUT);
+const PORK_ICON: [Part; 5] = meat_crate(tex::PORK_CUT);
+const CHICKEN_ICON: [Part; 5] = meat_crate(tex::CHICKEN_CUT);
 
-/// Tied agricultural fertiliser sack (bottom = -0.34) for Bone Meal (P) and Blood Meal (N).
-const fn meal_sack(fill_tex: u16, band_tex: u16) -> [Part; 4] {
+/// Tied agricultural fertiliser sack (bottom = -0.34) for Bone Meal and Fishmeal.
+pub(super) const fn meal_sack(fill_tex: u16, band_tex: u16) -> [Part; 4] {
     [
         shapes::cylinder([0.0, -0.12, 0.0], 0.58, 0.44, tex::BRAN),
         shapes::cylinder([0.0, -0.08, 0.0], 0.60, 0.12, band_tex),
@@ -144,13 +143,12 @@ const fn meal_sack(fill_tex: u16, band_tex: u16) -> [Part; 4] {
 }
 
 const BONE_MEAL_ICON: [Part; 4] = meal_sack(tex::BONE_MEAL, tex::PIGMENT_WHITE);
-const BLOOD_MEAL_ICON: [Part; 4] = meal_sack(tex::BLOOD_MEAL, tex::LAMP_RED);
 
-/// Cast golden-ivory Tallow wax ingot cake on timber tray (bottom = -0.20).
-const TALLOW_ICON: [Part; 3] = [
+/// Cast golden-ivory Animal Fat (rendered tallow) cake on timber tray (bottom = -0.20).
+const ANIMAL_FAT_ICON: [Part; 3] = [
     part([0.0, -0.16, 0.0], [0.68, 0.08, 0.56], tex::PLANKS),
-    part([0.0, 0.0, 0.0], [0.58, 0.24, 0.46], tex::TALLOW_WAX),
-    part([0.0, 0.15, 0.0], [0.44, 0.06, 0.34], tex::TALLOW_WAX),
+    part([0.0, 0.0, 0.0], [0.58, 0.24, 0.46], tex::ANIMAL_FAT),
+    part([0.0, 0.15, 0.0], [0.44, 0.06, 0.34], tex::ANIMAL_FAT),
 ];
 
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
@@ -168,11 +166,12 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::CHEESE => &CHEESE_ICON,
         item::BUTTER => &BUTTER_ICON,
         item::WHEY => &WHEY_ICON,
-        item::MEAT => &MEAT_ICON,
-        item::HIDE => &HIDE_ICON,
+        item::BEEF => &BEEF_ICON,
+        item::MUTTON => &MUTTON_ICON,
+        item::PORK => &PORK_ICON,
+        item::CHICKEN => &CHICKEN_ICON,
         item::BONE_MEAL => &BONE_MEAL_ICON,
-        item::BLOOD_MEAL => &BLOOD_MEAL_ICON,
-        item::TALLOW => &TALLOW_ICON,
+        item::ANIMAL_FAT => &ANIMAL_FAT_ICON,
         _ => &[],
     }
 }

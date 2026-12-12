@@ -1,0 +1,49 @@
+/* Carbs / Fat / Protein strip and chips (food-strip.ts). */
+
+.food-wrap {
+  display: grid;
+  gap: 4px;
+}
+
+.food-strip {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.food-seg {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.food-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.food-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.food-chip {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.tp-line .food-chip {
+  width: 18px;
+  height: 18px;
+  margin: 2px;
+  border-radius: 4px;
+}

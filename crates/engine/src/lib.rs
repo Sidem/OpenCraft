@@ -22,6 +22,7 @@
 
 mod action;
 mod analytics;
+mod animal_view;
 mod api;
 mod authority;
 mod avatars;
@@ -56,8 +57,10 @@ mod factory;
 mod farm;
 mod fire_view;
 mod first_steps;
+pub mod fish;
 mod flame_hands;
 mod flares;
+mod food;
 mod footprint_preview;
 mod forester_preview;
 mod frame;
@@ -96,6 +99,7 @@ mod minimap;
 mod mode;
 mod need_lesson;
 mod net;
+mod net_preview;
 mod noise;
 mod offhand;
 mod opening;
@@ -120,6 +124,7 @@ mod raycast;
 mod recipe_lesson;
 mod recipes;
 mod research;
+mod rod_hands;
 mod rope_hands;
 mod satellites;
 mod save;
@@ -265,6 +270,8 @@ pub struct Game {
     /// The personal drone's hands (`drone_hands.rs`) and every player's drone as drawn (`companion_view.rs`).
     drone_hands: drone_hands::DroneHands,
     companions: companion_view::Companions,
+    /// Livestock as drawn: eased positions, headings, poses and leg phases (`animal_view.rs`).
+    animal_view: animal_view::AnimalView,
     /// The first port of the cargo route being set, and whether the use button was down (`cargo_tools.rs`).
     cargo_from: Option<IVec3>,
     cargo_down: bool,
@@ -278,6 +285,7 @@ pub struct Game {
     left: left_hand::LeftHand,
     /// The thrown bladerang (`bladerang.rs`).
     blade: bladerang::Blade,
+    rod: rod_hands::Rod,
     /// Co-op flares burning (`flares.rs`).
     flares: flares::Flares,
     dig_timer: f32,
@@ -418,6 +426,7 @@ impl Game {
             gather: Default::default(),
             drone_hands: Default::default(),
             companions: Default::default(),
+            animal_view: Default::default(),
             cargo_from: None,
             cargo_down: false,
             library: blueprint::Library::default(),
@@ -425,6 +434,7 @@ impl Game {
             scope: telescope::Telescope::default(),
             left: left_hand::LeftHand::default(),
             blade: bladerang::Blade::default(),
+            rod: rod_hands::Rod::default(),
             flares: flares::Flares::default(),
             dig_timer: 0.0,
             step_distance: 0.0,
@@ -497,6 +507,7 @@ impl Game {
         self.update_building();
         self.update_gather();
         self.step_blade();
+        self.step_rod();
         self.body_mut().gesture = u8::from(self.mining) | (u8::from(self.using) << 1);
 
         self.step_items();

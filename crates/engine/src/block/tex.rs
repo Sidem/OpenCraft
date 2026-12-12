@@ -360,30 +360,20 @@ pub const CENTER_TOP: u16 = CENTER_SIDE + 1;
 pub const TORCH_WOOD: u16 = CENTER_TOP + 1;
 pub const TORCH_WRAP: u16 = TORCH_WOOD + 1;
 pub const TORCH_EMBER: u16 = TORCH_WRAP + 1;
-/// Farming (`FARM-FIELD`, `textures/farm.rs`): tilled farmland loam, eight global crops, and straw.
+/// Farming (`FARM-FIELD`, `textures/farm.rs`): tilled farmland loam, the three crops, and straw.
 pub const FARMLAND_TOP: u16 = TORCH_EMBER + 1;
-pub const BARLEY_GRAIN: u16 = FARMLAND_TOP + 1;
-pub const WHEAT_GRAIN: u16 = BARLEY_GRAIN + 1;
-pub const MAIZE_GRAIN: u16 = WHEAT_GRAIN + 1;
-pub const RICE_GRAIN: u16 = MAIZE_GRAIN + 1;
-pub const SOYBEANS: u16 = RICE_GRAIN + 1;
+pub const WHEAT_GRAIN: u16 = FARMLAND_TOP + 1;
+pub const SOYBEANS: u16 = WHEAT_GRAIN + 1;
 pub const POTATO: u16 = SOYBEANS + 1;
-pub const CLOVER_SEED: u16 = POTATO + 1;
-pub const COVER_SEED: u16 = CLOVER_SEED + 1;
-pub const STRAW: u16 = COVER_SEED + 1;
-/// Food processing & botanical accents (`FOOD-MILL`, `textures/farm.rs`).
+pub const STRAW: u16 = POTATO + 1;
+/// The Mill's products and stones (`FOOD-SYM`, `textures/farm.rs`).
 pub const FLOUR: u16 = STRAW + 1;
 pub const BRAN: u16 = FLOUR + 1;
-pub const BREAD_CRUST: u16 = BRAN + 1;
-pub const SOY_OIL: u16 = BREAD_CRUST + 1;
-pub const SOYMEAL: u16 = SOY_OIL + 1;
-pub const CLOVER_BLOOM: u16 = SOYMEAL + 1;
-pub const MUSTARD_BLOOM: u16 = CLOVER_BLOOM + 1;
-pub const MILL_STONE: u16 = MUSTARD_BLOOM + 1;
-pub const BAKERY_BRICK: u16 = MILL_STONE + 1;
-pub const PRESS_BRASS: u16 = BAKERY_BRICK + 1;
+pub const VEG_OIL: u16 = BRAN + 1;
+pub const VEG_PROTEIN: u16 = VEG_OIL + 1;
+pub const MILL_STONE: u16 = VEG_PROTEIN + 1;
 /// Bulk grain silo galvanized steel rings and standing-seam conical roof (`TOWN-FOOD`, `textures/farm.rs`).
-pub const GRAIN_SILO_STEEL: u16 = PRESS_BRASS + 1;
+pub const GRAIN_SILO_STEEL: u16 = MILL_STONE + 1;
 pub const GRAIN_SILO_ROOF: u16 = GRAIN_SILO_STEEL + 1;
 /// Farm Depot tractor enamel green paint (`FARM-HARVEST`, `textures/farm.rs`).
 pub const TRACTOR_GREEN: u16 = GRAIN_SILO_ROOF + 1;
@@ -397,16 +387,23 @@ pub const MILK_CHURN: u16 = WOOD_FENCE + 1;
 pub const EGG_SHELL: u16 = MILK_CHURN + 1;
 pub const WOOL_FLEECE: u16 = EGG_SHELL + 1;
 pub const MANURE_FYM: u16 = WOOL_FLEECE + 1;
-/// Dairy & Abattoir product textures (`FOOD-DAIRY`, `textures/farm.rs`).
+/// Dairy & Abattoir product textures (`FOOD-SYM`, `textures/farm.rs`).
 pub const CHEESE_WHEEL: u16 = MANURE_FYM + 1;
 pub const BUTTER_GOLD: u16 = CHEESE_WHEEL + 1;
 pub const WHEY_CREAM: u16 = BUTTER_GOLD + 1;
-pub const MEAT_CUT: u16 = WHEY_CREAM + 1;
-pub const HIDE_LEATHER: u16 = MEAT_CUT + 1;
-pub const BONE_MEAL: u16 = HIDE_LEATHER + 1;
-pub const BLOOD_MEAL: u16 = BONE_MEAL + 1;
-pub const TALLOW_WAX: u16 = BLOOD_MEAL + 1;
-pub const COUNT: usize = TALLOW_WAX as usize + 1;
+pub const BEEF_CUT: u16 = WHEY_CREAM + 1;
+pub const MUTTON_CUT: u16 = BEEF_CUT + 1;
+pub const PORK_CUT: u16 = MUTTON_CUT + 1;
+pub const CHICKEN_CUT: u16 = PORK_CUT + 1;
+pub const BONE_MEAL: u16 = CHICKEN_CUT + 1;
+pub const ANIMAL_FAT: u16 = BONE_MEAL + 1;
+/// The lye barrel's drum (`textures/chemistry.rs`): the alkaline battery's electrolyte, leached from wood ash.
+pub const LYE_BARREL: u16 = ANIMAL_FAT + 1;
+/// The Fish House's products (`FOOD-FISH`, `textures/farm.rs`).
+pub const FISH_FILLET: u16 = LYE_BARREL + 1;
+pub const FISH_OIL: u16 = FISH_FILLET + 1;
+pub const FISHMEAL: u16 = FISH_OIL + 1;
+pub const COUNT: usize = FISHMEAL as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

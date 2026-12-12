@@ -550,6 +550,13 @@ pub enum Action {
         pos: IVec3,
         slot: u8,
     },
+    /// Casts the fishing rod in hotbar `slot` onto the water cell at `pos` (`fish/rod.rs`).
+    CastRod {
+        pos: IVec3,
+        slot: u8,
+    },
+    /// Reels the rod's line in, landing a fish if one is biting (`fish/rod.rs`).
+    ReelRod,
 }
 
 mod apply;

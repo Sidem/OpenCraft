@@ -93,6 +93,9 @@ pub fn facts(spec: &ProcessSpec, tier: usize) -> Facts {
         f.stat("Coverage", "6-block radius, up to 8 blocks below");
     } else if spec.pick == Pick::Heat {
         f.stat("Coverage", "6-block radius (+18°C enclosed)");
+    } else if spec.pick == Pick::Fish {
+        f.stat("Stands", "On the sea, over a fishing ground");
+        f.stat("Fishes", "1/4 of what a ground can give");
     } else if spec.pick == Pick::Pasture {
         f.stat("Pasture", "Up to 32×32 fenced grass, 32 autonomous head");
     } else if spec.pick.stores() {

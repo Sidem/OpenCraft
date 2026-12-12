@@ -63,6 +63,7 @@ fn every_spec_has_a_row_per_tier_and_fitting_buffers() {
                         | Pick::GrowLight
                         | Pick::Heat
                         | Pick::Pasture
+                        | Pick::Fish
                 )
                 || (input > 0 || s.pick.stores()) && out > 0,
             "block {}",
@@ -163,6 +164,24 @@ fn a_smelter_upgrades_in_place_with_four_kits() {
     assert_eq!((s.tier, s.stats().speed, s.input.total()), (1, 2000, 5));
     let text = f.describe(IVec3::ZERO).unwrap();
     assert!(text.starts_with("@tier|2|") && text.contains("Waiting for"), "{text}");
+}
+
+#[test]
+fn an_input_its_recipe_no_longer_takes_is_named_so_the_player_takes_it_out() {
+    // An assembler on purple kits whose slots still hold the parts of the recipe before the update (2026-12-11, D-053):
+    // three slots full, two of them of parts the kit no longer takes, so the servo and beam it waits for cannot come in.
+    let mut p = Processor::new(IVec3::ZERO, spec(ASSEMBLER).unwrap(), 0);
+    p.set_recipe(Some(recipe_for(crate::item::VIOLET_KIT)));
+    for item in [CIRCUIT, MOTOR, crate::item::STEEL_PLATE] {
+        p.input.add(item, 64);
+    }
+    p.status = Status::NoInput;
+    assert_eq!(p.stray(), Some(MOTOR));
+    assert_eq!(p.status_text(), "Holds Motor, which this recipe no longer uses: take it out to make room");
+    p.input.remove(MOTOR, 64);
+    p.input.remove(crate::item::STEEL_PLATE, 64);
+    assert_eq!(p.stray(), None);
+    assert!(p.status_text().starts_with("Waiting for 1 Servo"), "{}", p.status_text());
 }
 
 #[test]
@@ -570,6 +589,7 @@ fn bauxite_becomes_batteries_through_a_crusher_a_cell_a_constructor_and_an_assem
     let (crusher, cell, constructor, assembler) = (v(0, 0, 0), v(0, 0, 4), v(6, 0, 0), v(6, 0, 4));
     assert_eq!(f.insert(crusher, BAUXITE_ORE.into(), 4), 0, "locked until Bauxite Processing");
     research_done(&mut f, "Bauxite Processing");
+    research_done(&mut f, "Acids, Lye and Lubricants");
     place(&mut f, CRUSHER, crusher, 0);
     f.place(&mut World::new(1, 2), ELECTROLYTIC_CELL, cell, NORTH, cell, 0);
     place(&mut f, CONSTRUCTOR, constructor, 0);
@@ -578,28 +598,60 @@ fn bauxite_becomes_batteries_through_a_crusher_a_cell_a_constructor_and_an_assem
     assert!(f.set_recipe(constructor, Some(recipe_for(ALUMINIUM_PLATE))).is_some());
     assert!(f.set_recipe(assembler, Some(recipe_for(BATTERY))).is_some());
 
-    // 4 ore make 6 crushed bauxite (2 s a batch of 2 ore).
-    assert_eq!(f.insert(crusher, BAUXITE_ORE.into(), 4), 4);
-    run(&mut f, 4.1, |_| {});
-    assert_eq!(f.processors[0].out.count(CRUSHED_BAUXITE), 6);
-    // 6 crushed and 3 quicklime make 3 ingots (6 s each) and 3 slag, which waits at the byproduct hatch.
-    assert_eq!(carry(&mut f, crusher, cell), 6);
-    assert_eq!(f.insert(cell, QUICKLIME, 3), 3);
-    run(&mut f, 18.5, |_| {});
+    // 10 ore make 15 crushed bauxite (2 s a batch of 2 ore).
+    assert_eq!(f.insert(crusher, BAUXITE_ORE.into(), 10), 10);
+    run(&mut f, 10.1, |_| {});
+    assert_eq!(f.processors[0].out.count(CRUSHED_BAUXITE), 15);
+    // 15 crushed and 2 quicklime make 2 ingots (12 s a pair) and 2 slag, which waits at the byproduct hatch.
+    assert_eq!(carry(&mut f, crusher, cell), 15);
+    assert_eq!(f.insert(cell, QUICKLIME, 2), 2);
+    run(&mut f, 12.5, |_| {});
     let cell_at = f.processors.iter().position(|p| p.pos == cell).unwrap();
     assert_eq!(
         (f.processors[cell_at].out.count(ALUMINIUM_INGOT), f.processors[cell_at].side.count(SLAG.into())),
-        (3, 3)
+        (2, 2)
     );
-    // The ingots press to plates (3 s each), which an assembler turns into batteries with circuits and wire.
-    assert_eq!(carry(&mut f, cell, constructor), 3);
-    run(&mut f, 9.5, |_| {});
-    assert_eq!(carry(&mut f, constructor, assembler), 3);
-    f.insert(assembler, CIRCUIT, 3);
-    f.insert(assembler, COPPER_WIRE, 12);
-    run(&mut f, 18.5, |_| {});
+    // The ingots press to plates (3 s each), which an assembler turns into 2 alkaline batteries with wire and a lye
+    // barrel (6 s), keeping the drum.
+    assert_eq!(carry(&mut f, cell, constructor), 2);
+    run(&mut f, 6.5, |_| {});
+    assert_eq!(carry(&mut f, constructor, assembler), 2);
+    f.insert(assembler, crate::item::LYE_BARREL, 1);
+    f.insert(assembler, COPPER_WIRE, 8);
+    run(&mut f, 6.5, |_| {});
     let assembler_at = f.processors.iter().position(|p| p.pos == assembler).unwrap();
-    assert_eq!(f.processors[assembler_at].out.count(BATTERY), 3);
+    assert_eq!(f.processors[assembler_at].out.count(BATTERY), 2);
+}
+
+#[test]
+fn a_chemical_plant_fills_two_acid_batteries_and_gives_the_barrel_back() {
+    use crate::item::{ACID_BARREL, EMPTY_BARREL};
+    let all = [true; crate::recipes::MACHINE_RECIPES.len()];
+    let mut p = Processor::new(IVec3::ZERO, &super::refinery::PLANT_SPEC, 0);
+    p.set_recipe(Some(crate::recipes::ACID_BATTERY_ROW));
+    for (item, n) in [(ALUMINIUM_PLATE, 2), (COPPER_WIRE, 8), (ACID_BARREL, 1)] {
+        assert_eq!(p.insert(item, n, &all), n, "{} fits", crate::item::name(item));
+    }
+    for _ in 0..7 * crate::TICK_RATE {
+        p.step(&mut [], crate::factory::power::FULL_SPEED, &all);
+    }
+    assert_eq!((p.out.count(BATTERY), p.side.count(EMPTY_BARREL), p.input.total()), (2, 1, 0));
+    let locked =
+        Research::default().locked_by(crate::research::Unlock::MachineRecipe(crate::recipes::ACID_BATTERY_ROW));
+    assert_eq!(locked.map(|t| TECHS[t as usize].name), Some("Acids, Lye and Lubricants"));
+}
+
+#[test]
+fn lye_is_wood_ash_and_water_in_a_barrel_like_acid_and_unlocks_with_it() {
+    use crate::item::{EMPTY_BARREL, LYE_BARREL, WOOD_ASH};
+    use crate::recipes::{water_use, ACID_RECIPE, LYE_ROW, MACHINE_RECIPES};
+    let r = &MACHINE_RECIPES[LYE_ROW as usize];
+    assert_eq!((r.inputs, r.outputs), (&[(WOOD_ASH, 2), (EMPTY_BARREL, 1)][..], &[(LYE_BARREL, 1)][..]));
+    assert!(super::refinery::PLANT_SPEC.recipe(LYE_ROW).is_some());
+    assert_eq!(water_use(LYE_ROW), water_use(ACID_RECIPE));
+    let tech = |row| Research::default().locked_by(crate::research::Unlock::MachineRecipe(row));
+    assert_eq!(tech(LYE_ROW), tech(ACID_RECIPE));
+    assert_eq!(tech(crate::recipes::BAUXITE_RECIPES[3]), tech(ACID_RECIPE), "the alkaline battery waits for lye");
 }
 
 #[test]

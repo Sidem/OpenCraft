@@ -5,6 +5,7 @@ use crate::block::{
 };
 use crate::lessons::SIDE_BIT;
 use crate::math::IVec3;
+use crate::settlements::Settlements;
 use crate::world::World;
 
 fn place(f: &mut Factory, block: crate::block::BlockId, x: i32) {
@@ -151,16 +152,95 @@ fn town_tips_show_once_settlements_is_researched_and_clear_as_the_town_grows() {
     assert!(side(&f, &s, 0).is_empty(), "not researched yet");
     let settlements = TECHS.iter().position(|t| t.name == "Settlements").unwrap() as u8;
     (0..TECHS[settlements as usize].units).for_each(|_| f.research.add_unit(settlements));
-    assert_eq!(side(&f, &s, 0), [base, base + 1, base + 2]);
-    assert_eq!(side(&f, &s, 1 << SIDE_BIT), [base + 1, base + 2], "a taught tip stays away");
+    let food = base + crate::hints::FOOD_SIDE as u32;
+    let fish = food + 3;
+    assert_eq!(side(&f, &s, 0), [base, base + 1, base + 2, food, fish]);
+    assert_eq!(side(&f, &s, 1 << SIDE_BIT), [base + 1, base + 2, food, fish], "a taught tip stays away");
+    assert!(text(food as usize).starts_with("Food:"));
     assert!(text(base as usize).starts_with("Found a town"));
     assert_eq!(text(base as usize + 9), "");
     let before = progress(&Inventory::default(), &f);
     s.towns.push(crate::settlements::Town::new(IVec3::new(0, 70, 900), 0));
-    assert_eq!(side(&f, &s, 0), [base + 1, base + 2], "founded");
+    assert_eq!(side(&f, &s, 0), [base + 1, base + 2, food, fish], "founded");
+    s.made.insert(crate::item::OILY_FISH);
+    assert_eq!(side(&f, &s, 0), [base + 1, base + 2, food], "a fish on the rod");
     s.towns[0].built = 1;
-    assert_eq!(side(&f, &s, 0), [base + 2], "its camp stands");
+    assert_eq!(side(&f, &s, 0), [base + 2, food], "its camp stands; the food tip waits for its first meal");
     assert_eq!(progress(&Inventory::default(), &f), before, "side tips never move the main order");
     place(&mut f, RAIL, 0);
-    assert!(side(&f, &s, 0).is_empty(), "a rail line can carry its goods");
+    assert_eq!(side(&f, &s, 0), [food], "a rail line can carry its goods");
+    let fed = 1 << (SIDE_BIT as usize + crate::hints::FOOD_SIDE);
+    assert!(side(&f, &s, fed).is_empty(), "a town has eaten (`settlements/run.rs` teaches it)");
+}
+
+/// The Fields & Crops and Pastures tips come with their techs and go for good once a tractor works and a herd grazes:
+/// a depot without power or a gate without animals still needs its tip.
+#[test]
+fn the_farm_tips_stay_until_the_tractor_works_and_a_herd_grazes() {
+    use crate::block::{AIR, FARM_DEPOT, GRASS, PASTURE_GATE, WOOD_FENCE};
+    use crate::sim::Sim;
+    let tip = |name: &str| SIDE_HINTS.iter().position(|h| h.after == name).unwrap() as u32 + SIDE_BASE as u32;
+    let (fields, pastures) = (tip("Fields & Crops"), tip("Pastures"));
+    let mut sim = Sim::new(1337, 2);
+    let shown = |sim: &Sim| {
+        let open = side(&sim.factory, &sim.settlements, sim.taught);
+        (open.contains(&fields), open.contains(&pastures))
+    };
+    assert_eq!(shown(&sim), (false, false));
+    sim.factory.research.finish("Fields & Crops");
+    assert_eq!(shown(&sim), (true, false));
+    sim.factory.research.finish("Pastures");
+    assert_eq!(shown(&sim), (true, true));
+
+    // A fenced 6×6 lawn high in the air, its gate in the fence.
+    let y = 150;
+    for x in 0..8 {
+        for z in 0..8 {
+            sim.world.set_block_anywhere(IVec3::new(x, y - 1, z), GRASS);
+            let edge = x == 0 || z == 0 || x == 7 || z == 7;
+            sim.world.set_block_anywhere(IVec3::new(x, y, z), if edge { WOOD_FENCE } else { AIR });
+        }
+    }
+    let gate = IVec3::new(3, y, 0);
+    sim.world.set_block_anywhere(gate, AIR);
+    place_at(&mut sim, PASTURE_GATE, gate);
+    place_at(&mut sim, FARM_DEPOT, IVec3::new(40, y, 40));
+    let second = |sim: &mut Sim| (0..2 * crate::TICK_RATE).for_each(|_| sim.step());
+    second(&mut sim);
+    assert_eq!(shown(&sim), (true, true), "an empty pen and a depot without power");
+    assert_eq!(sim.factory.insert(gate, crate::item::CATTLE_CRATE, 1), 1);
+    second(&mut sim);
+    assert_eq!(shown(&sim), (true, false), "cattle behind the gate");
+    let bit = SIDE_BIT + pastures - SIDE_BASE as u32;
+    assert!(sim.taught & (1 << bit) != 0, "and taught for good");
+}
+
+fn place_at(sim: &mut crate::sim::Sim, block: crate::block::BlockId, pos: IVec3) {
+    sim.world.set_block_anywhere(pos, block);
+    sim.factory.place(&mut sim.world, block, pos, 0, pos, 0);
+}
+
+/// Tip markup the host draws comes in closed pairs, and a tech of that name exists.
+#[test]
+fn side_tips_are_well_formed() {
+    for h in SIDE_HINTS {
+        assert!(TECHS.iter().any(|t| t.name == h.after), "{}", h.after);
+        assert_eq!(h.text.matches('*').count() % 2, 0, "{}", h.text);
+        assert_eq!(h.text.matches('[').count(), h.text.matches(']').count(), "{}", h.text);
+    }
+}
+
+#[test]
+fn the_food_tip_only_names_a_wild_field_where_one_grows() {
+    use crate::worldgen::{WorldGen, WORLDGEN_VERSION};
+    let tip = (super::SIDE_BASE + super::FOOD_SIDE) as u32;
+    let game = |version| crate::Game::with_generator(WorldGen::with_version(1337, version), 2);
+    let new = game(WORLDGEN_VERSION).hint_text(tip);
+    assert!(new.contains("wild field of *potatoes*") && !new.contains("harbour"), "{new}");
+    // Worlds from the last release (version 15) have no wild fields: a harbour trades the first seed there.
+    let old = game(15);
+    assert!(old.sim.world.generator().wild_fields_around(0, 0).is_empty());
+    let text = old.hint_text(tip);
+    assert!(text.contains("harbour") && !text.contains("wild"), "{text}");
+    assert!(old.sim.settlements.offers(crate::item::POTATO), "and the harbour does offer potatoes, never made before");
 }

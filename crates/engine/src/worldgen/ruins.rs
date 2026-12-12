@@ -179,15 +179,20 @@ impl WorldGen {
 
     /// The wild volunteer crop growing on `pos`, if `pos` lies inside a v16 ruin's wild field (none on `< v16` worlds).
     pub fn wild_crop_at(&self, pos: IVec3) -> Option<CropId> {
-        if self.layers.cover < 16 {
+        if !self.has_wild_fields() {
             return None;
         }
         self.ruins_around(pos.x, pos.z).filter_map(|r| r.wild).find(|w| w.contains(pos)).map(|w| w.crop)
     }
 
+    /// Whether this world's ruins have wild fields (version 16). Older worlds get their first seed at a harbour.
+    pub fn has_wild_fields(&self) -> bool {
+        self.layers.cover >= 16
+    }
+
     /// Wild volunteer crop plots near `(x, z)` (empty on `< v16` worlds).
     pub fn wild_fields_around(&self, x: i32, z: i32) -> Vec<WildField> {
-        if self.layers.cover < 16 {
+        if !self.has_wild_fields() {
             return Vec::new();
         }
         self.ruins_around(x, z).filter_map(|r| r.wild).collect()
@@ -231,7 +236,7 @@ impl WorldGen {
     }
 
     /// Places a dry 4×4 wild volunteer crop terrace beside a v16 ruin, matching local biome & guaranteeing starter
-    /// cereal grain (`Wheat` or `Barley`) at the spawn region `(0, 0)`.
+    /// wheat at the spawn region `(0, 0)`.
     fn try_wild_field(&self, rx: i32, rz: i32, x: i32, z: i32, y: i32, biome: Biome) -> Option<WildField> {
         const SIDES: [(i32, i32); 4] = [
             (WILD_OFFSET, -WILD_SPAN / 2),
@@ -278,26 +283,16 @@ impl WorldGen {
 
 /// Picks the deterministic volunteer crop for a ruin's wild field.
 fn wild_crop_for(rx: i32, rz: i32, biome: Biome, hash: u32) -> CropId {
+    // The spawn ruin's field grows potatoes, eaten raw: the first food a town can be given (`hints::FOOD_SIDE`).
     if (rx, rz) == (0, 0) {
-        return if hash & 1 == 0 { CropId::Wheat } else { CropId::Barley };
+        return CropId::Potatoes;
     }
     let pool: &[CropId] = match biome {
-        Biome::Highlands | Biome::Boreal | Biome::Redwoods => {
-            &[CropId::Barley, CropId::Potatoes, CropId::Clover, CropId::CoverCrop]
-        }
+        Biome::Highlands | Biome::Boreal | Biome::Redwoods => &[CropId::Potatoes, CropId::Wheat],
         Biome::Desert | Biome::BasaltFields | Biome::Savanna | Biome::BambooForest | Biome::Woodland => {
-            &[CropId::Maize, CropId::Soybeans, CropId::Rice, CropId::Wheat]
+            &[CropId::Soybeans, CropId::Wheat]
         }
-        Biome::Plains | Biome::Lowlands => &[
-            CropId::Wheat,
-            CropId::Barley,
-            CropId::Maize,
-            CropId::Rice,
-            CropId::Soybeans,
-            CropId::Potatoes,
-            CropId::Clover,
-            CropId::CoverCrop,
-        ],
+        Biome::Plains | Biome::Lowlands => &[CropId::Wheat, CropId::Soybeans, CropId::Potatoes],
     };
     pool[(hash as usize) % pool.len()]
 }

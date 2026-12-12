@@ -19,6 +19,7 @@ mod drone;
 mod elevator;
 mod far_terrain;
 mod felling;
+mod fish;
 mod flares;
 mod guide;
 mod hand_waste;

@@ -35,6 +35,7 @@ mod extra;
 mod fab;
 mod facts;
 mod farm_depot;
+mod fishing;
 mod food;
 mod forester;
 mod furnace_view;
@@ -91,6 +92,7 @@ pub(super) use display::draw_item;
 pub(crate) use ejector::ICON as EJECTOR_ICON;
 use extra::Extra;
 pub use facts::facts;
+pub use fishing::{site_fault as platform_fault, PLATFORM_KW};
 pub use forester::{survey as forester_survey, Patch as ForesterPatch, Survey as ForesterSurvey};
 pub(super) use gas::run as run_gas;
 pub use grader::{
@@ -282,6 +284,7 @@ impl Processor {
                             | Pick::GrowLight
                             | Pick::Heat
                             | Pick::Pasture
+                            | Pick::Fish
                     ) => {}
             _ => self.work(power, unlocked),
         }
@@ -299,6 +302,7 @@ impl Processor {
             Pick::Farm => return self.farm_wants_power(),
             Pick::GrowLight | Pick::Heat => return true,
             Pick::Pasture => return false,
+            Pick::Fish => return self.net_wants_power(),
             Pick::Grade => return self.grader_wants_power(),
             Pick::Recycle => return self.recycle_wants_power(),
             Pick::Pods => return self.pod_wants_power(),

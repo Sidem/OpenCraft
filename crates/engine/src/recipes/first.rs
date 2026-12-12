@@ -213,7 +213,7 @@ pub const GREEN_PACK_RECIPE: Recipe = Recipe {
     output: GREEN_PACK,
     group: Group::Science,
     count: 1,
-    inputs: &[(b(BELT), 2), (SCREW, 4)],
+    inputs: &[(b(BELT), 3), (IRON_PLATE, 1), (SCREW, 4)],
     blurb: "A lab uses these, with white packs, for later techs.",
 };
 

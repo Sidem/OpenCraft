@@ -27,6 +27,13 @@ test('discover hides a closed ring, even its techs with no needs', () => {
   assert.deepEqual(discover(facts, [true, false, false]).slice(2), ['hidden', 'hidden', 'hidden', 'hidden']);
 });
 
+test('a find not found yet stays hidden, even when it would be teased', () => {
+  const facts = [fact(0, true, false), fact(1, false, true), { ...fact(2, false, false), hidden: true }, fact(3, false, false), fact(4, false, false), fact(5, false, false)];
+  const seen = discover(facts, [true, true, false]);
+  assert.equal(seen[2], 'hidden');
+  assert.equal(seen[3], 'hidden', 'nor is what needs it teased');
+});
+
 test('a queued tech shows, and so does the step after it', () => {
   const facts = [fact(0, true, false), fact(1, true, false), fact(2, false, true), fact(3, false, false, true), fact(4, true, false), fact(5, false, false)];
   const seen = discover(facts, [true, true, true]);

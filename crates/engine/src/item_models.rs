@@ -24,6 +24,7 @@ mod components;
 mod craft;
 mod farm;
 mod fire;
+mod fish;
 mod fixtures;
 mod gas;
 mod grader;
@@ -397,6 +398,7 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
                 wear::parts,
                 farm::parts,
                 livestock::parts,
+                fish::parts,
                 fire::parts,
                 fixtures::parts,
                 craft::parts,

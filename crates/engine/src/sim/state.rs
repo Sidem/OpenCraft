@@ -77,6 +77,7 @@ impl Sim {
         self.ghosts.write_setups(w);
         self.farms.write_state(w);
         self.stock.write_state(w);
+        self.fish.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -148,6 +149,7 @@ impl Sim {
         } else {
             Codex::seed_from(&self.players, &self.away, &self.factory)
         };
+        self.factory.research.note_finds(&self.codex);
         self.world.read_shapes(r)?;
         self.world.read_paint(r)?;
         self.paint = if r.version >= 85 {
@@ -175,6 +177,7 @@ impl Sim {
         }
         self.farms = if r.version >= 107 { crate::farm::Farms::read_state(r)? } else { Default::default() };
         self.stock = if r.version >= 111 { crate::stock::Stock::read_state(r)? } else { Default::default() };
+        self.fish = if r.version >= 113 { crate::fish::Fisheries::read_state(r)? } else { Default::default() };
         Some(())
     }
 }

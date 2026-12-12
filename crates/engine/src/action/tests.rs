@@ -671,6 +671,8 @@ fn samples() -> Vec<Action> {
         },
         Action::SetBreaker { pos, channel: 4, closed: false },
         Action::Fertilize { pos, slot: 2 },
+        Action::CastRod { pos, slot: 3 },
+        Action::ReelRod,
     ]
 }
 

@@ -69,7 +69,7 @@ pub fn map_tech_id(old: u8) -> Option<u8> {
         41 => CARGO_DRONES,
         42 | 43 => OIL_REFINING,
         44 => PLASTICS,
-        45 => ACIDS_AND_LUBRICANTS,
+        45 => ACIDS_LYE_AND_LUBRICANTS,
         46 => DIESEL_POWER,
         47 => ELECTROLYSIS,
         48 => ORE_WASHING,

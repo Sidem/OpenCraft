@@ -1,10 +1,8 @@
-//! Fenced livestock grazing pen (`FARM-STOCK`): anchored at a `PASTURE_GATE`, detects enclosed open-sky world grass
-//! event-driven on placement & `Sim::block_changed` (zero per-tick scanning), grows grass cover (`0..=5000 kg DM/ha`)
-//! from season/rain/climate + animal excretion N/P/K, and steps up to [`MAX_PEN_AGENTS`] autonomous neural-net animals.
+//! Fenced livestock grazing pen (`FARM-STOCK`): anchored at a `PASTURE_GATE`, finds its enclosed paddock
+//! event-driven on placement & `Sim::block_changed` (`paddock.rs`, zero per-tick scanning), grows per-block grass
+//! cover (`pasture.rs`, `0..=5000 kg DM/ha`) from season/rain/climate + animal excretion N/P/K, and steps up to
+//! [`MAX_PEN_AGENTS`] autonomous neural-net animals, each biting the block under its muzzle (`forage.rs`).
 
-use std::collections::VecDeque;
-
-use crate::block::{self, BlockId, AIR, PASTURE_GATE, RAILING, WOOD_FENCE};
 use crate::daytime::{sunlight, DAY_TICKS, YEAR_DAYS};
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -12,14 +10,21 @@ use crate::weather::{Atmosphere, Climate, Reading};
 use crate::world::World;
 
 use super::agent::{Animal, PeerView, PenEnv, BRAIN_INTERVAL, TAU_MRAD};
+use super::bouts::{dither, TROUGH_SHARE_MILLI};
 use super::collide::{body_radius_mm, resolve_pen_collisions};
 use super::genetics::{next_u64, Genome};
+use super::paddock::flood_paddock;
+use super::pasture::Grass;
 use super::species::Species;
 
 /// Maximum span (blocks along X or Z) of one pasture pen's O(1) occupancy bitset (`32 × 32 = 1024` cells).
 pub const MAX_PEN_SPAN: i32 = 32;
 /// Maximum individual autonomous neural-net agents simulated inside a single pen (`D-052`).
 pub const MAX_PEN_AGENTS: usize = 32;
+/// Below this hunger an animal gives its full produce; from here on half of it.
+pub const WELL_FED: u16 = 600;
+/// From this hunger on it gives none until it has eaten.
+pub const STARVING: u16 = 900;
 /// Maximum grass cover (kg dry matter per hectare) on a rested lush pasture.
 pub const MAX_COVER_KG_HA: u16 = 5000;
 /// Grazing residual floor (kg DM/ha): animals stop grazing grass below this and eat from the feed trough.
@@ -60,8 +65,11 @@ pub struct Pen {
     /// Cached counts of walkable cells and open-sky turf/grass cells inside the enclosure.
     pub total_cells: u16,
     pub grass_cells: u16,
-    /// Pasture grass cover (`0..=5000` kg DM/ha; drives grazing AND `LUSH-GRASS` blade height!).
+    /// Mean grass cover over the pen's grass blocks (kg DM/ha; derived from `cover`, shown and sensed).
     pub cover_kg_ha: u16,
+    /// Grass cover (kg DM/ha) per block of the `width × depth` box from `(min_x, min_z)`, 0 where none grows
+    /// (`pasture.rs`): drives grazing and `LUSH-GRASS` blade density.
+    pub cover: Vec<u16>,
     /// Accumulated excretion fertility bonus (0..=1000) boosting daily grass regrowth.
     pub dung_fertility: u16,
     /// Stored dry-matter feed in the gate's trough (tenths of kg DM, max 20_000 = 2,000 kg).
@@ -78,23 +86,6 @@ pub struct Pen {
     pub next_animal_id: u32,
     /// Individual autonomous neural-net animals living inside this pasture.
     pub animals: Vec<Animal>,
-}
-
-/// True if `b` blocks animals at fence height (wood fence, railing, gate, door, or any solid wall).
-#[inline]
-pub fn is_fence_or_wall(b: BlockId) -> bool {
-    matches!(b, WOOD_FENCE | RAILING | PASTURE_GATE) || block::is_door(b) || block::SOLID[b as usize]
-}
-
-/// True if a column `(x, y, z)` is walkable ground inside a pen (solid ground below, non-solid air/plant at `y`).
-fn is_walkable_cell(world: &mut World, x: i32, y: i32, z: i32) -> bool {
-    let floor = world.block_anywhere_or_generate(IVec3::new(x, y - 1, z));
-    if !block::SOLID[floor as usize] || block::LIQUID[floor as usize] {
-        return false;
-    }
-    let at = world.block_anywhere_or_generate(IVec3::new(x, y, z));
-    let above = world.block_anywhere_or_generate(IVec3::new(x, y + 1, z));
-    !is_fence_or_wall(at) && !block::LIQUID[at as usize] && !block::SOLID[above as usize]
 }
 
 impl Pen {
@@ -117,6 +108,7 @@ impl Pen {
             total_cells: 0,
             grass_cells: 0,
             cover_kg_ha: INITIAL_COVER_KG_HA,
+            cover: Vec::new(),
             dung_fertility: 200,
             trough_dm_tenths: 0,
             product_milli: 0,
@@ -160,18 +152,19 @@ impl Pen {
 
         for (sx, sz) in SIDES {
             let start = (self.gate.x + sx, self.gate.z + sz);
-            if !is_walkable_cell(world, start.0, gy, start.1) {
+            if !super::paddock::is_walkable_cell(world, start.0, gy, start.1) {
                 continue;
             }
-            if let Some((min_x, min_z, w, d, mask, total, grass)) = flood_paddock(world, self.gate, start) {
+            if let Some(p) = flood_paddock(world, self.gate, start) {
+                self.reshape_pasture(p.min_x, p.min_z, p.width, p.depth, &p.grass);
                 self.enclosed = true;
-                self.min_x = min_x;
-                self.min_z = min_z;
-                self.width = w;
-                self.depth = d;
-                self.mask = mask;
-                self.total_cells = total;
-                self.grass_cells = grass;
+                self.min_x = p.min_x;
+                self.min_z = p.min_z;
+                self.width = p.width;
+                self.depth = p.depth;
+                self.mask = p.mask;
+                self.total_cells = p.total;
+                self.grass_cells = p.grass_count;
                 self.clamp_animals_inside();
                 return;
             }
@@ -276,7 +269,7 @@ impl Pen {
             -400
         };
         let env = PenEnv {
-            cover_kg_ha: self.cover_kg_ha,
+            grass: Grass::new(&self.cover, self.min_x, self.min_z, self.width, self.depth),
             has_trough_feed: self.trough_dm_tenths >= 10,
             trough_x_mm: self.gate.x * 1000 + 500,
             trough_z_mm: self.gate.z * 1000 + 500,
@@ -299,7 +292,7 @@ impl Pen {
             (mask[bit >> 6] & (1u64 << (bit & 63))) != 0
         };
 
-        let mut grazed_bites = 0u32;
+        let mut bites: Vec<(i32, i32)> = Vec::new();
         let mut trough_bites = 0u32;
         let mut excretes = 0u32;
         let mut births: Vec<(Genome, Genome, u32, i32, i32, Species)> = Vec::new();
@@ -309,8 +302,8 @@ impl Pen {
                 a.think(&env, &peers, contains, can_breed);
             }
             let r = a.step_physics(&env, &peers, contains, can_breed, tick);
-            if r.grazed_grass {
-                grazed_bites += 1;
+            if let Some(cell) = r.grazed_at {
+                bites.push(cell);
             }
             if r.ate_trough {
                 trough_bites += 1;
@@ -323,13 +316,16 @@ impl Pen {
             }
         }
 
-        // Apply grazing impact to pasture cover (stopping at MIN_GRAZE_COVER = 1500 residual).
-        if grazed_bites > 0 && self.grass_cells > 0 && self.cover_kg_ha > MIN_GRAZE_COVER {
-            let drop = ((grazed_bites * 18) / u32::from(self.grass_cells).max(1)).max(1) as u16;
-            self.cover_kg_ha = self.cover_kg_ha.saturating_sub(drop).max(MIN_GRAZE_COVER);
+        // Each grazing bite comes off the block under that animal's muzzle (`pasture.rs`).
+        for &(x, z) in &bites {
+            self.bite(x, z, tick);
+        }
+        if !bites.is_empty() {
+            self.refresh_cover_mean();
         }
         if trough_bites > 0 {
-            self.trough_dm_tenths = self.trough_dm_tenths.saturating_sub(trough_bites * 4);
+            let eaten = dither(trough_bites * 4 * TROUGH_SHARE_MILLI, tick ^ 0x5bd1);
+            self.trough_dm_tenths = self.trough_dm_tenths.saturating_sub(eaten);
         }
         if excretes > 0 {
             let dung_n = self.species.map_or(15, |s| s.spec().dung_n_units);
@@ -378,13 +374,12 @@ impl Pen {
             2 => 50,  // Autumn: 0.5×
             _ => 0,   // Winter: dormant (0 growth)
         };
-        if self.grass_cells > 0 && season_mul > 0 && self.cover_kg_ha < MAX_COVER_KG_HA {
+        if self.grass_cells > 0 && season_mul > 0 {
             let r = Reading::at(atmosphere, world.generator(), self.gate.x, self.gate.y, self.gate.z);
             let rain_bonus = if !r.snow && r.sky.precip > 0 { 130 } else { 100 };
             let fert_bonus = 75 + (u32::from(self.dung_fertility) * 55) / 1000; // 75%..130% from excretion!
-            let headroom = u32::from(MAX_COVER_KG_HA - self.cover_kg_ha);
-            let growth = ((320 * season_mul / 100) * rain_bonus / 100 * fert_bonus / 100).min(headroom) as u16;
-            self.cover_kg_ha = (self.cover_kg_ha + growth).min(MAX_COVER_KG_HA);
+            let growth = (320 * season_mul / 100) * rain_bonus / 100 * fert_bonus / 100;
+            self.grow_grass(growth as u16);
             self.dung_fertility = self.dung_fertility.saturating_sub(18);
         }
 
@@ -392,11 +387,11 @@ impl Pen {
         let Some(sp) = self.species else { return };
         let spec = sp.spec();
         for a in &self.animals {
-            if a.hunger >= 900 {
+            if a.hunger >= STARVING {
                 continue; // Starving animals pause production until fed.
             }
             let p = a.phenotype();
-            let fed_factor = if a.hunger < 600 { 1000u32 } else { 500 };
+            let fed_factor = if a.hunger < WELL_FED { 1000u32 } else { 500 };
             if a.is_mature() {
                 // Manure output from every fed adult.
                 self.manure_milli += (u32::from(spec.manure_milli_day) * fed_factor) / 1000;
@@ -496,95 +491,4 @@ impl Pen {
             }
         }
     }
-
-    /// Compact HUD readout for the Pasture Gate (show, don't write).
-    pub fn describe(&self) -> String {
-        if !self.enclosed {
-            return "Open · Enclose grass with Wood Fence around gate".to_string();
-        }
-        let sp_name = self.species.map_or("Empty Pasture", |s| s.spec().name);
-        let adults = self.animals.iter().filter(|a| a.is_mature()).count();
-        let young = self.animals.len().saturating_sub(adults);
-        let cover_tone = if self.cover_kg_ha >= 2800 {
-            "ok"
-        } else if self.cover_kg_ha > MIN_GRAZE_COVER {
-            "warn"
-        } else {
-            "err"
-        };
-        let trough_kg = self.trough_dm_tenths / 10;
-        let feed_pct = (self.trough_dm_tenths * 100 / 20_000).min(100);
-        format!(
-            "{sp_name} · {adults} adult, {young} young · {} grass cells\n@bar|Grass|{}|{}|{} kg/ha|{cover_tone}\n@bar|Trough|{feed_pct}|100|{trough_kg} kg|ok",
-            self.grass_cells, self.cover_kg_ha, MAX_COVER_KG_HA, self.cover_kg_ha
-        )
-    }
-}
-
-/// Bounded 2D BFS from `start` inside `±MAX_PEN_SPAN` of `gate`; returns `None` if it leaks to the box edge.
-fn flood_paddock(world: &mut World, gate: IVec3, start: (i32, i32)) -> Option<(i32, i32, u8, u8, CellMask, u16, u16)> {
-    let bx0 = gate.x - MAX_PEN_SPAN + 1;
-    let bx1 = gate.x + MAX_PEN_SPAN - 1;
-    let bz0 = gate.z - MAX_PEN_SPAN + 1;
-    let bz1 = gate.z + MAX_PEN_SPAN - 1;
-    let gy = gate.y;
-
-    let mut visited = rustc_hash::FxHashSet::default();
-    let mut queue = VecDeque::new();
-    visited.insert(start);
-    queue.push_back(start);
-
-    let (mut min_x, mut max_x) = (start.0, start.0);
-    let (mut min_z, mut max_z) = (start.1, start.1);
-    const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
-
-    while let Some((x, z)) = queue.pop_front() {
-        for (dx, dz) in DIRS {
-            let (nx, nz) = (x + dx, z + dz);
-            if nx < bx0 || nx > bx1 || nz < bz0 || nz > bz1 {
-                return None; // Open to world — not enclosed!
-            }
-            if visited.contains(&(nx, nz)) || (nx, nz) == (gate.x, gate.z) {
-                continue;
-            }
-            let b = world.block_anywhere_or_generate(IVec3::new(nx, gy, nz));
-            if is_fence_or_wall(b) {
-                continue; // Bounded by fence/wall/gate!
-            }
-            if !is_walkable_cell(world, nx, gy, nz) {
-                return None; // Open cliff drop or un-fenced water edge does not count as enclosed!
-            }
-            min_x = min_x.min(nx);
-            max_x = max_x.max(nx);
-            min_z = min_z.min(nz);
-            max_z = max_z.max(nz);
-            if max_x - min_x + 1 > MAX_PEN_SPAN || max_z - min_z + 1 > MAX_PEN_SPAN {
-                return None;
-            }
-            visited.insert((nx, nz));
-            if visited.len() > (MAX_PEN_SPAN * MAX_PEN_SPAN) as usize {
-                return None;
-            }
-            queue.push_back((nx, nz));
-        }
-    }
-
-    if visited.len() < 4 {
-        return None;
-    }
-
-    let w = (max_x - min_x + 1) as u8;
-    let d = (max_z - min_z + 1) as u8;
-    let mut mask = [0u64; 16];
-    let mut grass = 0u16;
-    for &(x, z) in &visited {
-        let bit = ((z - min_z) as usize) * (MAX_PEN_SPAN as usize) + ((x - min_x) as usize);
-        mask[bit >> 6] |= 1u64 << (bit & 63);
-        let floor = world.block_anywhere_or_generate(IVec3::new(x, gy - 1, z));
-        let above = world.block_anywhere_or_generate(IVec3::new(x, gy, z));
-        if block::is_turf(floor) && above == AIR {
-            grass = grass.saturating_add(1);
-        }
-    }
-    Some((min_x, min_z, w, d, mask, visited.len() as u16, grass))
 }

@@ -114,6 +114,8 @@ impl Sim {
                 }
             }
             Action::HangRope { pos, slot } => self.hang_rope(player, pos, slot),
+            Action::CastRod { pos, slot } => self.cast_rod(player, pos, slot),
+            Action::ReelRod => self.reel_rod(player),
             Action::PlaceGhost { pos, slot, facing } => self.place_ghost(player, pos, slot, facing),
             Action::PlantGhost { pos, block, facing, tier } => self.plant_ghost(pos, block, facing, tier),
             Action::SetGhost { pos, setup } => self.ghosts.add_setup(pos, setup),
@@ -308,6 +310,8 @@ impl Sim {
                 if let Some((item, main, straw)) =
                     self.farms.harvest(&mut self.world, pos, crate::farm::HAND_RECOVERY_PCT, self.tick)
                 {
+                    // Counts as made, as a rod's catch does, so towns ask for a crop eaten raw (`settlements::Made`).
+                    self.settlements.made.insert(item);
                     for (it, qty) in [(item, main), (crate::farm::STRAW_ITEM, straw)] {
                         if qty == 0 {
                             continue;

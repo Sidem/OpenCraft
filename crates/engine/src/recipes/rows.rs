@@ -104,11 +104,13 @@ pub const TERRACOTTA_ROW: u16 = 233;
 pub const PORCELAIN_ROW: u16 = 234;
 pub const TURQUOISE_ROW: u16 = 235;
 pub const AMBER_ROW: u16 = 236;
-/// Food processing (`recipes/farm.rs`, `FOOD-MILL`, after `REFIT_POWER_BELT`): milling (243–245), baking bread (246),
-/// and soybean oil pressing (247).
-#[cfg(test)]
-pub const FOOD_FIRST_ROW: u16 = 243;
-pub const BAKE_BREAD_ROW: u16 = 246;
+// Rows 243–251 are the food processors' (`recipes/farm.rs`, `FOOD-SYM`, after `REFIT_POWER_BELT`): the Mill
+// (243–245), wood ash (246), the Dairy (247) and the Abattoir (248–251).
+/// The acid battery in the chemical plant (`CELLS` in `machine_later.rs`, after the food rows; Acids, Lye and Lubricants).
+pub const ACID_BATTERY_ROW: u16 = 252;
+/// Lye from wood ash in the chemical plant (`CELLS`), the alkaline battery's electrolyte (Acids, Lye and Lubricants).
+pub const LYE_ROW: u16 = 253;
+// Rows 254 and 255 are the Fish House's, white and oily fish (`FISH_MACHINES` in `recipes/farm.rs`, after `CELLS`).
 /// Legacy dyed-concrete assembler rows (136..141 in `DECOR`, 166..177 in `DYE`), kept at their indices for old-save
 /// machines but retired from new play in favour of spray-painting concrete in place (`L-COLOUR`).
 pub const fn is_retired_recipe(row: u16) -> bool {

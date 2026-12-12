@@ -3,15 +3,18 @@
 //! Core state on [`crate::sim::Sim`]: compact [`Pen`] records anchored by `PASTURE_GATE` machines, each stepping
 //! up to 32 individual fixed-point neural-net agents (`14 → 10 → 6`) with diploid 8-locus genomes.
 //!
-//! Presentation helpers:
-//! - [`Stock::pack_visible_animals`]: packs nearby animals into a flat `Vec<f32>` (12 floats per animal) consumed by
-//!   `web/src/render/animals.ts` (smooth low-poly sculpted organic species meshes — zero blocky voxels!).
-//! - [`Stock::grass_cover_at`]: O(1) pasture grass height lookup for `surroundings/grass.rs` (zero chunk remeshes).
+//! Presentation reads it from outside: `animal_view.rs` eases and packs nearby animals for
+//! `web/src/render/animals.ts`; [`Stock::grass_height_scale_at`] gives `surroundings/grass.rs` pasture grass height.
 
 pub mod agent;
+mod bouts;
 pub mod brain;
+mod card;
 pub mod collide;
+mod forage;
 pub mod genetics;
+mod paddock;
+mod pasture;
 pub mod pen;
 mod save;
 pub mod species;
@@ -26,11 +29,6 @@ pub use species::{feed_value_tenths, is_feed_item, is_livestock_crate, species_o
 
 use crate::math::{IVec3, Vec3};
 use crate::world::World;
-
-/// Horizontal reach (blocks) for streaming sculpted animal instances to the GPU renderer.
-pub const ANIMAL_DRAW_RADIUS: f64 = 72.0;
-/// Number of `f32` values packed per visible animal for `web/src/render/animals.ts`.
-pub const ANIMAL_STRIDE: usize = 12;
 
 /// World-wide collection of fenced livestock pens (`Sim::stock`).
 #[derive(Default, Clone, Debug)]
@@ -89,78 +87,19 @@ impl Stock {
     }
 
     /// O(1) pasture grass height scale (`0..=255`, 255 = full lush 5000 kg/ha, 75 = grazed 1500 kg/ha) for a turf
-    /// block at `(x, y, z)` inside any grazed pen; returns `None` outside pens (`surroundings/grass.rs`).
+    /// block at `(x, y, z)` inside any grazed pen, from that block's own cover (the pen's mean on turf laid since the
+    /// pen last looked); returns `None` outside pens (`surroundings/grass.rs`).
     #[inline]
     pub fn grass_height_scale_at(&self, x: i32, y: i32, z: i32) -> Option<u8> {
         for p in &self.pens {
             if p.enclosed && p.gate.y == y + 1 && p.contains_cell(x, z) {
-                let s = (u32::from(p.cover_kg_ha) * 255 / u32::from(MAX_COVER_KG_HA)).clamp(55, 255) as u8;
+                let here = p.grass().at(x, z);
+                let cover = if here > 0 { here } else { p.cover_kg_ha };
+                let s = (u32::from(cover) * 255 / u32::from(MAX_COVER_KG_HA)).clamp(55, 255) as u8;
                 return Some(s);
             }
         }
         None
-    }
-
-    /// Packs visible sculpted animals around `eye` into a flat float buffer (`ANIMAL_STRIDE = 12` floats each)
-    /// for `web/src/render/animals.ts`:
-    /// `[x, y, z, yawRad, species, action, ageFrac, gaitRad, bodyScale, packedPheno0Bits, packedPheno1Bits, lightByte]`
-    /// (packed phenotype words stored as exact `f32` integer values in low 24 bits / split cleanly so zero bit-cast drift!).
-    pub fn pack_visible_animals(&self, world: &mut World, eye: Vec3) -> Vec<f32> {
-        if self.pens.is_empty() {
-            return Vec::new();
-        }
-        let r2 = ANIMAL_DRAW_RADIUS * ANIMAL_DRAW_RADIUS;
-        let mut out = Vec::new();
-        for p in &self.pens {
-            if !p.enclosed || p.animals.is_empty() {
-                continue;
-            }
-            let cx = f64::from(p.min_x) + f64::from(p.width) * 0.5;
-            let cz = f64::from(p.min_z) + f64::from(p.depth) * 0.5;
-            let pdx = cx - eye.x;
-            let pdz = cz - eye.z;
-            if pdx * pdx + pdz * pdz > (ANIMAL_DRAW_RADIUS + 36.0) * (ANIMAL_DRAW_RADIUS + 36.0) {
-                continue;
-            }
-            for a in &p.animals {
-                let ax = f64::from(a.x_mm) * 0.001;
-                let ay = f64::from(a.y_mm) * 0.001;
-                let az = f64::from(a.z_mm) * 0.001;
-                let dx = ax - eye.x;
-                let dz = az - eye.z;
-                if dx * dx + dz * dz > r2 {
-                    continue;
-                }
-                let ph = a.phenotype();
-                let cell = IVec3::new(a.x_mm.div_euclid(1000), a.y_mm.div_euclid(1000), a.z_mm.div_euclid(1000));
-                let light = world.light_at(cell);
-                // Pack 3 bytes cleanly per float (exact up to 2^24 = 16,777,216 in IEEE-754 f32!).
-                let p0 = (u32::from(ph.coat_tone))
-                    | (u32::from(ph.spot_amount) << 8)
-                    | (u32::from(ph.fleece_thickness) << 16);
-                let p1 =
-                    (u32::from(ph.horn_size)) | (u32::from(ph.ear_droop) << 8) | (u32::from(ph.pattern_seed) << 16);
-                let age_frac = f32::from(a.growth_permille()) * 0.001;
-                let body_scale = f32::from(ph.body_scale_pct) * 0.01;
-                let male_flag = if a.male { 1.0 } else { 0.0 };
-                // Pack species (0..3) + male_flag*4 into float 4 so shader knows both species and sex!
-                out.extend_from_slice(&[
-                    ax as f32,
-                    ay as f32,
-                    az as f32,
-                    a.yaw_mrad as f32 * 0.001,
-                    (a.species as u8) as f32 + male_flag * 4.0,
-                    (a.action as u8) as f32,
-                    age_frac,
-                    f32::from(a.gait_mrad) * 0.001,
-                    body_scale,
-                    p0 as f32,
-                    p1 as f32,
-                    f32::from(light),
-                ]);
-            }
-        }
-        out
     }
 
     /// Ray-hit inspection of an individual animal for HUD display (species, sex, age, NN action, genetics/pleiotropy!).

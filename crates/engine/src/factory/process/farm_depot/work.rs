@@ -155,7 +155,7 @@ fn poll_idle(
             if input.count(spec.item) < cost {
                 return Status::NoInput;
             }
-            // Automatically spread any held fertiliser (Wood Ash, Straw, Soymeal) across the field before sowing!
+            // Automatically spread any held fertiliser (Wood Ash, Straw, Manure, Bone Meal) across the field before sowing!
             for s in input.slots.iter_mut() {
                 if !s.is_empty() && is_fertiliser(s.item) {
                     let take = s.count.min(32);

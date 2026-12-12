@@ -9,17 +9,17 @@
 //!   village stalls on a good its players cannot make yet. A standing order: it pauses the town, never takes back.
 //! - **Wares** ([`WARES`], MAT-CLAY): from the hamlet on, a kind also uses up what it is built from, [`WARES_PER_MINUTE`]
 //!   split by weight, under the same rule: only goods the players' machines have made (river towns: brick and tiles).
-//! - **Food** ([`FOOD`], TOWN-FOOD): from the camp on, every town also uses up [`FOOD_PER_MINUTE`] (1/3 of upkeep;
-//!   `docs/specs/farm.md` section 4) split by weight across its kind's foods, each line activating only once the
-//!   players' machines have made one (`Settlements::made`). Later chains (fish, dairy, meat) append to `FOOD`.
+//! - **Food** ([`food_need`], FOOD-MACROS, `docs/specs/archive/food.md`): from the camp on, every town also eats
+//!   [`FOOD_KCAL_PER_MINUTE`] of energy (1/3 of upkeep) as Carbs, Fat and Protein in its kind's [`DIET`], any foods that
+//!   fill it (`food::pick`). A macro counts only once the players have made a food rich enough in it (`food::diet`).
 //!
 //! To tune: the tables below. Orders' shape is saved (a town keeps one delivered count per line of its open order), so
 //! changing a line's count is safe, but adding or removing order lines needs a save version. Upkeep is not saved.
 
 use crate::block::{CLAY_BRICKS, COAL_ORE, CONCRETE, GLASS, LAMP, PLANKS, STONE_BRICKS, TERRACOTTA};
 use crate::item::{
-    ItemId, AI_ACCELERATOR, ALUMINIUM_PLATE, BATTERY, BREAD, BUTTER, CHEESE, CIRCUIT, DRONE, EGGS, GEAR, MEAT, MILK,
-    MILLED_RICE, MOTOR, PLASTIC, PROCESSOR, QUICKLIME, SOY_OIL, STEEL_BEAM, STEEL_PLATE,
+    ItemId, AI_ACCELERATOR, ALUMINIUM_PLATE, BATTERY, CIRCUIT, DRONE, GEAR, MOTOR, PLASTIC, PROCESSOR, QUICKLIME,
+    STEEL_BEAM, STEEL_PLATE, WOOL,
 };
 
 /// How many stages a town can build (camp, hamlet, village, town, city).
@@ -66,31 +66,42 @@ pub const LATE: [ItemId; 4] = [BATTERY, DRONE, AI_ACCELERATOR, ALUMINIUM_PLATE];
 /// Late goods a minute, by stages built minus 1: none before the village.
 pub const LATE_PER_MINUTE: [u32; STAGES] = [0, 0, 2, 4, 8];
 
-/// Each kind's wares (`KINDS` order) and their weights: what its houses are built from. River towns build in clay
-/// brick under terracotta roofs; the other kinds' come with their materials (`docs/ROADMAP_WORLD.md`).
-pub const WARES: [&[Line]; 4] = [&[], &[(b(CLAY_BRICKS), 2), (b(TERRACOTTA), 1)], &[], &[]];
+/// Each kind's wares (`KINDS` order) and their weights: what its houses are built from or its people wear. River towns
+/// build in clay brick under terracotta roofs; highland workshops dress in wool (`docs/specs/archive/food.md` section 2); the
+/// other kinds' come with their materials (`docs/ROADMAP_WORLD.md`).
+pub const WARES: [&[Line]; 4] = [&[], &[(b(CLAY_BRICKS), 2), (b(TERRACOTTA), 1)], &[(WOOL, 1)], &[]];
 
 /// Wares a minute in all, by stages built minus 1: none before the hamlet.
 pub const WARES_PER_MINUTE: [u32; STAGES] = [0, 12, 24, 36, 48];
 
-/// Each kind's food staples (`KINDS` order) and their weights (`TOWN-FOOD`, `docs/specs/farm.md` section 3.4):
-/// activated per-line once the players' machines have made that food. Later chains (fish, dairy, meat) append here.
-pub const FOOD: [&[Line]; 4] = [
-    // Harbour: bread + milled rice + eggs + butter (later adds fish).
-    &[(BREAD, 2), (MILLED_RICE, 1), (EGGS, 1), (BUTTER, 1)],
-    // River town: bread + milled rice + milk + eggs + meat.
-    &[(BREAD, 2), (MILLED_RICE, 1), (MILK, 1), (EGGS, 1), (MEAT, 1)],
-    // Highland workshop: bread + soy oil + cheese + meat + eggs.
-    &[(BREAD, 2), (SOY_OIL, 1), (CHEESE, 1), (MEAT, 1), (EGGS, 1)],
-    // Basalt forge: bread + soy oil + meat + butter.
-    &[(BREAD, 2), (SOY_OIL, 1), (MEAT, 1), (BUTTER, 1)],
+/// Each kind's mix of food energy (`KINDS` order), percent Carbs, Fat, Protein (`docs/specs/archive/food.md` section 4; all
+/// within FAO adult ranges).
+pub const DIET: [[u64; 3]; 4] = [
+    // Harbour: fish.
+    [45, 25, 30],
+    // River town: grain country.
+    [60, 25, 15],
+    // Highland workshop: cold, so dairy and fat.
+    [45, 40, 15],
+    // Basalt forge: heavy work, so meat.
+    [50, 25, 25],
 ];
 
-/// Food items a minute in all, by stages built minus 1 (`docs/specs/farm.md` section 4: 1/3 of upkeep).
-pub const FOOD_PER_MINUTE: [u32; STAGES] = [7, 20, 50, 100, 200];
+/// Food energy (kcal) a minute in all, by stages built minus 1: the former 7 / 20 / 50 / 100 / 200 food crates a minute
+/// (1/3 of upkeep, `docs/specs/archive/farm.md` section 4) at that plate's 16,600 kcal a crate (bread 55%, dairy 15%,
+/// meat 25%, eggs 5% of energy), so food weighs as it did.
+pub const FOOD_KCAL_PER_MINUTE: [u64; STAGES] = [116_200, 332_000, 830_000, 1_660_000, 3_320_000];
+
+/// A minute's food energy (kcal per macro) a town of `kind` with `built` stages eats, once `made` holds foods rich
+/// enough in each macro (`food::diet`); zeros before the camp or before any food is made.
+pub fn food_need(kind: u8, built: u8, made: impl Fn(ItemId) -> bool) -> [u64; 3] {
+    let Some(&total) = FOOD_KCAL_PER_MINUTE.get((built as usize).wrapping_sub(1)) else { return [0; 3] };
+    crate::food::diet(total, DIET[kind as usize], made)
+}
 
 /// What a town of `kind` with `built` stages uses up a minute: its goods and how many of each (none before the camp),
-/// then its wares, its food, and its late good, each once `made` says the players' machines have made one.
+/// then its wares and its late good, each once `made` says the players' machines have made one. Food is apart
+/// ([`food_need`]): energy, not items.
 pub fn upkeep(kind: u8, built: u8, made: impl Fn(ItemId) -> bool) -> Vec<Line> {
     let i = (built as usize).wrapping_sub(1);
     let Some(&total) = UPKEEP_PER_MINUTE.get(i) else { return Vec::new() };
@@ -101,11 +112,6 @@ pub fn upkeep(kind: u8, built: u8, made: impl Fn(ItemId) -> bool) -> Vec<Line> {
     let weights: u32 = wares.iter().map(|w| w.1).sum();
     if WARES_PER_MINUTE[i] > 0 && weights > 0 {
         lines.extend(wares.iter().map(|&(item, w)| (item, (WARES_PER_MINUTE[i] * w / weights).max(1))));
-    }
-    let foods: Vec<Line> = FOOD[kind as usize].iter().copied().filter(|l| made(l.0)).collect();
-    let weights: u32 = foods.iter().map(|f| f.1).sum();
-    if FOOD_PER_MINUTE[i] > 0 && weights > 0 {
-        lines.extend(foods.iter().map(|&(item, w)| (item, (FOOD_PER_MINUTE[i] * w / weights).max(1))));
     }
     let late = LATE[kind as usize];
     if LATE_PER_MINUTE[i] > 0 && made(late) {

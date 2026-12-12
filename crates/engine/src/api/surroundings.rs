@@ -31,9 +31,14 @@ impl Game {
         surroundings::crops::crop_cells(&mut self.sim.world, &self.sim.farms, self.sim.tick, self.render_eye)
     }
 
-    /// Nearby autonomous non-voxel livestock instances around the camera (`stock/mod.rs`), 12 `f32` per animal
-    /// consumed by `web/src/render/animals.ts`.
+    /// Nearby livestock around the camera as drawn this frame (`animal_view.rs`), `animal_floats()` each, for
+    /// `web/src/render/animals.ts`. Call once per frame: it eases the animals toward the core by the frame's time.
     pub fn visible_animals(&mut self) -> Vec<f32> {
-        self.sim.stock.pack_visible_animals(&mut self.sim.world, self.render_eye)
+        self.animal_view.pack(&self.sim.stock, &mut self.sim.world, self.render_eye, self.render_time)
+    }
+
+    /// Floats per animal in `visible_animals`.
+    pub fn animal_floats(&self) -> usize {
+        crate::animal_view::ANIMAL_FLOATS
     }
 }

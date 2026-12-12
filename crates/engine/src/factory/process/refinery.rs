@@ -80,7 +80,7 @@ pub const PLANT_SPEC: ProcessSpec = ProcessSpec {
         ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT, Port { side: Side::Left, role: Role::Water, cell: Which::Nth(0) }],
     },
     verb: "Making",
-    products: "plastic, acid or lubricant",
+    products: "plastic, acid, lubricant or batteries",
     waiting: "",
     map_colour: 0x5fa88f,
     compute: 0,

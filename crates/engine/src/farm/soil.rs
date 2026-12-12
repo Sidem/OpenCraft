@@ -2,7 +2,7 @@
 //!
 //! - **Nitrogen (3 pools, kg N/ha):** slow organic `humus_n` (2%/crop mineralises), fast organic `fresh_n`
 //!   (residues/legume roots/straw, 50%/crop mineralises), and plant-available `mineral_n` (up to 70% uptake by
-//!   cereals, 50% of leftover washes out over winter — halved to 25% under a Cover Crop).
+//!   cereals, 50% of leftover washes out over winter).
 //! - **Phosphate & Potash (4 pools, kg P₂O₅ and K₂O/ha):** available `p` and `k` (up to 40% reachable per crop)
 //!   refilled slowly (0.2%/crop) from large mineral reserves `reserve_p` and `reserve_k`; neither leaches.
 //! - **Liebig's law of the minimum:** yield is the minimum of climate (`ymax`), N, P, and K.
@@ -231,7 +231,7 @@ impl Soil {
             SoilYear { added_n: pr.deposit_n + inp.n + inp.fresh_n + fym_n + crop.fixes_n_kg, ..SoilYear::default() };
 
         if crop.fixes_n_kg > 0.0 {
-            // Legumes (clover, soybeans) and N-fixing cover crops feed themselves from the air;
+            // Legumes (soybeans) feed themselves from the air;
             // roots & stubble return 40% of fixed N to `fresh_n` while 60% leaves in harvested herbage/beans.
             self.fresh_n += crop.fixes_n_kg * 0.4;
             out.removed_n = crop.fixes_n_kg * 0.6;
@@ -278,8 +278,8 @@ impl Soil {
             out.uptake_n = n;
         }
 
-        // Winter leaching: 50% of remaining mineral N washes out (halved to 25% under a Cover Crop!).
-        let leach = pr.leach * crop.leach_scale;
+        // Winter leaching: 50% of remaining mineral N washes out.
+        let leach = pr.leach;
         out.leached_n = self.mineral_n * leach;
         self.mineral_n -= out.leached_n;
         out
@@ -309,18 +309,12 @@ pub const FERTILISERS: &[FertiliserSpec] = &[
     FertiliserSpec { item: item::WOOD_ASH, n_kg_t: 0.0, fresh_n_kg_t: 0.0, p_kg_t: 100.0, k_kg_t: 500.0 },
     // Ploughed straw: organic fresh N + strong K2O + light P2O5 (OSU/PDA ratios).
     FertiliserSpec { item: item::STRAW, n_kg_t: 0.0, fresh_n_kg_t: 55.0, p_kg_t: 20.0, k_kg_t: 120.0 },
-    // Soymeal organic N-rich press cake (~7% N, 1.5% P2O5, 2.2% K2O → strong N + P + K boost).
-    FertiliserSpec { item: item::SOYMEAL, n_kg_t: 120.0, fresh_n_kg_t: 220.0, p_kg_t: 60.0, k_kg_t: 90.0 },
     // Farmyard Manure FYM (`FARM-STOCK`): balanced complete N + humus + P + K organic fertiliser (Broadbalk Row 4).
     FertiliserSpec { item: item::MANURE, n_kg_t: 80.0, fresh_n_kg_t: 260.0, p_kg_t: 110.0, k_kg_t: 180.0 },
-    // Raw Sheep Wool fleece mulch/pellets (`FARM-STOCK`): real slow-release keratin nitrogen + potash mulch.
-    FertiliserSpec { item: item::WOOL, n_kg_t: 40.0, fresh_n_kg_t: 240.0, p_kg_t: 15.0, k_kg_t: 65.0 },
-    // Blue-ring Abattoir Bone Meal (`FOOD-DAIRY`): concentrated phosphate P₂O₅ + trace organic N.
+    // Abattoir Bone Meal (`FOOD-SYM`): concentrated phosphate P₂O₅ + trace organic N.
     FertiliserSpec { item: item::BONE_MEAL, n_kg_t: 40.0, fresh_n_kg_t: 40.0, p_kg_t: 480.0, k_kg_t: 0.0 },
-    // Blue-ring Abattoir Blood Meal (`FOOD-DAIRY`): concentrated fast & organic nitrogen fertiliser.
-    FertiliserSpec { item: item::BLOOD_MEAL, n_kg_t: 340.0, fresh_n_kg_t: 360.0, p_kg_t: 15.0, k_kg_t: 10.0 },
-    // Abattoir Hide (hydrolysed leather meal mulch): slow-release organic nitrogen + humus.
-    FertiliserSpec { item: item::HIDE, n_kg_t: 50.0, fresh_n_kg_t: 260.0, p_kg_t: 10.0, k_kg_t: 10.0 },
+    // Fish House Fishmeal (`FOOD-FISH`): the nitrogen one, 65% protein (10% N) + 6% P₂O₅, ×2 as bone meal is.
+    FertiliserSpec { item: item::FISHMEAL, n_kg_t: 100.0, fresh_n_kg_t: 100.0, p_kg_t: 120.0, k_kg_t: 0.0 },
 ];
 
 /// Returns the fertiliser nutrient profile for `item`, if it can be spread onto farmland.

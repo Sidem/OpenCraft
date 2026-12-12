@@ -1,5 +1,5 @@
 //! Headless tests for `FARM-FIELD`: thermal-time parity with `tools/farm-model` at `k = 6`, winter seed waiting,
-//! tundra never ripening, frost kill, shade/glass sky exposure, moisture/water-channel/rice-paddy yield, zero chunk
+//! tundra never ripening, frost kill, shade/glass sky exposure, moisture/water-channel yield, zero chunk
 //! remeshes while growing, hand till/sow/harvest, and save/load round-trip.
 
 use crate::action::Action;
@@ -71,9 +71,9 @@ fn winter_seed_waits_for_first_warm_day_and_tundra_never_ripens() {
     assert!(sched.can_ripen(), "waiting winter seed must ripen in spring");
     assert_eq!(sched.frost_tick, 0, "dormant seed in winter must not be killed by winter frost");
 
-    // Tundra (warmth = -500): neither wheat nor maize ever warms enough to ripen.
+    // Tundra (warmth = -500): neither wheat nor soybeans ever warm enough to ripen.
     let tundra = Climate::of(-500, 0);
-    for crop in [CropId::Wheat, CropId::Maize, CropId::Rice, CropId::Soybeans] {
+    for crop in [CropId::Wheat, CropId::Soybeans] {
         let s = schedule_crop(tundra, SEA_LEVEL, 0, crop, 1000, 0);
         assert!(!s.can_ripen(), "{crop:?} must never ripen in tundra");
     }
@@ -81,7 +81,7 @@ fn winter_seed_waits_for_first_warm_day_and_tundra_never_ripens() {
 
 #[test]
 fn frost_kills_late_sown_warm_crop_and_shade_slows_or_blocks_growth() {
-    // Warm climate: maize sown in late autumn emerges while > 12 °C then hits frost before ripening, or check cool climate.
+    // Soybeans (a warm crop) sown late in a cool climate emerge, then hit frost before ripening.
     let cool = Climate::of(-200, 0);
     let summer_day = 13;
     let full_sun = schedule_crop(Climate::of(0, 0), SEA_LEVEL, 5 * DAY_TICKS, CropId::Wheat, 1000, 0);
@@ -91,12 +91,12 @@ fn frost_kills_late_sown_warm_crop_and_shade_slows_or_blocks_growth() {
     assert!(shaded.ripe_tick > full_sun.ripe_tick, "partial canopy shade must slow ripening");
     assert!(!dark.can_ripen(), "solid roof (0 sky exposure) must block ripening");
 
-    // Find a late warm day where maize germinates but frost arrives before 1,500 °C·d completes.
-    let late_maize = (0..YEAR_DAYS).find_map(|d| {
-        let s = schedule_crop(cool, SEA_LEVEL, d * DAY_TICKS, CropId::Maize, 1000, 0);
+    // Find a late warm day where soybeans germinate but frost arrives before they ripen.
+    let late_soy = (0..YEAR_DAYS).find_map(|d| {
+        let s = schedule_crop(cool, SEA_LEVEL, d * DAY_TICKS, CropId::Soybeans, 1000, 0);
         (s.frost_tick > 0).then_some(s)
     });
-    assert!(late_maize.is_some(), "maize in cool climate should frost when summer is too short");
+    assert!(late_soy.is_some(), "soybeans in a cool climate should frost when summer is too short");
     let _ = summer_day;
 }
 
@@ -126,7 +126,7 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
     sim.world.set_block_anywhere(chan, WATER);
     sim.block_changed(chan, DIRT);
 
-    sim.apply(P, Action::Give { item: item::BARLEY, count: 10 });
+    sim.apply(P, Action::Give { item: item::WHEAT, count: 10 });
     sim.apply(P, Action::Sow { pos: base, slot: 0 });
     assert_eq!(sim.farms.fields.len(), 1);
     assert_eq!(sim.farms.fields[0].cells, 1, "one sow click plants only 1 cell, not the whole field");
@@ -140,7 +140,7 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
     }
     assert_eq!(sim.farms.fields.len(), 1, "4 adjacent same-crop cells merge into 1 field record");
     assert_eq!(sim.farms.fields[0].cells, 4);
-    assert_eq!(sim.farms.fields[0].crop, Some(CropId::Barley));
+    assert_eq!(sim.farms.fields[0].crop, Some(CropId::Wheat));
 
     // Place a solid stone roof over all 4 cells → sky_exposure drops to 0.
     for dx in 0..2 {
@@ -163,7 +163,7 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
     }
     assert_eq!(sim.farms.fields[0].sky_exposure, 1000, "glass roof transmits full sky light");
     let ripe = sim.farms.fields[0].ripe_tick;
-    assert!(ripe > 0, "barley on glass-covered plot schedules a harvest tick");
+    assert!(ripe > 0, "wheat on glass-covered plot schedules a harvest tick");
 
     // Fast-forward to ripe_tick and step once: status transitions to Ripe with zero block edits.
     sim.tick = ripe;
@@ -171,11 +171,11 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
     assert_eq!(sim.farms.fields[0].status, FieldStatus::Ripe);
     assert_eq!(sim.world.block_anywhere(base), Some(FARMLAND));
 
-    // Hand-harvesting 1 cell reaps ONLY that 1 cell (3 remain standing!), yields barley + straw.
-    let before_barley = sim.player(P).unwrap().inventory.count(item::BARLEY);
+    // Hand-harvesting 1 cell reaps ONLY that 1 cell (3 remain standing!), yields wheat + straw.
+    let before_wheat = sim.player(P).unwrap().inventory.count(item::WHEAT);
     sim.apply(P, Action::Harvest { pos: base });
     let inv = &sim.player(P).unwrap().inventory;
-    assert!(inv.count(item::BARLEY) > before_barley, "harvest yields barley");
+    assert!(inv.count(item::WHEAT) > before_wheat, "harvest yields wheat");
     assert!(inv.count(item::STRAW) > 0, "cereal harvest yields straw");
     assert_eq!(sim.farms.fields.len(), 1);
     assert_eq!(sim.farms.fields[0].cells, 3, "harvesting 1 cell leaves the other 3 standing");
@@ -192,28 +192,12 @@ fn hand_till_sow_grow_and_harvest_with_shade_and_water_channels() {
 }
 
 #[test]
-fn food_mill_bakery_and_oil_press_match_ledger_ratios() {
-    use crate::block::{BAKERY, MILL, OIL_PRESS};
-    use crate::recipes::{BAKE_BREAD_ROW, FOOD_FIRST_ROW, MACHINE_RECIPES};
+fn one_mill_splits_every_crop_into_food_out_front_and_bran_aside() {
+    use crate::block::MILL;
 
-    // Static ledger ratio checks matching docs/specs/farm.md.
-    let r_wheat = &MACHINE_RECIPES[FOOD_FIRST_ROW as usize];
-    assert_eq!(r_wheat.inputs, &[(item::WHEAT, 4)]);
-    assert_eq!(r_wheat.outputs, &[(item::FLOUR, 3), (item::BRAN, 1)]); // 75% flour, 25% bran
-    let r_rice = &MACHINE_RECIPES[FOOD_FIRST_ROW as usize + 2];
-    assert_eq!(r_rice.inputs, &[(item::RICE, 4)]);
-    assert_eq!(r_rice.outputs, &[(item::MILLED_RICE, 3), (item::BRAN, 1)]); // 75% milled rice, 25% bran
-    let r_bread = &MACHINE_RECIPES[BAKE_BREAD_ROW as usize];
-    assert_eq!(r_bread.inputs, &[(item::FLOUR, 20)]);
-    assert_eq!(r_bread.outputs, &[(item::BREAD, 29)]); // exact 1.45 kg bread / kg flour
-    let r_soy = &MACHINE_RECIPES[FOOD_FIRST_ROW as usize + 4];
-    assert_eq!(r_soy.inputs, &[(item::SOYBEANS, 5)]);
-    assert_eq!(r_soy.outputs, &[(item::SOY_OIL, 1), (item::SOYMEAL, 4)]); // 20% oil, 80% soymeal
-
-    // Live simulation check: place a powered Mill, Burner+Water Bakery, and powered Oil Press and run batches.
     let mut sim = Sim::new(7, 2);
     let base = IVec3::new(100, 120, 100);
-    for dx in -4..=16 {
+    for dx in -4..=10 {
         for dz in -4..=10 {
             sim.world.set_block_anywhere(IVec3::new(base.x + dx, base.y - 1, base.z + dz), STONE);
             for dy in 0..=4 {
@@ -221,43 +205,36 @@ fn food_mill_bakery_and_oil_press_match_ledger_ratios() {
             }
         }
     }
-    // Power supply: two coal generators + central pole within Mk1 wire range (8 blocks) of Mill and Oil Press.
     let gen = base + IVec3::new(5, 0, 5);
     let pole = base + IVec3::new(5, 0, 3);
     let mill = base;
-    let bakery = base + IVec3::new(4, 0, 0);
-    let press = base + IVec3::new(8, 0, 0);
     sim.factory.place(&mut sim.world, crate::block::GENERATOR, gen, 0, gen, 0);
     sim.factory.insert(gen, crate::block::COAL_ORE.into(), 32);
     sim.factory.place(&mut sim.world, crate::block::POLE, pole, 0, pole, 0);
     sim.factory.place(&mut sim.world, MILL, mill, 0, mill, 0);
-    sim.factory.place(&mut sim.world, BAKERY, bakery, 0, bakery, 0);
-    sim.factory.place(&mut sim.world, OIL_PRESS, press, 0, press, 0);
     sim.factory.connect(pole, gen);
     sim.factory.connect(pole, mill);
-    sim.factory.connect(pole, press);
 
-    // Feed Mill (4 wheat), Bakery (20 flour + coal + water), Oil Press (5 soybeans).
-    assert_eq!(sim.factory.insert(mill, item::WHEAT, 4), 4);
-    assert_eq!(sim.factory.insert(bakery, item::FLOUR, 20), 20);
-    assert_eq!(sim.factory.insert(bakery, item::STRAW, 10), 10);
-    sim.factory.processor_at_mut(bakery, BAKERY).steam.water = 4;
-    assert_eq!(sim.factory.insert(press, item::SOYBEANS, 5), 5);
+    // Wheat, then soybeans, then potatoes, a batch each through the one Mill.
+    for (crop, n) in [(item::WHEAT, 4), (item::SOYBEANS, 5), (item::POTATO, 10)] {
+        assert_eq!(sim.factory.insert(mill, crop, n), n, "the Mill takes {crop:?}");
+        for _ in 0..400 {
+            sim.step();
+        }
+    }
+    let m = sim.factory.processor_at(mill, MILL);
+    assert_eq!(m.out.count(item::FLOUR), 5, "3 flour from wheat, 2 from potatoes");
+    assert_eq!(m.out.count(item::VEG_PROTEIN), 3, "soybeans: protein concentrate");
+    assert_eq!(m.out.count(item::VEG_OIL), 1, "soybeans: oil");
+    assert_eq!(m.side.count(item::BRAN), 3, "every crop leaves bran out the side");
 
-    // Step 12 seconds (720 ticks) so all three batches complete cleanly.
-    for _ in 0..720 {
+    // A part batch of soybeans never blocks the next crop on a mixed belt: each crop has its own input slot.
+    assert_eq!(sim.factory.insert(mill, item::SOYBEANS, 3), 3);
+    assert_eq!(sim.factory.insert(mill, item::WHEAT, 4), 4, "wheat still goes in beside 3 soybeans");
+    for _ in 0..400 {
         sim.step();
     }
-
-    let m = sim.factory.processor_at(mill, MILL);
-    assert_eq!(m.out.count(item::FLOUR), 3, "Mill produces 3 flour (75%)");
-    assert_eq!(m.side.count(item::BRAN), 1, "Mill produces 1 bran (25%) on side hatch");
-    let b = sim.factory.processor_at(bakery, BAKERY);
-    assert_eq!(b.out.count(item::BREAD), 29, "Bakery produces 29 bread from 20 flour (1.45×)");
-    assert_eq!(b.steam.water, 2, "Bakery consumed 2 water units");
-    let p = sim.factory.processor_at(press, OIL_PRESS);
-    assert_eq!(p.out.count(item::SOY_OIL), 1, "Oil Press produces 1 soy oil (20%)");
-    assert_eq!(p.side.count(item::SOYMEAL), 4, "Oil Press produces 4 soymeal (80%) on side hatch");
+    assert_eq!(sim.factory.processor_at(mill, MILL).out.count(item::FLOUR), 8, "and is milled");
 }
 
 #[test]
@@ -313,14 +290,10 @@ fn sixteen_growing_fields_cause_zero_chunk_remeshes_and_save_round_trips() {
 }
 
 #[test]
-fn rice_paddy_outperforms_dry_soil() {
-    let rice = CropId::Rice.spec();
-    let dry = rice.moisture_factor(300);
-    let paddy = rice.moisture_factor(980);
-    assert_eq!(paddy, 1000, "flooded rice paddy achieves full moisture yield");
-    assert!(dry < 500, "dry soil heavily penalizes paddy rice ({dry})");
-    // Dryland wheat dislikes waterlogging while preferring 450..850.
+fn drought_and_waterlogging_both_cost_yield() {
+    // Wheat prefers 450..850: bone-dry soil keeps 30% of its yield, saturated soil loses up to 35%.
     let wheat = CropId::Wheat.spec();
+    assert_eq!(wheat.moisture_factor(0), 300);
     assert_eq!(wheat.moisture_factor(650), 1000);
     assert!(wheat.moisture_factor(1000) < 800, "saturated soil penalizes dryland wheat");
 }
@@ -330,7 +303,7 @@ fn grain_silo_stores_city_winter_tonnes_feeds_belts_and_saves() {
     use crate::block::{BELT, GRAIN_SILO, SENSOR};
     use crate::bytes::{ByteReader, ByteWriter};
     use crate::factory::GRAIN_SILO_CAP;
-    use crate::item::{BREAD, IRON_INGOT, SOY_OIL, WHEAT};
+    use crate::item::{FLOUR, IRON_INGOT, VEG_OIL, WHEAT};
 
     let mut sim = Sim::new(77, 1);
     let pos = IVec3::new(0, 80, 0);
@@ -338,10 +311,10 @@ fn grain_silo_stores_city_winter_tonnes_feeds_belts_and_saves() {
 
     // Rejects non-bulk industrial items and liquids; accepts 78,400 wheat (784 t City winter reserve).
     assert_eq!(sim.factory.insert(pos, IRON_INGOT, 100), 0);
-    assert_eq!(sim.factory.insert(pos, SOY_OIL, 100), 0);
+    assert_eq!(sim.factory.insert(pos, VEG_OIL, 100), 0);
     assert_eq!(sim.factory.insert(pos, WHEAT, 78_400), 78_400);
-    // Single-commodity lock: rejects bread while holding wheat.
-    assert_eq!(sim.factory.insert(pos, BREAD, 10), 0);
+    // Single-commodity lock: rejects flour while holding wheat.
+    assert_eq!(sim.factory.insert(pos, FLOUR, 10), 0);
 
     let p = sim.factory.processor_at(pos, GRAIN_SILO);
     let bulk = p.bulk().expect("grain silo has bulk store");
@@ -375,24 +348,23 @@ fn grain_silo_stores_city_winter_tonnes_feeds_belts_and_saves() {
 }
 
 #[test]
-fn village_bread_upkeep_fits_spec_land_area_and_winter_silo() {
+fn village_flour_upkeep_fits_spec_land_area_and_winter_silo() {
     use crate::factory::GRAIN_SILO_CAP;
-    use crate::item::BREAD;
-    use crate::settlements::{upkeep, RIVER_TOWN};
+    use crate::item::FLOUR;
+    use crate::settlements::{food_need, RIVER_TOWN};
 
-    // Village (stage 3) bread upkeep when only bread has been made: 50 bread/min (`docs/specs/farm.md` section 4).
-    let bread_per_min = upkeep(RIVER_TOWN, 3, |i| i == BREAD)
-        .into_iter()
-        .find(|l| l.0 == BREAD)
-        .map(|l| l.1)
-        .expect("village asks for bread once made");
-    assert_eq!(bread_per_min, 50);
+    // A river village fed on flour alone (only flour made: its whole food energy is carbs, `food::diet`) eats 28
+    // crates a minute: 830,000 kcal at 30,400 kcal of carbs a 10 kg crate (`docs/specs/archive/food.md`).
+    let need = food_need(RIVER_TOWN, 3, |i| i == FLOUR);
+    let eaten = crate::food::pick(|i| if i == FLOUR { u32::MAX / 2 } else { 0 }, need).expect("flour feeds it");
+    let flour_per_min = eaten.iter().find(|l| l.0 == FLOUR).map(|l| l.1).expect("it eats flour");
+    assert_eq!(flour_per_min, 28);
 
     // 36-day game year = 12 real hours = 720 real minutes.
     const YEAR_MINUTES: u64 = 720;
-    let annual_bread = u64::from(bread_per_min) * YEAR_MINUTES;
-    // Mill (4 wheat -> 3 flour) + Bakery (20 flour -> 29 bread): bread/wheat = 87/80.
-    let annual_wheat_needed = (annual_bread * 80).div_ceil(87);
+    let annual_flour = u64::from(flour_per_min) * YEAR_MINUTES;
+    // Mill: 4 wheat -> 3 flour.
+    let annual_wheat_needed = (annual_flour * 4).div_ceil(3);
 
     // Temperate climate (`docs/specs/farm.md` section 1): count harvests across one 36-day year on 15.3 ha (680 cells).
     let climate = Climate::of(0, 0);
@@ -410,7 +382,7 @@ fn village_bread_upkeep_fits_spec_land_area_and_winter_silo() {
     assert!(harvests >= 8, "temperate wheat should reach ~10 harvests/year at k=6, got {harvests}");
 
     // At 6 t/ha NPK yield (135 kg/cell = 13.5 items/cell net of seed -> 13 items/cell), 680 cells (15.3 ha)
-    // easily feed the entire Village bread budget with surplus left over for feed grain.
+    // easily feed the entire Village flour budget with surplus left over for feed grain.
     let village_grain_cells = 680u64; // 15.3 ha / 0.0225 ha/cell
     let annual_wheat_produced = village_grain_cells * 13 * harvests;
     assert!(
@@ -869,7 +841,7 @@ fn broadbalk_soil_rows_match_floor_npk_manure_leaching_and_conserve_nitrogen() {
     let (y_none, b0, _) = run(&|_| (CropId::Wheat, none), 170);
     let (y_npk, b1, _) = run(&|_| (CropId::Wheat, npk), 170);
     let (y_fym, b2, _) = run(&|_| (CropId::Wheat, fym), 170);
-    let (y_rot, b3, _) = run(&|y| if y % 2 == 0 { (CropId::Clover, none) } else { (CropId::Wheat, none) }, 170);
+    let (y_rot, b3, _) = run(&|y| if y % 2 == 0 { (CropId::Soybeans, none) } else { (CropId::Wheat, none) }, 170);
     let (y_n, b4, _) = run(&|_| (CropId::Wheat, n_only), 170);
 
     // 1. Unfertilised Broadbalk continuous wheat floor (~1.00 t/ha ± 5%).
@@ -890,31 +862,19 @@ fn broadbalk_soil_rows_match_floor_npk_manure_leaching_and_conserve_nitrogen() {
     assert!(n_early > 5.0 && n_late < 2.2, "N-only should slide from {n_early:.2} to P-limited {n_late:.2}");
     assert_eq!(y_n.last().unwrap().1.limit, Limiting::Phosphorus);
 
-    // 5. Clover-wheat rotation lifts wheat above unfertilised continuous wheat.
+    // 5. Soy-wheat rotation lifts wheat above unfertilised continuous wheat.
     let c_rot = tail_wheat(&y_rot, 10);
-    assert!(c_rot > c_none * 1.15, "clover rotation ({c_rot:.2}) should lift wheat over continuous ({c_none:.2})");
+    assert!(c_rot > c_none * 1.15, "soy rotation ({c_rot:.2}) should lift wheat over continuous ({c_none:.2})");
 
     // 6. N leaching under NPK sits inside real lysimeter range (10..52 kg N/ha/yr, emergent ~41).
     let leach_npk: f64 = y_npk[150..].iter().map(|(_, y)| y.leached_n).sum::<f64>() / 20.0;
     assert!((10.0..=52.0).contains(&leach_npk), "NPK leaching should be 10..52 kg/ha/yr (got {leach_npk:.1})");
 
-    // 7. Cover crop halves winter N leaching relative to bare/normal cereal leaching.
-    let mut s_norm = Soil { mineral_n: 80.0, ..Soil::arable() };
-    let mut s_cover = Soil { mineral_n: 80.0, ..Soil::arable() };
-    let yr_soy = s_norm.step_crop(CropId::Soybeans.spec(), none, &REAL_PARAMS);
-    let yr_cov = s_cover.step_crop(CropId::CoverCrop.spec(), none, &REAL_PARAMS);
-    assert!(
-        yr_cov.leached_n < yr_soy.leached_n * 0.6,
-        "cover crop should roughly halve winter N leaching ({:.1} vs {:.1})",
-        yr_cov.leached_n,
-        yr_soy.leached_n
-    );
-
-    // 8. Strict nitrogen mass conservation across all 5 170-year plans (< 1e-9 kg/ha).
+    // 7. Strict nitrogen mass conservation across all 5 170-year plans (< 1e-9 kg/ha).
     let worst = [b0, b1, b2, b3, b4].into_iter().fold(0.0_f64, f64::max);
     assert!(worst < 1e-9, "N budget conservation drift too high: {worst:.2e} kg/ha");
 
-    // 9. Virgin grassland (6,000 kg humus N) starts rich (~3.5 t/ha) and slides toward the ~1 t/ha floor.
+    // 8. Virgin grassland (6,000 kg humus N) starts rich (~3.5 t/ha) and slides toward the ~1 t/ha floor.
     let mut virgin = Soil::virgin_grassland();
     let first = virgin.step_crop(CropId::Wheat.spec(), none, &REAL_PARAMS).yield_t;
     let mut last = first;
@@ -929,7 +889,7 @@ fn fertilisers_hud_bars_npk_sensors_and_v109_save_work_end_to_end() {
     use crate::block::{FARMLAND, SENSOR};
     use crate::bytes::{ByteReader, ByteWriter};
     use crate::factory::{LogicOp, SensorConfig, StatKind};
-    use crate::item::{SOYMEAL, STRAW, WOOD_ASH};
+    use crate::item::{MANURE, STRAW, WOOD_ASH};
 
     let mut sim = Sim::new(77, 2);
     let y = 80;
@@ -950,10 +910,15 @@ fn fertilisers_hud_bars_npk_sensors_and_v109_save_work_end_to_end() {
         f.soil.p = 400.0;
         f.soil.k = 30.0;
     }
-    let desc_low_k = sim.farms.describe_at(plot, 10 * DAY_TICKS);
-    assert!(desc_low_k.contains("@bar|N|"), "HUD shows N bar: {desc_low_k}");
-    assert!(desc_low_k.contains("@bar|P|"), "HUD shows P bar: {desc_low_k}");
-    assert!(desc_low_k.contains("@bar|K|") && desc_low_k.contains("|err"), "short K bar highlights red: {desc_low_k}");
+    // The card's one Fertility bar is the scarcest nutrient, K, in red; N, P and K are the detail (`farm/card.rs`).
+    let card = sim.farms.card_at(&sim.world, plot, 10 * DAY_TICKS);
+    let (_, _, k, _) = sim.farms.field_at(plot).expect("field").soil_bars();
+    assert_eq!(card.pct, Some(u32::from(k)), "Fertility is the scarcest nutrient");
+    let shown = card.render(false);
+    assert!(shown.contains("@bar|Fertility|") && shown.contains("|err"), "short K shows a red bar: {shown}");
+    assert!(!shown.contains("K "), "N, P and K wait for crouching: {shown}");
+    let detail = card.render(true);
+    assert!(detail.contains("|N ") && detail.contains("|K ") && detail.contains("Short of K"), "{detail}");
 
     // LOGIC-CTRL Soil K sensor reads low K (< 50%) and flips ON!
     let s_pos = IVec3::new(1, y + 1, 0);
@@ -973,10 +938,10 @@ fn fertilisers_hud_bars_npk_sensors_and_v109_save_work_end_to_end() {
     sim.step();
     assert!(sim.factory.channels[6], "Soil K sensor fires on low potassium");
 
-    // Apply Wood Ash + Straw + Soymeal fertilisers; K bar climbs right up to 100% and sensor switches OFF!
+    // Apply Wood Ash + Straw + Manure fertilisers; K bar climbs right up to 100% and sensor switches OFF!
     assert!(sim.farms.fertilize(&mut sim.world, plot, WOOD_ASH, 2, sim.tick));
     assert!(sim.farms.fertilize(&mut sim.world, plot, STRAW, 1, sim.tick));
-    assert!(sim.farms.fertilize(&mut sim.world, plot, SOYMEAL, 1, sim.tick));
+    assert!(sim.farms.fertilize(&mut sim.world, plot, MANURE, 1, sim.tick));
     let (_, _, k_after, _) = sim.farms.field_at(plot).expect("field").soil_bars();
     assert!(k_after >= 90, "wood ash + straw should restore soil K to >= 90% (got {k_after}%)");
     sim.step();
@@ -1018,8 +983,14 @@ fn farm_wild_ruin_harvest_zero_state_and_harbour_seed_fallback() {
     let before_cells = (crop_cells(&mut sim.world, &sim.farms, sim.tick, eye).len() - 3) / 2;
     assert_eq!(before_cells, usize::from(w.width) * usize::from(w.depth), "all 16 untouched wild cells render");
 
-    let desc = sim.farms.describe_at_in(&sim.world, w.min, sim.tick);
-    assert!(desc.starts_with("Wild ") && desc.contains("Ripe"), "HUD readout shows wild crop: {desc}");
+    let card = sim.farms.card_at(&sim.world, w.min, sim.tick);
+    assert!(
+        card.state.starts_with("Wild ") && card.state.ends_with("Ripe"),
+        "the card shows a wild crop: {}",
+        card.state
+    );
+    assert_eq!(card.yields[0].0, w.crop.spec().item, "and yields its crop");
+    assert_eq!(card.action, Some("Harvest"));
 
     // Harvest two adjacent wild cells by hand -> starter seed + straw, merged into 1 compact fallow record.
     let p0 = w.min;

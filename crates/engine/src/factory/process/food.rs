@@ -1,16 +1,16 @@
-//! Food processing machines (`FOOD-MILL`):
-//! - `MILL_SPEC` (`block::MILL`, 2×2×2 Electric, 25 kW): grinds wheat/barley into 75% flour + 25% bran, and mills
-//!   rice into 75% milled rice + 25% bran (`Category::Milling`; front product, right-side bran hatch).
-//! - `BAKERY_SPEC` (`block::BAKERY`, 2×2×2 Burner + piped Water): bakes flour + water into bread at 1.45 kg/kg flour
-//!   (`Category::Baking`; fuel burner, left water pipe inlet, front bread outlet).
-//! - `OIL_PRESS_SPEC` (`block::OIL_PRESS`, 2×2×2 Electric, 30 kW): presses soybeans into 20% soy oil + 80% soymeal
-//!   (`Category::PressingOil`; front soy oil outlet, right-side soymeal hatch).
+//! The food processors (`FOOD-SYM`, `docs/specs/archive/food.md` section 2) and the Grain Silo. One shape for each source:
+//! the raw good in at the back, its Carbs, Fat and Protein products out the front, what goes back to the farm out the
+//! right side (the recipe's last output, `food::SORTING`):
+//! - `MILL_SPEC` (`block::MILL`, 25 kW): any crop into Flour, Vegetable Oil, Vegetable Protein and Bran.
+//! - `DAIRY_SPEC` (`block::DAIRY`, 25 kW): Milk into Cheese, Butter and Whey.
+//! - `ABATTOIR_SPEC` (`block::ABATTOIR`, 30 kW): any livestock crate into its meat, Animal Fat and Bone Meal.
+//! - `FISH_HOUSE_SPEC` (`block::FISH_HOUSE`, 25 kW): any whole fish into Fish Fillet, Fish Oil and Fishmeal.
 
-use crate::block::{tex, ABATTOIR, BAKERY, DAIRY, GRAIN_SILO, MILL, OIL_PRESS};
+use crate::block::{tex, ABATTOIR, DAIRY, FISH_HOUSE, GRAIN_SILO, MILL};
 use crate::recipes::Category;
 
 use super::super::footprint::{Footprint, Port, Role, Side, Which};
-use super::model::{part, round, round_x, Look, Part};
+use super::model::{leaned, part, round, Look, Part};
 use super::specs::{Energy, Pick, ProcessSpec, ProcessTier};
 
 const IN_BACK: Port = Port { side: Side::Back, role: Role::In, cell: Which::All };
@@ -18,61 +18,27 @@ const IN_LEFT: Port = Port { side: Side::Left, role: Role::In, cell: Which::All 
 const IN_RIGHT: Port = Port { side: Side::Right, role: Role::In, cell: Which::All };
 const OUT_FRONT: Port = Port { side: Side::Front, role: Role::Out, cell: Which::All };
 const SIDE_RIGHT: Port = Port { side: Side::Right, role: Role::Side, cell: Which::All };
-const WATER_LEFT: Port = Port { side: Side::Left, role: Role::Water, cell: Which::Nth(0) };
 
-/// 2×2×2 electric Grain Mill: grain in at the back, flour/milled rice out the front, bran out the right side.
+/// 2×2×2 electric Mill: any crop in at the back, flour, oil and protein out the front, bran out the right side.
 pub(super) const MILL_SPEC: ProcessSpec = ProcessSpec {
     block: MILL,
     categories: &[Category::Milling],
     pick: Pick::ByInput,
-    buffers: [1, 0, 1],
+    // An input slot for each crop, so a part batch of one never blocks the others on a mixed belt.
+    buffers: [crate::farm::crops::CROP_COUNT, 0, 3],
     side: 1,
     tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 25 }],
     footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
     verb: "Milling",
-    products: "flour, milled rice and bran",
-    waiting: "Waiting for wheat, barley or rice",
+    products: "flour, vegetable oil, vegetable protein and bran",
+    waiting: "Waiting for wheat, soybeans or potatoes",
     map_colour: 0xc9b48a,
     compute: 0,
     parts: &MILL_PARTS,
 };
 
-/// 2×2×2 brick Bakery oven: flour in at the back, piped water on the left, fuel in the burner, bread out the front.
-pub(super) const BAKERY_SPEC: ProcessSpec = ProcessSpec {
-    block: BAKERY,
-    categories: &[Category::Baking],
-    pick: Pick::ByInput,
-    buffers: [1, 1, 1],
-    side: 0,
-    tiers: &[ProcessTier { energy: Energy::Burner, speed: 1000, fuel: 1000, power: 0 }],
-    footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, WATER_LEFT] },
-    verb: "Baking",
-    products: "bread",
-    waiting: "Waiting for flour, water and fuel",
-    map_colour: 0xc86a42,
-    compute: 0,
-    parts: &BAKERY_PARTS,
-};
-
-/// 2×2×2 electric Oil Press: soybeans in at the back, soy oil out the front, high-protein soymeal out the right side.
-pub(super) const OIL_PRESS_SPEC: ProcessSpec = ProcessSpec {
-    block: OIL_PRESS,
-    categories: &[Category::PressingOil],
-    pick: Pick::ByInput,
-    buffers: [1, 0, 1],
-    side: 1,
-    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 30 }],
-    footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
-    verb: "Pressing",
-    products: "soy oil and soymeal",
-    waiting: "Waiting for soybeans",
-    map_colour: 0xc8a23e,
-    compute: 0,
-    parts: &OIL_PRESS_PARTS,
-};
-
-/// 2×2×4 galvanized Grain Silo (`TOWN-FOOD`): stores up to 1,000 t (100,000 items) of a single crop, flour, bread,
-/// feed or straw. Takes belts on three sides and feeds belts leading away from its front auger chute.
+/// 2×2×4 galvanized Grain Silo (`TOWN-FOOD`): stores up to 1,000 t (100,000 items) of a single crop, flour, feed or
+/// straw. Takes belts on three sides and feeds belts leading away from its front auger chute.
 pub(super) const GRAIN_SILO_SPEC: ProcessSpec = ProcessSpec {
     block: GRAIN_SILO,
     categories: &[],
@@ -89,41 +55,62 @@ pub(super) const GRAIN_SILO_SPEC: ProcessSpec = ProcessSpec {
     parts: &GRAIN_SILO_PARTS,
 };
 
-/// 2×2×2 electric Dairy creamery (`FOOD-DAIRY`): milk in at the back, cheese or butter out front, whey out right.
+/// 2×2×2 electric Dairy creamery: milk in at the back, cheese and butter out the front, whey out the right side.
 pub(super) const DAIRY_SPEC: ProcessSpec = ProcessSpec {
     block: DAIRY,
     categories: &[Category::Dairy],
-    pick: Pick::Chosen,
-    buffers: [1, 0, 1],
+    pick: Pick::ByInput,
+    buffers: [1, 0, 2],
     side: 1,
     tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 25 }],
     footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
     verb: "Churning",
     products: "cheese, butter and whey",
-    waiting: "Pick cheese or butter and feed milk",
+    waiting: "Waiting for milk",
     map_colour: 0xf4e4a4,
     compute: 0,
     parts: &DAIRY_PARTS,
 };
 
-/// 2×2×2 electric Abattoir (`FOOD-DAIRY`): livestock crates in back, meat out front, hides/bone/blood/tallow right.
+/// 2×2×2 electric Abattoir: any livestock crate in at the back, its meat and animal fat out the front, bone meal out
+/// the right side.
 pub(super) const ABATTOIR_SPEC: ProcessSpec = ProcessSpec {
     block: ABATTOIR,
     categories: &[Category::Abattoir],
     pick: Pick::ByInput,
-    buffers: [1, 0, 1],
-    side: 4,
+    // An input slot for each animal, and an output slot for each meat and the fat, so a mixed herd never blocks it.
+    buffers: [crate::stock::species::SPECIES_COUNT, 0, 5],
+    side: 1,
     tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 30 }],
     footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
     verb: "Processing",
-    products: "meat, hides, bone/blood meal and tallow",
+    products: "meat, animal fat and bone meal",
     waiting: "Waiting for livestock crates",
     map_colour: 0xc24a48,
     compute: 0,
     parts: &ABATTOIR_PARTS,
 };
 
-/// Timber-and-stone Grain Mill: masonry plinth, twin stacked millstones, overhead timber grain hopper, brass axle,
+/// 2×2×2 electric Fish House: any whole fish in at the back, fillets and fish oil out the front, fishmeal out the right
+/// side.
+pub(super) const FISH_HOUSE_SPEC: ProcessSpec = ProcessSpec {
+    block: FISH_HOUSE,
+    categories: &[Category::Filleting],
+    pick: Pick::ByInput,
+    // An input slot for each fish, so a part batch of one never blocks the other on a mixed belt.
+    buffers: [crate::fish::rod::CAUGHT.len(), 0, 2],
+    side: 1,
+    tiers: &[ProcessTier { energy: Energy::Electric, speed: 1000, fuel: 0, power: 25 }],
+    footprint: Footprint { size: [2, 2, 2], ports: &[IN_BACK, OUT_FRONT, SIDE_RIGHT] },
+    verb: "Filleting",
+    products: "fish fillet, fish oil and fishmeal",
+    waiting: "Waiting for whole fish",
+    map_colour: 0x6fa8c4,
+    compute: 0,
+    parts: &FISH_HOUSE_PARTS,
+};
+
+/// Timber-and-stone Mill: masonry plinth, twin stacked millstones, overhead timber grain hopper, brass axle,
 /// front flour chute, side bran chute, product display on the hopper roof and status lamp.
 const MILL_PARTS: [Part; 10] = [
     part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::STONE_BRICKS; 3])),
@@ -140,46 +127,6 @@ const MILL_PARTS: [Part; 10] = [
     // Product display standing flush on the hopper roof (y = 0.71 .. 1.15), unobstructed from every side.
     part([0.0, 0.93, -0.05], [0.44, 0.44, 0.44], Look::Product),
     part([0.56, 0.62, 0.58], [0.14, 0.12, 0.12], Look::Lamp),
-];
-
-/// Domed brick Bakery oven: masonry hearth, terracotta brick vault, glowing arched oven mouth, chimney vent with smoke,
-/// left water-tank cylinder, bread display standing flush on the dome crown and status lamp.
-const BAKERY_PARTS: [Part; 10] = [
-    part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::STONE_BRICKS; 3])),
-    part([0.0, -0.22, -0.04], [1.62, 1.02, 1.56], Look::Tex([tex::BAKERY_BRICK; 3])),
-    round([0.0, 0.45, -0.04], [1.44, 0.32, 1.44], Look::Tex([tex::BAKERY_BRICK; 3])),
-    // Arched cast-iron oven mouth with live glowing fire when baking.
-    part([0.0, -0.30, 0.76], [0.88, 0.54, 0.10], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, -0.34, 0.82], [0.66, 0.36, 0.04], Look::Fire(tex::SOOT)),
-    // Low brick chimney collar (top at y = 0.60, below product display) & rising smoke.
-    round([-0.54, 0.44, -0.54], [0.34, 0.32, 0.34], Look::Tex([tex::BAKERY_BRICK; 3])),
-    part([-0.54, 0.70, -0.54], [0.55, 0.0, 0.0], Look::Smoke),
-    // Left-side dough-water tank (clear of port frames at -0.95).
-    round([-0.74, -0.26, -0.34], [0.28, 0.74, 0.28], Look::Tex([tex::STEEL, tex::PIPE_WATER, tex::STEEL])),
-    // Product display standing flush on the dome crown (y = 0.61 .. 1.05), clear from all 16 directions.
-    part([0.0, 0.83, -0.04], [0.44, 0.44, 0.44], Look::Product),
-    part([0.64, 0.36, 0.64], [0.14, 0.12, 0.12], Look::Lamp),
-];
-
-/// Steel-and-brass screw Oil Press: heavy steel skid, horizontal ribbed brass screw-press barrel, top bean hopper,
-/// electric drive motor, amber oil receiver drum on the front and product display flush on the hopper roof.
-const OIL_PRESS_PARTS: [Part; 10] = [
-    part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::MAT_GUNMETAL; 3])),
-    part([0.0, -0.50, -0.08], [1.60, 0.46, 1.34], Look::Tex([tex::STEEL; 3])),
-    // Horizontal ribbed brass screw-press barrel.
-    round_x([0.0, -0.02, 0.0], [1.50, 0.54, 0.54], Look::Tex([tex::PRESS_BRASS; 3])),
-    // Drive motor housing on left end & top bean hopper (top at y = 0.74).
-    part([-0.64, 0.02, -0.04], [0.44, 0.62, 0.62], Look::Tex([tex::MOTOR, tex::STEEL, tex::STEEL])),
-    part([0.05, 0.50, -0.14], [0.92, 0.48, 0.86], Look::Tex([tex::STEEL; 3])),
-    // Front golden soy-oil settling tank (clear of port frames).
-    round([0.0, -0.22, 0.60], [0.52, 0.76, 0.52], Look::Tex([tex::STEEL, tex::SOY_OIL, tex::STEEL])),
-    // Right-side soymeal cake chute (clear of port frames).
-    part([0.74, -0.34, 0.0], [0.24, 0.38, 0.52], Look::Tex([tex::SOYMEAL, tex::STEEL, tex::STEEL])),
-    // Brass flywheel cap (top at y = 0.58, below product display).
-    round([-0.64, 0.46, -0.04], [0.34, 0.22, 0.34], Look::Tex([tex::MAT_BRASS; 3])),
-    // Product display standing flush on the hopper roof (y = 0.74 .. 1.14), clear from all 16 directions.
-    part([0.05, 0.94, -0.14], [0.40, 0.40, 0.40], Look::Product),
-    part([0.62, 0.34, 0.62], [0.14, 0.12, 0.12], Look::Lamp),
 ];
 
 /// Tall corrugated galvanized steel Grain Silo (2×2×4): concrete ring foundation, tall cylindrical grain bin,
@@ -216,11 +163,32 @@ const DAIRY_PARTS: [Part; 10] = [
 const ABATTOIR_PARTS: [Part; 9] = [
     part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::CONCRETE; 3])),
     part([0.0, -0.18, 0.0], [1.64, 1.10, 1.56], Look::Tex([tex::STEEL, tex::MILK_CHURN, tex::MAT_GUNMETAL])),
-    part([0.0, 0.45, 0.0], [1.72, 0.16, 1.64], Look::Tex([tex::MEAT_CUT; 3])),
+    part([0.0, 0.45, 0.0], [1.72, 0.16, 1.64], Look::Tex([tex::BEEF_CUT; 3])),
     part([0.0, 0.61, -0.04], [1.16, 0.16, 1.04], Look::Tex([tex::STEEL; 3])),
     part([-0.64, 0.61, -0.04], [0.12, 0.12, 0.56], Look::Tex([tex::MAT_GUNMETAL; 3])),
     part([0.0, -0.34, 0.81], [0.84, 0.66, 0.06], Look::Tex([tex::MAT_GUNMETAL; 3])),
     part([0.86, -0.34, 0.0], [0.08, 0.42, 0.80], Look::Tex([tex::BONE_MEAL, tex::STEEL, tex::STEEL])),
     part([0.0, 0.90, -0.04], [0.42, 0.42, 0.42], Look::Product),
     part([0.66, 0.45, 0.84], [0.14, 0.12, 0.04], Look::Lamp),
+];
+
+/// Harbour-shed Fish House, kin to the Fishing Platform's hut: stone quay plinth, timber hall with a white enamel
+/// band, pitched zinc roof, brass-capped oil kettle at the left, filleting trough in front, side fishmeal chute,
+/// product display on the ridge vent, and status lamp.
+const FISH_HOUSE_PARTS: [Part; 13] = [
+    part([0.0, -0.86, 0.0], [1.76, 0.26, 1.76], Look::Tex([tex::STONE_BRICKS; 3])),
+    part([0.16, -0.36, -0.06], [1.28, 0.76, 1.30], Look::Tex([tex::PLANKS; 3])),
+    part([0.16, 0.10, -0.06], [1.34, 0.18, 1.36], Look::Tex([tex::MILK_CHURN; 3])),
+    // The pitched roof over its gable, the ridge across.
+    part([0.16, 0.28, -0.06], [1.22, 0.20, 0.66], Look::Tex([tex::PLANKS; 3])),
+    leaned([0.16, 0.36, 0.30], [1.46, 0.08, 0.88], Look::Tex([tex::GRAIN_SILO_ROOF; 3]), 0.0, 0.42),
+    leaned([0.16, 0.36, -0.42], [1.46, 0.08, 0.88], Look::Tex([tex::GRAIN_SILO_ROOF; 3]), 0.0, -0.42),
+    // The oil kettle and its cap.
+    round([-0.66, -0.22, -0.30], [0.42, 1.06, 0.42], Look::Tex([tex::STEEL; 3])),
+    round([-0.66, 0.36, -0.30], [0.30, 0.12, 0.30], Look::Tex([tex::MAT_BRASS; 3])),
+    part([0.16, -0.50, 0.72], [0.84, 0.36, 0.26], Look::Tex([tex::FISH_FILLET, tex::STEEL, tex::STEEL])),
+    part([0.84, -0.44, 0.0], [0.10, 0.40, 0.72], Look::Tex([tex::FISHMEAL, tex::STEEL, tex::STEEL])),
+    part([0.16, 0.58, -0.06], [0.56, 0.14, 0.36], Look::Tex([tex::STEEL; 3])),
+    part([0.16, 0.86, -0.06], [0.42, 0.42, 0.42], Look::Product),
+    part([0.62, -0.10, 0.63], [0.14, 0.12, 0.10], Look::Lamp),
 ];

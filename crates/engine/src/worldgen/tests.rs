@@ -135,7 +135,7 @@ fn v16_wild_fields_vary_by_seed_and_cover_multiple_crops() {
             }
         }
     }
-    assert!(crops.len() >= 6, "exploring v16 ruins discovers diverse crops, found {:?}", crops);
+    assert_eq!(crops.len(), 3, "exploring v16 ruins discovers all three crops, found {:?}", crops);
 
     let old = WorldGen::with_version(1337, 15);
     assert!((-6..=6).all(|rz| (-6..=6).all(|rx| old.ruin_at(rx, rz).is_none_or(|r| r.wild.is_none()))));

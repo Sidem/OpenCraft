@@ -3,7 +3,8 @@
 // arrays, no DOM or engine: tested in Node (`web/test/research-frontier.test.mjs`).
 // Discovery rule: a tech shows once it is done, available, being researched or queued; a locked tech in an open ring
 // whose missing needs are all available shows as a faint "next" teaser; everything else stays hidden, so the tree
-// reveals itself as the player goes. Rings show up to the first closed one (its gate), never past it.
+// reveals itself as the player goes. A find (`hidden`) stays hidden until found in the world, whatever its needs.
+// Rings show up to the first closed one (its gate), never past it.
 
 /** How a tech appears: fully, as a one-step-ahead teaser, or not at all. */
 export type Seen = 'shown' | 'next' | 'hidden';
@@ -16,6 +17,8 @@ export interface TechFacts {
   planned: boolean;
   ring: number;
   needs: number[];
+  /** A find not found yet (`game.tech_hidden`). */
+  hidden?: boolean;
 }
 
 /** Most ring columns open wide at once; the rest fold to a column of dots. */
@@ -44,6 +47,7 @@ export function bucket(needs: number[][], rings: number[], wedges: number[], rin
 export function discover(facts: TechFacts[], ringOpen: boolean[]): Seen[] {
   const shown = facts.map((f) => f.done || f.available || f.planned);
   return facts.map((f, t) => {
+    if (f.hidden) return 'hidden';
     if (shown[t]) return 'shown';
     if (!ringOpen[f.ring]) return 'hidden';
     const missing = f.needs.filter((n) => !facts[n].done);

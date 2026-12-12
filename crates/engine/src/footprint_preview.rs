@@ -28,14 +28,19 @@ impl Game {
     /// A cell is in the way if it isn't air or water, or the player stands in it.
     pub(crate) fn footprint_ghost(&self) -> Option<Ghost> {
         let (block, fp) = self.held_footprint()?;
-        let hit = self.target.filter(|h| h.normal != IVec3::ZERO)?;
-        let (anchor, dir) = (hit.block + hit.normal, footprint::layout_dir(block, self.placing_facing()));
+        // A fishing platform goes on the water looked at (`net_preview.rs`), anything else against a block's face.
+        let anchor = self.platform_anchor().or_else(|| {
+            let hit = self.target.filter(|h| h.normal != IVec3::ZERO)?;
+            Some(hit.block + hit.normal)
+        })?;
+        let dir = footprint::layout_dir(block, self.placing_facing());
         let cells = fp.cells(anchor, dir);
         let body = self.body().aabb();
         let in_body =
             |c: IVec3| Aabb { min: c.as_vec3(), max: c.as_vec3() + Vec3::new(1.0, 1.0, 1.0) }.intersects(&body);
         let blocked = footprint::blocked(block, &cells, |c| self.sim.world.get_block(c));
-        let marked = cells.iter().zip(blocked).map(|(&c, b)| (c, b || in_body(c))).collect();
+        let fault = self.platform_fault(block, cells.iter().copied()).is_some();
+        let marked = cells.iter().zip(blocked).map(|(&c, b)| (c, fault || b || in_body(c))).collect();
         Some((block, anchor, dir, marked))
     }
 
@@ -49,6 +54,9 @@ impl Game {
         let link = self.long_pole_line(n);
         if !link.is_empty() {
             return format!("{name}\n{link}");
+        }
+        if let Some(text) = self.platform_label(block, &cells) {
+            return text;
         }
         let all_water = n > 0
             && !block::waterloggable(block)

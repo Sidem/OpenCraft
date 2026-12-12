@@ -1,5 +1,5 @@
 //! Deterministic field environment helpers (`FARM-FIELD` & `FARM-HARVEST`): lateral water-channel seepage (up to
-//! [`WATER_SEEP_RADIUS`] blocks), flooded rice paddy detection, overhead sky/glass exposure scanning, and daily
+//! [`WATER_SEEP_RADIUS`] blocks), flooded-bed detection, overhead sky/glass exposure scanning, and daily
 //! ATMOS rain − evapotranspiration moisture updates.
 
 use crate::block::{self, BlockId};
@@ -89,7 +89,7 @@ pub(super) fn next_day_moisture(
         0
     };
     let mut m = i32::from(moisture) + rain_gain as i32 - evap as i32;
-    // Passive water channels pull moisture toward 780; flooded rice paddies pull toward 980.
+    // Passive water channels pull moisture toward 780; flooded beds pull toward 980.
     if cells > 0 && water_edges > 0 {
         let flooded = water_edges > cells;
         let target = if flooded { 980 } else { 780 };

@@ -133,12 +133,15 @@ impl Factory {
         belt_step(belts, &mut sinks, order, TICK, tick);
     }
 
-    /// Runs Farm Depots, Sprinklers, Grow Lights, Heaters, and Pasture Gates against `farms` & `stock` right after `update`.
+    /// Runs the machines that work on state outside the factory, right after `update`: Farm Depots, Sprinklers, Grow
+    /// Lights and Heaters (`farms`), Pasture Gates (`stock`) and Fishing Platforms (`fish`).
+    #[allow(clippy::too_many_arguments)]
     pub fn step_farm_machines(
         &mut self,
         world: &mut World,
         farms: &mut crate::farm::Farms,
         stock: &mut crate::stock::Stock,
+        fish: &mut crate::fish::Fisheries,
         atmosphere: &crate::weather::Atmosphere,
         tick: u64,
         events: &mut Vec<SimEvent>,
@@ -152,6 +155,7 @@ impl Factory {
             m.step_grow_light(world, farms, tick);
             m.step_heater(world, farms, tick);
             m.step_pasture_gate(world, stock, atmosphere, tick, events);
+            m.step_net(world, fish, tick, events);
         }
     }
 

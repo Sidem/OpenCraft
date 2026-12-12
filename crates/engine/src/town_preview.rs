@@ -15,9 +15,10 @@
 use crate::block::TOWN_DEPOT;
 use crate::drone_view::push_drone;
 use crate::factory::{fmt_int, smoke};
+use crate::food::MACRO_NAMES;
 use crate::item::name;
 use crate::math::{IVec3, Vec3};
-use crate::settlements::{chimney_mouth, fleet, upkeep, Town, Unfit, KINDS, STAGE_NAMES};
+use crate::settlements::{chimney_mouth, fleet, food_need, upkeep, Town, Unfit, KINDS, STAGE_NAMES};
 use crate::{Game, TICK};
 
 const GHOST_GREEN: i32 = 0x4ade80;
@@ -85,8 +86,13 @@ impl Game {
         if let Some(perk) = town.perk_text() {
             s += &format!("\n{perk}");
         }
-        let upkeep = upkeep(town.kind, town.built.max(1), |item| self.sim.settlements.made.has(item));
-        let goods: Vec<String> = upkeep.iter().map(|&(item, n)| format!("{} {n}", name(item))).collect();
+        let made = |item| self.sim.settlements.made.has(item);
+        let upkeep = upkeep(town.kind, town.built.max(1), made);
+        let mut goods: Vec<String> = upkeep.iter().map(|&(item, n)| format!("{} {n}", name(item))).collect();
+        let need = food_need(town.kind, town.built.max(1), made);
+        for (m, kcal) in need.iter().enumerate().filter(|f| *f.1 > 0) {
+            goods.push(format!("{} {} Mcal", MACRO_NAMES[m], fmt_int(kcal / 1000)));
+        }
         if built == 0 {
             return Some(s + &format!("\nThe camp will use a minute: {}", lines(&goods)));
         }
@@ -114,14 +120,19 @@ impl Game {
         }
     }
 
-    /// The upkeep goods its depot holds less than a minute of.
+    /// The upkeep goods its depot holds less than a minute of, then the food macro a minute's meal is short of.
     pub(crate) fn short_of(&self, town: &Town) -> Vec<&'static str> {
         let held = |item| self.sim.factory.depot_held(town.pos).map_or(0, |b| b.count_like(item));
-        upkeep(town.kind, town.built.max(1), |item| self.sim.settlements.made.has(item))
+        let made = |item| self.sim.settlements.made.has(item);
+        let mut short: Vec<&'static str> = upkeep(town.kind, town.built.max(1), made)
             .iter()
             .filter(|&&(item, n)| held(item) < n)
             .map(|&(item, _)| name(item))
-            .collect()
+            .collect();
+        if let Err(m) = crate::food::pick(held, food_need(town.kind, town.built.max(1), made)) {
+            short.push(MACRO_NAMES[m]);
+        }
+        short
     }
 
     /// Draws the towns near the eye: their drones (blended between ticks, each with a block slung below) and the smoke

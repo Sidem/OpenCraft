@@ -1,7 +1,7 @@
 // GPU-instanced 3D crops (`FARM-FIELD`): one camera-centered instanced draw call of tapered 3D stalks and heads
 // (zero alpha discard, early-Z friendly) planted neatly along farmland furrows, polled from `game.crop_cells()`
-// (engine `surroundings/crops.rs`). Growth height, colour ripening, crop-specific silhouette (grain ears, tall maize,
-// rice blades, clover blossoms, wilted frost), and wind sway are computed on the GPU — 0 chunk remeshes while growing.
+// (engine `surroundings/crops.rs`). Growth height, colour ripening, crop-specific colours (golden wheat, tan soy pods,
+// white potato flowers, wilted frost), and wind sway are computed on the GPU — 0 chunk remeshes while growing.
 // Presentation only: zero core state. To tune: `STALKS_PER_CELL`, `FADE_START`, `FADE_END`, `VERT`.
 
 import { createProgram, uniforms } from './gl';
@@ -59,19 +59,10 @@ uint hash3(uvec3 p) {
   return h ^ (h >> 16u);
 }
 
-// Young sprout RGB -> mature ripe RGB per crop id (0 Barley, 1 Wheat, 2 Maize, 3 Rice, 4 Soy, 5 Potato, 6 Clover, 7 Cover).
-const vec3 YOUNG_COL[8] = vec3[8](
-  vec3(0.32, 0.58, 0.22), vec3(0.28, 0.56, 0.20), vec3(0.24, 0.54, 0.18), vec3(0.26, 0.64, 0.24),
-  vec3(0.26, 0.52, 0.22), vec3(0.22, 0.48, 0.20), vec3(0.25, 0.55, 0.24), vec3(0.30, 0.54, 0.20)
-);
-const vec3 RIPE_COL[8] = vec3[8](
-  vec3(0.76, 0.66, 0.34), vec3(0.84, 0.68, 0.24), vec3(0.46, 0.60, 0.20), vec3(0.82, 0.72, 0.30),
-  vec3(0.66, 0.58, 0.28), vec3(0.30, 0.54, 0.24), vec3(0.32, 0.58, 0.28), vec3(0.62, 0.68, 0.22)
-);
-const vec3 TIP_COL[8] = vec3[8](
-  vec3(0.90, 0.80, 0.48), vec3(0.96, 0.80, 0.32), vec3(0.96, 0.82, 0.22), vec3(0.94, 0.86, 0.44),
-  vec3(0.82, 0.74, 0.44), vec3(0.86, 0.84, 0.94), vec3(0.86, 0.32, 0.52), vec3(0.92, 0.84, 0.22)
-);
+// Young sprout RGB -> mature ripe RGB per crop id (engine farm/crops.rs: 0 Wheat, 1 Soybeans, 2 Potatoes).
+const vec3 YOUNG_COL[3] = vec3[3](vec3(0.28, 0.56, 0.20), vec3(0.26, 0.52, 0.22), vec3(0.22, 0.48, 0.20));
+const vec3 RIPE_COL[3] = vec3[3](vec3(0.84, 0.68, 0.24), vec3(0.66, 0.58, 0.28), vec3(0.30, 0.54, 0.24));
+const vec3 TIP_COL[3] = vec3[3](vec3(0.96, 0.80, 0.32), vec3(0.82, 0.74, 0.44), vec3(0.86, 0.84, 0.94));
 
 void main() {
   int cellIdx = gl_InstanceID / ${STALKS_PER_CELL};

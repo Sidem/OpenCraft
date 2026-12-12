@@ -47,9 +47,16 @@ use crate::Game;
 /// 109 = 7-pool Broadbalk soil N/P/K state & pending fertiliser inputs on `Field` (`farm/soil.rs`).
 /// 110 = Freeform glass greenhouse enclosure, active heater boost, and grow-light lease on `Field` (`farm/greenhouse.rs`).
 /// 111 = Autonomous livestock pens, Mendelian genomes & grazing pastures (`stock/`, older saves start empty).
-pub const SAVE_VERSION: u32 = 111;
+/// 112 = A pen saves its grass per block, and an animal no longer saves a gait angle (`stock/save.rs`; a 111 pen
+/// spreads its one cover value over its blocks).
+/// 113 = Fished grounds' stocks (`fish/`) follow the livestock (older saves have none fished).
+/// 114 = Symmetric food (`FOOD-SYM`): the farming branch's ids (items from 479, blocks from 290, machine rows from 243)
+/// renumbered densely after its cuts. 107..=113 were only ever written by unreleased test builds, so they are refused.
+pub const SAVE_VERSION: u32 = 114;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
+/// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.
+const TEST_BUILDS: std::ops::RangeInclusive<u32> = 107..=113;
 const MAGIC: &[u8] = b"OCW1";
 const DAMAGED: &str = "This world file is damaged and can't be loaded.";
 const NEWER: &str = "This world was saved by a newer version of OpenCraft. Reload the page to update.";
@@ -92,6 +99,11 @@ impl Game {
         }
         if version < OLDEST_VERSION {
             return Err("This world was saved by an older version of OpenCraft that can't be loaded any more.".into());
+        }
+        if TEST_BUILDS.contains(&version) {
+            return Err(
+                "This world was saved by a test build of the farming update and can't be loaded any more.".into()
+            );
         }
         if worldgen == 0 {
             return Err(DAMAGED.into());

@@ -55,9 +55,9 @@ impl Field {
     }
 
     /// Active piped sprinkler irrigation (`FARM-HARVEST`): raises soil moisture toward optimal capacity without
-    /// waterlogging dryland crops (850 max for dryland, 980 for paddy rice).
+    /// waterlogging crops (850 max).
     pub fn irrigate(&mut self, gain: u16) -> bool {
-        let cap = if self.crop.is_some_and(|c| c.spec().paddy) { 980 } else { 850 };
+        let cap = 850;
         if self.moisture >= cap {
             return false;
         }
@@ -67,24 +67,25 @@ impl Field {
 
     /// Computes full-field 100%-recovery machine harvest yield for a ripe (or frosted) field without mutating soil.
     pub fn machine_yield(&self) -> Option<(CropId, u32, u32)> {
-        let crop = self.crop?;
-        if self.cells == 0 {
-            return None;
-        }
         match self.status {
-            FieldStatus::Ripe => {
-                let mf = if self.moisture_days > 0 {
-                    self.moisture_sum / u32::from(self.moisture_days)
-                } else {
-                    crop.spec().moisture_factor(self.moisture)
-                };
-                let sf = self.soil.preview_yield_factor(crop, self.pending_inputs(), &REAL_PARAMS).max(50);
-                let (main, straw) = harvest_yield(crop, self.cells, mf, sf, 100);
-                Some((crop, main, straw))
-            }
-            FieldStatus::Frosted => Some((crop, 0, 0)),
+            FieldStatus::Ripe => self.expected_yield(),
+            FieldStatus::Frosted => self.crop.map(|crop| (crop, 0, 0)),
             _ => None,
         }
+    }
+
+    /// The full-field harvest the crop is heading for, on the moisture and soil so far (the field card's yield; for a
+    /// ripe field, what a machine reaps). None for a bare or frosted field.
+    pub fn expected_yield(&self) -> Option<(CropId, u32, u32)> {
+        let crop = self.crop.filter(|_| self.cells > 0 && self.status != FieldStatus::Frosted)?;
+        let mf = if self.moisture_days > 0 {
+            self.moisture_sum / u32::from(self.moisture_days)
+        } else {
+            crop.spec().moisture_factor(self.moisture)
+        };
+        let sf = self.soil.preview_yield_factor(crop, self.pending_inputs(), &REAL_PARAMS).max(50);
+        let (main, straw) = harvest_yield(crop, self.cells, mf, sf, 100);
+        Some((crop, main, straw))
     }
 
     /// Resets a harvested or cleared machine field back to fallow (stepping soil pools if ripe).

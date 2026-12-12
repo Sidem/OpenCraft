@@ -11,13 +11,13 @@ use crate::item::{COPPER_INGOT, COPPER_WIRE, IRON_INGOT, IRON_PLATE, IRON_ROD};
 use crate::research::{pack_slot, Research, Unlock};
 use crate::tools;
 use Category::{
-    Abattoir, Arc, Assembly, Baking, Blasting, Chemistry, Cracking, Crushing, Dairy, Distilling, Electrolysis,
-    Enrichment, Fabrication, Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, PressingOil, Refit,
-    Reforming, Smelting, Splitting, Washing,
+    Abattoir, Arc, Assembly, Blasting, Chemistry, Cracking, Crushing, Dairy, Distilling, Electrolysis, Enrichment,
+    Fabrication, Filleting, Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, Refit, Reforming, Smelting,
+    Splitting, Washing,
 };
 
 /// Every category (the match below stops compiling until a new one is listed).
-const CATEGORIES: [Category; 25] = [
+const CATEGORIES: [Category; 24] = [
     Smelting,
     Pressing,
     Assembly,
@@ -39,15 +39,14 @@ const CATEGORIES: [Category; 25] = [
     Glassmaking,
     Firing,
     Milling,
-    Baking,
-    PressingOil,
     Dairy,
     Abattoir,
+    Filleting,
 ];
 const _: fn(Category) = |c| match c {
     Smelting | Pressing | Assembly | Blasting | Crushing | Arc | Electrolysis | Distilling | Cracking | Chemistry
     | Splitting | Washing | Enrichment | Fabrication | Launch | Refit | GasProcessing | Reforming | Glassmaking
-    | Firing | Milling | Baking | PressingOil | Dairy | Abattoir => {}
+    | Firing | Milling | Dairy | Abattoir | Filleting => {}
 };
 
 /// Blocks the world has (generated, or left by worked-out deposits): breaking them is how their drops
@@ -102,14 +101,9 @@ const GATHERED: &[ItemId] = &[
     item::CRUDE_BARREL,
     item::RAW_GAS_BARREL,
     item::COIN,
-    item::BARLEY,
     item::WHEAT,
-    item::MAIZE,
-    item::RICE,
     item::SOYBEANS,
     item::POTATO,
-    item::CLOVER,
-    item::COVER_SEED,
     item::STRAW,
     item::MILK,
     item::EGGS,
@@ -119,6 +113,8 @@ const GATHERED: &[ItemId] = &[
     item::SHEEP_CRATE,
     item::PIG_CRATE,
     item::CHICKEN_CRATE,
+    item::WHITE_FISH,
+    item::OILY_FISH,
 ];
 /// Known exceptions: none.
 const NO_USE_YET: &[ItemId] = &[];
@@ -146,10 +142,11 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             errors.push(format!("{} has no source", item::name(each)));
         }
         let input = |ins: &[(ItemId, u32)]| ins.iter().any(|i| i.0 == it);
-        let town_used = (0..crate::settlements::KINDS.len() as u8).any(|k| {
-            (1..=crate::settlements::STAGES as u8)
-                .any(|s| crate::settlements::upkeep(k, s, |_| true).iter().any(|l| l.0 == it))
-        });
+        let town_used = crate::food::food(it).is_some()
+            || (0..crate::settlements::KINDS.len() as u8).any(|k| {
+                (1..=crate::settlements::STAGES as u8)
+                    .any(|s| crate::settlements::upkeep(k, s, |_| true).iter().any(|l| l.0 == it))
+            });
         let used = hand.iter().any(|r| input(r.inputs))
             || machine.iter().any(|r| input(r.inputs))
             || burn_time(it).is_some()
@@ -166,6 +163,7 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || it == item::FUEL_CELL // burned by the reactor
             || it == item::COIN // spent on cosmetics, a later step
             || it == item::DROP_POD // spent by the pod launcher (`factory/process/pods.rs`)
+            || it == item::FISHING_ROD // casts for fish (`fish/rod.rs`)
             || tools::tool(it).is_some()
             || tools::device(it).is_some()
             || crate::equipment::gear(it).is_some()

@@ -7,12 +7,12 @@
 
 use super::lab::LAB_PACK_SLOTS;
 use crate::block::{
-    BlockId, ABATTOIR, ACCUMULATOR, AI_LAB, ARC_FURNACE, ASSEMBLER, BAKERY, BELT, BELT_EJECTOR, BLAST_FURNACE, BOILER,
-    CABLE, CENTRIFUGE, CHEMICAL_PLANT, CHIP_FAB, COAL_MINER, CONSTRUCTOR, COOLING_TOWER, CRACKER, CRUSHER, DAIRY,
-    DATACENTER, DATA_RECEIVER, DIESEL_GENERATOR, DRONE_PORT, ELECTROLYSER, ELECTROLYTIC_CELL, ELEVATOR_ANCHOR,
-    FARM_DEPOT, FAST_BELT, FIBRE_NODE, FILTER, FORESTER, GAS_PLANT, GAS_TURBINE, GAS_WELL, GENERATOR, GLASS_KILN,
-    GRAIN_SILO, GROUND_STATION, GROW_LIGHT, HEATER, LAB, LANDING_PAD, LASER_EMITTER, LASER_MIRROR, LASER_RECEIVER,
-    LAUNCH_SITE, LIFT, LOADING_DOCK, LONG_POLE, MERGER, MILL, MINER, MINER_MK2, OIL_PRESS, OPTIMIZER, OUTLET,
+    BlockId, ABATTOIR, ACCUMULATOR, AI_LAB, ARC_FURNACE, ASSEMBLER, BELT, BELT_EJECTOR, BLAST_FURNACE, BOILER, CABLE,
+    CENTRIFUGE, CHEMICAL_PLANT, CHIP_FAB, COAL_MINER, CONSTRUCTOR, COOLING_TOWER, CRACKER, CRUSHER, DAIRY, DATACENTER,
+    DATA_RECEIVER, DIESEL_GENERATOR, DRONE_PORT, ELECTROLYSER, ELECTROLYTIC_CELL, ELEVATOR_ANCHOR, FARM_DEPOT,
+    FAST_BELT, FIBRE_NODE, FILTER, FISHING_PLATFORM, FISH_HOUSE, FORESTER, GAS_PLANT, GAS_TURBINE, GAS_WELL, GENERATOR,
+    GLASS_KILN, GRAIN_SILO, GROUND_STATION, GROW_LIGHT, HEATER, LAB, LANDING_PAD, LASER_EMITTER, LASER_MIRROR,
+    LASER_RECEIVER, LAUNCH_SITE, LIFT, LOADING_DOCK, LONG_POLE, MERGER, MILL, MINER, MINER_MK2, OPTIMIZER, OUTLET,
     PASTURE_GATE, PIPE, POD_LAUNCHER, POLE, POWER_BELT, POWER_BREAKER, PUMP, PUMPJACK, QUARRY, RAIL, RAMP_DOWN,
     RAMP_UP, REACTOR, RECTENNA, RECYCLER, REFINERY, RESEARCH_CENTER, SENSOR, SILO, SITE_GRADER, SMELTER, SOLAR_PANEL,
     SPLITTER, SPRINKLER, STEAM_REFORMER, STORAGE, SWARM_HUB, THUMPER, TOWN_DEPOT, TURBINE, UNDERPASS_IN, UNDERPASS_OUT,
@@ -131,8 +131,6 @@ pub const MACHINES: [MachineDef; 96] = [
     MachineDef { block: WEATHER_STATION, kind: Kind::Process, slots: 0, panel: false },
     MachineDef { block: SITE_GRADER, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: MILL, kind: Kind::Process, slots: 0, panel: true },
-    MachineDef { block: BAKERY, kind: Kind::Process, slots: 0, panel: true },
-    MachineDef { block: OIL_PRESS, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: GRAIN_SILO, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: FARM_DEPOT, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: SPRINKLER, kind: Kind::Process, slots: 0, panel: false },
@@ -142,6 +140,8 @@ pub const MACHINES: [MachineDef; 96] = [
     MachineDef { block: PASTURE_GATE, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: DAIRY, kind: Kind::Process, slots: 0, panel: true },
     MachineDef { block: ABATTOIR, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: FISHING_PLATFORM, kind: Kind::Process, slots: 0, panel: true },
+    MachineDef { block: FISH_HOUSE, kind: Kind::Process, slots: 0, panel: true },
     // Legacy blocks: worlds from before tiers (`tiers.rs`) still hold them; nothing places them now.
     MachineDef { block: MINER_MK2, kind: Kind::Miner, slots: 1, panel: true },
     MachineDef { block: FAST_BELT, kind: Kind::Belt, slots: 0, panel: false },

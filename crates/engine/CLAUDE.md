@@ -36,4 +36,4 @@ New work: (1) asks one function of position for up/gravity (no new hard-coded `-
 
 - `pub` field of a parent-private type trips `private_interfaces`: use `pub(crate)`.
 - `Factory::relink` runs lazily when `dirty` is set: read links only after an `update`.
-- `ItemId` (`item.rs`): ids < 256 are blocks (`BlockId` is `u16`; blocks >= 256 pair in `WIDE_BLOCK_ITEMS`). Append ids, never renumber.
+- `ItemId` (`item.rs`): ids < 256 are blocks (`BlockId` is `u16`; blocks >= 256 pair in `WIDE_BLOCK_ITEMS`). Append ids, never renumber released ones (unreleased branch ids may be compacted: D-057).

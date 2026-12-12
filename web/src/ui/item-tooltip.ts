@@ -1,12 +1,13 @@
 // Rich hover info box for any item shown in a slot (backpack, hotbar, equipment, offhand, storage boxes, machine
 // buffers, creative picker, filter chips, HUD slots). Watches `[data-item]` elements via delegated pointer events
-// and shows total counts owned (inventory, open box, world storage), stack/durability, gear/fuel/machine facts,
-// description, how to get it, and what it is used to make.
+// and shows total counts owned (inventory, open box, world storage), stack/durability, a food's Carbs / Fat / Protein
+// strip, gear/fuel/machine facts, description, how to get it, and what it is used to make.
 
 import './item-tooltip.css';
 import type { Game } from '../wasm/engine.js';
 import { factsBlock } from './craft-card';
 import { h } from './dom';
+import { foodStrip } from './food-strip';
 import { waySummary } from './item-guide';
 
 const ICON_PX = 64;
@@ -112,6 +113,10 @@ export class ItemTooltip {
     if (kind) titleWrap.append(h('span', 'itip-kind', kind));
     head.append(c, titleWrap);
     parts.push(head);
+
+    // What a food is made of, by energy.
+    const food = foodStrip(g.food_shares(item), g.food_macro_names());
+    if (food) parts.push(food);
 
     // Totals & stack / durability strip.
     const totals = h('div', 'itip-totals');

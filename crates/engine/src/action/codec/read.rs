@@ -169,6 +169,8 @@ impl Action {
             },
             107 => Action::SetBreaker { pos: r.ivec3()?, channel: r.u8()?, closed: r.bool()? },
             108 => Action::Fertilize { pos: r.ivec3()?, slot: r.u8()? },
+            109 => Action::CastRod { pos: r.ivec3()?, slot: r.u8()? },
+            110 => Action::ReelRod,
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

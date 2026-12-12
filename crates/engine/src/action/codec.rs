@@ -5,17 +5,18 @@
 //! buffer gives `None`, never a panic. `apply` still checks every value against the state, so a
 //! well-formed but odd action (a slot past the end, a missing machine) does nothing. Tags are the
 //! wire format: append, never renumber.
-//! To add an action: the next tag in `write` (the compiler asks for the arm) and in `read` (`codec/read.rs`); the
-//! round-trip test in `action/tests.rs` asks for a sample.
+//! To add an action: the next tag at the end of `write_late` (`codec/write_late.rs`, the later half of `write`) and
+//! in `read` (`codec/read.rs`); the round-trip test in `action/tests.rs` asks for a sample.
 
 use super::Action;
 use crate::bytes::ByteWriter;
 
 mod read;
+mod write_late;
 
 /// Number of tags in use; `read` refuses the rest.
 #[cfg(test)]
-pub const TAG_COUNT: u8 = 109;
+pub const TAG_COUNT: u8 = 111;
 /// Tags only read, never written: 4, the filter's old one item straight on, now a `FilterPick` (tag 73); 38, the
 /// personal drone's old fetch, now an `Action::Drone` (tag 72); 53 and 84, the old pack and gloves upgrades, now an
 /// `UpgradeGear` (tag 85); 89, the single-floor `SetGrader`, now layered (tag 102).
@@ -333,197 +334,7 @@ impl Action {
                 w.ivec3(pos);
                 w.u8(channel);
             }
-            Action::ClearCover { pos } => {
-                w.u8(61);
-                w.ivec3(pos);
-            }
-            Action::TakeBeltItem { pos, item, at } => {
-                w.u8(62);
-                w.ivec3(pos);
-                w.item(item);
-                w.u8(at);
-            }
-            Action::LessonTaught { bit } => {
-                w.u8(63);
-                w.u8(bit);
-            }
-            Action::QueueResearch { tech } => {
-                w.u8(51);
-                w.u8(tech);
-            }
-            Action::UnqueueResearch { tech } => {
-                w.u8(52);
-                w.u8(tech);
-            }
-            Action::SortInventory => w.u8(24),
-            Action::SortBox { pos } => {
-                w.u8(25);
-                w.ivec3(pos);
-            }
-            Action::TakeApart { recipe, times } => {
-                w.u8(64);
-                w.u16(recipe);
-                w.u16(times);
-            }
-            Action::LabelBox { pos, label } => {
-                w.u8(71);
-                w.ivec3(pos);
-                w.u8(label);
-            }
-            Action::FilterPick { pos, item, out } => {
-                w.u8(73);
-                w.ivec3(pos);
-                w.item(item);
-                w.u8(out);
-            }
-            Action::FilterRest { pos, out } => {
-                w.u8(74);
-                w.ivec3(pos);
-                w.u8(out);
-            }
-            Action::ChopTree { pos, at, from } => {
-                w.u8(75);
-                w.ivec3(pos);
-                w.vec3(at);
-                w.u8(from);
-            }
-            Action::SetMachineEnabled { pos, on } => {
-                w.u8(78);
-                w.ivec3(pos);
-                w.bool(on);
-            }
-            Action::UpgradeDeposits => w.u8(79),
-            Action::Ignite { pos, heat } => {
-                w.u8(80);
-                w.ivec3(pos);
-                w.u8(heat);
-            }
-            Action::Flame { origin, dir } => {
-                w.u8(81);
-                w.vec3(origin);
-                w.vec3(dir);
-            }
-            Action::PlaceShaped { pos, slot, shape } => {
-                w.u8(82);
-                w.ivec3(pos);
-                w.u8(slot);
-                w.u8(shape);
-            }
-            Action::PaintFace { pos, face, colour } => {
-                w.u8(83);
-                w.ivec3(pos);
-                w.u8(face);
-                w.u8(colour);
-            }
-            Action::UpgradeGear { slot } => {
-                w.u8(85);
-                w.u8(slot);
-            }
-            Action::MineWide { pos, face } => {
-                w.u8(86);
-                w.ivec3(pos);
-                w.u8(face);
-            }
-            Action::GrowGrass { pos } => {
-                w.u8(87);
-                w.ivec3(pos);
-            }
-            Action::HangRope { pos, slot } => {
-                w.u8(88);
-                w.ivec3(pos);
-                w.u8(slot);
-            }
-            Action::SetGrader { pos, spare_ores, floors, width, depth, offset } => {
-                w.u8(102);
-                w.ivec3(pos);
-                w.bool(spare_ores);
-                floors.write_state(w);
-                w.u8(width);
-                w.u8(depth);
-                w.u8(offset as u8);
-            }
-            Action::FreezeWater { pos } => {
-                w.u8(90);
-                w.ivec3(pos);
-            }
-            Action::CheckIceMelt { pos } => {
-                w.u8(91);
-                w.ivec3(pos);
-            }
-            Action::MeltInventoryIce { pos } => {
-                w.u8(92);
-                w.ivec3(pos);
-            }
-            Action::LockBoxSlot { pos, slot, on } => {
-                w.u8(93);
-                w.ivec3(pos);
-                w.u8(slot);
-                w.bool(on);
-            }
-            Action::PlaceLifter { pos, slot, facing } => {
-                w.u8(94);
-                w.ivec3(pos);
-                w.u8(slot);
-                w.u8(facing);
-            }
-            Action::TakeLifter { id } => {
-                w.u8(95);
-                w.u32(id);
-            }
-            Action::BoardLifter { id } => {
-                w.u8(96);
-                w.u32(id);
-            }
-            Action::ParkLifter { pos, facing } => {
-                w.u8(97);
-                w.ivec3(pos);
-                w.u8(facing);
-            }
-            Action::LiftBox { box_pos, from } => {
-                w.u8(98);
-                w.ivec3(box_pos);
-                w.ivec3(from);
-            }
-            Action::DropBox { target, from } => {
-                w.u8(99);
-                w.ivec3(target);
-                w.ivec3(from);
-            }
-            Action::Till { pos } => {
-                w.u8(103);
-                w.ivec3(pos);
-            }
-            Action::Sow { pos, slot } => {
-                w.u8(104);
-                w.ivec3(pos);
-                w.u8(slot);
-            }
-            Action::Harvest { pos } => {
-                w.u8(105);
-                w.ivec3(pos);
-            }
-            Action::ConfigureSensor { pos, config } => {
-                w.u8(106);
-                w.ivec3(pos);
-                w.u8(config.stat as u8);
-                w.u8(config.op as u8);
-                w.u16(config.on_at as u16);
-                w.u16(config.off_at as u16);
-                w.u8(config.out_ch);
-                w.u8(config.in_a);
-                w.u8(config.in_b);
-            }
-            Action::SetBreaker { pos, channel, closed } => {
-                w.u8(107);
-                w.ivec3(pos);
-                w.u8(channel);
-                w.bool(closed);
-            }
-            Action::Fertilize { pos, slot } => {
-                w.u8(108);
-                w.ivec3(pos);
-                w.u8(slot);
-            }
+            _ => self.write_late(w),
         }
     }
 

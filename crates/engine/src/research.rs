@@ -67,6 +67,8 @@ pub enum Feature {
     AiSurvey,
     /// Ghost mode (B) and blueprints: planning for construction drones (`ghost_mode.rs`).
     GhostMode,
+    /// The fishing grounds on the map (`api/fish.rs`, `FISH-HAND`).
+    FishingGrounds,
 }
 
 impl Unlock {
@@ -128,6 +130,8 @@ pub struct Research {
     pub(crate) belts_laid: u32,
     /// Which machine recipes are unlocked (derived from `progress` and `open_rings` by `refresh`, never saved).
     unlocked: [bool; MACHINE_RECIPES.len()],
+    /// Which [`rings::FINDS`] rows were found (derived from the codex by `note_finds`, never saved).
+    found: u64,
 }
 
 impl Default for Research {
@@ -139,6 +143,7 @@ impl Default for Research {
             open_rings: Ring::Red.bit(),
             belts_laid: 0,
             unlocked: [false; MACHINE_RECIPES.len()],
+            found: 0,
         };
         res.refresh();
         res
@@ -165,7 +170,7 @@ impl Research {
     /// at the front of the queue (an endless one is just dropped). `None` gives the current tech up and moves on to
     /// the next queued one.
     pub fn set_current(&mut self, tech: Option<u8>) {
-        if tech.is_some_and(|t| self.state(t) != TechState::Available || is_deed(t)) {
+        if tech.is_some_and(|t| self.state(t) != TechState::Available || is_deed(t) || self.hidden(t)) {
             return;
         }
         let old = self.current.filter(|&c| tech != Some(c) && !is_bonus(c));

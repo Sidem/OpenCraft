@@ -6,8 +6,8 @@ use crate::block::{
     TOWN_DEPOT, TURBINE, UNDERPASS_IN, WASHER, WINCH,
 };
 use crate::item::{
-    BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, RED_PACK, SCANNER_MK2, SPRING_BOOTS, TOOL_BELT_MK3,
-    WORK_GLOVES_MK3, XRAY_GOGGLES,
+    BLUE_PACK, FORKLIFT, GREEN_PACK, HAULER_PACK_MK3, LINE_HOOK, POWER_BREAKER_ITEM, RED_PACK, SCANNER_MK2,
+    SPRING_BOOTS, TOOL_BELT_MK3, WORK_GLOVES_MK3, XRAY_GOGGLES,
 };
 use crate::recipes::{
     ACCUMULATOR_ROW, BLAST_CRUSHED_RECIPE, BLAST_WASHED_RECIPE, BLUE_RECIPES, CRUSH_RECIPES, ELECTRONICS_RECIPES,
@@ -164,7 +164,8 @@ pub(super) const BLUE: [Tech; 16] = [
     Tech {
         name: "Logic",
         blurb: "Sensors read the box, silo or belt behind them and switch the machine in front on or off: stop a \
-                generator when the accumulators are full, feed a smelter only while its box has room.",
+                generator when the accumulators are full, feed a smelter only while its box has room. A power breaker \
+                does the same for a whole grid.",
         ring: Ring::Blue,
         wedge: Wedge::Computing,
         deed: None,
@@ -172,7 +173,7 @@ pub(super) const BLUE: [Tech; 16] = [
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
         units: 60,
         seconds: 20.0,
-        unlocks: &[r(SENSOR)],
+        unlocks: &[r(SENSOR), Unlock::Recipe(POWER_BREAKER_ITEM)],
     },
     Tech {
         name: "Field Gear",
@@ -239,7 +240,7 @@ pub(super) const BLUE: [Tech; 16] = [
     Tech {
         name: "Settlements",
         blurb: "Found towns. A town depot (3×3, 2 high) placed at a fitting site founds a harbour, river town, \
-                highland workshop or basalt forge. Belts fill it from any side.",
+                highland workshop or basalt forge. Belts fill it from any side. Towns eat, so this opens farming too.",
         ring: Ring::Blue,
         wedge: Wedge::TownsLife,
         deed: None,

@@ -9,7 +9,7 @@ use crate::action::Action;
 use crate::item::{ItemId, ITEM_COUNT};
 use crate::math::IVec3;
 use crate::settlements::harbour::price;
-use crate::settlements::{upkeep, HARBOUR, KINDS, STAGES};
+use crate::settlements::{food_need, upkeep, HARBOUR, KINDS, STAGES};
 use crate::Game;
 
 #[cfg(test)]
@@ -22,9 +22,11 @@ impl Game {
         u32::from(crate::item::ItemId::block(crate::block::TOWN_DEPOT).0)
     }
 
-    /// Every item any town's order or upkeep asks for, in id order (`scripts/recipe-graph.mjs --pull`).
+    /// Every item any town's order or upkeep asks for, in id order, every food included (`scripts/recipe-graph.mjs
+    /// --pull`).
     pub fn town_goods(&self) -> Vec<u16> {
-        let orders = crate::settlements::ORDERS.iter().flat_map(|o| o.iter().map(|l| l.0 .0));
+        let foods = crate::food::FOODS.iter().map(|f| f.item.0);
+        let orders = crate::settlements::ORDERS.iter().flat_map(|o| o.iter().map(|l| l.0 .0)).chain(foods);
         let kinds = 0..KINDS.len() as u8;
         let upkeeps =
             kinds.flat_map(|k| (1..=STAGES as u8).flat_map(move |built| upkeep(k, built, |_| true))).map(|l| l.0 .0);
@@ -38,8 +40,10 @@ impl Game {
     }
 
     /// The town whose depot has a cell at (x, y, z) as `[kind, stages built, stages in all, stalled, order lines, then
-    /// (item, delivered, wanted) per line of the open order, upkeep lines, then (item, a minute, held) per upkeep good]`.
-    /// Before its camp the upkeep is the camp's to come. Empty when no awake town's depot is there.
+    /// (item, delivered, wanted) per line of the open order, upkeep lines, then (item, a minute, held) per upkeep good,
+    /// then its food: Carbs, Fat, Protein eaten a minute, then held, in Mcal]` (held counts every macro of every food
+    /// in its depot). Before its camp the upkeep and food are the camp's to come. Empty when no awake town's depot is
+    /// there.
     pub fn town_panel(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
         let Some(t) = self.town_at(IVec3::new(x, y, z)) else { return Vec::new() };
         let mut out = vec![u32::from(t.kind), u32::from(t.built), STAGES as u32, u32::from(t.stalled)];
@@ -54,7 +58,26 @@ impl Game {
         for (item, n) in upkeep {
             out.extend([u32::from(item.0), n, held.map_or(0, |b| b.count_like(item))]);
         }
+        let need = food_need(t.kind, t.built.max(1), |item| made.has(item));
+        out.extend(need.map(|kcal| (kcal / 1000) as u32));
+        let mut have = [0u64; 3];
+        for f in crate::food::FOODS {
+            let (n, e) = (held.map_or(0, |b| b.count_like(f.item)), crate::food::kcal(f.item));
+            (0..3).for_each(|m| have[m] += u64::from(n) * e[m]);
+        }
+        out.extend(have.map(|kcal| (kcal / 1000).min(u64::from(u32::MAX)) as u32));
         out
+    }
+
+    /// A food's share of Carbs, Fat and Protein in its energy, per mille (`[0, 0, 0]` for anything not eaten), for the
+    /// three-colour strip on its icon and tooltip.
+    pub fn food_shares(&self, item: u16) -> Vec<u32> {
+        crate::food::shares(ItemId(item)).map(|s| s as u32).to_vec()
+    }
+
+    /// The names of the three food macros, in the order every food figure uses.
+    pub fn food_macro_names(&self) -> Vec<String> {
+        crate::food::MACRO_NAMES.iter().map(|s| s.to_string()).collect()
     }
 
     /// How many kinds of town there are (for the world map's legend).

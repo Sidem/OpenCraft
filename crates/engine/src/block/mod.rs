@@ -273,11 +273,11 @@ pub use wall_torch::{
 /// Power Belt: a conveyor belt with a single-pole power terminal, id 289 (`power_belt.rs`).
 mod power_belt;
 pub use power_belt::{POWER_BELT, POWER_BELT_COUNT};
-/// Farmland, food-processing & automation blocks, ids 290–298 (`farm.rs`).
+/// Farmland, food-processing & automation blocks, ids 290 on (`farm.rs`).
 mod farm;
 pub use farm::{
-    connects_wood_fence, ABATTOIR, BAKERY, DAIRY, FARMLAND, FARM_COUNT, FARM_DEPOT, GRAIN_SILO, GROW_LIGHT, HEATER,
-    MILL, OIL_PRESS, PASTURE_GATE, POWER_BREAKER, SPRINKLER, WOOD_FENCE,
+    connects_wood_fence, ABATTOIR, DAIRY, FARMLAND, FARM_COUNT, FARM_DEPOT, FISHING_PLATFORM, FISH_HOUSE, GRAIN_SILO,
+    GROW_LIGHT, HEATER, MILL, PASTURE_GATE, POWER_BREAKER, SPRINKLER, WOOD_FENCE,
 };
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT

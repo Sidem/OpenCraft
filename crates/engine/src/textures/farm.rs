@@ -1,5 +1,5 @@
-//! Procedural textures for `FARM-FIELD` and `FOOD-MILL`: furrowed dark-loam `FARMLAND_TOP`, eight distinct crops,
-//! botanical blossoms, straw, milled flour/bran, golden bread crust, soy oil/meal, and food-machine surfaces.
+//! Procedural textures for `FARM-FIELD` and `FOOD-SYM`: furrowed dark-loam `FARMLAND_TOP`, the three crops, straw,
+//! the Mill's flour, bran, oil and protein, dairy, abattoir and fish house products, and food-machine surfaces.
 
 use crate::block::tex;
 use crate::math::{hash3, unit};
@@ -17,29 +17,19 @@ fn shade(base: [u8; 3], delta: i32) -> [u8; 4] {
     ]
 }
 
-/// Dispatches `tex::FARMLAND_TOP..=tex::PRESS_BRASS`.
+/// Dispatches `tex::FARMLAND_TOP..=tex::ANIMAL_FAT` and `tex::FISH_FILLET..=tex::FISHMEAL`.
 pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
     match layer {
         tex::FARMLAND_TOP => farmland_top(x, y),
-        tex::BARLEY_GRAIN => grain(x, y, [196, 174, 118], [234, 214, 154], 701),
         tex::WHEAT_GRAIN => grain(x, y, [206, 152, 42], [244, 196, 74], 702),
-        tex::MAIZE_GRAIN => grain(x, y, [224, 178, 28], [250, 218, 62], 703),
-        tex::RICE_GRAIN => grain(x, y, [224, 224, 218], [248, 248, 244], 704),
         tex::SOYBEANS => grain(x, y, [120, 166, 72], [174, 206, 98], 705),
         tex::POTATO => potato(x, y),
-        tex::CLOVER_SEED => grain(x, y, [46, 128, 56], [84, 174, 86], 707),
-        tex::COVER_SEED => grain(x, y, [68, 122, 50], [116, 164, 72], 708),
         tex::STRAW => straw(x, y),
         tex::FLOUR => grain(x, y, [232, 224, 204], [248, 244, 232], 710),
         tex::BRAN => grain(x, y, [152, 104, 58], [188, 138, 82], 711),
-        tex::BREAD_CRUST => bread_crust(x, y),
-        tex::SOY_OIL => grain(x, y, [206, 154, 24], [242, 198, 58], 713),
-        tex::SOYMEAL => grain(x, y, [182, 148, 82], [216, 182, 112], 714),
-        tex::CLOVER_BLOOM => grain(x, y, [198, 54, 112], [236, 98, 154], 715),
-        tex::MUSTARD_BLOOM => grain(x, y, [224, 192, 24], [252, 232, 72], 716),
+        tex::VEG_OIL => grain(x, y, [206, 154, 24], [242, 198, 58], 713),
+        tex::VEG_PROTEIN => grain(x, y, [182, 148, 82], [216, 182, 112], 714),
         tex::MILL_STONE => mill_stone(x, y),
-        tex::BAKERY_BRICK => bakery_brick(x, y),
-        tex::PRESS_BRASS => press_brass(x, y),
         tex::GRAIN_SILO_STEEL => grain_silo_steel(x, y),
         tex::GRAIN_SILO_ROOF => grain_silo_roof(x, y),
         tex::TRACTOR_GREEN => tractor_green(x, y),
@@ -53,11 +43,15 @@ pub(super) fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::CHEESE_WHEEL => grain(x, y, [232, 182, 42], [250, 206, 72], 729),
         tex::BUTTER_GOLD => grain(x, y, [242, 222, 126], [252, 238, 162], 730),
         tex::WHEY_CREAM => grain(x, y, [218, 224, 198], [238, 242, 222], 731),
-        tex::MEAT_CUT => grain(x, y, [176, 56, 52], [216, 108, 96], 732),
-        tex::HIDE_LEATHER => grain(x, y, [132, 82, 48], [164, 108, 66], 733),
+        tex::BEEF_CUT => grain(x, y, [176, 56, 52], [216, 108, 96], 732),
+        tex::MUTTON_CUT => grain(x, y, [146, 44, 48], [188, 88, 84], 733),
+        tex::PORK_CUT => grain(x, y, [214, 128, 124], [240, 170, 160], 735),
+        tex::CHICKEN_CUT => grain(x, y, [228, 190, 150], [248, 220, 186], 737),
         tex::BONE_MEAL => grain(x, y, [222, 216, 202], [244, 240, 230], 734),
-        tex::BLOOD_MEAL => grain(x, y, [104, 24, 26], [142, 38, 38], 735),
-        tex::TALLOW_WAX => grain(x, y, [224, 204, 154], [244, 228, 184], 736),
+        tex::ANIMAL_FAT => grain(x, y, [224, 204, 154], [244, 228, 184], 736),
+        tex::FISH_FILLET => grain(x, y, [232, 206, 200], [252, 238, 232], 738),
+        tex::FISH_OIL => grain(x, y, [196, 104, 20], [236, 156, 52], 739),
+        tex::FISHMEAL => grain(x, y, [128, 104, 80], [168, 142, 112], 740),
         _ => [255, 0, 255, 255],
     }
 }
@@ -101,33 +95,11 @@ fn straw(x: i32, y: i32) -> [u8; 4] {
     shade([206, 174, 88], stalk + band + ((n - 0.5) * 16.0) as i32)
 }
 
-fn bread_crust(x: i32, y: i32) -> [u8; 4] {
-    let n = noise(712, x, y);
-    let slash = (x + y) % 6 == 0;
-    let base = if slash { [234, 204, 146] } else { [188, 122, 54] };
-    shade(base, ((n - 0.5) * 18.0) as i32)
-}
-
 /// Dressed millstone with radial grinding grooves and warm buff limestone grain.
 fn mill_stone(x: i32, y: i32) -> [u8; 4] {
     let n = noise(717, x, y);
     let groove = if (x + y * 2) % 4 == 0 { -22 } else { 8 };
     shade([168, 158, 138], groove + ((n - 0.5) * 16.0) as i32)
-}
-
-/// Warm terracotta bakery bricks in a running bond with pale lime mortar.
-fn bakery_brick(x: i32, y: i32) -> [u8; 4] {
-    let n = noise(718, x, y);
-    let mortar = y % 4 == 0 || ((x + (y / 4) * 4) % 8 == 0);
-    let base = if mortar { [196, 184, 166] } else { [164, 78, 52] };
-    shade(base, ((n - 0.5) * 18.0) as i32)
-}
-
-/// Ribbed brass press barrel with machined grooves.
-fn press_brass(x: i32, y: i32) -> [u8; 4] {
-    let n = noise(719, x, y);
-    let rib = if x % 3 == 0 { -24 } else { 12 };
-    shade([174, 142, 72], rib + ((n - 0.5) * 14.0) as i32)
 }
 
 /// Corrugated galvanized steel rings with riveted vertical panel seams for the Grain Silo.

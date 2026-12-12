@@ -233,7 +233,7 @@ fn v16_ruins_place_wild_volunteer_fields_and_v15_has_none() {
         let mut g16 = WorldGen::new(seed);
         let r = g16.ruin_at(0, 0).expect("first ruin");
         let w = r.wild.expect("v16 spawn ruin has a wild crop plot");
-        assert!(matches!(w.crop, CropId::Wheat | CropId::Barley), "spawn wild crop is starter cereal: {:?}", w.crop);
+        assert_eq!(w.crop, CropId::Potatoes, "the spawn ruin's wild crop is potatoes, a town's first food");
         assert_eq!((w.width, w.depth), (WILD_SPAN as u8, WILD_SPAN as u8));
         // Every cell of the wild plot stamps FARMLAND with air above and is recognised by wild_crop_at.
         for dz in 0..i32::from(w.depth) {

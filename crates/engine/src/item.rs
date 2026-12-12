@@ -3,7 +3,7 @@
 //! Invariants: ids below 256 are the blocks with the same number, and their rows are derived from
 //! `block::BLOCK_DEFS`, so block ids and old saves stay valid items. Non-block items start at 256
 //! (`EXTRA`, in id order). Block ids are `u16`: a block of 256 or more is an `EXTRA` row that places it,
-//! paired with it in `WIDE_BLOCK_ITEMS` (`ItemId::block` and `as_block` read the pairs). `ItemId::NONE` (air) is "no item". Every item is drawn as a box with three
+//! paired with it in `WIDE_BLOCK_ITEMS` (`item/wide.rs`; `ItemId::block` and `as_block` read the pairs). `ItemId::NONE` (air) is "no item". Every item is drawn as a box with three
 //! texture layers (top, side, bottom) and proportions `size`: blocks are full cubes. Manufactured
 //! loose items and HUD icons additionally use the presentation-only assemblies in `item_models`.
 //!
@@ -15,8 +15,10 @@ use crate::tools::{DEVICE_TIER, IRON_TIER, STEEL_TIER, STONE_TIER};
 
 mod later;
 mod rows;
+mod wide;
 pub use later::*;
 use rows::*;
+pub use wide::WIDE_BLOCK_ITEMS;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
 pub struct ItemId(pub u16);
@@ -234,57 +236,10 @@ pub fn stack_size(id: ItemId) -> u32 {
     def(id).map_or(MAX_STACK, |d| d.stack)
 }
 
-/// Blocks with ids of 256 and up and the item each is. Item ids stay dense (the tables are `0..ITEM_COUNT`), so
-/// such an item is an ordinary `EXTRA` row whose `places` is the block; list the pair here, in block order.
-pub const WIDE_BLOCK_ITEMS: [(BlockId, ItemId); 42] = [
-    (block::GAS_WELL, GAS_WELL_ITEM),
-    (block::WELLHEAD_SEPARATOR, WELLHEAD_SEPARATOR_ITEM),
-    (block::GAS_PLANT, GAS_PLANT_ITEM),
-    (block::GAS_TURBINE, GAS_TURBINE_ITEM),
-    (block::STEAM_REFORMER, STEAM_REFORMER_ITEM),
-    (block::THUMPER, THUMPER_ITEM),
-    (block::GLASS_KILN, GLASS_KILN_ITEM),
-    (block::CLAY, CLAY_ITEM),
-    (block::KAOLIN, KAOLIN_ITEM),
-    (block::CLAY_BRICKS, CLAY_BRICKS_ITEM),
-    (block::TERRACOTTA, TERRACOTTA_ITEM),
-    (block::PORCELAIN, PORCELAIN_ITEM),
-    (block::TURQUOISE_TILES, TURQUOISE_TILES_ITEM),
-    (block::AMBER_TILES, AMBER_TILES_ITEM),
-    (block::ELEVATOR_ANCHOR, ELEVATOR_ANCHOR_ITEM),
-    (block::WEATHER_STATION, WEATHER_STATION_ITEM),
-    (block::SITE_GRADER, SITE_GRADER_ITEM),
-    (block::ROPE, ROPE_ITEM),
-    (block::ICE, ICE_ITEM),
-    (block::PLACED_BIRCH_LOG, ItemId(FIRST_WOOD_LOG.0)),
-    (block::PLACED_PINE_LOG, ItemId(FIRST_WOOD_LOG.0 + 1)),
-    (block::PLACED_PALM_LOG, ItemId(FIRST_WOOD_LOG.0 + 2)),
-    (block::PLACED_CHERRY_LOG, ItemId(FIRST_WOOD_LOG.0 + 3)),
-    (block::PLACED_BAOBAB_LOG, ItemId(FIRST_WOOD_LOG.0 + 4)),
-    (block::PLACED_ACACIA_LOG, ItemId(FIRST_WOOD_LOG.0 + 5)),
-    (block::PLACED_REDWOOD_LOG, ItemId(FIRST_WOOD_LOG.0 + 6)),
-    (block::PLACED_EUCALYPTUS_LOG, ItemId(FIRST_WOOD_LOG.0 + 7)),
-    (block::PLACED_BAMBOO, ItemId(FIRST_WOOD_LOG.0 + 8)),
-    (block::POWER_BELT, POWER_BELT_ITEM),
-    (block::MILL, MILL_ITEM),
-    (block::BAKERY, BAKERY_ITEM),
-    (block::OIL_PRESS, OIL_PRESS_ITEM),
-    (block::GRAIN_SILO, GRAIN_SILO_ITEM),
-    (block::FARM_DEPOT, FARM_DEPOT_ITEM),
-    (block::SPRINKLER, SPRINKLER_ITEM),
-    (block::POWER_BREAKER, POWER_BREAKER_ITEM),
-    (block::GROW_LIGHT, GROW_LIGHT_ITEM),
-    (block::HEATER, HEATER_ITEM),
-    (block::PASTURE_GATE, PASTURE_GATE_ITEM),
-    (block::WOOD_FENCE, WOOD_FENCE_ITEM),
-    (block::DAIRY, DAIRY_ITEM),
-    (block::ABATTOIR, ABATTOIR_ITEM),
-];
-
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 268] = [
+const EXTRA: [ItemDef; 269] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -518,24 +473,15 @@ const EXTRA: [ItemDef; 268] = [
     machine("Power Belt Mk2", [tex::FAST_BELT_TOP, tex::COPPER_WIRE, tex::FRAME]),
     machine("Power Belt Mk3", [tex::BELT_MK3_TOP, tex::COPPER_WIRE, tex::FRAME]),
     machine("Power Belt Mk4", [tex::BELT_MK4_TOP, tex::COPPER_WIRE, tex::FRAME]),
-    part("Barley", tex::BARLEY_GRAIN, [0.84, 0.40, 0.62]),
     part("Wheat", tex::WHEAT_GRAIN, [0.56, 0.84, 0.56]),
-    part("Maize", tex::MAIZE_GRAIN, [0.75, 0.48, 0.5]),
-    part("Rice", tex::RICE_GRAIN, [0.68, 0.54, 0.68]),
     part("Soybeans", tex::SOYBEANS, [0.76, 0.42, 0.62]),
     part("Potatoes", tex::POTATO, [0.68, 0.52, 0.54]),
-    part("Clover Seed", tex::CLOVER_SEED, [0.62, 0.68, 0.62]),
-    part("Cover Seed", tex::COVER_SEED, [0.56, 0.72, 0.56]),
     part("Straw", tex::STRAW, [0.84, 0.58, 0.58]),
-    wide_machine("Grain Mill", [tex::MILL_STONE, tex::PLANKS, tex::FRAME], block::MILL),
-    wide_machine("Bakery", [tex::BAKERY_BRICK, tex::BAKERY_BRICK, tex::FRAME], block::BAKERY),
-    wide_machine("Oil Press", [tex::STEEL, tex::PRESS_BRASS, tex::FRAME], block::OIL_PRESS),
+    wide_machine("Mill", [tex::MILL_STONE, tex::PLANKS, tex::FRAME], block::MILL),
     part("Flour", tex::FLOUR, [0.60, 0.68, 0.60]),
     part("Bran", tex::BRAN, [0.68, 0.46, 0.68]),
-    part("Bread", tex::BREAD_CRUST, [0.82, 0.44, 0.50]),
-    part("Milled Rice", tex::RICE_GRAIN, [0.66, 0.58, 0.54]),
-    part("Soy Oil", tex::SOY_OIL, [0.46, 0.78, 0.46]),
-    part("Soymeal", tex::SOYMEAL, [0.74, 0.46, 0.58]),
+    part("Vegetable Oil", tex::VEG_OIL, [0.46, 0.78, 0.46]),
+    part("Vegetable Protein", tex::VEG_PROTEIN, [0.74, 0.46, 0.58]),
     wide_machine("Grain Silo", [tex::GRAIN_SILO_ROOF, tex::GRAIN_SILO_STEEL, tex::FRAME], block::GRAIN_SILO),
     wide_machine("Farm Depot", [tex::GRAIN_SILO_ROOF, tex::TRACTOR_GREEN, tex::FRAME], block::FARM_DEPOT),
     wide_machine("Sprinkler", [tex::MAT_BRASS, tex::PIPE_WATER, tex::FRAME], block::SPRINKLER),
@@ -554,15 +500,25 @@ const EXTRA: [ItemDef; 268] = [
     part("Pig Crate", tex::PLANKS, [0.80, 0.64, 0.80]),
     part("Chicken Crate", tex::PLANKS, [0.76, 0.56, 0.76]),
     wide_machine("Dairy", [tex::STEEL, tex::MILK_CHURN, tex::FRAME], block::DAIRY),
-    wide_machine("Abattoir", [tex::MEAT_CUT, tex::STEEL, tex::FRAME], block::ABATTOIR),
+    wide_machine("Abattoir", [tex::BEEF_CUT, tex::STEEL, tex::FRAME], block::ABATTOIR),
     part("Cheese", tex::CHEESE_WHEEL, [0.76, 0.36, 0.76]),
     part("Butter", tex::BUTTER_GOLD, [0.70, 0.32, 0.48]),
     part("Whey", tex::WHEY_CREAM, [0.56, 0.66, 0.56]),
-    part("Meat", tex::MEAT_CUT, [0.76, 0.44, 0.60]),
-    part("Hide", tex::HIDE_LEATHER, [0.74, 0.40, 0.54]),
+    part("Beef", tex::BEEF_CUT, [0.76, 0.44, 0.60]),
+    part("Mutton", tex::MUTTON_CUT, [0.76, 0.44, 0.60]),
+    part("Pork", tex::PORK_CUT, [0.76, 0.44, 0.60]),
+    part("Chicken", tex::CHICKEN_CUT, [0.76, 0.44, 0.60]),
+    part("Animal Fat", tex::ANIMAL_FAT, [0.68, 0.40, 0.56]),
     part("Bone Meal", tex::BONE_MEAL, [0.60, 0.68, 0.60]),
-    part("Blood Meal", tex::BLOOD_MEAL, [0.60, 0.68, 0.60]),
-    part("Tallow", tex::TALLOW_WAX, [0.68, 0.40, 0.56]),
+    barrel("Lye Barrel", tex::LYE_BARREL),
+    part("White Fish", tex::SAND, [0.9, 0.3, 0.32]),
+    part("Oily Fish", tex::STEEL, [0.8, 0.22, 0.24]),
+    device("Fishing Rod", tex::STICK, [1.0, 0.12, 0.12]),
+    wide_machine("Fishing Platform", [tex::PLANKS, tex::PLANKS, tex::FRAME], block::FISHING_PLATFORM),
+    wide_machine("Fish House", [tex::GRAIN_SILO_ROOF, tex::PLANKS, tex::FRAME], block::FISH_HOUSE),
+    part("Fish Fillet", tex::FISH_FILLET, [0.76, 0.40, 0.60]),
+    part("Fish Oil", tex::FISH_OIL, [0.44, 0.72, 0.44]),
+    part("Fishmeal", tex::FISHMEAL, [0.60, 0.68, 0.60]),
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

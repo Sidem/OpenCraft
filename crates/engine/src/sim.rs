@@ -131,6 +131,8 @@ pub struct Sim {
     pub farms: crate::farm::Farms,
     /// Autonomous livestock pens and grazing pastures (`stock/`, save 111).
     pub stock: crate::stock::Stock,
+    /// Fishing grounds' fish stocks, once fished (`fish/`, save 113).
+    pub fish: crate::fish::Fisheries,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
     /// Trees that came down since the last drain, for the host to draw falling; not state.
@@ -186,6 +188,7 @@ impl Sim {
             milestones: Milestones::default(),
             farms: crate::farm::Farms::default(),
             stock: crate::stock::Stock::default(),
+            fish: crate::fish::Fisheries::default(),
             paint: crate::colour::PaintCharges::default(),
             fallen: Vec::new(),
             hints_reached: 0,
@@ -271,6 +274,7 @@ impl Sim {
         self.farms.step(&self.world, &self.atmosphere, self.tick);
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
+        self.factory.research.note_finds(&self.codex);
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
         self.milestones.note(self.tick + 1, &self.events[events_from..], elevator_done);
         self.tick += 1;
@@ -285,12 +289,13 @@ impl Sim {
         }
     }
 
-    /// Runs Farm Depots, Sprinklers, Grow Lights, Heaters, and Pasture Gates against `farms` & `stock`.
+    /// Runs the machines that work the fields, pens and fishing grounds (`factory/tick.rs`).
     fn step_farm_machines(&mut self) {
         self.factory.step_farm_machines(
             &mut self.world,
             &mut self.farms,
             &mut self.stock,
+            &mut self.fish,
             &self.atmosphere,
             self.tick,
             &mut self.events,

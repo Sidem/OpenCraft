@@ -4,8 +4,11 @@
 
 use crate::daytime::DAY_TICKS;
 
+use super::bouts;
 use super::brain::{eval_brain, sincos_mrad, BrainOut, Inputs};
+use super::forage;
 use super::genetics::{Genome, Phenotype};
+use super::pasture::Grass;
 use super::species::Species;
 
 /// Milliradians per full circle (`2π × 1000`).
@@ -81,8 +84,6 @@ pub struct Animal {
     pub action: AnimalAction,
     pub steer: i16,
     pub move_speed: i16,
-    /// Smooth animation phase (`0..=6283` milliradians) advanced by actual ground speed.
-    pub gait_mrad: u16,
     /// Diploid 8-locus genome driving visible phenotypes and pleiotropic physiology.
     pub genome: Genome,
 }
@@ -102,8 +103,9 @@ pub struct PeerView {
 }
 
 /// Environment summary passed to an agent's sensor tick.
-pub struct PenEnv {
-    pub cover_kg_ha: u16,
+pub struct PenEnv<'a> {
+    /// The pen's grass per block, as it stood at the start of this tick.
+    pub grass: Grass<'a>,
     pub has_trough_feed: bool,
     pub trough_x_mm: i32,
     pub trough_z_mm: i32,
@@ -114,7 +116,8 @@ pub struct PenEnv {
 /// Side effects emitted by one agent step (consumed by `Pen` to update grass cover, trough, manure, births).
 #[derive(Default)]
 pub struct AgentStepResult {
-    pub grazed_grass: bool,
+    /// The block it bit grass off, if it grazed.
+    pub grazed_at: Option<(i32, i32)>,
     pub ate_trough: bool,
     pub excreted: bool,
     pub newborn: Option<(Genome, u32)>,
@@ -155,7 +158,6 @@ impl Animal {
             action: AnimalAction::Idle,
             steer: 0,
             move_speed: 0,
-            gait_mrad: 0,
             genome,
         }
     }
@@ -188,7 +190,6 @@ impl Animal {
         can_breed: bool,
     ) -> BrainOut {
         let pheno = self.phenotype();
-        let spec = self.species.spec();
         let mature = self.is_mature();
 
         // 1. Visual cone-of-sight (160° forward FOV, 14-block sight radius) for mates and kin!
@@ -252,22 +253,8 @@ impl Animal {
             }
         }
 
-        // 2. Food sight: grazers sense edible grass right underfoot (`350..=1000` above residual floor);
-        // grain feeders (and grazers on bare turf) steer toward the pasture gate feed trough.
-        let (food_ang, food_cls) = if spec.grazes_grass && env.cover_kg_ha > 1500 {
-            let grass_q = (350 + (i32::from(env.cover_kg_ha) - 1500) * 650 / 3500).clamp(350, 1000) as i16;
-            (0i16, grass_q)
-        } else if env.has_trough_feed {
-            let dx = env.trough_x_mm - self.x_mm;
-            let dz = env.trough_z_mm - self.z_mm;
-            let dist_sq = (dx / 100) * (dx / 100) + (dz / 100) * (dz / 100);
-            let dist = isqrt(dist_sq).max(1);
-            let right = (-(dx / 10) * sin_y + (dz / 10) * cos_y) / (dist * 10);
-            let cls = (1000 - (dist * 1000) / 160).clamp(250, 1000) as i16;
-            (right.clamp(-1000, 1000) as i16, cls)
-        } else {
-            (0, 0)
-        };
+        // 2. Food sight: grass under the muzzle, the lushest grass nearby, else the trough (`forage.rs`).
+        let (food_ang, food_cls) = forage::sense_food(self, env);
 
         // 3. Left & right fence feeler rays (1.6 blocks ahead at ±35°) so agents steer gracefully inside fences.
         let feeler = |delta_mrad: i32| -> i16 {
@@ -319,20 +306,8 @@ impl Animal {
         self.steer = brain.turn;
         self.move_speed = brain.speed;
 
-        // Pick dominant behavioral action cleanly from the 4 mutually exclusive action drives:
-        if brain.excrete >= 350 && self.excretion >= 650 {
-            self.action = AnimalAction::Excrete;
-        } else if brain.rest >= 300 && (self.tiredness >= 500 || env.night_or_rain >= 500) {
-            self.action = AnimalAction::Rest;
-        } else if brain.graze >= 160 && food_cls >= 180 && self.hunger >= 280 {
-            self.action = AnimalAction::Graze;
-        } else if brain.court_follow >= 220 && (mate_cls >= 150 || kin_cls >= 200) {
-            self.action = AnimalAction::Court;
-        } else if brain.speed >= 180 {
-            self.action = AnimalAction::Walk;
-        } else {
-            self.action = AnimalAction::Idle;
-        }
+        // Grazing and lying run as bouts until the need is met (`bouts.rs`); the rest follows the drives.
+        self.action = bouts::choose(self, &brain, env, food_cls, mate_cls, kin_cls);
         brain
     }
 
@@ -349,7 +324,6 @@ impl Animal {
         self.age_ticks = self.age_ticks.saturating_add(1);
         self.repro_cooldown = self.repro_cooldown.saturating_sub(1);
 
-        let pheno = self.phenotype();
         let spec = self.species.spec();
 
         // Gestation countdown -> real Mendelian birth!
@@ -361,88 +335,34 @@ impl Animal {
             }
         }
 
-        // Physiology stepped cleanly every 10 ticks (6 Hz) for crisp integer rates without overflow.
+        // Needs and eating step with the brain, every 10 ticks (6 Hz; `bouts.rs`).
         if (tick + u64::from(self.id)).is_multiple_of(BRAIN_INTERVAL) {
-            // Thermal discomfort from pleiotropic coat density (thick fleece resists cold, tires faster in heat).
-            let min_t = spec.comfort_min_t - pheno.cold_bonus_t;
-            let max_t = spec.comfort_max_t - pheno.heat_penalty_t;
-            let heat_fatigue: u16 = if env.temp_tenths > max_t { 2 } else { 0 };
-            let cold_hunger: u16 = if env.temp_tenths < min_t { 1 } else { 0 };
-
-            let base_hunger = ((2 * u32::from(pheno.hunger_rate_mul)) / 1000).max(1) as u16 + cold_hunger;
-            self.hunger = self.hunger.saturating_add(base_hunger).min(1000);
-
-            // Gut digestion -> converts eaten food into excretion fullness.
-            if self.gut >= 6 {
-                self.gut -= 6;
-                self.excretion = self.excretion.saturating_add(4).min(1000);
-            }
-
-            match self.action {
-                AnimalAction::Graze => {
-                    if spec.grazes_grass && env.cover_kg_ha > 1500 {
-                        self.hunger = self.hunger.saturating_sub(42);
-                        self.gut = self.gut.saturating_add(36).min(1000);
-                        res.grazed_grass = true;
-                    } else if env.has_trough_feed {
-                        self.hunger = self.hunger.saturating_sub(50);
-                        self.gut = self.gut.saturating_add(42).min(1000);
-                        res.ate_trough = true;
-                    }
-                    self.tiredness = self.tiredness.saturating_add(1 + heat_fatigue).min(1000);
-                }
-                AnimalAction::Rest => {
-                    self.tiredness = self.tiredness.saturating_sub(14);
-                }
-                AnimalAction::Excrete => {
-                    if self.excretion >= 250 {
-                        self.excretion = self.excretion.saturating_sub(320);
-                        res.excreted = true;
-                    }
-                    self.action = AnimalAction::Idle;
-                }
-                AnimalAction::Court => {
-                    self.tiredness = self.tiredness.saturating_add(2 + heat_fatigue).min(1000);
-                    // Female conceives if courting within 2.2 blocks of a mature male peer!
-                    if can_breed
-                        && !self.male
-                        && self.is_mature()
-                        && self.gestation_ticks == 0
-                        && self.repro_cooldown == 0
-                    {
-                        if let Some(sire) = peers.iter().find(|p| {
-                            p.male
-                                && p.mature
-                                && (p.x_mm - self.x_mm).abs() <= 2200
-                                && (p.z_mm - self.z_mm).abs() <= 2200
-                        }) {
-                            self.gestation_ticks = (u64::from(spec.gestation_days) * DAY_TICKS) as u32;
-                            self.sire_genome = sire.genome;
-                        }
-                    }
-                }
-                AnimalAction::Walk => {
-                    self.tiredness = self.tiredness.saturating_add(1 + heat_fatigue).min(1000);
-                }
-                AnimalAction::Idle => {
-                    self.tiredness = self.tiredness.saturating_sub(2);
-                }
-            }
+            bouts::step_needs(self, env, peers, can_breed, tick, &mut res);
         }
 
-        // Smooth 60 Hz steering & locomotion (stationary while resting, grazing, or excreting).
-        let moving = matches!(self.action, AnimalAction::Walk | AnimalAction::Court);
-        if moving && self.move_speed > 80 {
+        // Smooth 60 Hz steering & locomotion: walking at the brain's speed, grazing at a slow head-down amble,
+        // standing still while resting or excreting.
+        let walk = match self.action {
+            AnimalAction::Walk | AnimalAction::Court if self.move_speed > 80 => {
+                spec.base_speed_mm * i32::from(self.move_speed) / 1000
+            }
+            // Grazing ambles while there is food at the muzzle, and walks on to find more when there isn't.
+            AnimalAction::Graze => match forage::bite_now(self, env) {
+                forage::Bite::Nothing => spec.base_speed_mm / bouts::SEARCH_PACE_DIV,
+                _ => spec.base_speed_mm / bouts::GRAZE_PACE_DIV,
+            },
+            _ => 0,
+        };
+        if walk > 0 {
             let turn_step = (i32::from(self.steer) * 42) / 1000; // up to ~2.4 rad/s smooth turning
             self.yaw_mrad = (self.yaw_mrad + turn_step).rem_euclid(TAU_MRAD);
             let (sin_y, cos_y) = sincos_mrad(self.yaw_mrad);
-            let spd_mm = (spec.base_speed_mm * i32::from(self.move_speed) / 1000) * i32::from(pheno.speed_mul) / 1000;
+            let spd_mm = walk * i32::from(self.phenotype().speed_mul) / 1000;
             let nx = self.x_mm + (cos_y * spd_mm) / 1000;
             let nz = self.z_mm + (sin_y * spd_mm) / 1000;
             if contains_cell(nx.div_euclid(1000), nz.div_euclid(1000)) {
                 self.x_mm = nx;
                 self.z_mm = nz;
-                self.gait_mrad = ((i32::from(self.gait_mrad) + spd_mm * 7).rem_euclid(TAU_MRAD)) as u16;
             } else {
                 // Smooth bounce turn away from fence without getting stuck.
                 self.yaw_mrad = (self.yaw_mrad + 220).rem_euclid(TAU_MRAD);
@@ -456,10 +376,10 @@ impl Animal {
 #[inline]
 fn personal_radius_mm(species: Species, growth_permille: u16) -> i32 {
     let adult_mm = match species {
-        Species::Cattle => 1650,
-        Species::Sheep => 1200,
-        Species::Pig => 1200,
-        Species::Chicken => 760,
+        Species::Cattle => 1100,
+        Species::Sheep => 750,
+        Species::Pig => 850,
+        Species::Chicken => 450,
     };
     (adult_mm * (550 + i32::from(growth_permille) * 450 / 1000)) / 1000
 }

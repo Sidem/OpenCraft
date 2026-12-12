@@ -1,6 +1,7 @@
 //! The machine rows of Chemistry and Compute (Milestones 10 and 11), from barrels to AI accelerators: the second
 //! table `MACHINE_RECIPES` (`machine.rs`) joins, straight after the main one, so their indices are unchanged.
-//! Saved machines hold row indices: never reorder; new rows go in the last table `MACHINE_RECIPES` joins.
+//! Saved machines hold row indices: never reorder; new rows go in the last table `MACHINE_RECIPES` joins. `CELLS`, the
+//! acid battery, is one such later table.
 
 use crate::block::*;
 use crate::item::*;
@@ -72,11 +73,12 @@ pub(super) const LATER: &[MachineRecipe] = &[
     },
     MachineRecipe { category: Smelting, inputs: &[(WASHED_IRON, 1)], outputs: &[(IRON_INGOT, 1)], seconds: 1.5 },
     MachineRecipe { category: Smelting, inputs: &[(WASHED_COPPER, 1)], outputs: &[(COPPER_INGOT, 1)], seconds: 1.5 },
+    // The same 15 a pair as crushed bauxite, so washing saves a quarter of the ore (3.75 ore an ingot).
     MachineRecipe {
         category: Electrolysis,
-        inputs: &[(WASHED_BAUXITE, 2), (QUICKLIME, 1)],
-        outputs: &[(ALUMINIUM_INGOT, 1), (b(SLAG), 1)],
-        seconds: 6.0,
+        inputs: &[(WASHED_BAUXITE, 15), (QUICKLIME, 2)],
+        outputs: &[(ALUMINIUM_INGOT, 2), (b(SLAG), 2)],
+        seconds: 12.0,
     },
     MachineRecipe { category: Crushing, inputs: &[(b(TAILINGS), 1)], outputs: &[(b(SAND), 1)], seconds: 1.0 },
     // The centrifuge: four uranium ore and a steel casing make a fuel cell (2 MW for 150 s in a reactor).
@@ -89,13 +91,13 @@ pub(super) const LATER: &[MachineRecipe] = &[
     // Gold science (assembler only): the pack of the chemical era, and the kit that makes Mk5.
     MachineRecipe {
         category: Assembly,
-        inputs: &[(PLASTIC, 1), (BATTERY, 1), (PROCESSOR, 1)],
-        outputs: &[(GOLD_PACK, 2)],
+        inputs: &[(PLASTIC, 2), (BATTERY, 3), (PROCESSOR, 2)],
+        outputs: &[(GOLD_PACK, 3)],
         seconds: 20.0,
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(PROCESSOR, 1), (ALUMINIUM_PLATE, 2), (PLASTIC, 1)],
+        inputs: &[(SERVO, 2), (PROCESSOR, 1), (LUBRICANT_BARREL, 1)],
         outputs: &[(GOLD_KIT, 4)],
         seconds: 5.0,
     },
@@ -134,5 +136,23 @@ pub(super) const LATER: &[MachineRecipe] = &[
         inputs: &[(WAFER, 2), (PROCESSOR, 2), (PLASTIC, 1)],
         outputs: &[(AI_ACCELERATOR, 1)],
         seconds: 20.0,
+    },
+];
+
+/// The last table `MACHINE_RECIPES` joins, battery chemistry: acid cells filled in the chemical plant
+/// (`ACID_BATTERY_ROW`; one barrel fills two and its shell comes back), and lye leached from wood ash with a unit of
+/// water (`LYE_ROW`), the electrolyte of the assembler's alkaline cells, as sulfur gives acid.
+pub(super) const CELLS: &[MachineRecipe] = &[
+    MachineRecipe {
+        category: Chemistry,
+        inputs: &[(ALUMINIUM_PLATE, 2), (COPPER_WIRE, 8), (ACID_BARREL, 1)],
+        outputs: &[(BATTERY, 2), (EMPTY_BARREL, 1)],
+        seconds: 6.0,
+    },
+    MachineRecipe {
+        category: Chemistry,
+        inputs: &[(WOOD_ASH, 2), (EMPTY_BARREL, 1)],
+        outputs: &[(LYE_BARREL, 1)],
+        seconds: 3.0,
     },
 ];

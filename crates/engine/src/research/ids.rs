@@ -56,7 +56,7 @@ pub const HOVER_PACK: u8 = 44;
 pub const CARGO_DRONES: u8 = 45;
 pub const OIL_REFINING: u8 = 46;
 pub const PLASTICS: u8 = 47;
-pub const ACIDS_AND_LUBRICANTS: u8 = 48;
+pub const ACIDS_LYE_AND_LUBRICANTS: u8 = 48;
 pub const DIESEL_POWER: u8 = 49;
 pub const ELECTROLYSIS: u8 = 50;
 pub const RESEARCH_CENTER: u8 = 51;
@@ -100,3 +100,9 @@ pub const SPACE_ELEVATOR: u8 = 78;
 pub const METEOROLOGY: u8 = 79;
 #[cfg_attr(not(test), allow(dead_code))]
 pub const SITE_GRADING: u8 = 80;
+pub const FISHING_GROUNDS: u8 = 81;
+pub const FIELDS_AND_CROPS: u8 = 82;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const PASTURES: u8 = 83;
+#[cfg_attr(not(test), allow(dead_code))]
+pub const GREENHOUSES: u8 = 84;

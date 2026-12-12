@@ -60,8 +60,8 @@ impl Game {
         if self.stamp_held() {
             return;
         }
-        let Some(hit) = self.target.filter(|h| h.normal != IVec3::ZERO) else { return };
-        let pos = hit.block + hit.normal;
+        let aimed = self.target.filter(|h| h.normal != IVec3::ZERO).map(|h| h.block + h.normal);
+        let Some(pos) = self.platform_anchor().or(aimed) else { return };
         if self.sim.ghosts.covering(pos).is_some() {
             self.act(Action::RemoveGhost { pos });
             return;

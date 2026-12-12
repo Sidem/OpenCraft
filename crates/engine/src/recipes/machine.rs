@@ -14,10 +14,10 @@ use super::automate::AUTOMATE;
 use super::clay::CLAY_RECIPES;
 use super::decor::DECOR;
 use super::dye::DYE;
-use super::farm::FOOD_MACHINES;
+use super::farm::{FISH_MACHINES, FOOD_MACHINES};
 use super::gas::GAS_MACHINES;
 use super::glass::{STAINED_GLASS, STAINED_GLASS_RAW};
-use super::machine_later::LATER;
+use super::machine_later::{CELLS, LATER};
 use super::orbit::ORBIT;
 use super::refit::{REFIT, REFIT_LATER, REFIT_LIFT, REFIT_POWER_BELT, REFIT_SEISMIC};
 use super::rows::*;
@@ -75,16 +75,14 @@ pub enum Category {
     Glassmaking,
     /// Clay, kaolin and porcelain fired into roof tiles, porcelain and glazed tiles (the glass kiln).
     Firing,
-    /// Grain ground into flour, milled rice and bran (the grain mill).
+    /// Any crop split into flour, vegetable oil, vegetable protein and bran (the mill).
     Milling,
-    /// Flour and water baked into bread (the bakery).
-    Baking,
-    /// Oilseeds pressed into vegetable oil and high-protein meal (the oil press).
-    PressingOil,
-    /// Raw milk churned into cheese or butter plus whey (the dairy).
+    /// Milk split into cheese, butter and whey (the dairy).
     Dairy,
-    /// Livestock crates dressed into meat, hides, bone/blood meal and tallow (the abattoir).
+    /// Any livestock crate split into its meat, animal fat and bone meal (the abattoir).
     Abattoir,
+    /// Any whole fish split into fillet, fish oil and fishmeal (the fish house).
+    Filleting,
 }
 
 /// Something a machine makes: `inputs` are used up when a batch starts, `outputs` appear after
@@ -106,7 +104,8 @@ use Category::{Arc, Assembly, Blasting, Crushing, Electrolysis, Pressing, Smelti
 /// `refit.rs` later goes in a table of its own too, as the upgrader's rows are derived from `FAMILIES`, and a test asks
 /// that every tier has one). The ruins' salvage row (`scrap.rs`) follows, then the decor set's rows (`decor.rs`),
 /// then upgrader rows for families tiered later (`REFIT_LATER`, full), then the Pigments tech's (`dye.rs`), stained glass,
-/// gas, the thumper's upgrades, raw stained glass and clay (`clay.rs`).
+/// gas, the thumper's upgrades, raw stained glass and clay (`clay.rs`), lift and power-belt upgrades, food
+/// (`farm.rs`), the acid battery (`CELLS`, `machine_later.rs`) and the Fish House (`FISH_MACHINES`, `farm.rs`).
 pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     MachineRecipe,
     {
@@ -127,6 +126,8 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
             + REFIT_LIFT.len()
             + REFIT_POWER_BELT.len()
             + FOOD_MACHINES.len()
+            + CELLS.len()
+            + FISH_MACHINES.len()
     },
 >(&[
     MAIN,
@@ -146,6 +147,8 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     REFIT_LIFT,
     REFIT_POWER_BELT,
     FOOD_MACHINES,
+    CELLS,
+    FISH_MACHINES,
 ]);
 
 const MAIN: &[MachineRecipe] = &[
@@ -180,7 +183,7 @@ const MAIN: &[MachineRecipe] = &[
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(b(BELT), 2), (SCREW, 4)],
+        inputs: &[(b(BELT), 3), (IRON_PLATE, 1), (SCREW, 4)],
         outputs: &[(GREEN_PACK, 1)],
         seconds: 6.0,
     },
@@ -200,7 +203,7 @@ const MAIN: &[MachineRecipe] = &[
     MachineRecipe { category: Pressing, inputs: &[(STEEL_INGOT, 2)], outputs: &[(STEEL_BEAM, 1)], seconds: 4.0 },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(MOTOR, 1), (STEEL_PLATE, 1), (b(CONCRETE), 1)],
+        inputs: &[(MOTOR, 1), (STEEL_PLATE, 1), (b(CONCRETE), 2)],
         outputs: &[(BLUE_PACK, 2)],
         seconds: 12.0,
     },
@@ -229,13 +232,13 @@ const MAIN: &[MachineRecipe] = &[
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(CIRCUIT, 2), (STEEL_BEAM, 1), (MOTOR, 1)],
+        inputs: &[(CIRCUIT, 3), (STEEL_BEAM, 1), (MOTOR, 1)],
         outputs: &[(VIOLET_PACK, 2)],
         seconds: 15.0,
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(CIRCUIT, 2), (MOTOR, 1), (STEEL_PLATE, 2)],
+        inputs: &[(SERVO, 1), (CIRCUIT, 2), (STEEL_BEAM, 1)],
         outputs: &[(VIOLET_KIT, 4)],
         seconds: 5.0,
     },
@@ -265,7 +268,7 @@ const MAIN: &[MachineRecipe] = &[
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(MOTOR, 1), (CIRCUIT, 3), (STEEL_PLATE, 2)],
+        inputs: &[(BATTERY, 1), (CIRCUIT, 2), (STEEL_PLATE, 2)],
         outputs: &[(DRONE_CELL, 1)],
         seconds: 14.0,
     },
@@ -288,10 +291,11 @@ const MAIN: &[MachineRecipe] = &[
         seconds: 2.0,
     },
     MachineRecipe {
+        // Real smelters use 4-5 t of bauxite a tonne of aluminium: 15 crushed (10 ore) make 2 ingots, 5 ore each.
         category: Electrolysis,
-        inputs: &[(CRUSHED_BAUXITE, 2), (QUICKLIME, 1)],
-        outputs: &[(ALUMINIUM_INGOT, 1), (b(SLAG), 1)],
-        seconds: 6.0,
+        inputs: &[(CRUSHED_BAUXITE, 15), (QUICKLIME, 2)],
+        outputs: &[(ALUMINIUM_INGOT, 2), (b(SLAG), 2)],
+        seconds: 12.0,
     },
     MachineRecipe {
         category: Pressing,
@@ -301,8 +305,10 @@ const MAIN: &[MachineRecipe] = &[
     },
     MachineRecipe {
         category: Assembly,
-        inputs: &[(ALUMINIUM_PLATE, 1), (CIRCUIT, 1), (COPPER_WIRE, 4)],
-        outputs: &[(BATTERY, 1)],
+        // Alkaline cells: aluminium and copper in lye (`LYE_ROW`); the assembler keeps the drum. The acid cell is
+        // `ACID_BATTERY_ROW`.
+        inputs: &[(ALUMINIUM_PLATE, 2), (COPPER_WIRE, 8), (crate::item::LYE_BARREL, 1)],
+        outputs: &[(BATTERY, 2)],
         seconds: 6.0,
     },
     MachineRecipe {
@@ -319,6 +325,7 @@ const WATER_USE: &[(u16, u32)] = &[
     (DISTIL_RECIPE, 1),
     (CRACK_RECIPE, 1),
     (ACID_RECIPE, 1),
+    (LYE_ROW, 1),
     (ELECTROLYSE_RECIPE, 2),
     (WASH_RECIPES[0], 1),
     (WASH_RECIPES[1], 1),
@@ -329,7 +336,6 @@ const WATER_USE: &[(u16, u32)] = &[
     (REFORM_RECIPE, 2),
     (ETHANE_CRACK_RECIPE, 1),
     (LPG_CRACK_RECIPE, 1),
-    (BAKE_BREAD_ROW, 2),
 ];
 
 /// Water units one batch of machine recipe `i` uses.
@@ -355,9 +361,10 @@ pub const FUELS: &[(ItemId, f64, u32)] = &[
     (b(GAS_SHALE), 2.5, 90),
     (crate::item::STRAW, 2.0, 68),
     (crate::item::BRAN, 1.5, 50),
-    (crate::item::SOYMEAL, 1.5, 50),
-    (crate::item::SOY_OIL, 5.0, 170),
-    (crate::item::TALLOW, 5.5, 190),
+    (crate::item::VEG_OIL, 5.0, 170),
+    (crate::item::ANIMAL_FAT, 5.5, 190),
+    // A 5 kg can, half the oil of a crate.
+    (crate::item::FISH_OIL, 2.5, 85),
 ];
 
 /// Seconds of work one `item` fuels, if it burns.

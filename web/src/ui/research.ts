@@ -207,6 +207,7 @@ export class ResearchPanel {
       planned: t === current || queued.includes(t),
       ring: this.rings[t],
       needs,
+      hidden: g.tech_hidden(t),
     })), open);
     const states: ChipState[] = this.needs.map((needs, t) => ({
       seen: this.seen[t],

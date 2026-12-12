@@ -142,11 +142,11 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     let mut world = ByteWriter::default();
     sim.world.write_state(&mut world);
     let world_at = w.bytes.windows(world.bytes.len()).position(|s| s == world.bytes).expect("the world's bytes");
-    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102), no ghost setups (5, save 104) and empty farms (8, save 106) off the
+    // Save 47 ended with the opening scene: cut the empty town list, the tips' progress byte (57), the lessons taught (58), the signs' count (63), the LED colours' (79), the switched-off machines' (80), active fires (12, save 82), the empty codex bitset (1, save 83), chunk shapes (4, save 84), surface paint + charges (20, save 85), no elevator (1, save 89), no bare turf faces (4, save 90), no waterlogged cells (4, save 91), the unstarted air (12, save 92), empty lifters (8, save 100), empty milestones (1, save 102), no ghost setups (5, save 104), empty farms (8, save 106), empty stock (8, save 111) and no fished grounds or lines in the water (8, save 113) off the
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 105]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 113]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;
@@ -526,69 +526,117 @@ fn a_river_town_asks_for_brick_and_terracotta_from_the_hamlet_once_made() {
     assert!(asks(1, &|_| true).is_empty(), "a camp never asks");
     assert_eq!(asks(2, &|_| true), vec![(brick, WARES_PER_MINUTE[1] * 2 / 3), (tiles, WARES_PER_MINUTE[1] / 3)]);
     assert_eq!(asks(5, &|i| i == brick), vec![(brick, WARES_PER_MINUTE[4])], "only what has been made, all of it");
-    for kind in [HARBOUR, WORKSHOP, FORGE] {
+    for kind in [HARBOUR, FORGE] {
         assert!(WARES[kind as usize].is_empty(), "the other kinds' wares come with their materials");
     }
+    assert_eq!(WARES[WORKSHOP as usize], &[(crate::item::WOOL, 1)], "highland workshops dress in wool");
 }
 
 #[test]
-fn town_food_upkeep_activates_only_once_made_and_splits_by_kind() {
-    use super::orders::{FOOD, FOOD_PER_MINUTE};
+fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
+    use super::orders::{DIET, FOOD_KCAL_PER_MINUTE};
     use crate::factory::Buffer;
-    use crate::item::{BREAD, MILLED_RICE, SOY_OIL};
+    use crate::food::{kcal, FOODS};
+    use crate::item::{BEEF, BUTTER, CHEESE, FLOUR, VEG_OIL, WHITE_FISH};
 
-    // Every food in FOOD is made by a machine or livestock pasture so `Settlements::made` can activate it.
-    let made_by_machine = |item: ItemId| {
+    // Every food can be made by a machine or a pasture, or caught on a rod, so `Settlements::made` can turn it on.
+    let made_somehow = |item: ItemId| {
         crate::recipes::MACHINE_RECIPES.iter().any(|r| r.outputs.iter().any(|o| o.0 == item))
             || crate::stock::species::STOCK_PRODUCTS.contains(&item)
+            || crate::fish::rod::CAUGHT.contains(&item)
+            || item == crate::item::POTATO
     };
-    for (kind, lines) in FOOD.iter().enumerate() {
-        assert!(!lines.is_empty(), "{} has no food lines", KINDS[kind].name);
-        for &(item, _) in *lines {
-            assert!(made_by_machine(item), "{}'s food {item:?} is made by no machine", KINDS[kind].name);
-        }
+    for f in FOODS {
+        assert!(made_somehow(f.item), "{:?} is a food nobody can make", f.item);
     }
 
-    // Nothing made yet: no town asks for food.
+    // Each kind's mix holds: with every food made, the stage's energy splits exactly by its diet.
     for kind in [HARBOUR, RIVER_TOWN, WORKSHOP, FORGE] {
-        for built in 1..=STAGES as u8 {
-            let lines = upkeep(kind, built, |_| false);
-            assert!(lines.iter().all(|l| ![BREAD, MILLED_RICE, SOY_OIL].contains(&l.0)));
+        assert_eq!(DIET[kind as usize].iter().sum::<u64>(), 100, "{}'s mix adds up", KINDS[kind as usize].name);
+        assert_eq!(food_need(kind, 0, |_| true), [0; 3], "no food before the camp");
+        for (i, &total) in FOOD_KCAL_PER_MINUTE.iter().enumerate() {
+            let need = food_need(kind, i as u8 + 1, |_| true);
+            assert_eq!(need, DIET[kind as usize].map(|p| total * p / 100));
+            assert_eq!(food_need(kind, i as u8 + 1, |_| false), [0; 3], "nothing made: no town stalls on food");
         }
     }
 
-    // Bread alone turns on at the full stage food rate (7 / 20 / 50 / 100 / 200) for every town kind.
-    for kind in [HARBOUR, RIVER_TOWN, WORKSHOP, FORGE] {
-        for (idx, &want) in FOOD_PER_MINUTE.iter().enumerate() {
-            let built = (idx + 1) as u8;
-            let lines = upkeep(kind, built, |i| i == BREAD);
-            assert!(lines.contains(&(BREAD, want)), "kind {kind} stage {built} asks {want} bread/min");
-        }
-    }
-
-    // Adding Milled Rice splits Harbour/River Town 2:1; adding Soy Oil splits Workshop/Forge 2:1.
-    let river_all = upkeep(RIVER_TOWN, 3, |i| i == BREAD || i == MILLED_RICE);
-    assert!(river_all.contains(&(BREAD, 50 * 2 / 3)));
-    assert!(river_all.contains(&(MILLED_RICE, 50 / 3)));
-    let forge_all = upkeep(FORGE, 3, |i| i == BREAD || i == SOY_OIL);
-    assert!(forge_all.contains(&(BREAD, 50 * 2 / 3)));
-    assert!(forge_all.contains(&(SOY_OIL, 50 / 3)));
-
-    // A village stalls when short of bread once bread has been made, and resumes once supplied.
+    // A harbour village fed by any foods that fill its mix: flour, butter and cod; or cheese, beef and flour.
     let mut made = Made::default();
-    made.insert(BREAD);
-    let mut town = Town::new(IVec3::new(0, 70, 0), RIVER_TOWN);
-    town.built = 3;
-    town.delivered = vec![0; ORDERS[3].len()];
-    let mut store = Buffer::new(16);
-    for (item, n) in upkeep(RIVER_TOWN, 3, |_| false) {
-        store.add(item, n * 2);
+    for item in [FLOUR, BUTTER, WHITE_FISH, CHEESE, BEEF] {
+        made.insert(item);
     }
-    let mut events = Vec::new();
-    town.step(&mut store, &made, 0, &mut events);
-    assert!(town.stalled, "village stalls when short of active bread upkeep");
-    store.add(BREAD, FOOD_PER_MINUTE[2]);
-    town.step(&mut store, &made, 1, &mut events);
-    assert!(!town.stalled, "village resumes once bread is stocked");
-    assert_eq!(store.count(BREAD), 0);
+    let goods = |store: &mut Buffer| {
+        upkeep(HARBOUR, 3, |i| made.has(i)).iter().for_each(|&(i, n)| assert_eq!(store.add(i, n), 0))
+    };
+    for menu in [[FLOUR, BUTTER, WHITE_FISH], [CHEESE, BEEF, FLOUR]] {
+        let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+        (town.built, town.delivered) = (3, vec![0; ORDERS[3].len()]);
+        let mut store = Buffer::new(240);
+        goods(&mut store);
+        menu.iter().for_each(|&item| assert_eq!(store.add(item, 2000), 0));
+        town.step(&mut store, &made, 0, &mut Vec::new());
+        assert!(!town.stalled, "{menu:?} feeds a harbour village");
+        let eaten: u64 = menu.iter().map(|&i| u64::from(2000 - store.count(i)) * kcal(i).iter().sum::<u64>()).sum();
+        let need: u64 = town.food_need(&made).iter().sum();
+        assert!(eaten >= need && eaten < need * 2, "{menu:?}: ate {eaten} kcal for {need}");
+    }
+
+    // Short of protein: plenty of oil, forty crates of flour (11% of their energy is protein) and two cod. It stalls,
+    // takes nothing, and is short of Protein only. Plenty of flour would have fed it, at about twice the flour.
+    let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+    (town.built, town.delivered) = (3, vec![0; ORDERS[3].len()]);
+    let mut store = Buffer::new(240);
+    goods(&mut store);
+    for (item, n) in [(FLOUR, 40), (VEG_OIL, 2000), (WHITE_FISH, 2)] {
+        assert_eq!(store.add(item, n), 0);
+    }
+    town.step(&mut store, &made, 0, &mut Vec::new());
+    assert!(town.stalled, "a harbour village short of protein stalls");
+    assert_eq!((store.count(FLOUR), store.count(WHITE_FISH)), (40, 2), "a stalled minute takes nothing");
+    let short = crate::food::pick(|i| store.count_like(i), town.food_need(&made));
+    assert_eq!(short, Err(2), "short of protein only");
+    assert_eq!(store.add(WHITE_FISH, 2000), 0);
+    town.step(&mut store, &made, 1, &mut Vec::new());
+    assert!(!town.stalled, "cod ends the stall");
+
+    // The depot takes every food with energy in a macro the town eats, up to two minutes of its richest one.
+    let wants = town.wants(&made);
+    let cod = wants.iter().find(|w| w.0 == WHITE_FISH).expect("the harbour takes cod");
+    let protein = town.food_need(&made)[2];
+    assert_eq!(u64::from(cod.1), (u64::from(STOCK_MINUTES) * protein).div_ceil(kcal(WHITE_FISH)[2]));
+}
+
+/// The food tip (`hints::FOOD_SIDE`): potatoes from the spawn ruin's wild field, harvested by hand, are asked for by a
+/// camp, and the first minute it eats them teaches the tip.
+#[test]
+fn a_camp_eats_hand_harvested_potatoes_and_that_teaches_the_food_tip() {
+    use crate::hints::FOOD_SIDE;
+    use crate::item::POTATO;
+    use crate::lessons::SIDE_BIT;
+    let (mut sim, at, _) = found_camp();
+    let bit = 1 << (SIDE_BIT as usize + FOOD_SIDE);
+    assert!(keep_town(&mut sim, at, MINUTES_20, |t| t.built >= 1), "the camp stands");
+    assert_eq!(sim.settlements.towns[0].food_need(&sim.settlements.made), [0; 3], "no food made: none asked");
+    let fields = sim.world.generator().wild_fields_around(0, 0);
+    let w = fields.into_iter().find(|w| w.crop == crate::farm::CropId::Potatoes).expect("the spawn ruin's potatoes");
+    sim.world.set_block_anywhere(w.min, block::FARMLAND);
+    sim.apply(P, Action::Harvest { pos: w.min });
+    assert!(sim.settlements.made.has(POTATO), "a hand harvest counts as made");
+    assert_ne!(sim.settlements.towns[0].food_need(&sim.settlements.made), [0; 3], "now the camp asks for food");
+    assert_eq!(sim.taught & bit, 0);
+    sim.factory.depot_store(at).unwrap().add(POTATO, 500);
+    for tick in 0..2 * 60 * crate::TICK_RATE {
+        if tick % 600 == 0 {
+            for (item, n) in sim.settlements.towns[0].upkeep(&sim.settlements.made) {
+                sim.factory.depot_store(at).unwrap().add(item, n);
+            }
+        }
+        sim.step();
+        if sim.taught & bit != 0 {
+            break;
+        }
+    }
+    assert_ne!(sim.taught & bit, 0, "the first minute it eats teaches the food tip");
+    assert!(sim.factory.depot_store(at).unwrap().count(POTATO) < 500, "it ate potatoes");
 }

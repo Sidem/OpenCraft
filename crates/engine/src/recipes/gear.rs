@@ -140,6 +140,16 @@ pub const ROPE_RECIPE: Recipe = Recipe {
     blurb: "A coil of rope: hang it from the side of a ledge and it unrolls 8 blocks down. Climb it like a ladder.",
 };
 
+// Needs no tech: a stick rod with a rope line (FISH-HAND, `fish/rod.rs`).
+pub const FISHING_ROD_RECIPE: Recipe = Recipe {
+    output: FISHING_ROD,
+    group: Group::Tools,
+    count: 1,
+    inputs: &[(STICK, 3), (ROPE_ITEM, 1)],
+    blurb:
+        "Cast it onto the sea and click when the float dips. Fish bite only on fishing grounds, follow the sea birds.",
+};
+
 pub const LINE_HOOK_RECIPE: Recipe = Recipe {
     output: LINE_HOOK,
     group: Group::Tools,

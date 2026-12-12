@@ -15,25 +15,25 @@ export const ENGINE_LAYERS = {
     'crafting', 'take_apart', 'perks', 'mode', 'tools', 'inventory', 'equipment', 'tool_belt',
     'offhand', 'left_hand', 'line_hook', 'research', 'codex', 'milestones', 'ghosts', 'drones',
     'lifters', 'helpers', 'blueprint', 'signs', 'led', 'street', 'satellites', 'pods', 'opening',
-    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm', 'stock',
+    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm', 'stock', 'fish',
   ],
   factory: ['factory'],
-  content: ['block', 'item', 'wood', 'recipes', 'item_models', 'textures'],
+  content: ['block', 'item', 'food', 'wood', 'recipes', 'item_models', 'textures'],
   world: ['chunk', 'world', 'worldgen', 'noise', 'light'],
   hands: [
     'interaction', 'player', 'physics', 'up', 'raycast', 'hitbox', 'camera', 'strategy', 'item_select',
     'belt_line', 'upgrade_aim', 'belt_bend', 'shape_hands', 'colour_hands', 'pipette', 'place_refusal',
-    'quarry_preview', 'quarry_view', 'forester_preview', 'footprint_preview', 'port_view', 'town_preview',
+    'quarry_preview', 'quarry_view', 'forester_preview', 'net_preview', 'footprint_preview', 'port_view', 'town_preview',
     'ghost_mode', 'ghost_models', 'ghost_build', 'plan_parts', 'power_tools', 'rail_tools', 'rail_snap',
     'train_tools', 'dock_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'drone_hands', 'lifter_hands',
     'stall_lesson', 'need_lesson', 'recipe_lesson', 'upgrade_lesson', 'blueprint_lesson', 'planner_lesson',
     'map_lesson', 'first_steps', 'prospect', 'seismic', 'survey', 'telescope', 'bladerang', 'rope_hands',
-    'flame_hands', 'flares',
+    'flame_hands', 'flares', 'rod_hands',
   ],
   presentation: [
     'mesher', 'entities', 'avatars', 'halos', 'fire_view', 'wire_props', 'held_light', 'drone_view',
     'companion_view', 'orbit_fx', 'sound', 'minimap', 'ore_guide', 'hand_waste', 'xray', 'static_boxes',
-    'view_cone', 'box_pack', 'tier_palette', 'item_guide', 'analytics', 'surroundings',
+    'view_cone', 'box_pack', 'tier_palette', 'item_guide', 'analytics', 'surroundings', 'animal_view',
   ],
   coop: ['net'],
 };
@@ -42,7 +42,7 @@ export const ENGINE_LAYERS = {
 export const CORE = [
   'sim', 'action', 'bytes', 'join', 'math', 'deposits', 'daytime', 'inventory', 'equipment', 'offhand', 'tools',
   'crafting', 'perks', 'mode', 'research', 'codex', 'milestones', 'ghosts', 'drones', 'helpers', 'blueprint',
-  'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'stock', 'block', 'item', 'recipes',
+  'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'stock', 'fish', 'block', 'item', 'food', 'recipes',
   'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters',
 ];
 
@@ -52,7 +52,7 @@ export const VIEW = [
   'drone_view', 'surroundings', 'quarry_preview', 'footprint_preview', 'town_preview', 'ghost_mode', 'upgrade_aim',
   'belt_line', 'power_tools', 'rail_tools', 'train_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'hand_waste',
   'held_light', 'survey', 'prospect', 'seismic', 'shape_hands', 'colour_hands', 'pipette', 'events', 'entities',
-  'authority', 'lifter_hands',
+  'authority', 'lifter_hands', 'animal_view',
 ];
 
 /** Core files explicitly allowed to reference specific VIEW modules, and why. */

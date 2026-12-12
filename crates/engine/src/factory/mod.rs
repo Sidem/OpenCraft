@@ -135,7 +135,7 @@ pub use belt_curve::{belt_facing, bend_of, clean_facing, BENDS, BEND_LEFT, BEND_
 pub use belt_items::{ItemAim, ItemKey};
 pub use buffer::Buffer;
 pub(crate) use capsule::push_capsule;
-pub use describe::{fmt_int, hud_bar, hud_keys, hud_stats, hud_status};
+pub use describe::{fmt_int, hud_bar, hud_items, hud_keys, hud_stats, hud_status};
 pub use facts::facts;
 #[cfg(test)]
 pub use miner::MinerStatus;
@@ -151,8 +151,8 @@ pub use ports::PortInfo;
 pub use power::{sag_point, wire};
 pub(crate) use process::EJECTOR_ICON;
 pub use process::{
-    channel_colour, channel_name, first_maker, forester_survey, makes, spec as process_spec, tenths, tenths_a_minute,
-    ForesterPatch, ForesterSurvey, ThumperInfo, Want,
+    channel_colour, channel_name, first_maker, forester_survey, makes, platform_fault, spec as process_spec, tenths,
+    tenths_a_minute, ForesterPatch, ForesterSurvey, ThumperInfo, Want, PLATFORM_KW,
 };
 #[cfg(test)]
 pub use process::{ProcessSpec, Status as ProcessStatus, SPECS};
@@ -167,7 +167,7 @@ pub use render::copy_near;
 pub use render::split_round;
 pub use render::{
     is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed, push_round,
-    push_shape, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
+    push_shape, push_strand, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
 };
 pub use sensor::{
     channel_colour as logic_channel_colour, channel_name as logic_channel_name, LogicOp, LogicWorld, SensorConfig,

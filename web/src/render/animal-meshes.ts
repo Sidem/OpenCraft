@@ -1,21 +1,30 @@
 // Procedural non-voxel smooth low-poly organic meshes for FARM-STOCK livestock (`D-052`):
 // Cattle (0), Sheep (1), Pig (2), and Chicken (3).
-// Every body part is sculpted from smooth lofted ellipsoids, tapered capsules, and curved horns with
-// continuous smooth vertex normals — explicitly avoiding a blocky voxel/Minecraft look.
+// Every body part is sculpted from smooth lofted ellipsoids, capped tapered tubes, and curved horns with
+// continuous smooth vertex normals — explicitly avoiding a blocky voxel/Minecraft look. Legs (`addLeg`) have two
+// segments that bend at `KNEE_FRAC` of the hip height and grow out of a shoulder or thigh muscle sunk into the barrel,
+// so no seam shows while they swing. The barrel's extent is mirrored in the engine's `SpeciesSpec::body_*` collision
+// capsule: change both together.
 //
 // Vertex layout (10 floats/vert):
 //   pos (3): local metres, feet at y = 0, animal facing +X (matching engine yaw = 0 -> +X)
 //   norm (3): smooth unit surface normal
 //   meta (4): (partId, pivotY, pivotX, matZone)
 //     partId: 0 torso, 1 neck/head/muzzle, 2 FL leg, 3 FR leg, 4 BL leg, 5 BR leg, 6 tail, 7 horn/comb, 8 L ear, 9 R ear
-//     matZone: 0 coat/wool, 1 muzzle/skin/udder, 2 hoof/eye, 3 horn/beak/comb, 4 belly/accent
+//     matZone: 0 coat/wool, 1 muzzle/skin/udder, 2 hoof/tuft, 3 horn/beak/comb, 4 belly/accent, 5 eye (its
+//       pivot is the eye's centre, which the shader closes it toward)
 
 export interface SpeciesMesh {
   verts: Float32Array;
   indices: Uint16Array;
-  restDrop: number;
   headPivot: [number, number];
 }
+
+type Tuple3 = [number, number, number];
+
+/** Material zone of an eye: dark, and closed by the shader when resting or blinking. */
+const EYE = 5;
+type Zones = [number, number];
 
 interface Builder {
   v: number[];
@@ -82,7 +91,10 @@ function addEllipsoid(
   }
 }
 
-/** Smooth tapered organic tube lofted between (x0,y0,z0) and (x1,y1,z1) with rounded end caps. */
+/**
+ * Smooth tapered organic tube lofted between (x0,y0,z0) and (x1,y1,z1), closed by rounded hemispherical end caps
+ * (an open end showed as a hole where a leg met the body).
+ */
 function addLimb(
   b: Builder,
   x0: number, y0: number, z0: number, r0: number,
@@ -101,29 +113,83 @@ function addLimb(
   ux /= ul; uy /= ul; uz /= ul;
   const wx = ty * uz - tz * uy, wy = tz * ux - tx * uz, wz = tx * uy - ty * ux;
 
-  const base = b.v.length / 10;
-  const rings = 4;
+  // Profile rings from the start cap's pole to the end cap's pole: [distance along the axis, radius, normal's axial
+  // and radial parts].
+  const caps = 3, rings = 4;
+  const profile: [number, number, number, number][] = [];
+  for (let i = caps; i >= 1; i--) {
+    const phi = (i / caps) * Math.PI * 0.5;
+    profile.push([-r0 * Math.sin(phi), r0 * Math.cos(phi), -Math.sin(phi), Math.cos(phi)]);
+  }
   for (let i = 0; i <= rings; i++) {
     const t = i / rings;
-    const rad = r0 + (r1 - r0) * t;
-    const cx = x0 + dx * t, cy = y0 + dy * t, cz = z0 + dz * t;
+    profile.push([len * t, r0 + (r1 - r0) * t, 0, 1]);
+  }
+  for (let i = 1; i <= caps; i++) {
+    const phi = (i / caps) * Math.PI * 0.5;
+    profile.push([len + r1 * Math.sin(phi), r1 * Math.cos(phi), Math.sin(phi), Math.cos(phi)]);
+  }
+
+  const base = b.v.length / 10;
+  for (const [along, rad, nAx, nRad] of profile) {
+    const cx = x0 + tx * along, cy = y0 + ty * along, cz = z0 + tz * along;
     for (let s = 0; s <= segs; s++) {
       const a = (s / segs) * Math.PI * 2;
       const ca = Math.cos(a), sa = Math.sin(a);
-      const nx = ux * ca + wx * sa;
-      const ny = uy * ca + wy * sa;
-      const nz = uz * ca + wz * sa;
-      pushVert(b, cx + nx * rad, cy + ny * rad, cz + nz * rad, nx, ny, nz, partId, pivY, pivX, zone);
+      const rx = ux * ca + wx * sa;
+      const ry = uy * ca + wy * sa;
+      const rz = uz * ca + wz * sa;
+      pushVert(
+        b, cx + rx * rad, cy + ry * rad, cz + rz * rad,
+        rx * nRad + tx * nAx, ry * nRad + ty * nAx, rz * nRad + tz * nAx,
+        partId, pivY, pivX, zone,
+      );
     }
   }
   const stride = segs + 1;
-  for (let i = 0; i < rings; i++) {
+  for (let i = 0; i < profile.length - 1; i++) {
     for (let s = 0; s < segs; s++) {
       const a = base + i * stride + s;
       const c = a + stride;
       b.idx.push(a, a + 1, c, a + 1, c + 1, c);
     }
   }
+}
+
+/** Legs bend at this share of their hip (pivot) height; `animals.ts` bends the lower leg about the same point. */
+export const KNEE_FRAC = 0.47;
+
+/** One leg: its x/z under the body, hip (pivot) and foot heights, and radii at the hip, knee and foot. */
+interface Leg {
+  x: number; z: number; hip: number; foot: number;
+  rHip: number; rKnee: number; rFoot: number;
+  /** Shoulder or thigh muscle sunk into the barrel so the leg grows out of the body: centre y and radii. */
+  muscle: [number, number, number, number];
+  /** Hoof or foot: radii, and the colour zones of the upper and lower leg. */
+  hoof: Tuple3;
+  zones: Zones;
+}
+
+/** A two-segment leg (thigh/forearm, then cannon/shank) with its muscle and hoof, all one part pivoting at the hip. */
+function addLeg(b: Builder, leg: Leg, pid: number): void {
+  const { x, z, hip, foot } = leg;
+  const knee = hip * KNEE_FRAC;
+  const [my, mrx, mry, mrz] = leg.muscle;
+  addEllipsoid(b, x, my, z, mrx, mry, mrz, pid, hip, x, leg.zones[0], 9, 6);
+  addLimb(b, x, hip, z, leg.rHip, x, knee, z, leg.rKnee, pid, hip, x, leg.zones[0], 9);
+  addLimb(b, x, knee, z, leg.rKnee, x, foot, z, leg.rFoot, pid, hip, x, leg.zones[1], 8);
+  const [hx, hy, hz] = leg.hoof;
+  addEllipsoid(b, x + hx * 0.15, hy, z, hx, hy, hz, pid, hip, x, 2, 7, 4);
+}
+
+/** Four legs mirrored across the body: front at `fx`, hind at `hx`, `w` out from the middle. */
+function addFourLegs(
+  b: Builder, fx: number, hx: number, w: number, front: Omit<Leg, 'x' | 'z'>, hind: Omit<Leg, 'x' | 'z'>,
+): void {
+  addLeg(b, { ...front, x: fx, z: w }, 2);
+  addLeg(b, { ...front, x: fx, z: -w }, 3);
+  addLeg(b, { ...hind, x: hx, z: w }, 4);
+  addLeg(b, { ...hind, x: hx, z: -w }, 5);
 }
 
 /** Smooth curved horn sculpted along a 4-point quadratic sweep (scaled by diploid HORN_CREST allele in shader!). */
@@ -186,26 +252,25 @@ function buildCattle(): SpeciesMesh {
   addLimb(b, 0.44, 0.94, 0.0, 0.22, 0.78, 1.12, 0.0, 0.16, 1, hPivY, hPivX, 0, 9);
   addEllipsoid(b, 0.84, 1.12, 0.0, 0.23, 0.17, 0.15, 1, hPivY, hPivX, 0, 10, 7, -0.22);
   addEllipsoid(b, 1.04, 1.03, 0.0, 0.12, 0.11, 0.13, 1, hPivY, hPivX, 1, 8, 6);
-  addEllipsoid(b, 0.88, 1.18, 0.13, 0.036, 0.036, 0.026, 1, hPivY, hPivX, 2, 6, 4);
-  addEllipsoid(b, 0.88, 1.18, -0.13, 0.036, 0.036, 0.026, 1, hPivY, hPivX, 2, 6, 4);
+  addEllipsoid(b, 0.88, 1.18, 0.13, 0.036, 0.036, 0.026, 1, 1.18, 0.88, EYE, 6, 4);
+  addEllipsoid(b, 0.88, 1.18, -0.13, 0.036, 0.036, 0.026, 1, 1.18, 0.88, EYE, 6, 4);
   // Sweeping curved ivory horns (scaled 0..1 by diploid HORN_CREST allele!)
   addCurvedHorn(b, 0.77, 1.24, 0.11, 1, 0.22, 0.16, 0.10, 0.042, hPivY, hPivX);
   addCurvedHorn(b, 0.77, 1.24, -0.11, -1, 0.22, 0.16, 0.10, 0.042, hPivY, hPivX);
   // Sculpted ears (partId 8 & 9 tilt by EAR_SHAPE allele!)
   addEllipsoid(b, 0.75, 1.19, 0.19, 0.05, 0.045, 0.12, 8, 1.19, 0.75, 0, 7, 5, 0, 0.22);
   addEllipsoid(b, 0.75, 1.19, -0.19, 0.05, 0.045, 0.12, 9, 1.19, 0.75, 0, 7, 5, 0, -0.22);
-  // 4 tapered organic legs + dark hooves
-  const legs: [number, number, number][] = [
-    [0.36, 0.20, 2], [0.36, -0.20, 3], [-0.42, 0.20, 4], [-0.42, -0.20, 5],
-  ];
-  for (const [lx, lz, pid] of legs) {
-    addLimb(b, lx, 0.76, lz, 0.105, lx, 0.10, lz, 0.062, pid, 0.76, lx, 0, 8);
-    addEllipsoid(b, lx + 0.01, 0.05, lz, 0.072, 0.055, 0.068, pid, 0.76, lx, 2, 7, 4);
-  }
+  // 4 two-segment legs rising out of a shoulder and a ham inside the barrel, dark hooves
+  const leg = {
+    hip: 0.95, foot: 0.1, rKnee: 0.07, rFoot: 0.056, hoof: [0.072, 0.055, 0.068] as Tuple3, zones: [0, 0] as Zones,
+  };
+  addFourLegs(b, 0.34, -0.43, 0.17,
+    { ...leg, rHip: 0.115, muscle: [0.8, 0.17, 0.24, 0.12] },
+    { ...leg, rHip: 0.13, muscle: [0.8, 0.21, 0.26, 0.13] });
   // Slender hanging tail + tufted tip
   addLimb(b, -0.66, 0.96, 0.0, 0.032, -0.76, 0.42, 0.0, 0.022, 6, 0.96, -0.66, 0, 6);
   addEllipsoid(b, -0.77, 0.36, 0.0, 0.042, 0.085, 0.042, 6, 0.96, -0.66, 2, 6, 5);
-  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), restDrop: 0.44, headPivot: [hPivX, hPivY] };
+  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), headPivot: [hPivX, hPivY] };
 }
 
 /** Species 1: Sheep — plump smooth woolly cloud body, sculpted oval face, curled horns, slim dark legs. */
@@ -219,24 +284,23 @@ function buildSheep(): SpeciesMesh {
   // Woolly topknot + smooth slender face & muzzle
   addEllipsoid(b, 0.44, 0.78, 0.0, 0.12, 0.10, 0.11, 1, hPivY, hPivX, 0, 8, 6);
   addEllipsoid(b, 0.56, 0.70, 0.0, 0.17, 0.11, 0.10, 1, hPivY, hPivX, 1, 9, 6, -0.35);
-  addEllipsoid(b, 0.56, 0.74, 0.085, 0.026, 0.026, 0.02, 1, hPivY, hPivX, 2, 6, 4);
-  addEllipsoid(b, 0.56, 0.74, -0.085, 0.026, 0.026, 0.02, 1, hPivY, hPivX, 2, 6, 4);
+  addEllipsoid(b, 0.56, 0.74, 0.085, 0.026, 0.026, 0.02, 1, 0.74, 0.56, EYE, 6, 4);
+  addEllipsoid(b, 0.56, 0.74, -0.085, 0.026, 0.026, 0.02, 1, 0.74, 0.56, EYE, 6, 4);
   // Swept ram horns (recessive HORN_CREST!) & cute side ears
   addCurvedHorn(b, 0.44, 0.80, 0.09, 1, 0.15, 0.08, -0.08, 0.032, hPivY, hPivX);
   addCurvedHorn(b, 0.44, 0.80, -0.09, -1, 0.15, 0.08, -0.08, 0.032, hPivY, hPivX);
   addEllipsoid(b, 0.45, 0.74, 0.14, 0.04, 0.032, 0.095, 8, 0.74, 0.45, 1, 7, 5, 0, -0.25);
   addEllipsoid(b, 0.45, 0.74, -0.14, 0.04, 0.032, 0.095, 9, 0.74, 0.45, 1, 7, 5, 0, 0.25);
-  // 4 slender legs + hooves
-  const legs: [number, number, number][] = [
-    [0.22, 0.14, 2], [0.22, -0.14, 3], [-0.24, 0.14, 4], [-0.24, -0.14, 5],
-  ];
-  for (const [lx, lz, pid] of legs) {
-    addLimb(b, lx, 0.46, lz, 0.062, lx, 0.06, lz, 0.042, pid, 0.46, lx, 1, 7);
-    addEllipsoid(b, lx, 0.035, lz, 0.048, 0.036, 0.046, pid, 0.46, lx, 2, 6, 4);
-  }
+  // 4 slender dark legs under woolly shoulders and thighs, hooves
+  const leg = {
+    hip: 0.62, foot: 0.06, rKnee: 0.045, rFoot: 0.04, hoof: [0.048, 0.036, 0.046] as Tuple3, zones: [1, 1] as Zones,
+  };
+  addFourLegs(b, 0.22, -0.24, 0.12,
+    { ...leg, rHip: 0.07, muscle: [0.5, 0.1, 0.15, 0.08], zones: [0, 1] },
+    { ...leg, rHip: 0.075, muscle: [0.5, 0.12, 0.16, 0.09], zones: [0, 1] });
   // Bobbed fluffy tail
   addEllipsoid(b, -0.48, 0.60, 0.0, 0.08, 0.09, 0.075, 6, 0.62, -0.44, 0, 7, 5);
-  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), restDrop: 0.28, headPivot: [hPivX, hPivY] };
+  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), headPivot: [hPivX, hPivY] };
 }
 
 /** Species 2: Pig — plump round barrel body, smooth snout disc, floppy sculpted ears, curly tail. */
@@ -249,22 +313,21 @@ function buildPig(): SpeciesMesh {
   // Smooth rounded head + flat pink snout disc + eyes
   addEllipsoid(b, 0.46, 0.52, 0.0, 0.21, 0.18, 0.17, 1, hPivY, hPivX, 0, 10, 7);
   addEllipsoid(b, 0.66, 0.48, 0.0, 0.065, 0.082, 0.092, 1, hPivY, hPivX, 1, 8, 6);
-  addEllipsoid(b, 0.54, 0.58, 0.13, 0.026, 0.026, 0.02, 1, hPivY, hPivX, 2, 6, 4);
-  addEllipsoid(b, 0.54, 0.58, -0.13, 0.026, 0.026, 0.02, 1, hPivY, hPivX, 2, 6, 4);
+  addEllipsoid(b, 0.54, 0.58, 0.13, 0.026, 0.026, 0.02, 1, 0.58, 0.54, EYE, 6, 4);
+  addEllipsoid(b, 0.54, 0.58, -0.13, 0.026, 0.026, 0.02, 1, 0.58, 0.54, EYE, 6, 4);
   // Large triangular-oval pig ears (droop controlled by EAR_SHAPE!)
   addEllipsoid(b, 0.42, 0.66, 0.14, 0.095, 0.032, 0.085, 8, 0.66, 0.42, 1, 7, 5, 0.35, -0.25);
   addEllipsoid(b, 0.42, 0.66, -0.14, 0.095, 0.032, 0.085, 9, 0.66, 0.42, 1, 7, 5, 0.35, 0.25);
-  // 4 stout trotter legs
-  const legs: [number, number, number][] = [
-    [0.24, 0.15, 2], [0.24, -0.15, 3], [-0.26, 0.15, 4], [-0.26, -0.15, 5],
-  ];
-  for (const [lx, lz, pid] of legs) {
-    addLimb(b, lx, 0.34, lz, 0.072, lx, 0.05, lz, 0.048, pid, 0.34, lx, 0, 7);
-    addEllipsoid(b, lx, 0.03, lz, 0.052, 0.032, 0.048, pid, 0.34, lx, 2, 6, 4);
-  }
+  // 4 stout trotter legs under round shoulders and hams
+  const leg = {
+    hip: 0.48, foot: 0.05, rKnee: 0.055, rFoot: 0.048, hoof: [0.052, 0.032, 0.048] as Tuple3, zones: [0, 0] as Zones,
+  };
+  addFourLegs(b, 0.25, -0.27, 0.13,
+    { ...leg, rHip: 0.08, muscle: [0.36, 0.11, 0.14, 0.09] },
+    { ...leg, rHip: 0.085, muscle: [0.37, 0.13, 0.15, 0.1] });
   // Cute curled piggy tail
   addEllipsoid(b, -0.49, 0.52, 0.02, 0.045, 0.065, 0.045, 6, 0.50, -0.46, 1, 7, 5);
-  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), restDrop: 0.20, headPivot: [hPivX, hPivY] };
+  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), headPivot: [hPivX, hPivY] };
 }
 
 /** Species 3: Chicken — teardrop sculpted plump hen/rooster, arched tail fan, golden beak, crimson comb! */
@@ -282,16 +345,18 @@ function buildChicken(): SpeciesMesh {
   addEllipsoid(b, 0.20, 0.47, 0.0, 0.082, 0.082, 0.074, 1, hPivY, hPivX, 0, 8, 6);
   addLimb(b, 0.26, 0.46, 0.0, 0.036, 0.36, 0.44, 0.0, 0.008, 1, hPivY, hPivX, 3, 6);
   addEllipsoid(b, 0.24, 0.41, 0.0, 0.028, 0.038, 0.022, 1, hPivY, hPivX, 3, 6, 4);
-  addEllipsoid(b, 0.23, 0.49, 0.065, 0.016, 0.016, 0.012, 1, hPivY, hPivX, 2, 5, 4);
-  addEllipsoid(b, 0.23, 0.49, -0.065, 0.016, 0.016, 0.012, 1, hPivY, hPivX, 2, 5, 4);
+  addEllipsoid(b, 0.23, 0.49, 0.065, 0.016, 0.016, 0.012, 1, 0.49, 0.23, EYE, 5, 4);
+  addEllipsoid(b, 0.23, 0.49, -0.065, 0.016, 0.016, 0.012, 1, 0.49, 0.23, EYE, 5, 4);
   // Scalloped crimson rooster/hen comb (partId 7 scaled by HORN_CREST allele & sex!)
   addEllipsoid(b, 0.19, 0.565, 0.0, 0.075, 0.048, 0.018, 7, hPivY, hPivX, 3, 7, 5);
-  // 2 slender golden legs + feet
+  // 2 legs: feathered drumsticks inside the body, slender golden shanks and feet
   for (const [lz, pid] of [[0.065, 2], [-0.065, 3]] as const) {
-    addLimb(b, 0.0, 0.18, lz, 0.020, 0.0, 0.02, lz, 0.015, pid, 0.18, 0.0, 3, 6);
-    addEllipsoid(b, 0.025, 0.015, lz, 0.055, 0.014, 0.032, pid, 0.18, 0.0, 3, 6, 4);
+    addLeg(b, {
+      x: 0.0, z: lz, hip: 0.22, foot: 0.02, rHip: 0.03, rKnee: 0.017, rFoot: 0.015,
+      muscle: [0.17, 0.06, 0.07, 0.05], hoof: [0.055, 0.014, 0.032], zones: [0, 3],
+    }, pid);
   }
-  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), restDrop: 0.11, headPivot: [hPivX, hPivY] };
+  return { verts: new Float32Array(b.v), indices: new Uint16Array(b.idx), headPivot: [hPivX, hPivY] };
 }
 
 export function buildAllSpeciesMeshes(): SpeciesMesh[] {

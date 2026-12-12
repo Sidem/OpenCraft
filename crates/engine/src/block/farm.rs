@@ -1,46 +1,42 @@
-//! Farming, food processing and automation blocks (`FARM-FIELD`..`LOGIC-CTRL`, ids 290–298):
+//! Farming, food processing and automation blocks (`FARM-FIELD`..`FOOD-FISH`, ids 290–303):
 //! - `FARMLAND` (290): flat tilled loam soil created by tilling dirt or turf (drops `DIRT`, not directly placeable).
-//! - `MILL` (291): 2×2×2 electric grain mill (wheat/barley → 75% flour + 25% bran; rice → milled rice + bran).
-//! - `BAKERY` (292): 2×2×2 brick bread oven (burner + piped water: flour + water → bread at 1.45 kg/kg flour).
-//! - `OIL_PRESS` (293): 2×2×2 electric screw press (soybeans → 20% soy oil + 80% high-protein soymeal).
-//! - `GRAIN_SILO` (294): 2×2×4 galvanized bulk agricultural silo storing up to 1,000 t of a single crop/feed/staple.
-//! - `FARM_DEPOT` (295): 2×2×2 electric farm depot dispatching an animated mobile tractor/combine over a 16×16 field.
-//! - `SPRINKLER` (296): 1×1×1 piped rotary sprinkler irrigating farmland within a 6-block radius.
-//! - `POWER_BREAKER` (297): 1×1×1 controllable power switchgear that opens/closes a sub-grid from sensors/channels.
-//! - `GROW_LIGHT` (298): 1×1×1 full-spectrum horticultural LED lamp (10 kW) lighting shaded or indoor crops.
-//! - `HEATER` (299): 1×1×1 electric greenhouse convector heater (15 kW) warming enclosed greenhouses (+18°C).
-//! - `PASTURE_GATE` (300): 1×1×1 livestock pasture gate-post anchoring a fenced grazing pen, feed trough, and product chute.
-//! - `WOOD_FENCE` (301): solid see-through split-rail timber fence enclosing livestock grazing pastures.
-//! - `DAIRY` (302): 2×2×2 electric creamery churning Milk into Cheese or Butter + Whey.
-//! - `ABATTOIR` (303): 2×2×2 electric meatworks processing Livestock Crates into Meat, Hides, Bone/Blood Meal & Tallow.
+//! - `MILL` (291): 2×2×2 electric mill: any crop into Flour, Vegetable Oil, Vegetable Protein and Bran (`FOOD-SYM`).
+//! - `GRAIN_SILO` (292): 2×2×4 galvanized bulk agricultural silo storing up to 1,000 t of a single crop/feed/staple.
+//! - `FARM_DEPOT` (293): 2×2×2 electric farm depot dispatching an animated mobile tractor/combine over a 16×16 field.
+//! - `SPRINKLER` (294): 1×1×1 piped rotary sprinkler irrigating farmland within a 6-block radius.
+//! - `POWER_BREAKER` (295): 1×1×1 controllable power switchgear that opens/closes a sub-grid from sensors/channels.
+//! - `GROW_LIGHT` (296): 1×1×1 full-spectrum horticultural LED lamp (10 kW) lighting shaded or indoor crops.
+//! - `HEATER` (297): 1×1×1 electric greenhouse convector heater (15 kW) warming enclosed greenhouses (+18°C).
+//! - `PASTURE_GATE` (298): 1×1×1 livestock pasture gate-post anchoring a fenced grazing pen, feed trough, and product chute.
+//! - `WOOD_FENCE` (299): solid see-through split-rail timber fence enclosing livestock grazing pastures.
+//! - `DAIRY` (300): 2×2×2 electric creamery: Milk into Cheese, Butter and Whey.
+//! - `ABATTOIR` (301): 2×2×2 electric meatworks: any livestock crate into its meat, Animal Fat and Bone Meal.
+//! - `FISHING_PLATFORM` (302): 2×2×2 electric lift-net hut on pilings over a fishing ground: whole fish.
+//! - `FISH_HOUSE` (303): 2×2×2 electric fish house: any whole fish into Fish Fillet, Fish Oil and Fishmeal.
 
 use super::make::{all, cube, machine, pillar};
 use super::{sound, tex, BlockDef, BlockId, Render, DIRT};
 
 /// Tilled farmland soil block (drops `DIRT`, not directly placeable).
 pub const FARMLAND: BlockId = 290;
-/// 2×2×2 electric Grain Mill (`factory/process/food.rs`, wide block paired with `MILL_ITEM`).
+/// 2×2×2 electric Mill (`factory/process/food.rs`, wide block paired with `MILL_ITEM`).
 pub const MILL: BlockId = 291;
-/// 2×2×2 brick Bakery oven (`factory/process/food.rs`, wide block paired with `BAKERY_ITEM`).
-pub const BAKERY: BlockId = 292;
-/// 2×2×2 electric Oil Press (`factory/process/food.rs`, wide block paired with `OIL_PRESS_ITEM`).
-pub const OIL_PRESS: BlockId = 293;
 /// 2×2×4 galvanized Grain Silo storing tonnes (`factory/process/bulk.rs`, wide block paired with `GRAIN_SILO_ITEM`).
-pub const GRAIN_SILO: BlockId = 294;
+pub const GRAIN_SILO: BlockId = 292;
 /// 2×2×2 electric Farm Depot with mobile tractor/combine (`factory/process/farm_depot/`, paired with `FARM_DEPOT_ITEM`).
-pub const FARM_DEPOT: BlockId = 295;
+pub const FARM_DEPOT: BlockId = 293;
 /// 1×1×1 piped rotary Sprinkler (`factory/process/sprinkler.rs`, paired with `SPRINKLER_ITEM`).
-pub const SPRINKLER: BlockId = 296;
+pub const SPRINKLER: BlockId = 294;
 /// 1×1×1 controllable Power Breaker switchgear (`factory/pole.rs`, paired with `POWER_BREAKER_ITEM`).
-pub const POWER_BREAKER: BlockId = 297;
+pub const POWER_BREAKER: BlockId = 295;
 /// 1×1×1 full-spectrum electric Grow Light (`factory/process/grow_light.rs`, paired with `GROW_LIGHT_ITEM`).
-pub const GROW_LIGHT: BlockId = 298;
+pub const GROW_LIGHT: BlockId = 296;
 /// 1×1×1 electric Greenhouse Heater (`factory/process/heater.rs`, paired with `HEATER_ITEM`).
-pub const HEATER: BlockId = 299;
+pub const HEATER: BlockId = 297;
 /// 1×1×1 livestock Pasture Gate (`factory/process/pasture_gate.rs`, paired with `PASTURE_GATE_ITEM`).
-pub const PASTURE_GATE: BlockId = 300;
+pub const PASTURE_GATE: BlockId = 298;
 /// Solid split-rail Wood Fence (`FARM-STOCK`, paired with `WOOD_FENCE_ITEM`).
-pub const WOOD_FENCE: BlockId = 301;
+pub const WOOD_FENCE: BlockId = 299;
 
 /// True if a horizontal neighbour block connects rails to a thin 3D [`WOOD_FENCE`] post.
 #[inline]
@@ -50,9 +46,13 @@ pub fn connects_wood_fence(b: BlockId) -> bool {
         || (super::SOLID[b as usize] && !super::is_leaves(b))
 }
 /// 2×2×2 electric Dairy creamery (`factory/process/food.rs`, paired with `DAIRY_ITEM`).
-pub const DAIRY: BlockId = 302;
+pub const DAIRY: BlockId = 300;
 /// 2×2×2 electric Abattoir meatworks (`factory/process/food.rs`, paired with `ABATTOIR_ITEM`).
-pub const ABATTOIR: BlockId = 303;
+pub const ABATTOIR: BlockId = 301;
+/// 2×2×2 electric Fishing Platform (`factory/process/fishing.rs`, paired with `FISHING_PLATFORM_ITEM`).
+pub const FISHING_PLATFORM: BlockId = 302;
+/// 2×2×2 electric Fish House (`factory/process/food.rs`, paired with `FISH_HOUSE_ITEM`).
+pub const FISH_HOUSE: BlockId = 303;
 
 pub const FARM_COUNT: usize = 14;
 
@@ -63,15 +63,7 @@ pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     },
     BlockDef {
         sound: sound::STONE,
-        ..machine("Grain Mill", true, 1.0, pillar(tex::MILL_STONE, tex::MILL_STONE, tex::FRAME), MILL)
-    },
-    BlockDef {
-        sound: sound::STONE,
-        ..machine("Bakery", true, 1.0, pillar(tex::BAKERY_BRICK, tex::BAKERY_BRICK, tex::FRAME), BAKERY)
-    },
-    BlockDef {
-        sound: sound::METAL,
-        ..machine("Oil Press", true, 1.0, pillar(tex::PRESS_BRASS, tex::STEEL, tex::FRAME), OIL_PRESS)
+        ..machine("Mill", true, 1.0, pillar(tex::MILL_STONE, tex::MILL_STONE, tex::FRAME), MILL)
     },
     BlockDef {
         sound: sound::METAL,
@@ -112,6 +104,14 @@ pub(super) const FARM_DEFS: [BlockDef; FARM_COUNT] = [
     },
     BlockDef {
         sound: sound::METAL,
-        ..machine("Abattoir", true, 1.0, pillar(tex::STEEL, tex::MEAT_CUT, tex::FRAME), ABATTOIR)
+        ..machine("Abattoir", true, 1.0, pillar(tex::STEEL, tex::BEEF_CUT, tex::FRAME), ABATTOIR)
+    },
+    BlockDef {
+        sound: sound::WOOD,
+        ..machine("Fishing Platform", true, 0.8, pillar(tex::PLANKS, tex::PLANKS, tex::FRAME), FISHING_PLATFORM)
+    },
+    BlockDef {
+        sound: sound::WOOD,
+        ..machine("Fish House", true, 1.0, pillar(tex::PLANKS, tex::GRAIN_SILO_ROOF, tex::FRAME), FISH_HOUSE)
     },
 ];

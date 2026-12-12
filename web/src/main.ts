@@ -394,7 +394,7 @@ async function main(): Promise<void> {
   renderer.precip.roofSource = () => game.rain_roof(); // where rain stops (roofs, caves)
   renderer.grass.cellSource = () => game.grass_cells(); // nearby lit turf for lush 3D grass blades
   renderer.crops.cellSource = () => game.crop_cells(); // nearby planted farmland for instanced 3D crops
-  renderer.animals.source = () => game.visible_animals(); // nearby sculpted non-voxel autonomous livestock (FARM-STOCK)
+  renderer.animals.connect(() => game.visible_animals(), game.animal_floats(), game); // livestock and sea birds
   renderer.farTerrain.meshSource = (cx, cz, inner) => game.far_terrain_mesh(cx, cz, inner); // coarse distant horizon (GFX-FAR)
   renderer.voxelRt.occSource = (ox, oy, oz) => game.voxel_occupancy(ox, oy, oz); // experimental 3D occupancy volume (GFX-VOXEL)
   const readWeather = () => {

@@ -14,9 +14,9 @@
 use crate::block::{self, BlockId};
 use crate::factory::{first_maker, tenths, tenths_a_minute, tiers};
 use crate::item::{
-    ItemId, BARLEY, CATTLE_CRATE, CHARCOAL, CHICKEN_CRATE, CLOVER, COIN, COVER_SEED, CRUDE_BARREL, DIESEL_BARREL, EGGS,
-    LPG_BARREL, MAIZE, MANURE, METHANE_BARREL, MILK, PIG_CRATE, POTATO, RAW_GAS_BARREL, RICE, SCRAP_METAL, SHEEP_CRATE,
-    SOYBEANS, STRAW, WHEAT, WOOL,
+    ItemId, CATTLE_CRATE, CHARCOAL, CHICKEN_CRATE, COIN, CRUDE_BARREL, DIESEL_BARREL, EGGS, LPG_BARREL, MANURE,
+    METHANE_BARREL, MILK, OILY_FISH, PIG_CRATE, POTATO, RAW_GAS_BARREL, SCRAP_METAL, SHEEP_CRATE, SOYBEANS, STRAW,
+    WHEAT, WHITE_FISH, WOOL,
 };
 use crate::recipes::{Category, MACHINE_RECIPES, RECIPES};
 use crate::research::{Research, Unlock, TECHS};
@@ -274,10 +274,7 @@ const FOUND: &[(ItemId, &str)] = &[
         "Left behind at the foot of a grown tree that burns down. Serves as coal everywhere: fuel, recipes, jetpack, \
          flamethrower and towns.",
     ),
-    (BARLEY, "Grown on tilled farmland; hardy cool-climate grain that harvests with straw."),
     (WHEAT, "Grown on tilled farmland in temperate climates; harvests into grain and straw."),
-    (MAIZE, "Grown on tilled farmland in warm climates; high-yield grain crop."),
-    (RICE, "Grown in warm, flooded or irrigated farmland paddies; harvests into rice grain and straw."),
     (SOYBEANS, "Warm-climate nitrogen-fixing legume grown on tilled farmland."),
     (MILK, "Milked daily from Cattle grazing in a fenced Pasture Gate pen."),
     (EGGS, "Laid daily by Chickens fed grain or bran in a Pasture Gate pen."),
@@ -287,10 +284,10 @@ const FOUND: &[(ItemId, &str)] = &[
     (SHEEP_CRATE, "Starter breeding Sheep traded at a Harbour, or surplus mature head from a Sheep pasture."),
     (PIG_CRATE, "Starter breeding Pigs traded at a Harbour, or surplus mature head from a Pig pasture."),
     (CHICKEN_CRATE, "Starter breeding Chickens traded at a Harbour, or surplus mature head from a Chicken pasture."),
-    (POTATO, "Cool-climate root crop grown on tilled farmland."),
-    (CLOVER, "Nitrogen-fixing legume ley grown on tilled farmland to replenish soil fertility."),
-    (COVER_SEED, "Hardy mustard/rye cover crop grown on tilled farmland to protect soil over winter."),
-    (STRAW, "Harvested as a byproduct alongside barley, wheat, maize, rice and soybean crops; burns as biomass fuel."),
+    (WHITE_FISH, "Caught with a Fishing Rod or a Fishing Platform on a white-fish ground, where sea birds circle over the sea."),
+    (OILY_FISH, "Caught with a Fishing Rod or a Fishing Platform on an oily-fish ground, where sea birds circle over the sea."),
+    (POTATO, "Cool, wet-climate root crop grown on tilled farmland; towns eat it as it is."),
+    (STRAW, "Harvested alongside wheat and soybeans; burns as biomass fuel."),
 ];
 
 /// How `item` is found or dug, if it is.

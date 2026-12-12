@@ -1,6 +1,9 @@
 //! What a processor is doing, as its lamp and readout show it. Saves store `status as u8`, so statuses are appended
 //! to both the enum and [`STATUSES`], never reordered.
 
+use super::super::Factory;
+use crate::block::BlockId;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Status {
     NoRecipe,
@@ -34,3 +37,10 @@ pub(super) const STATUSES: [Status; 11] = [
     Status::Overheated,
     Status::Off,
 ];
+
+impl Factory {
+    /// Whether any `block` machine is at work (a herd behind its gate: `hints::SIDE_HINTS`).
+    pub fn any_running(&self, block: BlockId) -> bool {
+        self.processors.iter().any(|p| p.spec.block == block && p.status == Status::Working)
+    }
+}

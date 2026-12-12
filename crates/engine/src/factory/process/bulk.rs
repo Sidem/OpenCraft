@@ -2,13 +2,12 @@
 //! items (**1,000 tonnes** at `10 kg/item`, covering a City's 784 t winter reserve in `docs/specs/farm.md` section 4)
 //! instead of individual inventory stacks.
 //!
-//! Accepts dry farm/food commodities ([`accepts_bulk`]): all eight crops, straw, flour, bran, bread, milled rice and
-//! soymeal. Holds one commodity at a time until emptied; feeds the front outlet belt at full belt speed (1 item/tick)
+//! Accepts dry farm/food commodities ([`accepts_bulk`]): the three crops, straw, flour, bran and vegetable protein. Holds one commodity at a time until emptied; feeds the front outlet belt at full belt speed (1 item/tick)
 //! and exposes its 0–100% fill to sensors (`factory/sensor.rs`).
 
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
-use crate::item::{self, ItemId, BRAN, BREAD, FLOUR, MILLED_RICE, SOYMEAL, STRAW};
+use crate::item::{self, ItemId, BRAN, FLOUR, STRAW, VEG_PROTEIN};
 use crate::math::IVec3;
 
 use super::super::belt::Belt;
@@ -22,7 +21,7 @@ pub const GRAIN_SILO_CAP: u32 = 100_000;
 /// Whether `item` is a dry agricultural or food bulk commodity accepted by a Grain Silo.
 pub const fn accepts_bulk(item: ItemId) -> bool {
     crate::farm::crop_of_item(item).is_some()
-        || matches!(item.0, x if x == STRAW.0 || x == FLOUR.0 || x == BRAN.0 || x == BREAD.0 || x == MILLED_RICE.0 || x == SOYMEAL.0)
+        || matches!(item.0, x if x == STRAW.0 || x == FLOUR.0 || x == BRAN.0 || x == VEG_PROTEIN.0)
 }
 
 /// One Grain Silo's bulk commodity store (`Extra::Bulk`; 6 bytes saved).
@@ -168,7 +167,7 @@ impl Processor {
     pub(super) fn bulk_status_text(&self) -> Option<String> {
         let b = self.bulk()?;
         Some(if b.count == 0 {
-            "Empty · holds up to 1,000 t of one crop, flour, bread, feed or straw".to_string()
+            "Empty · holds up to 1,000 t of one crop, flour, feed or straw".to_string()
         } else {
             format!("Holding {} {}", b.tonnes_label(), item::name(b.item))
         })

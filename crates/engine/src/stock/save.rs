@@ -1,7 +1,9 @@
 //! Binary save/load for [`Stock`] (`SAVE_VERSION >= 111`), shared by world saves and co-op `state_hash`.
 //!
 //! Invariants: pens serialize in ascending `id` order, animals in deterministic vector order. Older saves (`< 111`)
-//! load with an empty [`Stock`] collection.
+//! load with an empty [`Stock`] collection. From 112 a pen saves its grass per block (`Pen::cover`) and an animal no
+//! longer saves a gait angle; a 111 pen spreads its one cover value over every walkable block, and its blocks that
+//! grow no grass drop out the next time the pen looks at its fences.
 
 use crate::bytes::{ByteReader, ByteWriter};
 
@@ -29,7 +31,10 @@ impl Stock {
             }
             w.u16(p.total_cells);
             w.u16(p.grass_cells);
-            w.u16(p.cover_kg_ha);
+            w.count(p.cover.len());
+            for c in &p.cover {
+                w.u16(*c);
+            }
             w.u16(p.dung_fertility);
             w.u32(p.trough_dm_tenths);
             w.u32(p.product_milli);
@@ -61,7 +66,6 @@ impl Stock {
                 w.u8(a.action as u8);
                 w.u16(a.steer as u16);
                 w.u16(a.move_speed as u16);
-                w.u16(a.gait_mrad);
                 for b in a.genome.loci {
                     w.u8(b);
                 }
@@ -92,7 +96,19 @@ impl Stock {
             }
             let total_cells = r.u16()?;
             let grass_cells = r.u16()?;
-            let cover_kg_ha = r.u16()?;
+            let (cover_kg_ha, cover) = if r.version >= 112 {
+                let n = r.count()?;
+                if n > usize::from(width) * usize::from(depth) {
+                    return None;
+                }
+                let mut cover = Vec::with_capacity(n);
+                for _ in 0..n {
+                    cover.push(r.u16()?);
+                }
+                (0, Some(cover))
+            } else {
+                (r.u16()?, None)
+            };
             let dung_fertility = r.u16()?;
             let trough_dm_tenths = r.u32()?;
             let product_milli = r.u32()?;
@@ -129,7 +145,9 @@ impl Stock {
                 let action = AnimalAction::from_u8(r.u8()?)?;
                 let steer = r.u16()? as i16;
                 let move_speed = r.u16()? as i16;
-                let gait_mrad = r.u16()?;
+                if r.version < 112 {
+                    r.u16()?; // the gait angle older saves kept
+                }
                 let mut loci = [0u8; 8];
                 for b in &mut loci {
                     *b = r.u8()?;
@@ -154,11 +172,10 @@ impl Stock {
                     action,
                     steer,
                     move_speed,
-                    gait_mrad,
                     genome: Genome { loci },
                 });
             }
-            pens.push(Pen {
+            let mut pen = Pen {
                 id,
                 gate,
                 species,
@@ -171,6 +188,7 @@ impl Stock {
                 total_cells,
                 grass_cells,
                 cover_kg_ha,
+                cover: Vec::new(),
                 dung_fertility,
                 trough_dm_tenths,
                 product_milli,
@@ -180,7 +198,15 @@ impl Stock {
                 rng,
                 next_animal_id,
                 animals,
-            });
+            };
+            match cover {
+                Some(cover) => {
+                    pen.cover = cover;
+                    pen.refresh_cover_mean();
+                }
+                None => pen.spread_cover(cover_kg_ha),
+            }
+            pens.push(pen);
         }
         Some(Stock { pens, next_pen_id })
     }

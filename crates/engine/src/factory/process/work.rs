@@ -54,7 +54,7 @@ impl Processor {
             for (k, &(item, n)) in r.outputs.iter().enumerate() {
                 let item = wood::made_from(item, self.taken.iter().map(|s| s.item));
                 self.made.push(Stack { item, count: n });
-                if self.to_side(k) {
+                if self.to_side(k, r) {
                     self.side.add(item, n);
                 } else {
                     self.out.add(item, n);
@@ -108,7 +108,8 @@ impl Processor {
             | Pick::Irrigate
             | Pick::GrowLight
             | Pick::Heat
-            | Pick::Pasture => Err(Status::NoInput),
+            | Pick::Pasture
+            | Pick::Fish => Err(Status::NoInput),
         }
     }
 
@@ -126,23 +127,25 @@ impl Processor {
         }
     }
 
-    /// Whether output `k` of a recipe (0 is the main product) goes to the byproduct buffer.
-    fn to_side(&self, k: usize) -> bool {
-        k > 0 && !self.side.slots.is_empty()
+    /// Whether output `k` of recipe `r` goes to the byproduct buffer: every output but the main one (0), except in a
+    /// food processor, where only the last (what goes back to the farm) does (`food::SORTING`).
+    fn to_side(&self, k: usize, r: &MachineRecipe) -> bool {
+        let aside = if crate::food::SORTING.contains(&r.category) { k + 1 == r.outputs.len() } else { k > 0 };
+        aside && !self.side.slots.is_empty()
     }
 
     /// The first output of `r` with no room left in its buffer, and whether it is a byproduct.
     pub(super) fn full_output(&self, r: &MachineRecipe) -> Option<(ItemId, bool)> {
         let full = |&(k, &(item, n)): &(usize, &(ItemId, u32))| {
             let item = wood::made_from(item, self.would_take(r));
-            if self.to_side(k) {
+            if self.to_side(k, r) {
                 self.side.total() + n > SIDE_ROOM || self.side.space_for(item) < n
             } else {
                 self.out.space_for(item) < n
             }
         };
         let (k, &(item, _)) = r.outputs.iter().enumerate().find(full)?;
-        Some((wood::made_from(item, self.would_take(r)), self.to_side(k)))
+        Some((wood::made_from(item, self.would_take(r)), self.to_side(k, r)))
     }
 
     /// What a batch of `r` would take first of each input held now: the stock that decides the wood of its output.

@@ -28,6 +28,16 @@ const NOTES: &[(u16, &str)] = &[
         "Sulfur is burned to a gas, oxidised further and dissolved in water: that is sulfuric acid (the contact process).",
     ),
     (
+        ACID_BATTERY_ROW,
+        "Sulfuric acid is the electrolyte: it carries charge between the plates, the same job lye does in an alkaline \
+         cell.",
+    ),
+    (
+        LYE_ROW,
+        "Water run through wood ash dissolves its potash: that is lye, the oldest alkali, and the electrolyte of an \
+         alkaline cell.",
+    ),
+    (
         LUBRICANT_RECIPE,
         "Lubricant is the thick heavy-oil fraction, refined and blended with additives so moving metal slides instead of \
          grinding.",

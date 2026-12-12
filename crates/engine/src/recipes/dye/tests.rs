@@ -57,11 +57,21 @@ fn the_rows_are_where_saved_machines_expect_them() {
     let clay = crate::recipes::clay::CLAY_RECIPES.len();
     let lift = crate::recipes::refit::REFIT_LIFT.len();
     let power_belt = crate::recipes::refit::REFIT_POWER_BELT.len();
-    let food = crate::recipes::farm::FOOD_MACHINES.len();
+    let food = crate::recipes::farm::FOOD_MACHINES.len() + crate::recipes::farm::FISH_MACHINES.len();
     assert_eq!(
         MACHINE_RECIPES.len(),
-        DYE_FIRST as usize + DYE.len() + glass + gas + seis + glass_raw + clay + lift + power_belt + food,
-        "only stained glass, gas, seismic refit, raw glass, clay, lift, power belt and food rows follow the dye rows"
+        DYE_FIRST as usize
+            + DYE.len()
+            + glass
+            + gas
+            + seis
+            + glass_raw
+            + clay
+            + lift
+            + power_belt
+            + food
+            + crate::recipes::machine_later::CELLS.len(),
+        "only stained glass, gas, seismic refit, raw glass, clay, lift, power belt, food and cell rows follow the dye rows"
     );
     assert_eq!(MACHINE_RECIPES[DYE_FIRST as usize - 1].category, Category::Refit, "REFIT_LATER ends right before them");
     assert_eq!(DYE_ROWS, 2 * DYE_PLANT_ROWS);

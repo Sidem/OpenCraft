@@ -3,16 +3,17 @@
 //! To add one: a row here, its index in `ids.rs`, and `TECHS` grows by itself.
 
 use crate::item::{
-    BLUE_PACK, ELEVATOR_ANCHOR_ITEM, GOLD_PACK, GREEN_PACK, RED_PACK, SITE_GRADER_ITEM, VIOLET_PACK,
-    WEATHER_STATION_ITEM,
+    ABATTOIR_ITEM, BLUE_PACK, DAIRY_ITEM, ELEVATOR_ANCHOR_ITEM, FARM_DEPOT_ITEM, FISHING_PLATFORM_ITEM,
+    FISH_HOUSE_ITEM, GOLD_PACK, GRAIN_SILO_ITEM, GREEN_PACK, GROW_LIGHT_ITEM, HEATER_ITEM, MILL_ITEM,
+    PASTURE_GATE_ITEM, RED_PACK, SITE_GRADER_ITEM, SPRINKLER_ITEM, VIOLET_PACK, WEATHER_STATION_ITEM,
 };
 use crate::recipes::{AMBER_ROW, CLAY_BRICK_ROW, PORCELAIN_ROW, TERRACOTTA_ROW, TURQUOISE_ROW};
 
 use super::ids::*;
 use super::rings::{Ring, Wedge};
-use super::{Tech, Unlock};
+use super::{Feature, Tech, Unlock};
 
-pub(super) const LATER: [Tech; 5] = [
+pub(super) const LATER: [Tech; 9] = [
     Tech {
         name: "Clay & Kilns",
         blurb: "Clay from river banks and lake beds: any furnace fires it into clay bricks, and the Glass Kiln into \
@@ -81,5 +82,71 @@ pub(super) const LATER: [Tech; 5] = [
         units: 60,
         seconds: 20.0,
         unlocks: &[Unlock::Recipe(SITE_GRADER_ITEM)],
+    },
+    // One tech per food source, each its gatherer and its processor (`food::SORTING`): fish, crops, animals.
+    // A find (`rings::FINDS`): hidden until the first fish is caught on a rod (`FISH-HAND`).
+    Tech {
+        name: "Fishing Grounds",
+        blurb: "Fish live in patches of shallow sea, where the sea birds circle. The map shows every ground you have \
+                sailed past, what lives there and how much is left. A Fishing Platform nets them, and the Fish House \
+                splits any fish into fillet, fish oil and fishmeal.",
+        ring: Ring::Blue,
+        wedge: Wedge::Sea,
+        deed: None,
+        needs: &[],
+        packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
+        units: 30,
+        seconds: 15.0,
+        unlocks: &[
+            Unlock::Feature(Feature::FishingGrounds),
+            Unlock::Recipe(FISHING_PLATFORM_ITEM),
+            Unlock::Recipe(FISH_HOUSE_ITEM),
+        ],
+    },
+    Tech {
+        name: "Fields & Crops",
+        blurb: "The Farm Depot's tractor tills, sows and harvests the 16×16 field behind it. The Mill splits any crop \
+                into flour, vegetable oil and vegetable protein; sprinklers water dry fields, and a grain silo keeps \
+                the harvest for the winter.",
+        ring: Ring::Blue,
+        wedge: Wedge::TownsLife,
+        deed: None,
+        needs: &[SETTLEMENTS, ASSEMBLY, FLUID_HANDLING],
+        packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
+        units: 50,
+        seconds: 20.0,
+        unlocks: &[
+            Unlock::Recipe(FARM_DEPOT_ITEM),
+            Unlock::Recipe(MILL_ITEM),
+            Unlock::Recipe(SPRINKLER_ITEM),
+            Unlock::Recipe(GRAIN_SILO_ITEM),
+        ],
+    },
+    Tech {
+        name: "Pastures",
+        blurb: "A Pasture Gate in a fence of grass keeps a herd: cattle for milk, sheep for wool, chickens for eggs, \
+                pigs for meat. A harbour trades the first animals. The Dairy splits milk, and the Abattoir any \
+                animal, into food for the towns.",
+        ring: Ring::Blue,
+        wedge: Wedge::TownsLife,
+        deed: None,
+        needs: &[SETTLEMENTS, MECHANICS],
+        packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
+        units: 50,
+        seconds: 20.0,
+        unlocks: &[Unlock::Recipe(PASTURE_GATE_ITEM), Unlock::Recipe(DAIRY_ITEM), Unlock::Recipe(ABATTOIR_ITEM)],
+    },
+    Tech {
+        name: "Greenhouses",
+        blurb: "Nothing grows outside in winter. Glass a field in, warm it with greenhouse heaters and light it with \
+                grow lights, and crops grow all year.",
+        ring: Ring::Violet,
+        wedge: Wedge::TownsLife,
+        deed: None,
+        needs: &[FIELDS_AND_CROPS],
+        packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
+        units: 100,
+        seconds: 30.0,
+        unlocks: &[Unlock::Recipe(HEATER_ITEM), Unlock::Recipe(GROW_LIGHT_ITEM)],
     },
 ];

@@ -52,6 +52,7 @@ impl Processor {
             .or_else(|| self.grow_light_text())
             .or_else(|| self.heater_text())
             .or_else(|| self.pasture_gate_text())
+            .or_else(|| self.net_text())
             .or_else(|| self.laser_text());
         if let Some(text) = special.or_else(|| self.pump_text()) {
             return text;
@@ -80,6 +81,10 @@ impl Processor {
                 _ => format!("Output full: put a belt leading away, or take the {}", s.products),
             },
             (Status::NoRecipe, _) => "No recipe: choose what it makes".to_string(),
+            (Status::NoInput, Some(_)) if self.stray().is_some() => {
+                let stray = item::name(self.stray().unwrap_or_default());
+                format!("Holds {stray}, which this recipe no longer uses: take it out to make room")
+            }
             (_, Some(r)) if s.pick == Pick::Chosen => {
                 // Only what is missing: a list of every input reads as if all of them were.
                 let lacking = self.lacking();
@@ -217,6 +222,7 @@ impl Processor {
             .or_else(|| self.grow_light_text())
             .or_else(|| self.heater_text())
             .or_else(|| self.pasture_gate_text())
+            .or_else(|| self.net_text())
             .or_else(|| self.laser_text())
             .or_else(|| self.pump_text());
         if let Some(text) = special {
@@ -303,6 +309,14 @@ impl Processor {
 
     /// What a machine with a chosen recipe still lacks for its next batch, and how many of each: empty unless it is
     /// waiting for input.
+    /// An input it holds that its chosen recipe does not take (left from before a recipe changed in an update): it
+    /// fills a slot a missing input needs, so the panel asks for it to be taken out.
+    pub fn stray(&self) -> Option<ItemId> {
+        let r = self.chosen().filter(|_| self.spec.pick == Pick::Chosen)?;
+        let used = |i: ItemId| r.inputs.iter().any(|&(want, _)| crate::wood::kinds(want).any(|k| k == i));
+        self.input.contents().into_iter().map(|s| s.item).find(|&i| !used(i))
+    }
+
     pub fn lacking(&self) -> Vec<(ItemId, u32)> {
         let Some(r) = self.chosen().filter(|_| self.status == Status::NoInput && self.spec.pick == Pick::Chosen) else {
             return Vec::new();

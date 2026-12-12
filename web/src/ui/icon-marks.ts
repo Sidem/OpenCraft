@@ -4,8 +4,12 @@
 //   colour (`item_tier_colour`). The standard palette assumes normal colour sight, so its chip is colour alone (user,
 //   2026-11-29); with the colour-blind palette (`chosen_tier_palette`) the chip is larger and carries the Mk number, so
 //   colour is never the only cue there;
-// - a dashed corner, top right, on items that work from the left hand (`item_left_hand`; the left-hand slot is dashed).
+// - a dashed corner, top right, on items that work from the left hand (`item_left_hand`; the left-hand slot is dashed);
+// - a food's Carbs / Fat / Protein strip, bottom left where a tier chip would be (foods have no tier), sized by its
+//   share of each in its energy (`food_shares`, colours from `food-strip.ts`).
 // To mark something new: a painter here, called from `itemIcon`.
+
+import { MACRO_COLOURS } from './food-strip';
 
 /** The chip's side as a share of the icon: colour alone, and with the Mk number (colour-blind palette). */
 const CHIP = 0.25;
@@ -29,6 +33,22 @@ export function paintTierChip(ctx: CanvasRenderingContext2D, px: number, colour:
   ctx.strokeText(String(mk), cx, cy);
   ctx.fillStyle = '#ffffff';
   ctx.fillText(String(mk), cx, cy);
+}
+
+/** Paints a food's strip (`shares` per mille: Carbs, Fat, Protein) bottom left on a `px`-pixel icon; nothing for 0s. */
+export function paintFoodStrip(ctx: CanvasRenderingContext2D, px: number, shares: ArrayLike<number>): void {
+  const total = shares[0] + shares[1] + shares[2];
+  if (total === 0) return;
+  const w = Math.round(px * 0.5), hgt = Math.max(3, Math.round(px * 0.11)), y = px - hgt;
+  ctx.fillStyle = DARK;
+  ctx.fillRect(0, y - 1, w + 2, hgt + 1);
+  let x = 1;
+  for (let m = 0; m < 3; m++) {
+    const seg = m === 2 ? w + 1 - x : Math.round((w * shares[m]) / total);
+    ctx.fillStyle = MACRO_COLOURS[m];
+    ctx.fillRect(x, y, seg, hgt - 1);
+    x += seg;
+  }
 }
 
 /** Paints the left hand's dashed corner on a `px`-pixel icon. */

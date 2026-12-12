@@ -1,5 +1,6 @@
 //! The towns' tick (step 13.2): each depot takes in only its town's goods, a built town uses up its upkeep each minute
-//! (or stalls until it is there), and while it is not stalled the rest goes toward its open order.
+//! (or stalls until it is there), and while it is not stalled the rest goes toward its open order. A minute's food is
+//! picked from the depot's foods (`food::pick`) and taken with the rest of the upkeep, all or nothing.
 //!
 //! Invariants: runs inside `Sim::step` only (`sync_depots` before the tick's actions, `step_towns` after the factory),
 //! so it stays deterministic. The depot's store is the factory's; a town only takes from it, through `depot_store`.
@@ -35,7 +36,9 @@ impl Sim {
                 continue;
             }
             if let Some(store) = self.factory.depot_store(t.pos) {
-                t.step(store, made, self.tick, &mut self.events);
+                if t.step(store, made, self.tick, &mut self.events) {
+                    self.taught |= 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
+                }
             }
             if let Some((input, out)) = self.factory.depot_perk(t.pos) {
                 t.step_perk(input, out, self.tick, &mut self.events);
@@ -49,17 +52,27 @@ impl Sim {
 }
 
 impl Town {
-    /// One tick: the upkeep when due, then deliveries toward the open order unless stalled.
-    pub fn step(&mut self, store: &mut Buffer, made: &Made, tick: u64, events: &mut Vec<SimEvent>) {
+    /// One tick: the upkeep (goods and food) when due, then deliveries toward the open order unless stalled. True on a
+    /// minute it ate food.
+    pub fn step(&mut self, store: &mut Buffer, made: &Made, tick: u64, events: &mut Vec<SimEvent>) -> bool {
         let upkeep = self.upkeep(made);
-        if !upkeep.is_empty() && tick >= self.due {
-            self.stalled = !take_upkeep(store, &upkeep, events);
+        let need = self.food_need(made);
+        let mut ate = false;
+        if (!upkeep.is_empty() || need != [0; 3]) && tick >= self.due {
+            self.stalled = match crate::food::pick(|item| store.count_like(item), need) {
+                Ok(eat) => {
+                    ate = !eat.is_empty();
+                    !take_upkeep(store, &[upkeep.as_slice(), eat.as_slice()].concat(), events)
+                }
+                Err(_) => true,
+            };
+            ate &= !self.stalled;
             if !self.stalled {
                 self.due = tick + MINUTE;
             }
         }
         if self.stalled {
-            return;
+            return false;
         }
         if deliver(self.order(), &mut self.delivered, &upkeep, store, events) {
             self.built += 1;
@@ -68,6 +81,7 @@ impl Town {
                 self.due = tick + MINUTE;
             }
         }
+        ate
     }
 }
 
