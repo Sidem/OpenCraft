@@ -37,6 +37,17 @@ impl Game {
         self.animal_view.pack(&self.sim.stock, &mut self.sim.world, self.render_eye, self.render_time)
     }
 
+    /// The people of nearby towns as drawn this frame (`townsfolk/`), `townsfolk_floats()` each, for
+    /// `web/src/render/townsfolk.ts`. Call once per frame, like `visible_animals`.
+    pub fn visible_townsfolk(&mut self) -> Vec<f32> {
+        self.townsfolk.pack(&mut self.sim, self.render_eye, self.render_time)
+    }
+
+    /// Floats per person in `visible_townsfolk`.
+    pub fn townsfolk_floats(&self) -> usize {
+        crate::townsfolk::FOLK_FLOATS
+    }
+
     /// Floats per animal in `visible_animals`.
     pub fn animal_floats(&self) -> usize {
         crate::animal_view::ANIMAL_FLOATS

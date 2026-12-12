@@ -11,12 +11,13 @@ use rustc_hash::FxHashMap;
 
 use crate::block::{self, is_tree, BlockId, LIQUID, PLANT};
 use crate::bytes::{ByteReader, ByteWriter};
+use crate::factory::DIRS;
 use crate::math::IVec3;
 use crate::sim::Sim;
 use crate::worldgen::SEA_LEVEL;
 
 use super::palettes::PALETTES;
-use super::plans::{cells, height, slot_offset, slots, PlanCell, Shape, BUILDINGS, FOUNDATION_DEPTH};
+use super::plans::{cells, doorway, height, inset, slot_offset, slots, PlanCell, Shape, BUILDINGS, FOUNDATION_DEPTH};
 use super::STAGES;
 
 /// Most a plot's ground may rise across it.
@@ -58,14 +59,35 @@ impl Plot {
         IVec3::new(mid.x - s.w / 2, self.base, mid.z - s.d / 2)
     }
 
+    /// The side its door is on, facing the depot (`plans::cells`).
+    fn door(&self) -> u8 {
+        let (i, j) = slots()[self.slot as usize];
+        if i.abs() >= j.abs() {
+            u8::from(i < 0)
+        } else {
+            2 + u8::from(j < 0)
+        }
+    }
+
+    /// The cell in front of its door at floor level, and the way out from it (`DIRS`).
+    pub fn doorstep(&self, anchor: IVec3) -> (IVec3, IVec3) {
+        let (door, dir) = doorway(self.shape(), self.door());
+        let out = DIRS[dir as usize];
+        (self.corner(anchor) + door + out, out)
+    }
+
+    /// The lowest and highest corner cells of its ground floor, inside the walls.
+    pub fn room(&self, anchor: IVec3) -> (IVec3, IVec3) {
+        let (s, m) = (self.shape(), inset(self.shape()) + 1);
+        let lo = self.corner(anchor);
+        (lo + IVec3::new(m, 0, m), lo + IVec3::new(s.w - 1 - m, 0, s.d - 1 - m))
+    }
+
     /// Its cells in the world, bottom first, with their block, shape and role, for a town of `kind` anchored at `anchor`.
     pub fn cells(&self, anchor: IVec3, kind: u8) -> Vec<PlanCell> {
         let palette = &PALETTES[kind as usize];
         let corner = self.corner(anchor);
-        let (i, j) = slots()[self.slot as usize];
-        // The door faces the depot.
-        let door = if i.abs() >= j.abs() { u8::from(i < 0) } else { 2 + u8::from(j < 0) };
-        cells(self.shape(), palette, door).into_iter().map(|c| PlanCell { pos: corner + c.pos, ..c }).collect()
+        cells(self.shape(), palette, self.door()).into_iter().map(|c| PlanCell { pos: corner + c.pos, ..c }).collect()
     }
 
     pub fn write(&self, w: &mut ByteWriter) {

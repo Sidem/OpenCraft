@@ -186,6 +186,13 @@ pub fn slot_offset(slot: u8) -> IVec3 {
     IVec3::new(i * PITCH, 0, j * PITCH)
 }
 
+/// The door's lower cell on side `door` (as in [`cells`]) and its outward `DIRS` index.
+pub fn doorway(s: &Shape, door: u8) -> (IVec3, u8) {
+    let (m, w, d) = (inset(s), s.w, s.d);
+    let (x, z, dir) = [(m, d / 2, 3), (w - 1 - m, d / 2, 1), (w / 2, m, 0), (w / 2, d - 1 - m, 2)][door as usize];
+    (IVec3::new(x, 0, z), dir)
+}
+
 /// Builds a building's cells from its lowest corner at floor level (`y = 0`), bottom-first with
 /// structural blocks before doors, ladders, and wall torches. `door` is the side facing the depot:
 /// `0 = -x`, `1 = +x`, `2 = -z`, `3 = +z`.
@@ -209,12 +216,8 @@ pub fn cells(s: &Shape, p: &Palette, door: u8) -> Vec<PlanCell> {
     let wall_corner = |x: i32, z: i32| (x == wx0 || x == wx1) && (z == wz0 || z == wz1);
 
     // Door cell on the wall facing the depot, its outward `DIRS` index, and the step cell outside it.
-    let (door_x, door_z, out_dir, torch_off) = match door {
-        0 => (wx0, d / 2, 3u8, (0, 1)),
-        1 => (wx1, d / 2, 1u8, (0, -1)),
-        2 => (w / 2, wz0, 0u8, (1, 0)),
-        _ => (w / 2, wz1, 2u8, (-1, 0)),
-    };
+    let (IVec3 { x: door_x, z: door_z, .. }, out_dir) = doorway(s, door);
+    let torch_off = [(0, 1), (0, -1), (1, 0), (-1, 0)][door as usize];
     let in_dir = (out_dir + 2) & 3;
     let step_x = door_x + DIRS[out_dir as usize].x;
     let step_z = door_z + DIRS[out_dir as usize].z;

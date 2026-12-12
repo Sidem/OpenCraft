@@ -1,6 +1,6 @@
 // Procedural non-voxel smooth low-poly organic meshes for FARM-STOCK livestock (`D-052`):
 // Cattle (0), Sheep (1), Pig (2), and Chicken (3).
-// Every body part is sculpted from smooth lofted ellipsoids, capped tapered tubes, and curved horns with
+// Every body part is sculpted from smooth lofted ellipsoids, capped tapered tubes (`sculpt.ts`), and curved horns with
 // continuous smooth vertex normals — explicitly avoiding a blocky voxel/Minecraft look. Legs (`addLeg`) have two
 // segments that bend at `KNEE_FRAC` of the hip height and grow out of a shoulder or thigh muscle sunk into the barrel,
 // so no seam shows while they swing. The barrel's extent is mirrored in the engine's `SpeciesSpec::body_*` collision
@@ -14,6 +14,8 @@
 //     matZone: 0 coat/wool, 1 muzzle/skin/udder, 2 hoof/tuft, 3 horn/beak/comb, 4 belly/accent, 5 eye (its
 //       pivot is the eye's centre, which the shader closes it toward)
 
+import { addEllipsoid, addLimb, makeBuilder, pushVert, type Builder } from './sculpt.ts';
+
 export interface SpeciesMesh {
   verts: Float32Array;
   indices: Uint16Array;
@@ -25,136 +27,6 @@ type Tuple3 = [number, number, number];
 /** Material zone of an eye: dark, and closed by the shader when resting or blinking. */
 const EYE = 5;
 type Zones = [number, number];
-
-interface Builder {
-  v: number[];
-  idx: number[];
-}
-
-function makeBuilder(): Builder {
-  return { v: [], idx: [] };
-}
-
-function pushVert(
-  b: Builder, x: number, y: number, z: number,
-  nx: number, ny: number, nz: number,
-  partId: number, pivY: number, pivX: number, zone: number,
-): number {
-  const len = Math.hypot(nx, ny, nz) || 1;
-  const id = b.v.length / 10;
-  b.v.push(x, y, z, nx / len, ny / len, nz / len, partId, pivY, pivX, zone);
-  return id;
-}
-
-/** Smooth sculpted ellipsoid with optional slight bottom flattening and yaw/pitch tilt. */
-function addEllipsoid(
-  b: Builder, cx: number, cy: number, cz: number,
-  rx: number, ry: number, rz: number,
-  partId: number, pivY: number, pivX: number, zone: number,
-  segs = 10, rings = 7, pitch = 0, roll = 0,
-): void {
-  const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const cr = Math.cos(roll), sr = Math.sin(roll);
-  const base = b.v.length / 10;
-  for (let r = 0; r <= rings; r++) {
-    const phi = (r / rings) * Math.PI;
-    const sinP = Math.sin(phi), cosP = Math.cos(phi);
-    for (let s = 0; s <= segs; s++) {
-      const th = (s / segs) * Math.PI * 2;
-      const cosT = Math.cos(th), sinT = Math.sin(th);
-      const lx = rx * sinP * cosT;
-      const ly = ry * cosP;
-      const lz = rz * sinP * sinT;
-      // Rotate local offset by pitch (XY) then roll (YZ)
-      const px = lx * cp - ly * sp;
-      const py0 = lx * sp + ly * cp;
-      const py = py0 * cr - lz * sr;
-      const pz = py0 * sr + lz * cr;
-      // Exact ellipsoid surface normal
-      const lnx = (sinP * cosT) / Math.max(rx, 0.01);
-      const lny = cosP / Math.max(ry, 0.01);
-      const lnz = (sinP * sinT) / Math.max(rz, 0.01);
-      const pnx = lnx * cp - lny * sp;
-      const pny0 = lnx * sp + lny * cp;
-      const pny = pny0 * cr - lnz * sr;
-      const pnz = pny0 * sr + lnz * cr;
-      pushVert(b, cx + px, cy + py, cz + pz, pnx, pny, pnz, partId, pivY, pivX, zone);
-    }
-  }
-  const stride = segs + 1;
-  for (let r = 0; r < rings; r++) {
-    for (let s = 0; s < segs; s++) {
-      const a = base + r * stride + s;
-      const c = a + stride;
-      b.idx.push(a, a + 1, c, a + 1, c + 1, c);
-    }
-  }
-}
-
-/**
- * Smooth tapered organic tube lofted between (x0,y0,z0) and (x1,y1,z1), closed by rounded hemispherical end caps
- * (an open end showed as a hole where a leg met the body).
- */
-function addLimb(
-  b: Builder,
-  x0: number, y0: number, z0: number, r0: number,
-  x1: number, y1: number, z1: number, r1: number,
-  partId: number, pivY: number, pivX: number, zone: number,
-  segs = 8,
-): void {
-  const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
-  const len = Math.hypot(dx, dy, dz) || 1;
-  const tx = dx / len, ty = dy / len, tz = dz / len;
-  // Orthogonal frame (u, w)
-  let ux = Math.abs(ty) < 0.9 ? 0 : 1, uy = Math.abs(ty) < 0.9 ? 1 : 0, uz = 0;
-  const dot = ux * tx + uy * ty + uz * tz;
-  ux -= dot * tx; uy -= dot * ty; uz -= dot * tz;
-  const ul = Math.hypot(ux, uy, uz) || 1;
-  ux /= ul; uy /= ul; uz /= ul;
-  const wx = ty * uz - tz * uy, wy = tz * ux - tx * uz, wz = tx * uy - ty * ux;
-
-  // Profile rings from the start cap's pole to the end cap's pole: [distance along the axis, radius, normal's axial
-  // and radial parts].
-  const caps = 3, rings = 4;
-  const profile: [number, number, number, number][] = [];
-  for (let i = caps; i >= 1; i--) {
-    const phi = (i / caps) * Math.PI * 0.5;
-    profile.push([-r0 * Math.sin(phi), r0 * Math.cos(phi), -Math.sin(phi), Math.cos(phi)]);
-  }
-  for (let i = 0; i <= rings; i++) {
-    const t = i / rings;
-    profile.push([len * t, r0 + (r1 - r0) * t, 0, 1]);
-  }
-  for (let i = 1; i <= caps; i++) {
-    const phi = (i / caps) * Math.PI * 0.5;
-    profile.push([len + r1 * Math.sin(phi), r1 * Math.cos(phi), Math.sin(phi), Math.cos(phi)]);
-  }
-
-  const base = b.v.length / 10;
-  for (const [along, rad, nAx, nRad] of profile) {
-    const cx = x0 + tx * along, cy = y0 + ty * along, cz = z0 + tz * along;
-    for (let s = 0; s <= segs; s++) {
-      const a = (s / segs) * Math.PI * 2;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      const rx = ux * ca + wx * sa;
-      const ry = uy * ca + wy * sa;
-      const rz = uz * ca + wz * sa;
-      pushVert(
-        b, cx + rx * rad, cy + ry * rad, cz + rz * rad,
-        rx * nRad + tx * nAx, ry * nRad + ty * nAx, rz * nRad + tz * nAx,
-        partId, pivY, pivX, zone,
-      );
-    }
-  }
-  const stride = segs + 1;
-  for (let i = 0; i < profile.length - 1; i++) {
-    for (let s = 0; s < segs; s++) {
-      const a = base + i * stride + s;
-      const c = a + stride;
-      b.idx.push(a, a + 1, c, a + 1, c + 1, c);
-    }
-  }
-}
 
 /** Legs bend at this share of their hip (pivot) height; `animals.ts` bends the lower leg about the same point. */
 export const KNEE_FRAC = 0.47;

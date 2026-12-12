@@ -192,6 +192,11 @@ impl Factory {
         }
     }
 
+    /// Whether any machine, belt, pole or pipe has a cell at `pos`.
+    pub fn occupied(&self, pos: IVec3) -> bool {
+        self.at.contains_key(&pos)
+    }
+
     /// The block of the multi-block machine with a cell at `pos` (what a `MACHINE_PART` belongs to).
     pub fn block_at(&self, pos: IVec3) -> Option<BlockId> {
         self.footprint_at(pos).map(|f| f.1)

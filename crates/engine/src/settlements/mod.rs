@@ -47,6 +47,7 @@ pub use perks::{discounted, gear_cost};
 #[cfg(test)]
 pub(crate) use plans::{cells, BUILDINGS};
 pub use plans::{chimney_mouth, height};
+pub(crate) use plans::{RoofKind, PITCH, RINGS};
 pub use plots::Plot;
 
 use crate::block::BlockId;

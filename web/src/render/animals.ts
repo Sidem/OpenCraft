@@ -11,7 +11,7 @@
 //   and body build scaling from GROWTH_IGF1)
 // - Native OpenCraft sun/sky/shadow/fog/held-light/linear lighting. Presentation only; zero core state.
 // The GLSL lives in `animal-shaders.ts`; this file owns the GPU buffers, instance upload and draw calls. It also
-// owns the sea birds over fishing grounds (`sea-birds.ts`), drawn right after the livestock.
+// owns the townsfolk (`townsfolk.ts`) and the sea birds over fishing grounds (`sea-birds.ts`), drawn right after.
 
 import { buildAllSpeciesMeshes } from './animal-meshes';
 import { fitPoses } from './animal-poses';
@@ -21,6 +21,7 @@ import { SeaBirds } from './sea-birds';
 import { uploadHeldLights } from './held-light';
 import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import type { Sky } from './sky';
+import { TownsfolkPass } from './townsfolk';
 
 /** Floats per animal: the three instance vec4s of `animal-shaders.ts`; `connect` checks the engine's `animal_floats()`. */
 const STRIDE = 12;
@@ -47,15 +48,21 @@ export class AnimalPass {
   private source: (() => Float32Array) | undefined;
 
   /** Takes animals from `source`, packed `floats` each (`game.animal_floats()`, which must match the shader), and
-   * sea birds from `birds` (the game) when given. */
-  connect(source: () => Float32Array, floats: number, birds?: { sea_birds(): Float32Array; sea_bird_floats(): number }): void {
+   * sea birds and townsfolk from `game` when given. */
+  connect(source: () => Float32Array, floats: number, game?: {
+    sea_birds(): Float32Array; sea_bird_floats(): number; visible_townsfolk(): Float32Array; townsfolk_floats(): number;
+  }): void {
     if (floats !== STRIDE) throw new Error(`animal instances are ${floats} floats, the shader reads ${STRIDE}`);
     this.source = source;
-    if (birds) this.birds.connect(() => birds.sea_birds(), birds.sea_bird_floats());
+    if (!game) return;
+    this.birds.connect(() => game.sea_birds(), game.sea_bird_floats());
+    this.folk.connect(() => game.visible_townsfolk(), game.townsfolk_floats());
   }
 
   /** Sea birds over fishing grounds (`sea-birds.ts`). */
   readonly birds: SeaBirds;
+  /** The people of nearby towns (`townsfolk.ts`). */
+  readonly folk: TownsfolkPass;
 
   private readonly prog: WebGLProgram;
   private readonly u;
@@ -66,6 +73,7 @@ export class AnimalPass {
     this.prog = createProgram(gl, VERT, FRAG, linear ? ['LINEAR'] : []);
     this.u = uniforms(gl, this.prog, NAMES);
     this.birds = new SeaBirds(gl, linear);
+    this.folk = new TownsfolkPass(gl, linear);
     const meshes = buildAllSpeciesMeshes();
     this.species = meshes.map((m, species) => {
       const poses = fitPoses(m, species);
@@ -111,6 +119,7 @@ export class AnimalPass {
   /** Polls nearby visible animals before zero-copy Wasm memory views are taken. */
   poll(): void {
     this.birds.poll();
+    this.folk.poll();
     if (!this.source) return;
     const raw = this.source();
     for (const s of this.species) s.count = 0;
@@ -133,14 +142,15 @@ export class AnimalPass {
     }
   }
 
-  /** Draws all nearby sculpted animals in up to 4 instanced calls, then the sea birds; returns [drawCalls, triangles]. */
+  /** Draws all nearby sculpted animals in up to 4 instanced calls, then the townsfolk and the sea birds; returns [drawCalls, triangles]. */
   draw(
     viewProj: Float32Array, eye: [number, number, number], sky: Sky,
     fog: { color: [number, number, number]; range: [number, number] }, nowMs: number,
   ): [number, number] {
     const [calls, tris] = this.drawAnimals(viewProj, eye, sky, fog, nowMs);
     const birds = this.birds.draw(viewProj, eye, sky, fog, nowMs);
-    return [calls + birds[0], tris + birds[1]];
+    const folk = this.folk.draw(viewProj, eye, sky, fog, nowMs);
+    return [calls + birds[0] + folk[0], tris + birds[1] + folk[1]];
   }
 
   private drawAnimals(

@@ -193,6 +193,11 @@ impl World {
         true
     }
 
+    /// Whether the chunk of the block at `p` is on screen yet, so nobody stands on ground still to be drawn.
+    pub fn drawn_at(&self, p: IVec3) -> bool {
+        self.chunks.get(&super::chunk_of(p)).is_some_and(|e| e.has_mesh)
+    }
+
     pub fn loaded_count(&self) -> usize {
         self.chunks.len()
     }

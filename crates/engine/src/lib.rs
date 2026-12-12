@@ -150,6 +150,7 @@ mod tier_palette;
 mod tool_belt;
 mod tools;
 mod town_preview;
+mod townsfolk;
 mod train_tools;
 mod up;
 mod upgrade_aim;
@@ -272,6 +273,8 @@ pub struct Game {
     companions: companion_view::Companions,
     /// Livestock as drawn: eased positions, headings, poses and leg phases (`animal_view.rs`).
     animal_view: animal_view::AnimalView,
+    /// The people of towns near the camera (`townsfolk/`).
+    townsfolk: townsfolk::Townsfolk,
     /// The first port of the cargo route being set, and whether the use button was down (`cargo_tools.rs`).
     cargo_from: Option<IVec3>,
     cargo_down: bool,
@@ -427,6 +430,7 @@ impl Game {
             drone_hands: Default::default(),
             companions: Default::default(),
             animal_view: Default::default(),
+            townsfolk: Default::default(),
             cargo_from: None,
             cargo_down: false,
             library: blueprint::Library::default(),
