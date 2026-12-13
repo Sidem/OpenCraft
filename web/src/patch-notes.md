@@ -20,6 +20,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - An aluminium ingot takes 5 bauxite, closer to the real world, or a bit less if you wash it first.
 - Batteries had no electrolyte before. Now they need a barrel of acid or lye, and lye comes from wood ash. Drones run on batteries, so they come later in the research tree, and their cells take aluminium plates instead of steel, for lightness.
 - If you load an older world: add iron plates to your green pack line, acid or lye to your battery line and aluminium plates to your drone cell line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
+- Beds. Make one from planks and straw and right-click it to lie down, or right-click with an empty hand inside a town house. While every player lies down, the world runs 4 to 8 times as fast, as fast as the slowest computer keeps up with. Nothing is skipped, so fields, animals and machines keep working through the night. Move to get up.
 - Four new techs, eight achievements and a few tips for all of this. Tips take turns now, before one you couldn't do yet would hide all the others.
 - Fixed water being invisible with "Water reflections" off.
 - Fixed queued research getting lost in some older saves.

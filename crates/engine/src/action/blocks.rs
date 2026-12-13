@@ -192,6 +192,9 @@ impl Sim {
         if placed == block::LADDER {
             return self.put_ladder(player, pos, facing, against);
         }
+        if placed == block::BED {
+            return self.put_bed(player, pos);
+        }
         if block::is_closed_door(placed) {
             return self.put_door(player, pos, placed, facing);
         }

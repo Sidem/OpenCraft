@@ -73,6 +73,7 @@ import { ResearchPanel } from './ui/research';
 import { SoundLab } from './ui/sound-lab';
 import { Vignette } from './ui/vignette';
 import { XrayBadge } from './ui/xray-badge';
+import { RestCue } from './ui/rest-cue';
 import { WorldMap } from './ui/worldmap';
 import { LeavePrompt } from './ui/leave-prompt';
 import { PerfPanel } from './ui/perf-report';
@@ -164,7 +165,7 @@ async function main(): Promise<void> {
   const comfort = new ComfortStore();
   const vignette = new Vignette(comfort);
   vignette.previewing = () => menu.previewing;
-  const xray = new XrayBadge(game);
+  const xray = new XrayBadge(game), rest = new RestCue(game);
   const comfortPanel = new ComfortPanel(comfort);
   document.getElementById('comfort')!.append(comfortPanel.screen);
   const skyStore = new SkyStore();
@@ -485,6 +486,7 @@ async function main(): Promise<void> {
     recorder?.onGameFrame(now);
     vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
     xray.update();
+    rest.update();
     const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
     nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
 

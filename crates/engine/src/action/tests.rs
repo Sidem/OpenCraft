@@ -679,6 +679,7 @@ fn samples() -> Vec<Action> {
         Action::BenchPick { pos, puzzle: 7 },
         Action::BenchRun { pos },
         Action::BenchPost { pos, post: 2 },
+        Action::Rest(crate::rest::Lying { at: pos, pace: 6 }),
     ]
 }
 

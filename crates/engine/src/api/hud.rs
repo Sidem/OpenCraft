@@ -463,6 +463,7 @@ pub(crate) fn block_controls(id: BlockId) -> String {
         block::LOGBOOK => Some("Read"),
         block::VAULT_DOOR => Some("Unlock"),
         block::SIGN => Some("Edit"),
+        block::BED => Some("Lie down"),
         _ if block::is_led(id) => Some("Adjust"),
         _ if block::toggled(id).is_some() => Some(if block::is_open_door(id) { "Close" } else { "Open" }),
         _ => None,

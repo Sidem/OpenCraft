@@ -152,6 +152,7 @@ pub const fn is_shapeable(id: BlockId) -> bool {
 pub const fn accepts_shape(id: BlockId, shape: u8) -> bool {
     match shape {
         FULL => true,
+        SLAB_B2 if id == block::BED => true,
         SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 => is_shapeable(id),
         LADDER_BASE..=35 => id == block::LADDER,
         DOOR_LOWER_BASE..=47 => block::is_door(id),

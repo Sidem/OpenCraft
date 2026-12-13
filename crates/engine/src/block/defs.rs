@@ -2,6 +2,7 @@
 //! (`decor.rs`) and the coal miner's into `DEFS`. Ids and the row type live in `mod.rs`; the row builders in `make.rs`.
 //! To add a block: its id in `mod.rs` (or a set file), then its row here at the end of `BASE_DEFS` (or the set's table).
 
+use super::bed::BED_DEFS;
 use super::clay::CLAY_DEFS;
 use super::coal_miner::COAL_MINER_DEFS;
 use super::ejector::EJECTOR_DEFS;
@@ -62,6 +63,7 @@ pub(crate) const DEFS: [BlockDef; BLOCK_COUNT] = crate::join::join(&[
     &WALL_TORCH_DEFS,
     &POWER_BELT_DEFS,
     &FARM_DEFS,
+    &BED_DEFS,
 ]);
 
 const BASE_DEFS: [BlockDef; BASE_COUNT] = [

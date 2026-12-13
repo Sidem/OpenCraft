@@ -227,6 +227,11 @@ impl Action {
                 w.ivec3(pos);
                 w.u8(post);
             }
+            Action::Rest(crate::rest::Lying { at, pace }) => {
+                w.u8(117);
+                w.ivec3(at);
+                w.u8(pace);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

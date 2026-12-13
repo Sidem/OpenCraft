@@ -1,0 +1,79 @@
+/* Rest in bed (ui/rest-cue.ts): a moon pill in the left HUD column (hud-columns.css), lit while the world runs faster,
+   and a dark rim round the view while the local player lies down. */
+#rest-cue {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 8px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  color: #8a96a3;
+  pointer-events: none;
+  transition: color 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+
+#rest-cue svg {
+  width: 18px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#rest-cue .beds {
+  display: flex;
+  gap: 3px;
+}
+
+#rest-cue .beds svg {
+  width: 16px;
+  height: 11px;
+}
+
+#rest-cue .beds svg.filled {
+  color: #c9d4ff;
+}
+
+#rest-cue .speed {
+  font: 700 13px/1 ui-monospace, monospace;
+}
+
+#rest-cue .speed.key {
+  font: 600 11px/1 ui-monospace, monospace;
+  padding: 3px 5px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.8;
+}
+
+#rest-cue.on {
+  color: #ffe9a8;
+  border-color: rgba(255, 233, 168, 0.6);
+  box-shadow: 0 0 12px rgba(255, 233, 168, 0.3);
+}
+
+#rest-cue.on svg {
+  fill: rgba(255, 233, 168, 0.35);
+}
+
+/* Night round the edge of the view while lying down. */
+#rest-rim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(6, 10, 28, 0.55) 100%);
+  opacity: 0;
+  transition: opacity 0.6s;
+}
+
+#rest-rim.on {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #rest-cue, #rest-rim { transition: none; }
+}

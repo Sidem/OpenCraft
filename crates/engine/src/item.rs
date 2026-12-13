@@ -239,7 +239,7 @@ pub fn stack_size(id: ItemId) -> u32 {
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 270] = [
+const EXTRA: [ItemDef; 271] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -520,6 +520,13 @@ const EXTRA: [ItemDef; 270] = [
     part("Fish Oil", tex::FISH_OIL, [0.44, 0.72, 0.44]),
     part("Fishmeal", tex::FISHMEAL, [0.60, 0.68, 0.60]),
     wide_machine("Logic Bench", [tex::PLANKS, tex::STEEL, tex::FRAME], block::LOGIC_BENCH),
+    ItemDef {
+        name: "Bed",
+        stack: 16,
+        tex: [tex::WOOL_FLEECE, tex::PLANKS, tex::PLANKS],
+        size: [1.0; 3],
+        places: block::BED,
+    },
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

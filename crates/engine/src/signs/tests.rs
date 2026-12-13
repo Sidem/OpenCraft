@@ -90,7 +90,8 @@ fn the_sign_is_followed_only_by_the_forester_and_the_trees() {
         usize::from(crate::block::POWER_BELT) + crate::block::POWER_BELT_COUNT,
         usize::from(crate::block::FARMLAND)
     );
-    assert_eq!(usize::from(crate::block::FARMLAND) + crate::block::FARM_COUNT, BLOCK_COUNT);
+    assert_eq!(usize::from(crate::block::FARMLAND) + crate::block::FARM_COUNT, usize::from(crate::block::BED));
+    assert_eq!(usize::from(crate::block::BED) + crate::block::BED_COUNT, BLOCK_COUNT);
 }
 
 #[test]

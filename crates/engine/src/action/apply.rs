@@ -15,6 +15,7 @@ impl Sim {
         let slot = player.0 as usize;
         match action {
             Action::Join { key } => {
+                self.rest.forget(player);
                 if self.players.len() <= slot {
                     self.players.resize_with(slot + 1, || None);
                 }
@@ -26,6 +27,7 @@ impl Sim {
                 }
             }
             Action::Leave { pos } => {
+                self.rest.forget(player);
                 self.recall_drone(player);
                 self.lifter_leave(player, pos);
                 let Some(mut core) = self.players.get_mut(slot).and_then(Option::take) else { return };
@@ -109,6 +111,7 @@ impl Sim {
             Action::BenchPick { pos, puzzle } => self.factory.pick_puzzle(pos, puzzle),
             Action::BenchRun { pos } => self.factory.run_bench(pos),
             Action::BenchPost { pos, post } => self.factory.flip_post(pos, post),
+            Action::Rest(crate::rest::Lying { at, pace }) => self.rest(player, at, pace),
             Action::SetChannel { pos, channel } => self.factory.set_channel(pos, channel),
             Action::LabelBox { pos, label } => self.factory.set_box_label(pos, label),
             Action::LockBoxSlot { pos, slot, on } => self.factory.lock_box_slot(pos, slot as usize, on),
