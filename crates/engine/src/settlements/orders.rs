@@ -10,8 +10,9 @@
 //! - **Wares** ([`WARES`], MAT-CLAY): from the hamlet on, a kind also uses up what it is built from, [`WARES_PER_MINUTE`]
 //!   split by weight, under the same rule: only goods the players' machines have made (river towns: brick and tiles).
 //! - **Food** ([`food_need`], FOOD-MACROS) is never asked for. While a depot holds some, the town eats a little with each
-//!   payment and needs fewer goods (`Town::next_payment`): most for a meal in its kind's mix of Carbs, Fat and Protein
-//!   ([`DIET`], a share of [`FOOD_KCAL_PER_MINUTE`]), less for any single food. Wool saves some more in any town.
+//!   payment and needs fewer goods (`Town::next_payment`): up to a third, by the share it meets of its whole minute's
+//!   need in its kind's mix of Carbs, Fat and Protein ([`DIET`] of [`FOOD_KCAL_PER_MINUTE`], D-068). Wool saves some
+//!   more in any town.
 //!
 //! To tune: the tables below. Orders' shape is saved (a town keeps one delivered count per line of its open order), so
 //! changing a line's count is safe, but adding or removing order lines needs a save version. Upkeep is not saved.

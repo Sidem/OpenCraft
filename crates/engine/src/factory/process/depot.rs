@@ -9,7 +9,7 @@
 //! The look is a placeholder from existing textures (`docs/ART_HANDOVER.md` has the request).
 
 use crate::block::{tex, TOWN_DEPOT};
-use crate::item::ItemId;
+use crate::item::{stack_size, ItemId};
 use crate::math::IVec3;
 use crate::wood;
 
@@ -27,12 +27,14 @@ const PERK_SLOTS: usize = 8;
 
 const IN: Role = Role::In;
 
-/// One good a depot takes in, up to `cap` held: for its town's store, or (`perk`) for its perk.
+/// One good a depot takes in, up to `cap` held: for its town's store, or (`perk`) for its perk. A `bonus` good (food,
+/// wool: never asked for) takes only the store's slots its town's own goods leave free, so it can never stall a town.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Want {
     pub item: ItemId,
     pub cap: u32,
     pub perk: bool,
+    pub bonus: bool,
 }
 
 pub const DEPOT_SPEC: ProcessSpec = ProcessSpec {
@@ -94,7 +96,18 @@ impl Processor {
         let Extra::Depot { wants } = &self.extra else { return 0 };
         let Some(w) = wants.iter().find(|w| wood::like(item, w.item)) else { return 0 };
         let buf = if w.perk { &self.input } else { &self.out };
-        w.cap.saturating_sub(buf.count_like(w.item)).min(buf.space_for(item))
+        let room = w.cap.saturating_sub(buf.count_like(w.item)).min(buf.space_for(item));
+        if !w.bonus {
+            return room;
+        }
+        // Empty slots the town's own goods still need, up to their caps, are kept for them.
+        let stack = stack_size(item);
+        let empty = buf.empty_slots();
+        let own = buf.space_for(item).saturating_sub(empty * stack);
+        let kept: u32 = (wants.iter().filter(|o| !o.perk && !o.bonus))
+            .map(|o| o.cap.saturating_sub(buf.count_like(o.item)).div_ceil(stack_size(o.item)))
+            .sum();
+        room.min(own + empty.saturating_sub(kept) * stack)
     }
 
     /// Whether `item` goes to the depot's perk (`input`) rather than its store.

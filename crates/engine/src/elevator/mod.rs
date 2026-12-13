@@ -213,7 +213,7 @@ impl Sim {
     /// Tells the anchor what it takes in now.
     pub(crate) fn sync_elevator(&mut self) {
         let Some(e) = &self.elevator else { return };
-        let wants = e.wants().into_iter().map(|(item, cap)| Want { item, cap, perk: false }).collect();
+        let wants = e.wants().into_iter().map(|(item, cap)| Want { item, cap, perk: false, bonus: false }).collect();
         self.factory.set_depot_wants(e.pos, wants);
     }
 

@@ -33,6 +33,9 @@ use stock::Record;
 
 /// Sustainable yield of a shelf sea, kg a km² a real year (North Sea: about 2 Mt over 575,000 km², ICES).
 pub const SHELF_KG_KM2: u64 = 3500;
+/// Grounds hold and give this many times the real shelf yield, so a few platforms feed a city (D-068; measured in
+/// `food/tests/pull.rs`). The largest ground's `K` stays far below `u32` kg (`Record::b_kg`).
+pub const FISH_YIELD: u64 = 20;
 /// Ground area of one cell (`D-043`: 1 cell = 225 m²).
 pub const CELL_M2: u64 = 225;
 
@@ -168,6 +171,7 @@ fn make_ground(gen: &WorldGen, layout: &Layout, id: (i32, i32), s: grounds::Surv
     let cells = s.samples * (STRIDE * STRIDE) as u32;
     let r_milli = KINDS[usize::from(kind)].r_milli;
     // K = 4 · yield · area / r, with area = cells · 225 m².
-    let k_kg = 4 * SHELF_KG_KM2 * u64::from(cells) * CELL_M2 * u64::from(rich_milli) / (1_000_000 * r_milli);
+    let k_kg =
+        4 * FISH_YIELD * SHELF_KG_KM2 * u64::from(cells) * CELL_M2 * u64::from(rich_milli) / (1_000_000 * r_milli);
     Ground { id, kind, cells, rich_milli, k_kg, hot: s.hot }
 }

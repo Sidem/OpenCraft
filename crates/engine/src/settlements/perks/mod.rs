@@ -64,7 +64,7 @@ impl Town {
             HARBOUR => harbour::wants(self),
             _ => Vec::new(),
         };
-        lines.into_iter().map(|(item, cap)| Want { item, cap, perk: true }).collect()
+        lines.into_iter().map(|(item, cap)| Want { item, cap, perk: true, bonus: false }).collect()
     }
 
     /// What its perk does, for the depot's readout (`None` for a kind without one yet).

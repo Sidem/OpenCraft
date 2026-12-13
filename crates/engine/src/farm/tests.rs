@@ -356,7 +356,8 @@ fn village_flour_upkeep_fits_spec_land_area_and_winter_silo() {
     // A river village fed on flour alone (only flour made: its whole food energy is carbs, `food::diet`) eats 28
     // crates a minute: 830,000 kcal at 30,400 kcal of carbs a 10 kg crate (`docs/specs/archive/food.md`).
     let need = food_need(RIVER_TOWN, 3, |i| i == FLOUR);
-    let eaten = crate::food::pick(|i| if i == FLOUR { u32::MAX / 2 } else { 0 }, need).expect("flour feeds it");
+    let (eaten, fed) = crate::food::cover(|i| if i == FLOUR { u32::MAX / 2 } else { 0 }, need);
+    assert_eq!(fed, 1000, "flour feeds it");
     let flour_per_min = eaten.iter().find(|l| l.0 == FLOUR).map(|l| l.1).expect("it eats flour");
     assert_eq!(flour_per_min, 28);
 

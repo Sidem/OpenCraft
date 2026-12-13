@@ -33,7 +33,17 @@ pub const MIN_GRAZE_COVER: u16 = 1500;
 pub const INITIAL_COVER_KG_HA: u16 = 3400;
 /// Default target herd size before surplus mature animals are crated for output/abattoir.
 pub const DEFAULT_TARGET_HEAD: u8 = 2;
-/// Collect dairy, eggs and fleece ten times per game day. Grass still follows the daily weather.
+/// Pens give this many times the herd model's produce (`SpeciesSpec::product_milli_day`), so a few full pens cover a
+/// city's protein (D-068; `food/tests/pull.rs` measures it).
+pub const YIELD: u32 = 20;
+/// Most dry matter a gate's trough holds (tenths of kg: 2,000 kg).
+pub const TROUGH_CAP: u32 = 20_000;
+/// A trough bite eats `ration * TROUGH_SHARE_MILLI / TROUGH_RATION_DIV` thousandths of a tenth of a kg, where
+/// `ration` is the species' `feed_tenths_day`: tuned in `stock/tests/trough.rs` so a head living on the trough eats
+/// its daily ration (about 1,770 bites a head a day; before, every species ate some 85 kg a day, a chicken 53 times its\n/// ration).
+const TROUGH_RATION_DIV: u32 = 212;
+/// Collect dairy, eggs and fleece ten times per game day, a tenth of the day's produce each time. Grass still follows
+/// the daily weather.
 pub const COLLECTIONS: u64 = 10;
 
 /// Compact 32×32 O(1) walkable-cell bitset (128 bytes, zero heap allocations).
@@ -214,13 +224,13 @@ impl Pen {
         true
     }
 
-    /// Adds feed dry matter to the pen's trough (returns true if accepted).
+    /// Adds one feed item's dry matter to the pen's trough if all of it fits (returns true if accepted), so a nearly
+    /// full trough leaves the item waiting in the gate instead of swallowing it.
     pub fn add_feed(&mut self, dm_tenths: u16) -> bool {
-        const MAX_TROUGH: u32 = 20_000;
-        if dm_tenths == 0 || self.trough_dm_tenths >= MAX_TROUGH {
+        if dm_tenths == 0 || self.trough_dm_tenths + u32::from(dm_tenths) > TROUGH_CAP {
             return false;
         }
-        self.trough_dm_tenths = (self.trough_dm_tenths + u32::from(dm_tenths)).min(MAX_TROUGH);
+        self.trough_dm_tenths += u32::from(dm_tenths);
         true
     }
 
@@ -330,7 +340,8 @@ impl Pen {
             self.refresh_cover_mean();
         }
         if trough_bites > 0 {
-            let eaten = dither(trough_bites * 4 * TROUGH_SHARE_MILLI, tick ^ 0x5bd1);
+            let ration = self.species.map_or(0, |s| u32::from(s.spec().feed_tenths_day));
+            let eaten = dither(trough_bites * ration * TROUGH_SHARE_MILLI / TROUGH_RATION_DIV, tick ^ 0x5bd1);
             self.trough_dm_tenths = self.trough_dm_tenths.saturating_sub(eaten);
         }
         if excretes > 0 {
@@ -412,9 +423,9 @@ impl Pen {
                     } else {
                         (u32::from(p.yield_mul) * u32::from(p.docility_mul)) / 1000
                     };
-                    self.product_milli = self
-                        .product_milli
-                        .saturating_add(((u32::from(spec.product_milli_day) * trait_mul) / 1000 * fed_factor) / 1000);
+                    let day = u32::from(spec.product_milli_day) * YIELD / COLLECTIONS as u32;
+                    self.product_milli =
+                        self.product_milli.saturating_add((day * trait_mul / 1000 * fed_factor) / 1000);
                 }
             } else if new_day {
                 // Growing young produce 1/3 adult manure.

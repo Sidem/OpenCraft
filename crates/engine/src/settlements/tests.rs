@@ -578,7 +578,7 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
         town.step(&mut store, &made, 0, &mut Vec::new());
         assert!(!town.stalled, "{menu:?} feeds a harbour village");
         let eaten: u64 = menu.iter().map(|&i| u64::from(2000 - store.count(i)) * kcal(i).iter().sum::<u64>()).sum();
-        let need: u64 = town.food_need(&made).iter().map(|k| k.div_ceil(16)).sum();
+        let need: u64 = town.food_need(&made).iter().sum();
         assert!(eaten >= need && eaten < need * 3, "{menu:?}: ate {eaten} kcal for {need}");
     }
     let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
@@ -591,13 +591,14 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
     }
     town.step(&mut store, &made, 0, &mut Vec::new());
     assert!(!town.stalled, "discovery alone cannot change upkeep");
-    store.add(FLOUR, 1);
+    // Two flour meet the camp's carbs, about half its need: about a sixth off (one of its ten stone).
+    store.add(FLOUR, 2);
     let (bill, extra) = town.next_payment(&made, Some(&store));
-    assert_eq!(extra, vec![(FLOUR, 1)]);
+    assert_eq!(extra, vec![(FLOUR, 2)]);
     assert_eq!(bill[0].1, 9);
     town.step(&mut store, &made, MINUTE, &mut Vec::new());
     assert!(town.stalled);
-    assert_eq!(store.count(FLOUR), 1, "a short payment consumes nothing");
+    assert_eq!(store.count(FLOUR), 2, "a short payment consumes nothing");
     for &(item, n) in &bill {
         store.add(item, n);
     }
@@ -616,9 +617,37 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
         let plain = town.upkeep(&made)[0].1;
         let (bill, extra) = town.next_payment(&made, Some(&store));
         assert_eq!((bill[0].1, extra), (plain - plain / 10, vec![(crate::item::WOOL, 1)]));
-        store.add(FLOUR, 1);
-        assert_eq!(town.next_payment(&made, Some(&store)).0[0].1, plain - plain / 5);
+        store.add(FLOUR, 2);
+        let both = town.next_payment(&made, Some(&store)).0[0].1;
+        assert!(both < plain - plain / 10, "food saves more on top of wool: {both} of {plain}");
     }
+}
+
+/// A town fed its whole need in its kind's mix pays a third less of its goods (D-068), and eats that need: a harbour
+/// village a minute of 830,000 kcal (FOOD_KCAL_PER_MINUTE), not a sixteenth of it as before.
+#[test]
+fn a_town_fed_its_whole_need_pays_a_third_less() {
+    use crate::factory::Buffer;
+    use crate::food::kcal;
+    use crate::item::{BUTTER, FLOUR, WHITE_FISH};
+    let mut made = Made::default();
+    for item in [FLOUR, BUTTER, WHITE_FISH] {
+        made.insert(item);
+    }
+    let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+    (town.built, town.delivered) = (3, vec![0; ORDERS[3].len()]);
+    let mut store = Buffer::new(240);
+    for item in [FLOUR, BUTTER, WHITE_FISH] {
+        assert_eq!(store.add(item, 3000), 0);
+    }
+    let base = town.upkeep(&made);
+    let (bill, extra) = town.next_payment(&made, Some(&store));
+    let pct = super::FOOD_PCT;
+    for (b, p) in bill.iter().zip(&base).take(4) {
+        assert_eq!(b.1, (p.1 - p.1 * pct / 100).max(1), "{:?}", b.0);
+    }
+    let eaten: u64 = extra.iter().map(|&(i, n)| u64::from(n) * kcal(i).iter().sum::<u64>()).sum();
+    assert!((830_000..830_000 * 3 / 2).contains(&eaten), "ate {eaten} kcal");
 }
 
 /// The food tip (`hints::FOOD_SIDE`): potatoes from the spawn ruin's wild field, harvested by hand, are asked for by a

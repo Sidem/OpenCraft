@@ -16,8 +16,9 @@
 //! - **Orders and upkeep** (`orders.rs` data, `run.rs` the tick): the depot takes in only its town's goods; each minute
 //!   the town uses up its upkeep from the depot, or stalls until it is there; while not stalled the rest goes toward the
 //!   open order, and a complete order builds the next stage. From the village on, upkeep adds the kind's late good once
-//!   the players' machines have made one. Food is eaten as energy in the kind's mix of Carbs, Fat and Protein, any whole
-//!   foods that fill it, in the same all-or-nothing minute (`orders::food_need`, `food::pick`).
+//!   the players' machines have made one. Food is never asked for: the town eats energy in the kind's mix of Carbs, Fat and
+//!   Protein from any whole foods its depot holds, and pays up to a third less of its goods (`orders::food_need`,
+//!   `food::cover`, D-068).
 //! - **Growth** (`plans.rs` data, `plots.rs` where, `walks.rs` the way to each door, `build.rs` the town's drones): each
 //!   stage built adds its buildings on plots round the depot, and the town's own drones build them, free, bottom first.
 //! - **Perks** (`perks/`, one module each): what a supplied town gives back, paused while it is stalled.
@@ -35,6 +36,8 @@ mod plans;
 mod plots;
 mod roofs;
 mod run;
+#[cfg(test)]
+pub(crate) use run::FOOD_PCT;
 pub(crate) use run::{deliver, take_upkeep, MINUTE};
 mod state;
 mod walks;
@@ -201,12 +204,12 @@ impl Town {
     /// What its depot takes in, and up to how many it holds of each: `STOCK_MINUTES` of upkeep (the camp's already
     /// before it stands, so the player can stock up), plus, unless stalled, what the open order still misses. So the
     /// store never fills with one good, and a stalled town only takes what ends the stall. Every food with energy in a
-    /// macro it eats is taken, up to a stack, and wool.
+    /// macro it eats is taken, up to two stacks, and wool, both only in the room its goods leave (`Want::bonus`).
     pub fn wants(&self, made: &Made) -> Vec<Line> {
         let upkeep = upkeep(self.kind, self.built.max(1), |item| made.has(item));
         let mut wants: Vec<Line> = upkeep.iter().map(|&(i, n)| (i, n * STOCK_MINUTES)).collect();
         for f in crate::food::FOODS {
-            wants.push((f.item, crate::item::stack_size(f.item)));
+            wants.push((f.item, 2 * crate::item::stack_size(f.item)));
         }
         wants.push((crate::item::WOOL, STOCK_MINUTES));
         if self.stalled {

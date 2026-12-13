@@ -1,6 +1,6 @@
 //! The towns' tick (step 13.2): each depot takes in only its town's goods, a built town uses up its upkeep each minute
 //! (or stalls until it is there), and while it is not stalled the rest goes toward its open order. A minute's food is
-//! picked from the depot's foods (`food::pick`) and taken with the rest of the upkeep, all or nothing.
+//! taken from the depot's foods toward the town's whole need (`food::cover`): never asked for, it only lowers the goods.
 //!
 //! Invariants: runs inside `Sim::step` only (`sync_depots` before the tick's actions, `step_towns` after the factory),
 //! so it stays deterministic. The depot's store is the factory's; a town only takes from it, through `depot_store`.
@@ -13,6 +13,10 @@ use super::{Line, Made, Town, ORDERS};
 
 /// Ticks between two upkeeps.
 pub(crate) const MINUTE: u64 = 60 * TICK_RATE as u64;
+/// Most a town's food takes off its goods, when it meets the whole minute's need, and what wool takes off on top
+/// (percent; D-068, D-063).
+pub const FOOD_PCT: u32 = 33;
+pub const WOOL_PCT: u32 = 10;
 /// The food tip's bit in `Sim::taught`, set by the first minute a town eats.
 const FED: u32 = 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
 
@@ -21,8 +25,11 @@ impl Sim {
     pub(crate) fn sync_depots(&mut self) {
         let made = &self.settlements.made;
         for t in &self.settlements.towns {
-            let mut wants: Vec<Want> =
-                t.wants(made).into_iter().map(|(item, cap)| Want { item, cap, perk: false }).collect();
+            let mut wants: Vec<Want> = t
+                .wants(made)
+                .into_iter()
+                .map(|(item, cap)| Want { item, cap, perk: false, bonus: is_bonus(item) })
+                .collect();
             wants.extend(t.perk_wants());
             self.factory.set_depot_wants(t.pos, wants);
         }
@@ -59,25 +66,26 @@ impl Sim {
     }
 }
 
+/// Whether `item` is a good no town asks for but every town eats or wears for less upkeep (food, wool): its depot
+/// gives it only the room its own goods leave.
+fn is_bonus(item: crate::item::ItemId) -> bool {
+    crate::food::food(item).is_some() || item == crate::item::WOOL
+}
+
 impl Town {
-    /// Local deliveries discount only the next payment. Shared by simulation, panel and HUD.
+    /// Local deliveries discount only the next payment: the food it eats toward a minute of its whole need takes up to
+    /// [`FOOD_PCT`] off its goods, by the share of the need it meets, and wool [`WOOL_PCT`] more (D-068). Shared by
+    /// simulation, panel and HUD.
     pub(crate) fn next_payment(&self, made: &Made, store: Option<&Buffer>) -> (Vec<Line>, Vec<Line>) {
         let mut goods = super::upkeep(self.kind, self.built.max(1), |i| made.has(i));
         let Some(store) = store.filter(|_| self.built > 0) else { return (goods, vec![]) };
         let held = |item| store.count_like(item);
-        let need = super::food_need(self.kind, self.built, |_| true).map(|k| k.div_ceil(16));
-        let mut extras = crate::food::pick(held, need).unwrap_or_default();
-        let mut percent = if extras.is_empty() { 0 } else { 20 };
-        if extras.is_empty() {
-            let n = u32::from(self.built);
-            if let Some(f) = crate::food::FOODS.iter().find(|f| held(f.item) >= n) {
-                extras.push((f.item, n));
-                percent = 10;
-            }
-        }
+        let need = super::food_need(self.kind, self.built, |_| true);
+        let (mut extras, fed) = crate::food::cover(held, need);
+        let mut percent = (u64::from(FOOD_PCT) * fed / 1000) as u32;
         if held(crate::item::WOOL) > 0 {
             extras.push((crate::item::WOOL, 1));
-            percent += 10;
+            percent += WOOL_PCT;
         }
         for (_, n) in goods.iter_mut().take(usize::from(self.built) + 1) {
             *n = n.saturating_sub(*n * percent / 100).max(1);

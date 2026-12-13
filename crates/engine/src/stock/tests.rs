@@ -14,6 +14,7 @@ use super::species::Species;
 
 mod bouts;
 mod pasture;
+mod trough;
 
 #[test]
 fn mendelian_crossover_phenotypes_and_pleiotropy_follow_genetics() {
@@ -309,8 +310,8 @@ fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
     assert_eq!(dp.side.count(WHEY), 6, "20 Milk -> 6 Whey out the side");
 
     let ap = sim.factory.processor_at(abattoir, ABATTOIR);
-    assert_eq!((ap.out.count(BEEF), ap.out.count(ANIMAL_FAT)), (10, 2), "1 Cattle Crate -> 10 Beef + 2 Animal Fat");
-    assert_eq!(ap.side.count(BONE_MEAL), 2, "1 Cattle Crate -> 2 Bone Meal out the side");
+    assert_eq!((ap.out.count(BEEF), ap.out.count(ANIMAL_FAT)), (56, 8), "1 Cattle Crate -> 56 Beef + 8 Animal Fat");
+    assert_eq!(ap.side.count(BONE_MEAL), 6, "1 Cattle Crate -> 6 Bone Meal out the side");
 
     // Any animal: a Pig Crate gives its own meat and the same generic fat and bone meal.
     assert_eq!(sim.factory.insert(abattoir, PIG_CRATE, 1), 1);
@@ -318,8 +319,8 @@ fn food_dairy_and_abattoir_chains_feed_towns_pastures_soil_and_fuel() {
         sim.step();
     }
     let ap = sim.factory.processor_at(abattoir, ABATTOIR);
-    assert_eq!((ap.out.count(PORK), ap.out.count(ANIMAL_FAT)), (4, 4), "Pig Crate -> 4 Pork + 2 more Animal Fat");
-    assert_eq!(ap.side.count(BONE_MEAL), 3);
+    assert_eq!((ap.out.count(PORK), ap.out.count(ANIMAL_FAT)), (16, 14), "Pig Crate -> 16 Pork + 6 more Animal Fat");
+    assert_eq!(ap.side.count(BONE_MEAL), 8);
 
     // Every output feeds a lasting want (D-010):
     assert!(crate::stock::is_feed_item(WHEY), "Whey feeds livestock troughs");

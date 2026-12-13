@@ -48,6 +48,11 @@ impl Buffer {
     }
 
     /// How many of `item` it holds.
+    /// How many of its slots hold nothing.
+    pub fn empty_slots(&self) -> u32 {
+        self.slots.iter().filter(|s| s.is_empty()).count() as u32
+    }
+
     pub fn count(&self, item: ItemId) -> u32 {
         self.slots.iter().filter(|s| !s.is_empty() && s.item == item).map(|s| s.count).sum()
     }

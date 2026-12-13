@@ -155,3 +155,35 @@ fn leaves_are_walkable_and_aim_hits_trunk_behind_them() {
     let oak_hit = g.target.expect("should target oak trunk behind oak leaves");
     assert_eq!((oak_hit.block, oak_hit.id), (trunk_pos, OAK_TREE_LOG));
 }
+
+#[test]
+fn an_animal_in_front_of_a_block_takes_the_aim_so_clicks_do_not_reach_through_it() {
+    use crate::math::Vec3;
+    use crate::stock::{Animal, Genome, Pen, Species};
+
+    let (mut g, dirt) = ground();
+    let base = dirt + UP;
+    for dz in 0..=4 {
+        for dy in 0..=3 {
+            g.sim.world.set_block_anywhere(base + IVec3::new(0, dy, -dz), AIR);
+        }
+    }
+    // Ground four blocks ahead, looked down at past where the sheep will stand.
+    let wall = base + IVec3::new(0, -1, -4);
+    g.sim.world.set_block_anywhere(wall, DIRT);
+    g.body_mut().pos = base.as_vec3() + Vec3::new(0.5, 0.0, 0.5);
+    g.body_mut().yaw = 0.0; // -Z
+    g.body_mut().pitch = -0.38;
+    g.update_target();
+    assert_eq!(g.target.map(|h| h.block), Some(wall), "with nothing between, the wall is aimed at");
+
+    // A sheep stands two blocks ahead, between the player and the wall.
+    let mut pen = Pen::new(1, base + IVec3::new(5, 0, 0), 7, 0);
+    let mut rng = 1u64;
+    let genome = Genome::founder(Species::Sheep, &mut rng);
+    let (x, y, z) = (base.x * 1000 + 500, base.y * 1000, (base.z - 2) * 1000 + 500);
+    pen.animals.push(Animal::new(1, Species::Sheep, false, x, y, z, 0, u64::MAX / 2, 0, genome));
+    g.sim.stock.pens.push(pen);
+    g.update_target();
+    assert_eq!(g.target, None, "the sheep blocks the wall behind it");
+}

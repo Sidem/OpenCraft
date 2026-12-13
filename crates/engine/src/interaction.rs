@@ -192,6 +192,10 @@ impl Game {
                 self.target = None;
             }
         }
+        // An animal nearer than the block stands in front of it: clicks don't reach through it (the HUD names it).
+        if self.sim.stock.animal_hit(origin, dir, reach.min(block_at)).is_some() {
+            self.target = None;
+        }
         self.target_fit = self
             .target
             .and_then(|h| {

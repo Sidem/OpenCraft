@@ -6,8 +6,8 @@
 //! - [`diet`]: a town's minute of food energy split by its kind's mix. A macro counts only once the players have made a
 //!   food rich enough in it (its share of that food's energy at least the mix asks), and the active macros share the
 //!   whole budget, so a town never starts to stall because something new was made (as the old per-food lines worked).
-//! - [`pick`]: which whole items cover a minute's diet, purest first, or the macro it is short of. Leftover energy
-//!   from whole items is not kept: nothing new is saved, a minute is all or nothing like any upkeep line.
+//! - [`cover`]: which whole items go toward a minute's diet, purest first, and the share of it they meet. Leftover
+//!   energy from whole items is not kept: nothing new is saved.
 //!
 //! - [`SORTING`]: the food processors (Mill, Dairy, Abattoir, Fish House), one per source, each splitting any raw good of its
 //!   source into the same four slots: Carbs, Fat, Protein, and what goes back to the farm (`food/tests.rs` lints it).
@@ -99,27 +99,31 @@ pub fn diet(total: u64, mix: [u64; 3], made: impl Fn(ItemId) -> bool) -> [u64; 3
     std::array::from_fn(|m| if active[m] { total * mix[m] / weight } else { 0 })
 }
 
-/// Whole items from what `held` says the depot has that cover `need` (kcal per macro), in item order, or the first
-/// macro left short. Greedy: while a macro is short (the one furthest from its need, by share), take one of the food
-/// purest in it (most of its energy in that macro; lower item id on a tie). Never takes more than is held.
-pub fn pick(held: impl Fn(ItemId) -> u32, need: [u64; 3]) -> Result<Vec<(ItemId, u32)>, usize> {
+/// Whole items from what `held` says the depot has that go toward `need` (kcal per macro), in item order, and the
+/// share of the need they meet in per mille (each macro counted up to its need). Greedy: while a macro is short (the
+/// one furthest from its need, by share), take one of the food purest in it (most of its energy in that macro; lower
+/// item id on a tie), among foods rich enough in it (their share of it at least half the need's, so flour is no
+/// protein food). A macro no such food is left for stays short. Never takes more than is held.
+pub fn cover(held: impl Fn(ItemId) -> u32, need: [u64; 3]) -> (Vec<(ItemId, u32)>, u64) {
+    let whole: u64 = need.iter().sum();
     let mut got = [0u64; 3];
+    let mut open = need.map(|n| n > 0);
     let mut taken: Vec<(ItemId, u32)> = Vec::new();
     loop {
-        // The macro furthest behind, as a share of its need (cross-multiplied, so no division).
+        // The open macro furthest behind, as a share of its need (cross-multiplied, so no division).
         let short = (0..3)
-            .filter(|&m| got[m] < need[m])
+            .filter(|&m| open[m] && got[m] < need[m])
             .max_by(|&a, &b| ((need[a] - got[a]) * need[b]).cmp(&((need[b] - got[b]) * need[a])).then(b.cmp(&a)));
-        let Some(m) = short else {
-            crate::math::sort_small_by_key(&mut taken, |t| t.0 .0);
-            return Ok(taken);
-        };
+        let Some(m) = short else { break };
         let left = |item: ItemId| held(item) - taken.iter().find(|t| t.0 == item).map_or(0, |t| t.1);
         let best = FOODS
             .iter()
-            .filter(|f| kcal(f.item)[m] > 0 && left(f.item) > 0)
+            .filter(|f| shares(f.item)[m] * whole * 2 >= need[m] * 1000 && left(f.item) > 0)
             .max_by(|a, b| shares(a.item)[m].cmp(&shares(b.item)[m]).then(b.item.0.cmp(&a.item.0)));
-        let Some(f) = best else { return Err(m) };
+        let Some(f) = best else {
+            open[m] = false;
+            continue;
+        };
         match taken.iter_mut().find(|t| t.0 == f.item) {
             Some(t) => t.1 += 1,
             None => taken.push((f.item, 1)),
@@ -127,4 +131,7 @@ pub fn pick(held: impl Fn(ItemId) -> u32, need: [u64; 3]) -> Result<Vec<(ItemId,
         let e = kcal(f.item);
         (0..3).for_each(|k| got[k] += e[k]);
     }
+    crate::math::sort_small_by_key(&mut taken, |t| t.0 .0);
+    let met: u64 = (0..3).map(|m| got[m].min(need[m])).sum();
+    (taken, (met * 1000).checked_div(whole).unwrap_or(0))
 }

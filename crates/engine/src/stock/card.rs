@@ -48,7 +48,7 @@ impl Pen {
         // Produce a day: what each grown producer gives (females; every sheep is shorn).
         let producers =
             self.animals.iter().filter(|a| a.is_mature() && (!a.male || species == Species::Sheep)).count() as u32;
-        let produce = producers * u32::from(spec.product_milli_day) * super::pen::COLLECTIONS as u32 / 1000;
+        let produce = producers * u32::from(spec.product_milli_day) * super::pen::YIELD / 1000;
         card.detail.push("Produce per day · meat per crate at Abattoir".to_string());
         if !spec.grazes_grass && self.trough_dm_tenths == 0 {
             card.tone = "warn";

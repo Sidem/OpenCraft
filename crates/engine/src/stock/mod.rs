@@ -104,6 +104,13 @@ impl Stock {
 
     /// Ray-hit inspection of an individual animal for HUD display (species, sex, age, NN action, genetics/pleiotropy!).
     pub fn describe_animal_near(&self, origin: Vec3, dir: Vec3, max_dist: f64) -> Option<(String, String)> {
+        let (_, a) = self.animal_hit(origin, dir, max_dist)?;
+        Some(Self::describe(a))
+    }
+
+    /// The nearest animal the ray from `origin` along unit `dir` touches within `max_dist`, and how far along it is.
+    /// Interaction uses it so an animal in front of a block takes the click instead of the block behind it.
+    pub fn animal_hit(&self, origin: Vec3, dir: Vec3, max_dist: f64) -> Option<(f64, &Animal)> {
         let mut best_t = max_dist;
         let mut hit: Option<&Animal> = None;
         for p in &self.pens {
@@ -131,7 +138,10 @@ impl Stock {
                 }
             }
         }
-        let a = hit?;
+        hit.map(|a| (best_t, a))
+    }
+
+    fn describe(a: &Animal) -> (String, String) {
         let spec = a.species.spec();
         let stage = if a.is_mature() { spec.name } else { spec.young_name };
         let sex = if a.male { "♂" } else { "♀" };
@@ -146,6 +156,6 @@ impl Stock {
             if hunger_pct >= 75 { "err" } else if hunger_pct >= 50 { "warn" } else { "ok" },
             if rest_pct <= 25 { "err" } else if rest_pct <= 50 { "warn" } else { "ok" },
         );
-        Some((title, detail))
+        (title, detail)
     }
 }

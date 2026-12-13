@@ -32,8 +32,8 @@ fn grounds_are_placed_by_the_seed_alone() {
     let grounds = grounds_near(&gen, &f, 4);
     assert_eq!(grounds.len(), 38);
     let pin = |id: (i32, i32)| grounds.iter().find(|g| g.id == id).map(|g| (g.kind, g.cells, g.k_kg / 1000));
-    assert_eq!(pin((0, 0)), Some((OILY, 3776, 12)));
-    assert_eq!(pin((-1, 1)), Some((WHITE, 27904, 158)));
+    assert_eq!(pin((0, 0)), Some((OILY, 3776, 242)));
+    assert_eq!(pin((-1, 1)), Some((WHITE, 27904, 3167)));
     assert_eq!(pin((1, 1)), None);
     // A column of a ground's best spot belongs to it, from a fresh cache too.
     let g = &grounds[0];

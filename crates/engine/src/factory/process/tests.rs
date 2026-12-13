@@ -751,9 +751,29 @@ fn a_depot_takes_any_wood_where_its_town_asks_for_planks() {
     let planks: ItemId = crate::block::PLANKS.into();
     let pine = crate::wood::item(2, crate::wood::Form::Planks);
     let mut depot = Processor::new(IVec3::ZERO, spec(crate::block::TOWN_DEPOT).unwrap(), 0);
-    depot.extra = Extra::Depot { wants: vec![Want { item: planks, cap: 100, perk: false }] };
+    depot.extra = Extra::Depot { wants: vec![Want { item: planks, cap: 100, perk: false, bonus: false }] };
     assert_eq!(depot.room_for(pine, &[]), 100, "pine planks fit where the town wants planks");
     assert_eq!(depot.insert(pine, 60, &[]), 60);
     assert_eq!(depot.insert(planks, 60, &[]), 40, "the cap counts every wood");
     assert_eq!(depot.room_for(crate::wood::item(2, crate::wood::Form::Log), &[]), 0, "a log is no planks");
+}
+
+#[test]
+fn food_and_wool_take_only_the_depot_slots_its_goods_leave_free() {
+    use super::specs::spec;
+    use crate::factory::Want;
+    use crate::item::{FLOUR, IRON_PLATE};
+    let mut depot = Processor::new(IVec3::ZERO, spec(crate::block::TOWN_DEPOT).unwrap(), 0);
+    let stack = crate::item::stack_size(IRON_PLATE);
+    let slots = depot.out.slots.len() as u32;
+    // The town wants all but two slots of iron plates; flour is a bonus it never asks for.
+    let wants = vec![
+        Want { item: IRON_PLATE, cap: (slots - 2) * stack, perk: false, bonus: false },
+        Want { item: FLOUR, cap: 1000, perk: false, bonus: true },
+    ];
+    depot.extra = Extra::Depot { wants };
+    let flour = crate::item::stack_size(FLOUR);
+    assert_eq!(depot.room_for(FLOUR, &[]), 2 * flour, "two free slots for flour, the rest kept for plates");
+    assert_eq!(depot.insert(FLOUR, 5 * flour, &[]), 2 * flour);
+    assert_eq!(depot.insert(IRON_PLATE, slots * stack, &[]), (slots - 2) * stack, "the plates still fit");
 }

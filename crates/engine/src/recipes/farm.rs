@@ -171,22 +171,23 @@ pub const FOOD_MACHINES: &[MachineRecipe] = &[
         seconds: 8.0,
     },
     // Abattoir, any animal: its own meat, Animal Fat, Bone Meal. Rows 248–251: cattle, sheep, pig, chicken.
+    // A crate is a pair; meat in 10 kg items near a real carcass (D-068): cattle 2 x 280 kg, sheep 2 x 25, pigs 2 x 80.
     MachineRecipe {
         category: Abattoir,
         inputs: &[(CATTLE_CRATE, 1)],
-        outputs: &[(BEEF, 10), (ANIMAL_FAT, 2), (BONE_MEAL, 2)],
+        outputs: &[(BEEF, 56), (ANIMAL_FAT, 8), (BONE_MEAL, 6)],
         seconds: 8.0,
     },
     MachineRecipe {
         category: Abattoir,
         inputs: &[(SHEEP_CRATE, 1)],
-        outputs: &[(MUTTON, 2), (ANIMAL_FAT, 1), (BONE_MEAL, 1)],
+        outputs: &[(MUTTON, 5), (ANIMAL_FAT, 1), (BONE_MEAL, 1)],
         seconds: 5.0,
     },
     MachineRecipe {
         category: Abattoir,
         inputs: &[(PIG_CRATE, 1)],
-        outputs: &[(PORK, 4), (ANIMAL_FAT, 2), (BONE_MEAL, 1)],
+        outputs: &[(PORK, 16), (ANIMAL_FAT, 6), (BONE_MEAL, 2)],
         seconds: 6.0,
     },
     MachineRecipe {

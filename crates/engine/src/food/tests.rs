@@ -1,4 +1,6 @@
 use super::*;
+
+mod pull;
 use crate::item::{BEEF, BONE_MEAL, BRAN, CHICKEN, FISHMEAL, MUTTON, PORK, WHEY};
 use crate::recipes::{Category, MACHINE_RECIPES};
 
@@ -49,37 +51,45 @@ fn a_macro_counts_once_a_rich_enough_food_is_made_and_the_total_stays() {
 }
 
 #[test]
-fn pick_takes_the_purest_food_for_each_short_macro() {
+fn cover_takes_the_purest_rich_enough_food_for_each_short_macro() {
     let held = |i: ItemId| if i == FLOUR || i == WHITE_FISH || i == VEG_OIL { 1000 } else { 0 };
     let need = [0, 0, 36_000];
-    let eat = pick(held, need).unwrap();
+    let (eat, fed) = cover(held, need);
     assert_eq!(eat, vec![(WHITE_FISH, 17)], "protein comes from fish, not flour (17 cod at 2,160 kcal of protein)");
+    assert_eq!(fed, 1000);
 
     let need = [100_000, 30_000, 40_000];
-    let eat = pick(held, need).unwrap();
+    let (eat, fed) = cover(held, need);
     let mut got = [0u64; 3];
     for &(item, n) in &eat {
         assert!(n <= held(item));
         (0..3).for_each(|m| got[m] += kcal(item)[m] * u64::from(n));
     }
-    assert!((0..3).all(|m| got[m] >= need[m]), "{got:?} covers {need:?}");
+    assert!((0..3).all(|m| got[m] >= need[m]) && fed == 1000, "{got:?} covers {need:?}");
     assert!(got[CARBS] < need[CARBS] + kcal(FLOUR)[CARBS], "no more flour than the carbs need");
 }
 
 #[test]
-fn pick_names_the_macro_left_short_and_takes_nothing() {
+fn cover_meets_what_it_can_and_says_how_much() {
     let held = |i: ItemId| match i {
         i if i == FLOUR => 100,
         i if i == VEG_OIL => 100,
         i if i == WHITE_FISH => 2,
         _ => 0,
     };
-    // Far more protein than two cod and a hundred crates of flour hold.
-    assert_eq!(pick(held, [50_000, 20_000, 500_000]), Err(PROTEIN));
-    assert_eq!(pick(|_| 0, [0, 1, 0]), Err(FAT));
-    assert_eq!(pick(|_| 0, [0; 3]), Ok(Vec::new()), "nothing needed: nothing taken");
+    // Far more protein than two cod hold: carbs and fat are met, protein only by the two cod.
+    let need = [50_000, 20_000, 500_000];
+    let (eat, fed) = cover(held, need);
+    assert!(eat.contains(&(WHITE_FISH, 2)), "{eat:?}");
+    // Carbs and fat are met; protein is what the two cod and the flour eaten for carbs hold.
+    let protein: u64 = eat.iter().map(|&(i, n)| kcal(i)[PROTEIN] * u64::from(n)).sum();
+    assert!(protein < 500_000);
+    assert_eq!(fed, (50_000 + 20_000 + protein) * 1000 / 570_000);
+    // Flour is no protein food (a tenth of its energy, the need asks most of it): it is not eaten for protein.
+    assert!(eat.iter().all(|l| l.0 != FLOUR || u64::from(l.1) * kcal(FLOUR)[CARBS] < 50_000 + kcal(FLOUR)[CARBS]));
+    assert_eq!(cover(|_| 0, [0, 1, 0]), (Vec::new(), 0));
+    assert_eq!(cover(|_| 0, [0; 3]), (Vec::new(), 0), "nothing needed: nothing taken");
 }
-
 /// The symmetry lint (`FOOD-SYM`, `docs/specs/archive/food.md` section 2): each food processor takes every raw good of its
 /// source and nothing else, and splits it into the same four slots: Carbs, Fat, Protein, then what goes back to the
 /// farm, always last (it leaves by the side). Fat and the farm slot are one generic item per building; a food in a

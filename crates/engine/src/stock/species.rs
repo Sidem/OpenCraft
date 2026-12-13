@@ -58,7 +58,9 @@ pub struct SpeciesSpec {
     pub litter_max: u8,
     /// Daily dry-matter grass/feed intake per adult head (tenths of kg DM per game-day).
     pub feed_tenths_day: u16,
-    /// Renewable product output per mature adult female per game-day (milli-items; 1000 = 1 item/day).
+    /// Renewable product output per mature adult female per game-day (milli-items; 1000 = 1 item/day), before the pen's
+    /// `YIELD` (`pen.rs`). Ten times the calibrated rows, which a pen gave in play: it collected a whole day's worth ten
+    /// times a day.
     pub product_milli_day: u16,
     /// Manure FYM output per adult head per game-day (milli-items; 1000 = 1 Manure item/day).
     pub manure_milli_day: u16,
@@ -84,7 +86,7 @@ pub struct SpeciesSpec {
 }
 
 pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
-    // Cattle: dairy/beef dual-purpose grazers. Calibrated to herd.rs (21 kg DM/d, ~1.2 Milk crates/day at k=6, rich FYM).
+    // Cattle: dairy/beef dual-purpose grazers. Calibrated to herd.rs (21 kg DM/d, ~12 Milk crates/day at k=6 before YIELD, rich FYM).
     SpeciesSpec {
         id: Species::Cattle,
         name: "Cattle",
@@ -97,7 +99,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         litter_min: 1,
         litter_max: 1,
         feed_tenths_day: 210,
-        product_milli_day: 1200,
+        product_milli_day: 12_000,
         manure_milli_day: 650,
         dung_n_units: 40,
         base_speed_mm: 20,
@@ -122,7 +124,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         litter_min: 1,
         litter_max: 2,
         feed_tenths_day: 45,
-        product_milli_day: 450,
+        product_milli_day: 4_500,
         manure_milli_day: 240,
         dung_n_units: 18,
         base_speed_mm: 24,
@@ -172,7 +174,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         litter_min: 2,
         litter_max: 3,
         feed_tenths_day: 16,
-        product_milli_day: 700,
+        product_milli_day: 7_000,
         manure_milli_day: 90,
         dung_n_units: 8,
         base_speed_mm: 30,
