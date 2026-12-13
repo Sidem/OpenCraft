@@ -15,7 +15,7 @@ export const ENGINE_LAYERS = {
     'crafting', 'take_apart', 'perks', 'mode', 'tools', 'inventory', 'equipment', 'tool_belt',
     'offhand', 'left_hand', 'line_hook', 'research', 'codex', 'milestones', 'ghosts', 'drones',
     'lifters', 'helpers', 'blueprint', 'signs', 'led', 'street', 'satellites', 'pods', 'opening',
-    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm', 'stock', 'fish',
+    'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'farm', 'stock', 'fish', 'rest',
   ],
   factory: ['factory'],
   content: ['block', 'item', 'food', 'wood', 'recipes', 'item_models', 'textures'],
@@ -43,7 +43,7 @@ export const CORE = [
   'sim', 'action', 'bytes', 'join', 'math', 'deposits', 'daytime', 'inventory', 'equipment', 'offhand', 'tools',
   'crafting', 'perks', 'mode', 'research', 'codex', 'milestones', 'ghosts', 'drones', 'helpers', 'blueprint',
   'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'stock', 'fish', 'block', 'item', 'food', 'recipes',
-  'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters',
+  'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters', 'rest',
 ];
 
 /** Presentation / local-player-hands / API modules forbidden from being imported by CORE. */

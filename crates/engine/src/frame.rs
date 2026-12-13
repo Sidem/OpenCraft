@@ -18,8 +18,9 @@ const TICK_SLACK: f64 = 1e-9;
 /// The fastest the console may run the world (`set_time_speed`): a 20-minute day in 10 seconds.
 pub const MAX_TIME_SPEED: u32 = 120;
 
-/// The console's time speed: the world runs `speed` times as fast, the extra ticks silent (as `skip_time`). Testing
-/// only, never saved; the core still advances in whole ticks, so it stays deterministic.
+/// The extra ticks of a faster world: the console's time speed (testing only) or the rest speed while every player lies
+/// down (`rest/`). The world runs that many times as fast, the extra ticks silent (as `skip_time`); never saved, and the
+/// core still advances in whole ticks, so it stays deterministic.
 #[derive(Default)]
 pub(crate) struct FastTime {
     /// 0 or 1 is normal speed.
@@ -44,6 +45,7 @@ impl Game {
     pub fn update(&mut self, dt: f64) {
         self.sim.world.advance_clock(dt);
         self.stream_around_players();
+        let (t0, tick0) = (crate::rest::hands::now_ms(), self.sim.tick);
         self.run_fast(dt);
         self.accumulator += dt.max(0.0);
         let mut ran = 0;
@@ -56,6 +58,7 @@ impl Game {
             self.accumulator = 0.0;
         }
         self.catch_up();
+        self.note_tick_cost(crate::rest::hands::now_ms() - t0, self.sim.tick - tick0, dt);
 
         let alpha = (self.accumulator / TICK).clamp(0.0, 1.0);
         let eye = self.prev_eye + (self.body().eye() - self.prev_eye) * alpha;
@@ -167,12 +170,21 @@ impl Game {
 }
 
 impl Game {
+    /// How many times as fast the world runs here: the console's speed, or while every player rests the rest speed
+    /// (`rest/`). A co-op client never runs ahead: it follows the host's frames (`catch_up`).
+    pub(crate) fn world_speed(&self) -> u32 {
+        let rest = if matches!(self.role, crate::net::Role::Client(_)) { 1 } else { self.sim.rest_speed() };
+        self.fast.speed.max(rest).max(1)
+    }
+
     /// The extra ticks the time speed adds for `dt` seconds of frame time (the host's cap of 0.1 s), run silently.
     fn run_fast(&mut self, dt: f64) {
-        if self.fast.speed <= 1 {
+        let speed = self.world_speed();
+        if speed <= 1 {
+            self.fast.carry = 0.0;
             return;
         }
-        self.fast.carry += dt.clamp(0.0, 0.1) * f64::from(self.fast.speed - 1);
+        self.fast.carry += dt.clamp(0.0, 0.1) * f64::from(speed - 1);
         let n = ((self.fast.carry + TICK_SLACK) / TICK) as u32;
         self.fast.carry = (self.fast.carry - f64::from(n) * TICK).max(0.0);
         self.skip_time(f64::from(n) * TICK);

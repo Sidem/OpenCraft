@@ -200,10 +200,11 @@ impl Game {
     }
 
     /// Client: runs core ticks the host has confirmed but this game hasn't run yet (frames that came
-    /// in a burst), at most `MAX_TICKS_PER_FRAME` per call. The bodies and hands don't run again.
+    /// in a burst), at most `MAX_TICKS_PER_FRAME` per call, times the rest speed while everyone rests (the host then
+    /// runs that much faster: `rest/`). The bodies and hands don't run again.
     pub(crate) fn catch_up(&mut self) {
         let Role::Client(_) = self.role else { return };
-        for _ in 0..MAX_TICKS_PER_FRAME {
+        for _ in 0..MAX_TICKS_PER_FRAME * self.sim.rest_speed() {
             if !self.role.may_step(self.sim.tick) {
                 return;
             }

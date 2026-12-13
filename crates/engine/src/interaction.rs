@@ -321,6 +321,7 @@ impl Game {
             || self.update_cargo_tools()
             || self.update_power_tools(dt)
             || self.use_door()
+            || self.use_bed()
             || !self.using
         {
             return;
@@ -358,6 +359,10 @@ impl Game {
         if let Some(action) = self.right_click_action() {
             self.act(action);
             self.use_cooldown = PLACE_REPEAT_SECONDS;
+            // One bed a press, so holding on doesn't lie down on it (`rest/hands.rs`).
+            if self.inventory().selected_stack().item == crate::item::BED_ITEM {
+                self.spend_use();
+            }
         } else {
             self.refuse_placing();
         }

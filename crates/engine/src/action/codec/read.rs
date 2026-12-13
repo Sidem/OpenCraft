@@ -166,6 +166,7 @@ impl Action {
             114 => Action::BenchPick { pos: r.ivec3()?, puzzle: r.u8()? },
             115 => Action::BenchRun { pos: r.ivec3()? },
             116 => Action::BenchPost { pos: r.ivec3()?, post: r.u8()? },
+            117 => Action::Rest(crate::rest::Lying { at: r.ivec3()?, pace: r.u8()? }),
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

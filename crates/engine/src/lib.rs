@@ -124,6 +124,7 @@ mod raycast;
 mod recipe_lesson;
 mod recipes;
 mod research;
+mod rest;
 mod rod_hands;
 mod rope_hands;
 mod satellites;
@@ -211,6 +212,8 @@ pub struct Game {
     accumulator: f64,
     /// The console's time speed (`frame.rs`, `set_time_speed`): extra ticks run silently each frame.
     fast: frame::FastTime,
+    /// Lying down and this machine's rest pace (`rest/hands.rs`).
+    rest_hands: rest::hands::RestHands,
     /// The last weather forecast, kept until the air steps (`api/weather.rs`).
     forecast_memo: api::weather::ForecastMemo,
     /// Player eye at the start of the latest tick, and this frame's camera, interpolated between it
@@ -394,6 +397,7 @@ impl Game {
             spawn,
             accumulator: 0.0,
             fast: frame::FastTime::default(),
+            rest_hands: Default::default(),
             forecast_memo: Default::default(),
             prev_eye: eye,
             render_eye: eye,
@@ -497,6 +501,7 @@ impl Game {
         self.step_navigation();
         self.update_jetpack();
         self.update_drone_hands();
+        self.hold_rest();
         self.step_bodies();
         let step_dy = std::mem::take(&mut self.body_mut().step_delta);
         if step_dy.abs() > 1e-9 {

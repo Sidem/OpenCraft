@@ -3,7 +3,7 @@
 //! colours each roof (red, black for slate, green; `pigment.rs`). Never raw ore (a lint in `recipes/tests.rs`).
 
 use crate::block::*;
-use crate::item::{IRON_PLATE, IRON_ROD, PIGMENT_BLACK, PIGMENT_GREEN, PIGMENT_RED, STICK};
+use crate::item::{BED_ITEM, IRON_PLATE, IRON_ROD, PIGMENT_BLACK, PIGMENT_GREEN, PIGMENT_RED, STICK, STRAW};
 
 use super::{b, Group, Recipe};
 
@@ -105,4 +105,13 @@ pub const SIGN_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(b(PLANKS), 4), (STICK, 2)],
     blurb: "A board two blocks wide for notes. Right-click it to write up to four lines and pick its colours.",
+};
+
+// Needs no tech: a straw mattress on a plank frame (REST, `rest/`).
+pub const BED_RECIPE: Recipe = Recipe {
+    output: BED_ITEM,
+    group: Group::Building,
+    count: 1,
+    inputs: &[(b(PLANKS), 3), (STRAW, 4)],
+    blurb: "Right-click to lie down. While every player lies in a bed or a town house, the world runs faster.",
 };

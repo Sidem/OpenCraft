@@ -135,6 +135,8 @@ pub struct Sim {
     pub fish: crate::fish::Fisheries,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
+    /// Who lies down to rest, never saved (`rest/`).
+    pub rest: crate::rest::Rest,
     /// Trees that came down since the last drain, for the host to draw falling; not state.
     pub fallen: Vec<Fallen>,
     /// How far the main tips and the lessons got in this world (hints.rs, lessons.rs); neither ever goes back.
@@ -190,6 +192,7 @@ impl Sim {
             stock: crate::stock::Stock::default(),
             fish: crate::fish::Fisheries::default(),
             paint: crate::colour::PaintCharges::default(),
+            rest: Default::default(),
             fallen: Vec::new(),
             hints_reached: 0,
             taught: 0,
@@ -245,6 +248,7 @@ impl Sim {
         }
         self.run_crafting();
         self.run_helpers();
+        self.step_rest();
         self.step_air();
         self.run_timers();
         self.run_water();

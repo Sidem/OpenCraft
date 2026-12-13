@@ -1,12 +1,11 @@
-//! Actions: the only way anything changes the core (`Sim`). Players' input, the authority (pickups)
-//! and debug helpers all queue actions with `Sim::queue`; `Sim::step` applies them at a tick boundary.
+//! Actions: the only way anything changes the core (`Sim`). Players' input, the authority (pickups) and debug helpers
+//! all queue actions with `Sim::queue`; `Sim::step` applies them at a tick boundary.
 //!
-//! Actions carry resolved data (positions, slots, facing), never "what the player is looking at", so
-//! any peer can apply them without that player's camera. `apply` validates against the current state
-//! and quietly does nothing when an action no longer fits (the block changed, the slot is empty).
-//! Results leave as `SimEvent`s. To add an action: a variant here, its arm in `action/apply.rs`
-//! (`apply_to_player`, or `apply` if it doesn't need the player to be here yet) and its bytes in
-//! `action/codec.rs` (co-op sends actions to every peer).
+//! Actions carry resolved data (positions, slots, facing), never "what the player is looking at", so any peer can apply
+//! them without that player's camera. `apply` validates against the current state and quietly does nothing when an
+//! action no longer fits (the block changed, the slot is empty). Results leave as `SimEvent`s. To add an action: a
+//! variant here, its arm in `action/apply.rs` (`apply_to_player`, or `apply` if it doesn't need the player to be here
+//! yet) and its bytes in `action/codec.rs` (co-op sends actions to every peer).
 
 use crate::block::BlockId;
 use crate::factory::{FloorStack, Job, Setup};
@@ -584,6 +583,8 @@ pub enum Action {
         pos: IVec3,
         post: u8,
     },
+    /// Lies down in the bed (or town house) at `at`, at the pace this player's machine holds; pace 0 gets up (`rest/`).
+    Rest(crate::rest::Lying),
 }
 
 mod apply;

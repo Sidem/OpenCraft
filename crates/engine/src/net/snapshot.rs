@@ -1,10 +1,10 @@
 //! Join snapshots: what a client needs to start playing in the host's world. It is the save bytes
-//! (`save.rs`) plus the actions already queued for coming ticks, which a save leaves out.
+//! (`save.rs`) plus what a save leaves out: the actions already queued for coming ticks, and who lies down (`rest/`).
 //!
 //! Invariant: the host takes a snapshot between frames, and the joiner then gets every frame from
 //! the snapshot's tick on. Actions the host collected but hasn't framed yet (the joiner's own `Join`
 //! among them) arrive in that first frame, so nothing is missed or applied twice.
-//! Bytes: the save's length (`u32`), the save, then `Sim::write_pending`. A client that went apart
+//! Bytes: the save's length (`u32`), the save, then `Sim::write_pending`, then `Rest::write`. A client that went apart
 //! from the host takes a fresh snapshot the same way (`resync_from`).
 
 use super::Role;
@@ -22,6 +22,7 @@ impl Game {
         w.count(save.len());
         w.bytes.extend_from_slice(&save);
         self.sim.write_pending(&mut w);
+        self.sim.rest.write(&mut w);
         w.bytes
     }
 
@@ -31,9 +32,10 @@ impl Game {
         let mut r = ByteReader::new(bytes);
         let save = r.count().and_then(|n| r.bytes(n)).ok_or(DAMAGED)?;
         let mut g = Game::from_save(save, view_radius)?;
-        if g.sim.read_pending(&mut r).is_none() || !r.is_done() {
-            return Err(DAMAGED.into());
-        }
+        g.sim.rest = match g.sim.read_pending(&mut r).and_then(|_| crate::rest::Rest::read(&mut r)) {
+            Some(rest) if r.is_done() => rest,
+            _ => return Err(DAMAGED.into()),
+        };
         g.become_client(local);
         Ok(g)
     }

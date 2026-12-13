@@ -279,6 +279,9 @@ pub use farm::{
     connects_wood_fence, ABATTOIR, DAIRY, FARMLAND, FARM_COUNT, FARM_DEPOT, FISHING_PLATFORM, FISH_HOUSE, GRAIN_SILO,
     GROW_LIGHT, HEATER, LOGIC_BENCH, MILL, PASTURE_GATE, POWER_BREAKER, SPRINKLER, WOOD_FENCE,
 };
+/// The bed, id 305 (`bed.rs`, REST).
+mod bed;
+pub use bed::{BED, BED_COUNT};
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT
     + DECOR_COUNT
@@ -307,7 +310,8 @@ pub const BLOCK_COUNT: usize = BASE_COUNT
     + PLACED_LOG_COUNT
     + WALL_TORCH_COUNT
     + POWER_BELT_COUNT
-    + FARM_COUNT;
+    + FARM_COUNT
+    + BED_COUNT;
 
 /// Every block's row (`defs.rs`), built with `make.rs`.
 mod defs;
