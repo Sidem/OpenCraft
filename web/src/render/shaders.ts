@@ -5,6 +5,7 @@
 // the pixel art stays crisp. Repetition is broken by alternates per block (the mesher) and, for natural layers,
 // by turning each block's tile in place (`turnUv`, engine `block/turn.rs`), which keeps greedy quads merged.
 // `WATER` is the translucent liquid variant (render/water.ts); its GLSL lives in water-glsl.ts.
+import { RELIEF_GLSL } from './depth-map';
 import { SHADOW_GLSL } from './shadow-glsl';
 import { WATER_FRAG, WATER_FRAG_DECL, WATER_VERT, WATER_VERT_DECL } from './water-glsl';
 
@@ -103,10 +104,13 @@ vec3 lightTint(uint light, vec3 skyLight) {
 }
 // Without shadow maps the sky light stands in for shade (squared, so the sun fades fast under cover); with them it only
 // keeps the sun out of caves and deep cover, and the cascades (sunShadow in the fragment shader) cast the rest.
-vec3 sunLight(vec3 n, uint light) {
+vec3 sunReach(uint light) {
   float sky = exp2((15.0 - float(light & 15u)) * -0.321928095);
   float reach = u_lightMix.z > 0.5 ? smoothstep(0.0, 0.5, sky) : sky * sky;
-  return u_direct * (DIRECT * max(dot(n, u_sunDir), 0.0) * reach);
+  return u_direct * (DIRECT * reach);
+}
+vec3 sunLight(vec3 n, uint light) {
+  return sunReach(light) * max(dot(n, u_sunDir), 0.0);
 }
 `;
 
@@ -139,6 +143,8 @@ out vec2 v_open; // how much open sky this vertex has (0..1) and 1 on an upward 
 #ifndef WATER
 flat out uint v_paintId;
 flat out uint v_seasonRole;
+flat out uint v_face;
+out vec3 v_sunBase;
 uniform uvec4 u_turns[32]; // two bits per layer (2048 layers): how its blocks may turn (engine block/turn.rs)
 uniform uvec4 u_seasonMask[32]; // two bits per layer: 0 none, 1 grass, 2 woodland, 3 flower
 uniform vec4 u_wind; // (dirX, dirZ, strength, phase) shared with GrassPass & shapedVert for saplings
@@ -229,8 +235,10 @@ ${WATER_VERT}
   v_paintId = a_light.y & 31u;
   v_uvl = vec3(uv, float(li));
   v_light = (face >= 6u ? 0.84 : FACE_SHADE[face]) * AMBIENT * AO_CURVE[ao];
-  v_sun = sunLight(FACE_NORMAL[face], light) * AO_CURVE[ao];
-  if ((a_light.w >> 4u) > 0u) v_sun *= SKY_TINT[a_light.w >> 4u];
+  v_face = face;
+  v_sunBase = sunReach(light) * AO_CURVE[ao];
+  if ((a_light.w >> 4u) > 0u) v_sunBase *= SKY_TINT[a_light.w >> 4u];
+  v_sun = v_sunBase * max(dot(FACE_NORMAL[face], u_sunDir), 0.0);
   // How this layer may turn, and what the hash in turnUv reads; every vertex of a quad agrees.
   vec3 w = worldOrigin + p;
   float plane = face < 2u ? w.x : (face < 4u ? w.y : w.z);
@@ -286,10 +294,13 @@ uniform vec4 u_ghost; // a see-through pass (render/boxes.ts drawGhost): tint an
 uniform vec2 u_xray; // the X-ray pass (drawXray): its radius in blocks (0: not that pass) and where the fade starts, as a share
 #endif
 #ifdef TERRAIN
+${RELIEF_GLSL}
 #ifdef SHAPED
 in float v_field;
 #else
 in vec2 v_ground;
+flat in uint v_face;
+in vec3 v_sunBase;
 ${TERRAIN_FIELD}
 #endif
 in vec2 v_open;
@@ -310,9 +321,9 @@ uint turnHash(ivec3 c) {
   return h ^ (h >> 16u);
 }
 // A turning block's tile in one of its orientations, picked by the block's cell; the gradients turn with it so the
-// mip level stays the same across block edges.
-vec2 turnUv(vec2 uv, inout vec2 dx, inout vec2 dy) {
-  if (v_turn.w == 0.0) return uv;
+// mip level stays the same across block edges. Also returns the tile's 2×2 orientation matrix for normal mapping.
+vec2 turnUv(vec2 uv, inout vec2 dx, inout vec2 dy, out mat2 turnM) {
+  if (v_turn.w == 0.0) { turnM = mat2(1.0); return uv; }
   vec2 cell = floor(uv);
   uint h = turnHash(ivec3(cell + v_turn.xy, v_turn.z));
   mat2 m = mat2((h & 1u) == 1u ? -1.0 : 1.0, 0.0, 0.0, 1.0);
@@ -325,6 +336,7 @@ vec2 turnUv(vec2 uv, inout vec2 dx, inout vec2 dy) {
   }
   dx = m * dx;
   dy = m * dy;
+  turnM = m;
   return cell + 0.5 + m * (uv - cell - 0.5);
 }
 #endif
@@ -347,7 +359,7 @@ ${WATER_FRAG_DECL}
 #endif
 
 void main() {
-#ifndef CUTOUT
+#if !defined(CUTOUT) && !(defined(TERRAIN) && !defined(SHAPED))
   vec3 tint = max(v_tint, heldGlow(v_rel));
 #endif
 #ifdef WATER
@@ -356,7 +368,8 @@ ${WATER_FRAG}
   vec3 uvl = v_uvl;
 #if defined(TERRAIN) && !defined(SHAPED)
   vec2 dx = dFdx(uvl.xy), dy = dFdy(uvl.xy);
-  uvl.xy = turnUv(uvl.xy, dx, dy);
+  mat2 turnM;
+  uvl.xy = turnUv(uvl.xy, dx, dy, turnM);
   vec4 c = textureGrad(u_tex, uvl, dx, dy);
 #else
   vec4 c = texture(u_tex, uvl);
@@ -366,7 +379,9 @@ ${WATER_FRAG}
 #endif
 #ifdef CUTOUT
   if (c.a < 0.5) discard;
+#if !(defined(TERRAIN) && !defined(SHAPED))
   vec3 tint = max(v_tint, heldGlow(v_rel));
+#endif
 #endif
 #ifdef TERRAIN
   if (v_paintId > 0u && v_paintId < 17u) {
@@ -404,10 +419,44 @@ ${WATER_FRAG}
   } else if (v_seasonRole == 2u) {
     c.rgb = clamp(c.rgb * u_seasonGround[1].rgb, 0.0, 1.0);
   }
-  // Rain darkens the ground that sees the sky; snow settles in patches on the faces that look up, thicker as it builds.
+  // Rain darkens the ground that sees the sky; snow follows the block's depth map so ores, dirt, grass, sand
+  // ripples and farmland furrows remain legible instead of turning uniform white.
   c.rgb *= 1.0 - 0.3 * u_ground.x * v_open.x;
   float cover = smoothstep(field * 0.7, field * 0.7 + 0.3, u_ground.y) * v_open.x * v_open.y;
-  c.rgb = mix(c.rgb, vec3(0.9, 0.93, 0.98), cover * 0.92);
+#ifndef SHAPED
+  vec4 relMap = textureGrad(u_relief, uvl, dx, dy);
+  float snowMix = applyDepthSnow(c.rgb, cover, relMap.b, relMap.a);
+#else
+  vec4 relMap = texture(u_relief, uvl);
+  float snowMix = applyDepthSnow(c.rgb, cover, relMap.b, v_card.x < 0.0 ? relMap.a : 0.0);
+#endif
+#endif
+  float litAmbient = v_light;
+  vec3 sun = v_sun;
+#if defined(TERRAIN) && !defined(SHAPED)
+  float reliefFade = 1.0 - smoothstep(42.0, 74.0, length(v_rel));
+  float reliefStr = (v_face < 6u ? relMap.a : 0.0) * reliefFade;
+  vec3 faceN = RELIEF_N[v_face];
+  vec3 worldN = reliefWorldNormal(v_face, relMap.rg * 2.0 - 1.0, turnM, mix(1.0, 0.82, snowMix) * reliefFade);
+  vec3 tint = max(v_tint, reliefHeldGlow(v_rel, worldN, faceN, reliefStr));
+  if (v_face < 6u && reliefStr > 0.001) {
+    float faceLit = smoothstep(-0.08, 0.14, dot(faceN, u_sunDir));
+    float bumpDot = max(dot(worldN, u_sunDir), 0.0) * faceLit;
+    float spec = 0.0;
+    if (snowMix > 0.01) {
+      vec3 halfV = normalize(u_sunDir - normalize(v_rel));
+      spec = pow(max(dot(worldN, halfV), 0.0), 18.0) * snowMix * faceLit * reliefFade * 0.16;
+    }
+    sun = mix(v_sun, v_sunBase * (bumpDot + spec), reliefFade);
+    float cavity = mix(0.84, 1.12, relMap.b);
+    float skySlope = 1.0 + (worldN.y - faceN.y) * 0.28 + (dot(worldN, u_sunDir) - dot(faceN, u_sunDir)) * mix(0.14, 0.26, snowMix);
+    litAmbient = v_light * mix(1.0, clamp(cavity * skySlope, 0.68, 1.32), reliefStr);
+  }
+#elif defined(TERRAIN) && defined(SHAPED)
+  if (v_card.x < 0.0) {
+    float reliefFade = 1.0 - smoothstep(42.0, 74.0, length(v_rel));
+    litAmbient = v_light * mix(1.0, mix(0.88, 1.10, relMap.b), relMap.a * reliefFade);
+  }
 #endif
 #ifdef BOXES
   vec3 hazed = v_rel * v_haze;
@@ -424,9 +473,9 @@ ${WATER_FRAG}
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
 #ifdef LINEAR
-  vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.25 + c.rgb * c.rgb * 0.65, glow);
+  vec3 shown = mix(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel)), c.rgb * 1.25 + c.rgb * c.rgb * 0.65, glow);
 #else
-  vec3 shown = mix(c.rgb * (v_light * tint + v_sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
+  vec3 shown = mix(c.rgb * (litAmbient * tint + sun * sunShadow(v_rel)), c.rgb * 1.2 + c.rgb * c.rgb * 0.75, glow);
 #endif
 #ifdef BOXES
   shown = mix(shown, v_beacon.rgb, v_beacon.a);

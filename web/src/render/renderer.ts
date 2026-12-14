@@ -11,6 +11,7 @@ import { AnimalPass } from './animals';
 import { AvatarPass } from './avatars';
 import { ChunkMeshes, chunkKey, CHUNK, type ChunkMesh } from './chunk-meshes';
 import { CropPass } from './crops';
+import { buildDepthMaps, buildLayerDepthMap, RELIEF_UNIT } from './depth-map';
 import { FirePipeline } from './fire';
 import { GpuTimer } from './gpu-timer';
 import { GrassPass } from './grass';
@@ -56,6 +57,7 @@ export class Renderer {
   private readonly visible: ChunkMesh[] = [];
   private texture: WebGLTexture | null = null;
   private glowTexture: WebGLTexture | null = null;
+  private reliefTexture: WebGLTexture | null = null;
   private texSize = 0;
 
   private readonly opaque: TerrainProgram;
@@ -203,13 +205,13 @@ export class Renderer {
 
   setTextures(pixels: Uint8Array, size: number, layers: number, glow: Uint8Array | null = null): void {
     const gl = this.gl;
-    const upload = (format: number, base: number, data: Uint8Array, w: number, depth: number) => {
+    const upload = (format: number, base: number, data: Uint8Array, w: number, depth: number, smooth = false) => {
       const tex = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex);
       gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, format, w, w, depth, 0, base, gl.UNSIGNED_BYTE, data);
       gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
-      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
       return tex;
@@ -217,12 +219,14 @@ export class Renderer {
     this.texture = upload(this.linearOn ? gl.SRGB8_ALPHA8 : gl.RGBA8, gl.RGBA, pixels, size, layers);
     this.texSize = size;
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (aniso) {
-      const max = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number;
-      gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, max));
-    }
+    const maxAniso = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 0;
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
     // Self-light, one byte a texel on its own unit; without any, a single black layer (array layers clamp).
     this.glowTexture = glow ? upload(gl.R8, gl.RED, glow, size, layers) : upload(gl.R8, gl.RED, new Uint8Array(1), 1, 1);
+    // Depth + tangent-normal relief array derived from the composed block atlas (linear filtered for smooth lighting).
+    const relief = buildDepthMaps(pixels, size, layers);
+    this.reliefTexture = upload(gl.RGBA8, gl.RGBA, relief, size, layers, true);
+    if (aniso) gl.texParameterf(gl.TEXTURE_2D_ARRAY, aniso.TEXTURE_MAX_ANISOTROPY_EXT, maxAniso);
   }
 
   /** Replaces one layer of the block textures (`size` × `size` RGBA, the size `setTextures` was given): a sign's text. */
@@ -230,12 +234,21 @@ export class Renderer {
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture);
     gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.texSize, this.texSize, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    if (this.reliefTexture) {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.reliefTexture);
+      gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, this.texSize, this.texSize, 1, gl.RGBA, gl.UNSIGNED_BYTE,
+        buildLayerDepthMap(pixels, this.texSize));
+    }
   }
 
   /** Rebuilds the block textures' mipmaps after `paintLayer`. */
   refreshMipmaps(): void {
     this.gl.bindTexture(this.gl.TEXTURE_2D_ARRAY, this.texture);
     this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY);
+    if (this.reliefTexture) {
+      this.gl.bindTexture(this.gl.TEXTURE_2D_ARRAY, this.reliefTexture);
+      this.gl.generateMipmap(this.gl.TEXTURE_2D_ARRAY);
+    }
   }
 
   /** How each layer turns per block (`game.texture_turns()`: two bits a layer, 128 words = 32 uvec4s); all zeros turns none. */
@@ -369,6 +382,8 @@ export class Renderer {
     const vis = this.chunks.cull(this.visible, this.planes, f.eye);
     gl.activeTexture(gl.TEXTURE0 + S.GLOW_UNIT);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.glowTexture);
+    gl.activeTexture(gl.TEXTURE0 + RELIEF_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.reliefTexture);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texture);
 

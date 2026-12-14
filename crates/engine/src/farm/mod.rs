@@ -101,6 +101,20 @@ impl Farms {
         Some(old)
     }
 
+    /// True when `pos` currently carries a planted crop or an untouched wild ruin crop.
+    pub fn has_standing_crop(&self, world: &World, pos: IVec3) -> bool {
+        self.field_at(pos).map_or_else(|| world.generator().wild_crop_at(pos).is_some(), |f| f.crop.is_some())
+    }
+
+    /// Reverts fallow `FARMLAND` at `pos` back into `DIRT` (refuses planted or untouched wild cells).
+    pub fn untill(&mut self, world: &mut World, pos: IVec3) -> bool {
+        if world.block_anywhere_or_generate(pos) != FARMLAND || self.has_standing_crop(world, pos) {
+            return false;
+        }
+        world.set_block_anywhere(pos, DIRT);
+        true
+    }
+
     /// Seed items needed to sow one farmland cell at `pos` (`None` if not fallow `FARMLAND`).
     pub fn sow_seed_cost(&self, world: &mut World, pos: IVec3, crop: CropId) -> Option<u32> {
         if world.block_anywhere_or_generate(pos) != FARMLAND || self.planted_field_at(pos).is_some() {

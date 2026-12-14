@@ -268,6 +268,10 @@ impl Action {
                 w.u8(125);
                 w.u8(target);
             }
+            Action::Untill { pos } => {
+                w.u8(126);
+                w.ivec3(pos);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

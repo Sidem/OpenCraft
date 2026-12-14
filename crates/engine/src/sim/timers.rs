@@ -177,8 +177,17 @@ impl Sim {
 
     /// `block_changed` without the leaf check of a removed log: for callers that then call `logs_removed` once.
     pub(crate) fn block_changed_but_leaves(&mut self, pos: IVec3, old: BlockId) {
-        if is_sapling(self.block(pos)) {
+        let now = self.block(pos);
+        if is_sapling(now) {
             self.schedule_growth(pos);
+        }
+        // Any non-replaceable block placed directly on top of farmland reverts that farmland to dirt (water stays for paddies).
+        if pos.y > 0 && !crate::block::replaceable(now) {
+            let below = pos - IVec3::new(0, 1, 0);
+            if self.block(below) == crate::block::FARMLAND {
+                self.world.set_block_anywhere(below, DIRT);
+                self.block_changed_but_leaves(below, crate::block::FARMLAND);
+            }
         }
         self.sod_changed(pos, old);
         for p in cube(pos, 1) {

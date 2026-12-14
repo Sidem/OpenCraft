@@ -76,7 +76,11 @@ pub fn crop_cells(world: &mut World, farms: &Farms, tick: u64, eye: Vec3) -> Vec
                     continue;
                 }
                 let p = IVec3::new(wx, fy, wz);
-                if !f.has_cell(p) || world.get_block(p) != Some(FARMLAND) {
+                let above = IVec3::new(wx, fy + 1, wz);
+                if !f.has_cell(p)
+                    || world.get_block(p) != Some(FARMLAND)
+                    || !world.get_block(above).is_none_or(crate::block::replaceable)
+                {
                     continue;
                 }
                 let light = world.light_at(IVec3::new(wx, fy + 1, wz)) as u32;

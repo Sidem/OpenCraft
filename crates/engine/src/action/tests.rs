@@ -688,6 +688,7 @@ fn samples() -> Vec<Action> {
         Action::SetHome { bed: pos, meal_box: Some(pos + IVec3::new(1, 0, 0)) },
         Action::RefillReserve { bed: pos, box_pos: pos + IVec3::new(1, 0, 0) },
         Action::SetWake { target: 1 },
+        Action::Untill { pos: IVec3::new(3, 64, -2) },
     ]
 }
 

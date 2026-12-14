@@ -175,6 +175,7 @@ impl Action {
             123 => Action::SetHome { bed: r.ivec3()?, meal_box: if r.bool()? { Some(r.ivec3()?) } else { None } },
             124 => Action::RefillReserve { bed: r.ivec3()?, box_pos: r.ivec3()? },
             125 => Action::SetWake { target: r.u8()? },
+            126 => Action::Untill { pos: r.ivec3()? },
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

@@ -4,6 +4,7 @@
 // per pool page in one `multiDrawElementsWEBGL` call, falling back to a plain draw loop otherwise (GFX-DRAW).
 
 import { CHUNK, type ChunkMesh } from './chunk-meshes';
+import { RELIEF_UNIT } from './depth-map';
 import { createProgram, uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { MultiDrawBatch, packOrigin } from './quad-pool';
@@ -19,7 +20,7 @@ const FAR_LEAF_D2 = 66 * 66;
 const COVER_MAX_D2 = 74 * 74;
 const leafCover = new Float32Array(10);
 
-const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
+const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_glow', 'u_relief', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
   'u_direct', 'u_ground', 'u_turns', 'u_colourPalette', 'u_held', 'u_pivot', 'u_turn', 'u_seasonMask', 'u_seasonFoliage',
   'u_seasonGround', 'u_wind', 'u_hideTufts', ...SUN_UNIFORMS] as const;
 
@@ -55,6 +56,7 @@ export function bindTerrain(gl: WebGL2RenderingContext, p: TerrainProgram, look:
   gl.uniformMatrix4fv(u.u_viewProj, false, look.viewProj);
   gl.uniform1i(u.u_tex, 0);
   gl.uniform1i(u.u_glow, S.GLOW_UNIT);
+  if (u.u_relief) gl.uniform1i(u.u_relief, RELIEF_UNIT);
   gl.uniform3f(u.u_fogColor, ...look.fogColor);
   gl.uniform3f(u.u_skyLight, ...look.skyLight);
   gl.uniform3f(u.u_sunDir, ...look.sunDir);

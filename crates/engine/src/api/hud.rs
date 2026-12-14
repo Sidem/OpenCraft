@@ -225,7 +225,7 @@ impl Game {
         self.target_fit.map_or_else(Vec::new, |fit| fit.to_vec())
     }
 
-    /// 0..1 while the targeted block is being mined, or drilled for a core sample.
+    /// 0..1 while the targeted block is being mined, drilled for a core sample, or tilled by hand.
     pub fn mine_progress(&mut self) -> f32 {
         if let Some(p) = self.prospect.drill_progress() {
             p
@@ -233,6 +233,8 @@ impl Game {
             p
         } else if self.mine_block.is_some() {
             self.mine_progress
+        } else if let Some(p) = self.till_hold.progress() {
+            p
         } else {
             0.0
         }

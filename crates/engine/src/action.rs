@@ -484,8 +484,11 @@ pub enum Action {
         target: IVec3,
         from: IVec3,
     },
-    /// Tills flat dirt or turf at `pos` into `FARMLAND` and creates or joins a hand plot (`farm/`).
+    /// Tills flat dirt/turf into `FARMLAND`, or reverts fallow `FARMLAND` back into `DIRT` (`farm/`).
     Till {
+        pos: IVec3,
+    },
+    Untill {
         pos: IVec3,
     },
     /// Sows the crop seed held in inventory `slot` onto the fallow farmland field at `pos` (`farm/`).
@@ -520,8 +523,7 @@ pub enum Action {
     },
     /// Reels the rod's line in, landing a fish if one is biting (`fish/rod.rs`).
     ReelRod,
-    /// Strings a signal wire from the output at `from` to what stands at `to` (`factory/signal.rs`), or takes it off; with
-    /// both the same cell, takes off every wire there.
+    /// Strings or removes a signal wire between `from` and `to` (`factory/signal.rs`); same cell clears all wires there.
     ConnectSignal {
         from: IVec3,
         to: IVec3,
@@ -534,8 +536,7 @@ pub enum Action {
     FlipSwitch {
         pos: IVec3,
     },
-    /// Puts a puzzle on the logic bench at `pos`, starts or stops its run, or flips one of its input posts by hand
-    /// (`factory/process/bench/`).
+    /// Configures, runs, or flips an input post on the logic bench at `pos` (`factory/process/bench/`).
     BenchPick {
         pos: IVec3,
         puzzle: u8,

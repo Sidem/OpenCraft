@@ -45,6 +45,7 @@ impl Game {
         // A line half dragged would stay drawn while ghost mode skips the line tool (without Auto-Routing).
         self.cancel_belt_line();
         self.using = false;
+        self.till_hold.clear();
         self.mine_block = None;
         self.mine_progress = 0.0;
         String::new()

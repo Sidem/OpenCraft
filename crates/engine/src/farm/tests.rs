@@ -1178,4 +1178,65 @@ fn farm_glass_freeform_enclosure_passive_warmth_winter_heater_and_power_cut() {
     assert!(!sim.farms.field_at(plot).unwrap().enclosed, "breaking a greenhouse pane immediately opens enclosure");
 }
 
+#[test]
+fn placing_block_on_farmland_reverts_to_dirt_and_untill_reverts_fallow_only() {
+    use crate::block::BELT;
+    let mut sim = Sim::new(7, 2);
+    let base = IVec3::new(12, SEA_LEVEL, 12);
+    for dx in -1..=3 {
+        for dz in -1..=2 {
+            sim.world.set_block_anywhere(IVec3::new(base.x + dx, base.y, base.z + dz), DIRT);
+            for dy in 1..=6 {
+                sim.world.set_block_anywhere(IVec3::new(base.x + dx, base.y + dy, base.z + dz), AIR);
+            }
+        }
+    }
+    let fallow = base;
+    let planted = IVec3::new(base.x + 1, base.y, base.z);
+    let paddy = IVec3::new(base.x + 2, base.y, base.z);
+    let belted = IVec3::new(base.x + 3, base.y, base.z);
+    for p in [fallow, planted, paddy, belted] {
+        sim.apply(P, Action::Till { pos: p });
+        assert_eq!(sim.world.block_anywhere_or_generate(p), FARMLAND);
+    }
+
+    // Sow one cell: manual Untill must refuse a standing crop, while succeeding on fallow farmland.
+    sim.apply(P, Action::Give { item: item::WHEAT, count: 4 });
+    sim.apply(P, Action::Sow { pos: planted, slot: 0 });
+    assert_eq!(sim.farms.fields.len(), 1);
+
+    sim.apply(P, Action::Untill { pos: planted });
+    assert_eq!(sim.world.block_anywhere_or_generate(planted), FARMLAND, "untill refuses planted crops");
+    assert_eq!(sim.farms.fields.len(), 1);
+
+    sim.apply(P, Action::Untill { pos: fallow });
+    assert_eq!(sim.world.block_anywhere_or_generate(fallow), DIRT, "untill reverts fallow farmland to dirt");
+
+    // Water on top does NOT revert farmland (flooded paddy).
+    let paddy_above = paddy + IVec3::new(0, 1, 0);
+    sim.world.set_block_anywhere(paddy_above, WATER);
+    sim.block_changed(paddy_above, AIR);
+    assert_eq!(sim.world.block_anywhere_or_generate(paddy), FARMLAND, "water keeps farmland for flooded paddies");
+
+    // A block at y + 2 does NOT revert farmland directly below air.
+    let high = planted + IVec3::new(0, 2, 0);
+    sim.world.set_block_anywhere(high, STONE);
+    sim.block_changed(high, AIR);
+    assert_eq!(sim.world.block_anywhere_or_generate(planted), FARMLAND, "block at y+2 leaves farmland intact");
+
+    // Placing a solid block directly on top of planted farmland reverts it to dirt and clears the hand field.
+    let planted_above = planted + IVec3::new(0, 1, 0);
+    sim.world.set_block_anywhere(planted_above, STONE);
+    sim.block_changed(planted_above, AIR);
+    assert_eq!(sim.world.block_anywhere_or_generate(planted), DIRT, "solid block on top reverts farmland to dirt");
+    assert!(sim.farms.field_at(planted).is_none(), "reverted planted cell is cleared from fields");
+    assert!(sim.farms.fields.is_empty(), "empty hand field is removed");
+
+    // Non-replaceable machine (belt) placed directly on top also reverts farmland to dirt.
+    let belted_above = belted + IVec3::new(0, 1, 0);
+    sim.world.set_block_anywhere(belted_above, BELT);
+    sim.block_changed(belted_above, AIR);
+    assert_eq!(sim.world.block_anywhere_or_generate(belted), DIRT, "belt on top reverts farmland to dirt");
+}
+
 mod starter;

@@ -258,6 +258,8 @@ pub struct Game {
     /// This press of the use button has done its one thing (`spend_use`): it counts as up until it is released.
     use_spent: bool,
     use_cooldown: f32,
+    /// Hold-to-till progress on dirt/turf (`interaction/till.rs`).
+    till_hold: interaction::TillHold,
     /// Seconds until a refused placement may sound again (`place_refusal.rs`).
     refuse_cooldown: f32,
     /// A machine the player right-clicked whose panel the host should open (`take_panel_request`).
@@ -430,6 +432,7 @@ impl Game {
             using: false,
             use_spent: false,
             use_cooldown: 0.0,
+            till_hold: Default::default(),
             refuse_cooldown: 0.0,
             panel_request: None,
             ghost_mode: false,

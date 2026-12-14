@@ -339,6 +339,12 @@ impl Sim {
                     self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::FARMLAND });
                 }
             }
+            Action::Untill { pos } => {
+                if self.farms.untill(&mut self.world, pos) {
+                    self.block_changed(pos, crate::block::FARMLAND);
+                    self.events.push(SimEvent::BlockPlaced { player, pos, block: crate::block::DIRT });
+                }
+            }
             Action::Sow { pos, slot } => {
                 let stack = inv.slots.get(usize::from(slot)).copied().unwrap_or_default();
                 let Some(crop) = crate::farm::crop_of_item(stack.item).filter(|_| !stack.is_empty()) else {

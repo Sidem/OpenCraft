@@ -32,6 +32,9 @@ mod chop;
 mod hold;
 #[cfg(test)]
 mod tests;
+mod till;
+
+pub(crate) use till::TillHold;
 
 impl Game {
     /// Exact crosshair surface for the avatar's head; sky aim follows the distant camera ray.
@@ -301,6 +304,7 @@ impl Game {
     pub(crate) fn update_placing(&mut self, dt: f32) {
         self.refuse_cooldown = (self.refuse_cooldown - dt).max(0.0);
         if self.ghost_mode {
+            self.till_hold.clear();
             // With Auto-Routing a held belt drags lines of ghosts (belt_line.rs); anything else plants one ghost.
             let belt = self.inventory().selected_stack().item.places().is_some_and(crate::belt_line::is_belt);
             if belt && self.auto_route_known() && self.update_belt_line() {
@@ -329,14 +333,17 @@ impl Game {
             || self.use_bed()
             || !self.using
         {
+            self.till_hold.clear();
             return;
         }
         self.use_cooldown -= dt;
         if self.use_cooldown > 0.0 {
+            self.till_hold.clear();
             return;
         }
         // A train car: ask the host for the train panel, on that car (`api/trains.rs`).
         if let Some(car) = self.target_car {
+            self.till_hold.clear();
             self.panel_request = Some(factory::car_box(car.train, car.car));
             self.using = false;
             return;
@@ -345,31 +352,40 @@ impl Game {
         // (`api/ruins.rs`, `api/signs.rs`, `api/led.rs`).
         let ruin_block = |id| id == block::LOGBOOK || id == block::VAULT_DOOR || id == block::SIGN || block::is_led(id);
         if let Some(hit) = self.target.filter(|h| !self.body().input.crouch && ruin_block(h.id)) {
+            self.till_hold.clear();
             self.panel_request = Some(hit.block);
             self.using = false;
             return;
         }
         // A switch flips, and a logic bench's posts do (power_tools/signals.rs).
         if self.use_signal_block() {
+            self.till_hold.clear();
             return;
         }
         // A machine with a panel: ask the host to open it (unless crouching, which places against it).
         if let Some(hit) =
             self.target.filter(|h| !self.body().input.crouch && factory::machine(h.id).is_some_and(|m| m.panel))
         {
+            self.till_hold.clear();
             self.panel_request = Some(hit.block);
             self.using = false;
             return;
         }
-        if let Some(action) = self.right_click_action() {
-            self.act(action);
-            self.use_cooldown = PLACE_REPEAT_SECONDS;
-            // One bed a press, so holding on doesn't lie down on it (`rest/hands.rs`).
-            if self.inventory().selected_stack().item == crate::item::BED_ITEM {
-                self.spend_use();
+        match self.right_click_action() {
+            Some(Action::Till { pos }) => self.step_tilling(pos, dt),
+            Some(action) => {
+                self.till_hold.clear();
+                self.act(action);
+                self.use_cooldown = PLACE_REPEAT_SECONDS;
+                // One bed a press, so holding on doesn't lie down on it (`rest/hands.rs`).
+                if self.inventory().selected_stack().item == crate::item::BED_ITEM {
+                    self.spend_use();
+                }
             }
-        } else {
-            self.refuse_placing();
+            None => {
+                self.till_hold.clear();
+                self.refuse_placing();
+            }
         }
     }
 
@@ -398,21 +414,30 @@ impl Game {
         {
             return Some(Action::Gather { pos: hit.block });
         }
-        // Farmland hand interactions: RMB harvests ripe/frosted crops, sows fallow plots with held seed,
-        // and tills flat dirt/turf when aiming at its top face with seed (or crouching empty-handed).
-        if hit.id == block::FARMLAND && !body.input.crouch {
-            if let Some(f) = self.sim.farms.field_at(hit.block) {
-                if matches!(f.status, crate::farm::FieldStatus::Ripe | crate::farm::FieldStatus::Frosted) {
+        // Farmland hand interactions: crouch + empty-hand RMB on fallow farmland reverts it to dirt;
+        // otherwise RMB harvests ripe/frosted crops, sows fallow plots with held seed, or spreads fertiliser.
+        if hit.id == block::FARMLAND {
+            if body.input.crouch
+                && held.is_empty()
+                && hit.normal.y > 0
+                && !self.sim.farms.has_standing_crop(&self.sim.world, hit.block)
+            {
+                return Some(Action::Untill { pos: hit.block });
+            }
+            if !body.input.crouch {
+                if let Some(f) = self.sim.farms.field_at(hit.block) {
+                    if matches!(f.status, crate::farm::FieldStatus::Ripe | crate::farm::FieldStatus::Frosted) {
+                        return Some(Action::Harvest { pos: hit.block });
+                    }
+                } else if self.sim.world.generator().wild_crop_at(hit.block).is_some() {
                     return Some(Action::Harvest { pos: hit.block });
                 }
-            } else if self.sim.world.generator().wild_crop_at(hit.block).is_some() {
-                return Some(Action::Harvest { pos: hit.block });
-            }
-            if !held.is_empty() && crate::farm::crop_of_item(held.item).is_some() {
-                return Some(Action::Sow { pos: hit.block, slot: inv.selected as u8 });
-            }
-            if !held.is_empty() && crate::farm::is_fertiliser(held.item) {
-                return Some(Action::Fertilize { pos: hit.block, slot: inv.selected as u8 });
+                if !held.is_empty() && crate::farm::crop_of_item(held.item).is_some() {
+                    return Some(Action::Sow { pos: hit.block, slot: inv.selected as u8 });
+                }
+                if !held.is_empty() && crate::farm::is_fertiliser(held.item) {
+                    return Some(Action::Fertilize { pos: hit.block, slot: inv.selected as u8 });
+                }
             }
         }
         if hit.normal.y > 0 && crate::farm::Farms::tillable_ground(hit.id) {

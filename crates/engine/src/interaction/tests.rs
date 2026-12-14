@@ -187,3 +187,55 @@ fn an_animal_in_front_of_a_block_takes_the_aim_so_clicks_do_not_reach_through_it
     g.update_target();
     assert_eq!(g.target, None, "the sheep blocks the wall behind it");
 }
+
+#[test]
+fn hand_tilling_requires_holding_use_for_duration_and_resets_if_released() {
+    let (mut g, dirt) = ground();
+    g.sim.world.set_block_anywhere(dirt + UP, AIR);
+    g.body_mut().input.crouch = true;
+    g.select_slot(0); // ensure empty hand
+    if !g.inventory().selected_stack().is_empty() {
+        g.select_slot(8);
+    }
+    g.target = Some(RayHit { block: dirt, normal: UP, id: DIRT });
+    g.using = true;
+
+    // A short press (5 frames) builds progress without tilling immediately.
+    for _ in 0..5 {
+        g.update_placing(DT);
+        g.sim.step();
+    }
+    assert_eq!(at(&g, dirt), DIRT, "tilling must not be instant");
+    let mid = g.mine_progress();
+    assert!(mid > 0.05 && mid < 0.9, "progress climbs while holding use (got {mid})");
+
+    // Releasing RMB resets progress and leaves dirt untouched.
+    g.using = false;
+    g.update_placing(DT);
+    assert_eq!(g.mine_progress(), 0.0, "releasing resets tilling progress");
+    assert_eq!(at(&g, dirt), DIRT);
+
+    // Holding RMB across the full duration turns dirt into FARMLAND and clears progress.
+    g.using = true;
+    for _ in 0..60 {
+        if at(&g, dirt) == block::FARMLAND {
+            break;
+        }
+        g.target = Some(RayHit { block: dirt, normal: UP, id: at(&g, dirt) });
+        g.update_placing(DT);
+        g.sim.step();
+    }
+    assert_eq!(at(&g, dirt), block::FARMLAND, "holding for the tilling duration turns dirt into farmland");
+    assert_eq!(g.mine_progress(), 0.0, "progress resets after tilling completes");
+
+    // Creative mode still tills immediately on a single tick.
+    let dirt2 = dirt + IVec3::new(1, 0, 0);
+    g.sim.world.set_block_anywhere(dirt2, DIRT);
+    g.sim.world.set_block_anywhere(dirt2 + UP, AIR);
+    g.sim.mode = crate::mode::Mode::Creative;
+    g.use_cooldown = 0.0;
+    g.target = Some(RayHit { block: dirt2, normal: UP, id: DIRT });
+    g.update_placing(DT);
+    g.sim.step();
+    assert_eq!(at(&g, dirt2), block::FARMLAND, "creative mode tills immediately");
+}
