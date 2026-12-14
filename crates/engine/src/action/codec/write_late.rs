@@ -232,6 +232,42 @@ impl Action {
                 w.ivec3(at);
                 w.u8(pace);
             }
+            Action::Gather { pos } => {
+                w.u8(118);
+                w.ivec3(pos);
+            }
+            Action::ClaimStarter => w.u8(119),
+            Action::Eat { slot, allow_waste } => {
+                w.u8(120);
+                w.u16(slot);
+                w.bool(allow_waste);
+            }
+            Action::PackMeal { slot, count } => {
+                w.u8(121);
+                w.u16(slot);
+                w.u32(count);
+            }
+            Action::ToggleAutoEat { on } => {
+                w.u8(122);
+                w.bool(on);
+            }
+            Action::SetHome { bed, meal_box } => {
+                w.u8(123);
+                w.ivec3(bed);
+                w.bool(meal_box.is_some());
+                if let Some(b) = meal_box {
+                    w.ivec3(b);
+                }
+            }
+            Action::RefillReserve { bed, box_pos } => {
+                w.u8(124);
+                w.ivec3(bed);
+                w.ivec3(box_pos);
+            }
+            Action::SetWake { target } => {
+                w.u8(125);
+                w.u8(target);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

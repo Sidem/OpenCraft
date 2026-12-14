@@ -188,15 +188,17 @@ fn each_food_source_opens_with_one_tech_and_none_at_the_start() {
     for item in [FISHING_ROD, WOOD_ASH] {
         assert!(r.has(Unlock::Recipe(item)), "{} is free from the start", crate::item::name(item));
     }
-    // Both land sources come straight after Settlements (with what their parts need), winter growing a ring later.
+    // Fields & Crops needs Assembly + Fluid Handling (revealed by harvest or Settlements); Pastures waits for Settlements.
     let mut r = Research::default();
     r.open_ring(Ring::Violet);
     for t in [ids::MECHANICS, ids::MASONRY, ids::ASSEMBLY, ids::FLUID_HANDLING, ids::STEELMAKING] {
         finish(&mut r, t);
     }
     let states = |r: &Research| [ids::FIELDS_AND_CROPS, ids::PASTURES, ids::GREENHOUSES].map(|t| r.state(t));
-    assert_eq!(states(&r), [TechState::Locked; 3], "no towns yet");
+    assert_eq!(states(&r), [TechState::Available, TechState::Locked, TechState::Locked]);
+    assert!(r.hidden(ids::FIELDS_AND_CROPS), "hidden until first harvest or Settlements");
     finish(&mut r, ids::SETTLEMENTS);
+    assert!(!r.hidden(ids::FIELDS_AND_CROPS), "Settlements reveals Fields & Crops for older saves too");
     assert_eq!(states(&r), [TechState::Available, TechState::Available, TechState::Locked]);
     finish(&mut r, ids::FIELDS_AND_CROPS);
     assert_eq!(r.state(ids::GREENHOUSES), TechState::Available);
@@ -294,6 +296,9 @@ fn every_declared_need_is_real() {
         ("Steam Power", "Fluid Handling"),
         ("Ore Washing", "Fluid Handling"),
         ("Oil Refining", "Fluid Handling"),
+        ("Oil Refining", "Bauxite Processing"),
+        ("Bauxite Processing", "Fluid Handling"),
+        ("Bauxite Processing", "Glass"),
         ("Electrolysis", "Fluid Handling"),
         ("Nuclear Power", "Fluid Handling"),
         ("Datacenters", "Fluid Handling"),
@@ -312,8 +317,7 @@ fn every_declared_need_is_real() {
         ("Diesel Power", "Oil Refining"),
         ("Flamethrower", "Oil Refining"),
         ("Natural Gas", "Acids, Lye and Lubricants"),
-        // Towns are what eats, and a harbour trades the first animals; a greenhouse warms a field.
-        ("Fields & Crops", "Settlements"),
+        // A harbour trades the first animals; a greenhouse warms a field.
         ("Pastures", "Settlements"),
         ("Greenhouses", "Fields & Crops"),
     ];
@@ -487,4 +491,216 @@ fn pre_86_research_migrates_old_progress_science_gates_merges_and_splits() {
         assert_eq!(r.state(t), TechState::Done, "{}", TECHS[t as usize].name);
     }
     assert_eq!(r.level(Bonus::Mining), 7);
+}
+
+#[test]
+fn fixed_ring_targets_ignore_fishing_discovery_and_completion() {
+    assert_eq!(
+        [Ring::Red, Ring::Green, Ring::Blue, Ring::Violet].map(ring_required),
+        [3, 6, 10, 14],
+        "stable ring targets"
+    );
+    let mut r = Research::default();
+    r.open_ring(Ring::Blue);
+    // Finish ingredient techs for Violet pack + 9 Blue techs total.
+    for t in [ids::MECHANICS, ids::MASONRY, ids::ASSEMBLY, ids::STEELMAKING] {
+        finish(&mut r, t);
+    }
+    let blue_nine = [
+        ids::ELECTRONICS,
+        ids::STEEL_TOOLS,
+        ids::STEAM_POWER,
+        ids::ORE_CRUSHING,
+        ids::BULK_STORAGE,
+        ids::SOLAR_POWER,
+        ids::ADVANCED_SCANNING,
+        ids::LOGIC,
+        ids::FIELD_GEAR,
+    ];
+    for t in blue_nine {
+        finish(&mut r, t);
+    }
+    assert!(r.hidden(ids::FISHING_GROUNDS));
+    assert!(!r.ring_pack_unlocked(Ring::Violet), "9 of 10 Blue techs is still one short");
+
+    // Discovering Fishing Grounds does not change the target.
+    let mut codex = crate::codex::Codex::default();
+    codex.record(crate::item::WHITE_FISH);
+    r.note_finds(&codex);
+    assert!(!r.hidden(ids::FISHING_GROUNDS));
+    assert!(!r.ring_pack_unlocked(Ring::Violet), "discovering Fishing Grounds keeps target at 10");
+
+    // Completing Fishing Grounds counts as one ordinary Blue tech (reaching 10).
+    finish(&mut r, ids::FISHING_GROUNDS);
+    assert!(r.ring_pack_unlocked(Ring::Violet), "10 Blue techs unlocks Violet packs");
+}
+
+#[test]
+fn fields_and_crops_reveals_on_first_harvest_and_preserves_existing_progress() {
+    let mut r = Research::default();
+    r.open_ring(Ring::Blue);
+    assert!(r.hidden(ids::FIELDS_AND_CROPS));
+    let mut codex = crate::codex::Codex::default();
+    codex.record(crate::item::POTATO);
+    r.note_finds(&codex);
+    assert!(!r.hidden(ids::FIELDS_AND_CROPS), "first harvest reveals Fields & Crops");
+
+    // Existing progress or queued choice stays visible even before codex note.
+    let mut saved = Research::default();
+    saved.open_ring(Ring::Blue);
+    saved.add_unit(ids::FIELDS_AND_CROPS);
+    assert!(!saved.hidden(ids::FIELDS_AND_CROPS));
+}
+
+#[test]
+fn earthworks_purple_closure_is_at_most_740_and_petroleum_free() {
+    let done = closure(usize::from(ids::EARTHWORKS));
+    assert!(!done[usize::from(ids::OIL_REFINING)], "Earthworks needs no Oil Refining");
+    assert!(!done[usize::from(ids::PLASTICS)], "Earthworks needs no Plastics");
+    assert!(!done[usize::from(ids::ACIDS_LYE_AND_LUBRICANTS)], "Earthworks needs no Acids/Lubricants");
+    let purple_units: u32 =
+        TECHS.iter().enumerate().filter(|&(i, t)| done[i] && t.ring == Ring::Violet).map(|(_, t)| t.units).sum();
+    assert!(purple_units <= 740, "Purple Earthworks closure is {purple_units} units, target <= 740");
+}
+
+#[test]
+fn a_construction_drone_is_buildable_with_zero_petroleum_techs() {
+    use crate::block::{ASSEMBLER, CHEMICAL_PLANT, GENERATOR, PIPE, POLE, PUMP, WATER};
+    use crate::math::IVec3;
+    use crate::recipes::{BAUXITE_RECIPES, DRONE_RECIPES, LYE_ROW};
+    use crate::sim::Sim;
+    let mut sim = Sim::new(7, 2);
+    sim.factory.research.open_ring(Ring::Violet);
+    // Research only the closure of Construction Drones (no Oil Refining, Plastics, or Acids).
+    let needed = closure(usize::from(ids::CONSTRUCTION_DRONES));
+    for (i, &req) in needed.iter().enumerate() {
+        if req {
+            finish(&mut sim.factory.research, i as u8);
+        }
+    }
+    assert_eq!(sim.factory.research.state(ids::OIL_REFINING), TechState::Available);
+    assert_eq!(sim.factory.research.state(ids::PLASTICS), TechState::Locked);
+    assert!(sim.factory.research.has(Unlock::Recipe(crate::item::EMPTY_BARREL)), "empty barrels unlocked via Bauxite");
+    assert!(sim.factory.research.has(Unlock::Recipe(CHEMICAL_PLANT.into())), "chemical plant unlocked via Bauxite");
+    assert!(sim.factory.research.has(Unlock::MachineRecipe(LYE_ROW)), "wood-ash lye unlocked via Bauxite");
+    assert!(
+        sim.factory.research.has(Unlock::MachineRecipe(BAUXITE_RECIPES[3])),
+        "alkaline battery unlocked via Bauxite"
+    );
+    for &rec in &DRONE_RECIPES {
+        assert!(sim.factory.research.has(Unlock::MachineRecipe(rec)), "drone recipe {rec} unlocked");
+    }
+    assert!(sim.factory.research.has(Unlock::Recipe(crate::block::DRONE_PORT.into())));
+
+    // Build a real powered chemical plant + water pump + assembler and manufacture an actual Drone.
+    let y = 120;
+    let place = |sim: &mut Sim, b: crate::block::BlockId, pos: IVec3| {
+        sim.world.set_block_anywhere(pos, b);
+        sim.factory.place(&mut sim.world, b, pos, 0, pos, 0);
+    };
+    let take_all = |sim: &mut Sim, pos: IVec3| -> Vec<crate::inventory::Stack> {
+        let mut got = Vec::new();
+        sim.factory.take_contents(pos, |item, count| {
+            got.push(crate::inventory::Stack { item, count });
+            count
+        });
+        got
+    };
+    let pole = IVec3::new(0, y, 0);
+    place(&mut sim, POLE, pole);
+    let pole2 = IVec3::new(-4, y, 0);
+    place(&mut sim, POLE, pole2);
+    let pole3 = IVec3::new(0, y, -4);
+    place(&mut sim, POLE, pole3);
+    for k in 0..6 {
+        let gen = IVec3::new(-3 - (k % 3), y, 2 - (k / 3) * 4);
+        place(&mut sim, GENERATOR, gen);
+        sim.factory.insert(gen, crate::block::COAL_ORE.into(), 64);
+    }
+    // Pond + pump + pipe into chemical plant's water inlet (left face: x - 1).
+    let chem = IVec3::new(2, y, 0);
+    place(&mut sim, CHEMICAL_PLANT, chem);
+    for dx in -2..=0 {
+        for dz in 2..=4 {
+            sim.world.set_block_anywhere(IVec3::new(dx, y - 1, dz), WATER);
+        }
+    }
+    let pump = IVec3::new(0, y, 3);
+    place(&mut sim, PUMP, pump);
+    for p in [IVec3::new(0, y, 2), IVec3::new(0, y, 1), IVec3::new(1, y, 1), IVec3::new(1, y, 0)] {
+        place(&mut sim, PIPE, p);
+    }
+    let asm = IVec3::new(2, y, -5);
+    place(&mut sim, ASSEMBLER, asm);
+    sim.factory.hook_by_reach();
+
+    sim.factory.set_recipe(chem, Some(LYE_ROW));
+    sim.factory.insert(chem, crate::item::WOOD_ASH, 2);
+    sim.factory.insert(chem, crate::item::EMPTY_BARREL, 1);
+    for _ in 0..400 {
+        sim.step();
+    }
+    let lye: u32 =
+        take_all(&mut sim, chem).into_iter().filter(|s| s.item == crate::item::LYE_BARREL).map(|s| s.count).sum();
+    assert_eq!(lye, 1, "chemical plant produces lye barrel from wood ash + water");
+
+    let run_asm =
+        |sim: &mut Sim, recipe: u16, inputs: &[(ItemId, u32)], ticks: usize| -> Vec<crate::inventory::Stack> {
+            sim.factory.set_recipe(asm, Some(recipe));
+            for &(item, n) in inputs {
+                assert_eq!(sim.factory.insert(asm, item, n), n, "insert {}", crate::item::name(item));
+            }
+            for _ in 0..ticks {
+                sim.step();
+            }
+            take_all(sim, asm)
+        };
+    let out = run_asm(
+        &mut sim,
+        BAUXITE_RECIPES[3],
+        &[(crate::item::ALUMINIUM_PLATE, 2), (crate::item::COPPER_WIRE, 8), (crate::item::LYE_BARREL, 1)],
+        600,
+    );
+    assert!(out.iter().any(|s| s.item == crate::item::BATTERY && s.count == 2), "alkaline batteries: {out:?}");
+    let out = run_asm(
+        &mut sim,
+        DRONE_RECIPES[3],
+        &[(crate::item::BATTERY, 1), (crate::item::CIRCUIT, 2), (crate::item::ALUMINIUM_PLATE, 2)],
+        1200,
+    );
+    assert!(out.iter().any(|s| s.item == crate::item::DRONE_CELL && s.count == 1), "drone cell: {out:?}");
+    let out = run_asm(
+        &mut sim,
+        DRONE_RECIPES[5],
+        &[(crate::item::ACTUATOR, 2), (crate::item::DRONE_CELL, 1), (crate::item::GUIDANCE_MODULE, 1)],
+        2400,
+    );
+    assert!(out.iter().any(|s| s.item == crate::item::DRONE && s.count == 1), "actual drone built: {out:?}");
+}
+
+#[test]
+fn migrated_green_pack_assembler_flags_missing_iron_plate() {
+    use crate::block::{ASSEMBLER, GENERATOR, POLE};
+    use crate::math::IVec3;
+    use crate::sim::Sim;
+    let green_row = MACHINE_RECIPES.iter().position(|r| r.main().0 == GREEN_PACK).expect("green pack row") as u16;
+    let mut sim = Sim::new(7, 2);
+    sim.factory.research.complete_all();
+    let y = 120;
+    let (pole, gen, asm) = (IVec3::new(0, y, 0), IVec3::new(-2, y, 0), IVec3::new(2, y, 0));
+    for (b, p) in [(POLE, pole), (GENERATOR, gen), (ASSEMBLER, asm)] {
+        sim.world.set_block_anywhere(p, b);
+        sim.factory.place(&mut sim.world, b, p, 0, p, 0);
+    }
+    sim.factory.insert(gen, crate::block::COAL_ORE.into(), 8);
+    sim.factory.connect(pole, gen);
+    sim.factory.connect(pole, asm);
+    sim.factory.set_recipe(asm, Some(green_row));
+    sim.factory.insert(asm, BELT.into(), 3);
+    sim.factory.insert(asm, crate::item::SCREW, 4);
+    sim.step();
+    let (lacking, _) = sim.factory.stuck_on(asm);
+    assert_eq!(lacking, vec![crate::item::IRON_PLATE]);
+    let desc = sim.factory.describe(asm).unwrap();
+    assert!(desc.contains("Iron Plate"), "expected missing Iron Plate on migrated Green line: {desc}");
 }

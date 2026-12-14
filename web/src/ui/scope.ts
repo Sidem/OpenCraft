@@ -41,7 +41,12 @@ export class Scope {
   update(): void {
     if (!this.locked() && this.game.scope_on()) this.game.close_scope();
     const zoom = this.game.scope_zoom();
-    if (zoom !== 1 || this.zoomed) {
+    if (this.game.showing_player()) {
+      // A narrower lens fits the full figure without wide-angle distortion.
+      this.renderer.fovY = (50 * Math.PI) / 180;
+      this.el.style.opacity = '0';
+      this.zoomed = true;
+    } else if (zoom !== 1 || this.zoomed) {
       const base = (this.comfort.settings.fov * Math.PI) / 180;
       this.renderer.fovY = 2 * Math.atan(Math.tan(base / 2) / zoom);
       this.zoomed = zoom !== 1;

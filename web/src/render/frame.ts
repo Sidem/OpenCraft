@@ -13,6 +13,8 @@ export function boxViews(game: Game, memory: WebAssembly.Memory, floats: number)
     boxCount: game.instance_count(),
     round: view(game.round_ptr(), game.round_count()),
     roundCount: game.round_count(),
+    avatars: new Float32Array(memory.buffer, game.avatar_ptr(), game.avatar_count() * game.avatar_floats()),
+    avatarCount: game.avatar_count(),
     ghost: view(game.ghost_ptr(), game.ghost_count()),
     ghostCount: game.ghost_count(),
     ghostRound: view(game.ghost_round_ptr(), game.ghost_round_count()),
@@ -51,6 +53,8 @@ export interface FrameInfo {
   target: [number, number, number] | null;
   /** Where the target's model sits in its cell (lowest corner, size) so the outline hugs a pole or belt; empty: whole cell. */
   targetFit: number[];
+  /** The target's 8 rendered corner offsets (24 floats) when soft ground pulls them in, else empty. */
+  targetCorners: number[];
   /** The selected belt item's box in the world (lowest corner, then size), or empty. */
   selectedItem: number[];
   mineProgress: number;
@@ -71,6 +75,9 @@ export interface FrameInfo {
   /** The round bodies among them, copied out (`round_ptr`), drawn with the cylinder mesh. */
   round: Float32Array;
   roundCount: number;
+  /** Skinned 22-bone player avatar & POV-arm records (`avatar_ptr`, `avatars.ts`). */
+  avatars: Float32Array;
+  avatarCount: number;
   /** See-through boxes (a held machine's ghost, a blueprint's, belt stubs at ports) and their round bodies. */
   ghost: Float32Array;
   ghostCount: number;

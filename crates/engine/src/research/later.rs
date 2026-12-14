@@ -111,7 +111,7 @@ pub(super) const LATER: [Tech; 9] = [
         ring: Ring::Blue,
         wedge: Wedge::TownsLife,
         deed: None,
-        needs: &[SETTLEMENTS, ASSEMBLY, FLUID_HANDLING],
+        needs: &[ASSEMBLY, FLUID_HANDLING],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK],
         units: 50,
         seconds: 20.0,

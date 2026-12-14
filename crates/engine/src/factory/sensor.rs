@@ -301,7 +301,7 @@ impl Factory {
         }
         if let Slot::Process(i) = slot {
             let p = &self.processors[i as usize];
-            if logic::switchable_process(p.spec.pick) {
+            if logic::switchable_process(p.spec.pick) || p.spec.block == block::STOVE {
                 return Some(p.pos);
             }
         }

@@ -66,6 +66,31 @@ fn softness_scales_with_material_hardness() {
 }
 
 #[test]
+fn lone_soft_block_keeps_most_of_its_size() {
+    // Every corner of a lone block touches one solid cell: `CORNER_SCALE` keeps the softest one over half a block wide.
+    for b in [DIRT, CLAY, SAND] {
+        let pad = fill_pad(|c| c.set(5, 5, 5, b));
+        let lo = vertex_info(&pad, None, 5, 5, 5);
+        let hi = vertex_info(&pad, None, 6, 6, 6);
+        assert!(lo.displaced && lo.off.iter().all(|&o| o > 0.0), "{b} corner pulls inward: {:?}", lo.off);
+        let width = 1.0 + hi.off[0] - lo.off[0];
+        assert!(width > 0.5, "lone {b} block renders {width} wide");
+    }
+}
+
+#[test]
+fn block_corners_match_the_meshed_corners() {
+    let lone = |b: BlockId| move |dx: i32, dy: i32, dz: i32| (if (dx, dy, dz) == (0, 0, 0) { b } else { AIR }, false);
+    assert!(block_corners(lone(STONE)).is_none(), "hard blocks keep their cube");
+    let corners = block_corners(lone(SAND)).expect("a lone sand block rounds");
+    let pad = fill_pad(|c| c.set(5, 5, 5, SAND));
+    for (k, off) in corners.iter().enumerate() {
+        let info = vertex_info(&pad, None, 5 + (k & 1), 5 + ((k >> 1) & 1), 5 + ((k >> 2) & 1));
+        assert_eq!(*off, info.off, "corner {k}");
+    }
+}
+
+#[test]
 fn flat_interior_soft_terrain_keeps_greedy_cube_merging() {
     let air = Chunk::uniform(AIR);
     let mut flat = Chunk::uniform(AIR);
@@ -126,7 +151,7 @@ fn sand_corners_surrounded_by_water_round_and_emit_shore_water_overlap() {
     // Corner (6, 6, 6) is surrounded by water on +X, +Z, (+X,+Z) and air above: must round inward in all 3 axes!
     let corner = vertex_info(&pad, None, 6, 6, 6);
     assert!(
-        corner.displaced && corner.off[0] < -0.25 && corner.off[1] < -0.25 && corner.off[2] < -0.25,
+        corner.displaced && corner.off[0] < -0.2 && corner.off[1] < -0.2 && corner.off[2] < -0.2,
         "sand corner surrounded by water should round smoothly in 3D, got {:?}",
         corner.off
     );

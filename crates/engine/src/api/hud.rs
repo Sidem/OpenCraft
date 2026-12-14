@@ -42,6 +42,7 @@ impl Game {
         boxes.extend(self.ghost_cell_box());
         boxes.extend(self.ghost_boxes());
         boxes.extend(self.opening_boxes());
+        boxes.extend(self.shelter_boxes());
         boxes.extend(self.blueprint_boxes());
         boxes.extend(self.site_boxes());
         boxes.extend(self.crowded_box());
@@ -203,11 +204,10 @@ impl Game {
         let s = self.sim.world.get_shape(t.block);
         let paint =
             crate::colour::face_of_normal(t.normal).map_or(0, |face| self.sim.world.get_face_paint(t.block, face));
-        match (s != crate::shape::FULL, paint != 0) {
-            (true, true) => {
-                format!("{base} · {} ({})", crate::shape::shape_label(s), crate::colour::NAMES[paint as usize])
-            }
-            (true, false) => format!("{base} · {}", crate::shape::shape_label(s)),
+        let label = crate::shape::shape_label(s);
+        match (!label.is_empty(), paint != 0) {
+            (true, true) => format!("{base} · {label} ({})", crate::colour::NAMES[paint as usize]),
+            (true, false) => format!("{base} · {label}"),
             (false, true) => format!("{base} ({})", crate::colour::NAMES[paint as usize]),
             (false, false) => base,
         }
@@ -306,14 +306,23 @@ impl Game {
             lines.retain(|l| !l.is_empty());
             return lines.join("\n");
         }
-        let keys = block_controls(hit.id);
+        let mut keys = block_controls(hit.id);
+        if crate::shape::is_rotatable(self.sim.world.get_shape(hit.block)) && !keys.contains("\tR=") {
+            keys.push_str("\tR=Turn");
+        }
         let with_keys = |text: String| if keys.is_empty() { text } else { format!("{text}\n{keys}") };
         if let Some(text) = ore_guide::stain_reading(self.sim.world.generator(), hit.block, hit.id) {
             return with_keys(text);
         }
+        if hit.id == block::BED {
+            return with_keys(self.bed_target_card(hit.block));
+        }
         if hit.id == block::FARMLAND {
             let card = self.sim.farms.card_at(&self.sim.world, hit.block, self.sim.tick);
             return with_keys(card.render(self.body().input.crouch));
+        }
+        if let Some(t) = self.fruit_crop(hit.block) {
+            return with_keys(crate::fruit_view::card(&t, self.sim.tick).render(self.body().input.crouch));
         }
         if !block::is_ore(hit.id) && hit.id != SPENT_ROCK {
             return keys;
@@ -361,6 +370,9 @@ impl Game {
     pub fn hint_text(&self, i: u32) -> String {
         if i as usize == hints::SIDE_BASE + hints::FOOD_SIDE && !self.sim.world.generator().has_wild_fields() {
             return hints::FOOD_NO_WILD.to_string();
+        }
+        if i as usize == hints::DRONES {
+            return hints::drones_text(&self.sim.factory.research);
         }
         let mut text = hints::text(i as usize).to_string();
         if i as usize == hints::GO_ELECTRIC {
@@ -463,7 +475,7 @@ pub(crate) fn block_controls(id: BlockId) -> String {
         block::LOGBOOK => Some("Read"),
         block::VAULT_DOOR => Some("Unlock"),
         block::SIGN => Some("Edit"),
-        block::BED => Some("Lie down"),
+        block::BED => Some("Lie down (at night)"),
         _ if block::is_led(id) => Some("Adjust"),
         _ if block::toggled(id).is_some() => Some(if block::is_open_door(id) { "Close" } else { "Open" }),
         _ => None,

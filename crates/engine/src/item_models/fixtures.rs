@@ -1,7 +1,7 @@
 //! 3D item models for wall ladders and 1×2 flat doors (oak, iron, and all nine other woods) so hotbar
 //! icons, dropped items, and first-person held items look like real flat ladders and 1×2 doors.
 
-use crate::block::{self, tex, IRON_DOOR, LADDER, OTHER_WOODS, WOOD_DOOR};
+use crate::block::{self, tex, BED, IRON_DOOR, LADDER, OTHER_WOODS, WOOD_DOOR};
 use crate::item::ItemId;
 
 use super::{part, Part};
@@ -65,10 +65,33 @@ const OTHER_WOOD_DOORS: [[Part; 11]; OTHER_WOODS] = {
     out
 };
 
+/// 2×1×1 sculpted timber-and-wool bed model (scaled to fit the item cube, resting on its legs at `y = -0.30`).
+const BED_MODEL: [Part; 12] = [
+    // 4 dark-wood corner posts (head taller, foot shorter).
+    part([-0.20, -0.06, -0.44], [0.055, 0.48, 0.055], tex::TORCH_WOOD),
+    part([0.20, -0.06, -0.44], [0.055, 0.48, 0.055], tex::TORCH_WOOD),
+    part([-0.20, -0.15, 0.44], [0.055, 0.30, 0.055], tex::TORCH_WOOD),
+    part([0.20, -0.15, 0.44], [0.055, 0.30, 0.055], tex::TORCH_WOOD),
+    // Bedframe side rails & plank base.
+    part([-0.20, -0.19, 0.0], [0.04, 0.08, 0.88], tex::TORCH_WOOD),
+    part([0.20, -0.19, 0.0], [0.04, 0.08, 0.88], tex::TORCH_WOOD),
+    // Headboard & footboard panels.
+    part([0.0, -0.02, -0.44], [0.38, 0.34, 0.04], tex::PLANKS),
+    part([0.0, -0.12, 0.44], [0.38, 0.16, 0.04], tex::PLANKS),
+    // Plush cream wool mattress.
+    part([0.0, -0.12, 0.0], [0.39, 0.11, 0.85], tex::WOOL_FLEECE),
+    // Plump linen pillow at the head.
+    part([0.0, -0.04, -0.31], [0.32, 0.075, 0.18], tex::LINEN),
+    // Warm terracotta quilt blanket & crisp folded linen cuff.
+    part([0.0, -0.085, 0.12], [0.42, 0.08, 0.62], tex::TERRACOTTA),
+    part([0.0, -0.06, -0.17], [0.43, 0.045, 0.10], tex::LINEN),
+];
+
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
-    let Some(b) = item.as_block() else { return &[] };
+    let Some(b) = item.places() else { return &[] };
     match b {
         LADDER => &LADDER_MODEL,
+        BED => &BED_MODEL,
         WOOD_DOOR => &OAK_DOOR_MODEL,
         IRON_DOOR => &IRON_DOOR_MODEL,
         _ => match block::wood_block(b) {

@@ -220,6 +220,19 @@ impl Game {
         self.packed.round.len() / PACKED_WORDS
     }
 
+    /// Skinned 22-bone player avatar & POV-hand records for `web/src/render/avatars.ts` (`avatar_floats()` each).
+    pub fn avatar_ptr(&self) -> usize {
+        self.avatars.skins.as_ptr() as usize
+    }
+
+    pub fn avatar_count(&self) -> usize {
+        self.avatars.skins.len() / crate::avatars::skeleton::AVATAR_FLOATS
+    }
+
+    pub fn avatar_floats(&self) -> usize {
+        crate::avatars::skeleton::AVATAR_FLOATS
+    }
+
     /// Byte offset of this frame's see-through boxes (a held machine's ghost, belt stubs at ports: `port_view.rs`),
     /// `ghost_count()` records like `instance_ptr`'s; the host draws them blended over the rest.
     pub fn ghost_ptr(&self) -> usize {

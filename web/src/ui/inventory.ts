@@ -20,6 +20,8 @@ import { Pager } from './pager';
 import { type SlotContext, SlotControls } from './slot-controls';
 import { drawSlot, ICON_PX, type SlotView } from './slot-view';
 import { DroneSlots } from './drone-slots';
+import { MealReserveBar } from './meal-reserve';
+import { bindInventoryKeys } from './inventory-keys';
 import type { TodoList } from './todo';
 
 /** Backpack slots on a page: five rows of nine (45 slots per page). */
@@ -87,6 +89,7 @@ export class InventoryPanel {
   private boxKey = '';
   /** Dragging a stack out of the panel throws it. */
   private readonly drag: DragThrow;
+  private readonly meals: MealReserveBar;
 
   constructor(
     private readonly game: Game,
@@ -179,7 +182,10 @@ export class InventoryPanel {
     this.gearUpgrades = new GearUpgrades(game, icon);
     const gearRow = h('div', 'inv-gear-row');
     gearRow.append(this.figure.el, this.gearUpgrades.el);
-    items.append(h('h3', '', 'Equipment'), gearRow, packHead, pack, h('h3', '', 'Hotbar'), bar, drone.bar);
+    this.meals = new MealReserveBar(game, icon);
+    const hotRow = h('div', 'inv-hotbar-row');
+    hotRow.append(bar, this.meals.el);
+    items.append(h('h3', '', 'Equipment'), gearRow, packHead, pack, h('h3', '', 'Hotbar'), hotRow, drone.bar);
 
     this.menu = new BuildMenu(game, icon, todo);
     this.menu.onCraft = () => this.onCraft();
@@ -209,30 +215,10 @@ export class InventoryPanel {
     });
     this.backdrop.addEventListener('pointermove', (e) => this.moveCursor(e.clientX, e.clientY));
     this.backdrop.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('keydown', (e) => {
-      if (!this.isOpen || e.repeat) return;
-      const t = e.target;
-      const inField = t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
-      if (e.code === 'KeyE' && !inField) {
-        e.preventDefault();
-        this.close(true);
-      } else if (e.key === 'Escape' && !e.defaultPrevented) {
-        // (A search box's first Escape only empties it and prevents the default.)
-        e.preventDefault();
-        this.close(false);
-      } else if (
-        (e.key === 'Enter' || e.code === 'Space') &&
-        !e.defaultPrevented &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !inField &&
-        !(t instanceof HTMLButtonElement)
-      ) {
-        e.preventDefault();
-        this.search.focus();
-        this.search.select();
-      }
+    bindInventoryKeys({
+      isOpen: () => this.isOpen,
+      close: (resume) => this.close(resume),
+      focusSearch: () => (this.search.focus(), this.search.select()),
     });
     document.body.append(this.backdrop);
   }
@@ -327,6 +313,7 @@ export class InventoryPanel {
     }
     if (boxData && boxData.length / 2 !== this.boxShown) this.showBoxSlots(boxData.length / 2); // upgraded: more slots
     this.boxLocks.update();
+    this.meals.update();
     const boxKey = boxData ? boxData.join(',') : '';
     if (v === this.version && boxKey === this.boxKey) return this.showControls();
     this.version = v;
@@ -345,10 +332,10 @@ export class InventoryPanel {
       this.boxTotals = null;
     }
 
-    const selected = g.selected_slot();
+    const selected = g.selected_slot(), hotbar = g.hotbar_size();
     this.slots.forEach((s, i) => {
       this.drawSlot(s, g.slot_item(i), g.slot_count(i));
-      s.root.classList.toggle('selected', i === selected);
+      s.root.classList.toggle('selected', i < hotbar && i === selected);
     });
     this.gear.forEach((s, i) => {
       const item = g.worn_item(i);
@@ -385,6 +372,7 @@ export class InventoryPanel {
     if (this.box) return 'Move to the box';
     if (this.beside?.wants(item)) return `Put in the ${this.beside.title}`;
     if (this.game.gear_blurb(item)) return 'Wear it';
+    if (this.game.is_player_food(item)) return 'Pack in the meal slot';
     return kind === 'hotbar' ? 'Move to backpack' : 'Move to hotbar';
   }
 

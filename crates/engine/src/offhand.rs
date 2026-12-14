@@ -21,6 +21,9 @@ impl Inventory {
     /// Swaps the selected hotbar stack with the left hand's, refusing non-useful items entering the left hand.
     pub fn swap_offhand(&mut self) {
         let selected = self.selected;
+        if selected >= crate::inventory::HOTBAR_SLOTS {
+            return;
+        }
         if self.slots[selected].is_empty() && self.offhand.is_empty() {
             return;
         }

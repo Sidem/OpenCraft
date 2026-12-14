@@ -23,6 +23,12 @@ impl Farms {
             action: Some("Sow a crop"),
         };
         let Some(f) = self.field_at(pos) else {
+            if self.is_warm_starter_ready(pos) {
+                return SourceCard {
+                    detail: vec!["Warm starter bed · first replanting ~10 min".to_string()],
+                    ..fallow()
+                };
+            }
             let Some(crop) = world.generator().wild_crop_at(pos) else { return fallow() };
             let (seed, straw) = super::wild_yield(crop);
             let mut yields = vec![(crop.spec().item, seed)];
@@ -54,6 +60,21 @@ impl Farms {
             detail.push(format!("{kind} +{}°C", f.temp_boost_tenths() / 10));
         } else if f.heat_tenths > 0 {
             detail.push(format!("Heated +{}°C", f.heat_tenths / 10));
+        }
+        if f.starter_warm {
+            detail.push("Warm starter bed".to_string());
+        } else if f.crop.is_none() && self.is_warm_starter_ready(pos) {
+            detail.push("Warm starter bed · first replanting ~10 min".to_string());
+        }
+        if matches!(f.status, FieldStatus::Waiting | FieldStatus::Growing) && f.ripe_tick > tick {
+            let rem = f.ripe_tick - tick;
+            let mins = rem.div_ceil(3_600).max(1);
+            let label = if rem >= crate::daytime::DAY_TICKS {
+                format!("~{}d left", rem.div_ceil(crate::daytime::DAY_TICKS))
+            } else {
+                format!("~{mins} min left")
+            };
+            detail.push(label);
         }
         detail.push(format!("{} {}", f.cells, if f.cells == 1 { "cell" } else { "cells" }));
         let Some(crop) = f.crop else {

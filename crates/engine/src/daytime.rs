@@ -17,6 +17,8 @@ pub const DAY_TICKS: u64 = 20 * 60 * TICK_RATE as u64;
 pub const DAYS_PER_SEASON: u64 = 9;
 /// Days in a year: spring, summer, autumn, winter.
 pub const YEAR_DAYS: u64 = 4 * DAYS_PER_SEASON;
+/// Ticks in one season.
+pub const SEASON_TICKS: u64 = DAYS_PER_SEASON * DAY_TICKS;
 /// Where tick 0 falls in the day: 7:00.
 pub(crate) const START: u64 = DAY_TICKS * 7 / 24;
 /// How far daylight swings from twelve hours at the longest and shortest day: four hours.
@@ -68,6 +70,11 @@ pub fn sunlight(tick: u64) -> u32 {
     (4000 * x * (len - x) / (len * len)) as u32
 }
 
+/// Whether it is dark outside at `tick` (between sunset and sunrise, matching [`sunlight`] and the sky).
+pub fn is_dark(tick: u64) -> bool {
+    sunlight(tick) == 0
+}
+
 /// Which day `tick` falls on, counting from 1.
 pub fn day_number(tick: u64) -> u64 {
     day_index(tick) + 1
@@ -108,7 +115,6 @@ pub fn growth_percent(season: Season) -> u32 {
 /// is done: growth runs at the season's rate (`GROWTH_RATE`), so a spring sapling grows twice as fast and one planted
 /// in autumn waits out the winter. Grass, sod and saplings use it (`sim/timers.rs`).
 pub fn growth_ticks(tick: u64, normal: u64) -> u64 {
-    const SEASON_TICKS: u64 = DAYS_PER_SEASON * DAY_TICKS;
     let year_work: u64 = GROWTH_RATE.iter().sum::<u64>() * SEASON_TICKS;
     let mut need = normal * 2;
     // Whole years first: each takes the same growth from wherever it starts.
@@ -126,6 +132,16 @@ pub fn growth_ticks(tick: u64, normal: u64) -> u64 {
         need -= (end - at) * rate;
         at = end;
     }
+}
+
+/// Which year `tick` falls in, from 0 (a world starts on the first morning of year 0).
+pub fn year(tick: u64) -> u64 {
+    day_index(tick) / YEAR_DAYS
+}
+
+/// Ticks since the season `tick` falls in began.
+pub fn into_season(tick: u64) -> u64 {
+    (tick + START) % SEASON_TICKS
 }
 
 /// Days since the world began, from 0.

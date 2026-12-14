@@ -16,12 +16,23 @@
 //! a row in `FOODS` (`food/tests.rs` fails for a food-machine output that is neither a food nor in `NOT_FOOD`).
 
 use crate::item::{
-    ItemId, ANIMAL_FAT, BEEF, BUTTER, CHEESE, CHICKEN, EGGS, FISH_FILLET, FISH_OIL, FLOUR, MILK, MUTTON, OILY_FISH,
-    PORK, POTATO, VEG_OIL, VEG_PROTEIN, WHITE_FISH,
+    ItemId, ANIMAL_FAT, BEEF, BUTTER, CHEESE, CHERRIES, CHICKEN, COCONUT, EGGS, FISH_FILLET, FISH_OIL, FLOUR, MILK,
+    MUTTON, OILY_FISH, PORK, POTATO, VEG_OIL, VEG_PROTEIN, WHITE_FISH,
 };
 use crate::recipes::Category;
 
 pub mod card;
+pub mod fruit;
+pub mod hunger;
+pub mod player;
+pub mod starter;
+
+pub use fruit::Fruit;
+pub use hunger::{Hunger, FED_HAND_BONUS_PERMILLE};
+pub use player::{is_edible, player_food, satiety_ticks, MAX_SATIETY, MEAL_TICKS};
+#[cfg(test)]
+pub use player::{PlayerFood, PortionKind, MIXED_MEAL_TICKS, PLAYER_FOODS, SNACK_TICKS};
+pub use starter::{identity_key, StarterGrants};
 
 #[cfg(test)]
 mod tests;
@@ -61,6 +72,9 @@ pub const FOODS: &[Food] = &[
     // The Fish House trims the fat into Fish Oil, so the fillet of any fish is lean; the oil comes in 5 kg cans.
     Food { item: FISH_FILLET, kg: 10, g_per_kg: [0, 20, 180] },
     Food { item: FISH_OIL, kg: 5, g_per_kg: [0, 1000, 0] },
+    // Tree fruit (`fruit.rs`): sweet cherries, and the coconut's flesh (its milk and husk left out).
+    Food { item: CHERRIES, kg: 10, g_per_kg: [160, 2, 11] },
+    Food { item: COCONUT, kg: 10, g_per_kg: [152, 335, 33] },
 ];
 
 /// The food processors (`FOOD-SYM`): each splits any raw good of its source into Carbs, Fat and Protein out the front

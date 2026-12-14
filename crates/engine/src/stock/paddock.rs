@@ -119,3 +119,53 @@ pub(super) fn flood_paddock(world: &mut World, gate: IVec3, start: (i32, i32)) -
         grass_count,
     })
 }
+
+/// Diagnoses the nearest likely fence gap around an unenclosed `gate` so the HUD can guide closing the paddock.
+/// Looks for the closest open walkable cell adjacent to at least two fence/wall blocks (a literal gap in a fence line),
+/// or else the nearest cliff/open boundary cell within a small bounded BFS.
+pub(super) fn find_gap(world: &mut World, gate: IVec3) -> Option<IVec3> {
+    const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    const MAX_DIST: i32 = 16;
+    let gy = gate.y;
+    let mut visited = rustc_hash::FxHashSet::default();
+    let mut queue = VecDeque::new();
+    for (dx, dz) in DIRS {
+        let s = (gate.x + dx, gate.z + dz);
+        if is_walkable_cell(world, s.0, gy, s.1) && visited.insert(s) {
+            queue.push_back(s);
+        }
+    }
+    let mut fallback: Option<IVec3> = None;
+    while let Some((x, z)) = queue.pop_front() {
+        let fences = DIRS
+            .iter()
+            .filter(|&&(dx, dz)| is_fence_or_wall(world.block_anywhere_or_generate(IVec3::new(x + dx, gy, z + dz))))
+            .count();
+        // A 1-wide gap between two fence posts/walls (and not the gate's immediate doorway unless framed).
+        let at_gate = (x - gate.x).abs() + (z - gate.z).abs() == 1;
+        if fences >= 2 && !at_gate {
+            return Some(IVec3::new(x, gy, z));
+        }
+        for (dx, dz) in DIRS {
+            let (nx, nz) = (x + dx, z + dz);
+            if (nx - gate.x).abs().max((nz - gate.z).abs()) > MAX_DIST {
+                fallback.get_or_insert(IVec3::new(x, gy, z));
+                continue;
+            }
+            if visited.contains(&(nx, nz)) || (nx, nz) == (gate.x, gate.z) {
+                continue;
+            }
+            let b = world.block_anywhere_or_generate(IVec3::new(nx, gy, nz));
+            if is_fence_or_wall(b) {
+                continue;
+            }
+            if !is_walkable_cell(world, nx, gy, nz) {
+                fallback.get_or_insert(IVec3::new(x, gy, z));
+                continue;
+            }
+            visited.insert((nx, nz));
+            queue.push_back((nx, nz));
+        }
+    }
+    fallback
+}

@@ -73,6 +73,28 @@ impl StepGlide {
     }
 }
 
+/// Smoothly lowers the first-person eye onto the pillow when lying down in bed and lifts it back on wake.
+#[derive(Default)]
+pub struct RestGlide {
+    blend: f64,
+    last_target: Vec3,
+}
+
+impl RestGlide {
+    pub fn apply(&mut self, eye: Vec3, target: Option<Vec3>, dt: f64) -> Vec3 {
+        if let Some(t) = target {
+            self.last_target = t;
+        }
+        let goal = if target.is_some() { 1.0 } else { 0.0 };
+        self.blend += (goal - self.blend) * (1.0 - (-10.0 * dt.max(0.0)).exp());
+        if self.blend < 1e-4 {
+            self.blend = 0.0;
+            return eye;
+        }
+        eye + (self.last_target - eye) * self.blend
+    }
+}
+
 #[derive(Default)]
 pub struct ThirdPerson {
     /// The distance the player wants behind the eye; 0 is first person.
@@ -81,6 +103,9 @@ pub struct ThirdPerson {
     current: f64,
     /// Where the local player's feet are drawn this frame, when the camera is out of the head.
     pub feet: Option<Vec3>,
+    /// Held inspection camera. Separate from shoulder distance and the player's interaction ray.
+    pub portrait: Option<Portrait>,
+    pub showing_portrait: bool,
 }
 
 impl ThirdPerson {
@@ -96,28 +121,7 @@ impl ThirdPerson {
     /// `solid` says whether a cell stops the camera.
     pub fn camera(&mut self, eye: Vec3, feet: Vec3, look: Vec3, dt: f64, solid: impl Fn(IVec3) -> bool) -> Vec3 {
         let wanted = self.distance.clamp(0.0, MAX_DISTANCE);
-        let mut free = wanted;
-        let mut t = PROBE_STEP;
-        while t <= wanted + CLEARANCE {
-            let at = eye + offset(look, t);
-            // A small swept volume protects the near plane beside walls, ceilings and corners too.
-            if [
-                Vec3::ZERO,
-                Vec3::new(0.15, 0.0, 0.0),
-                Vec3::new(-0.15, 0.0, 0.0),
-                Vec3::new(0.0, 0.15, 0.0),
-                Vec3::new(0.0, -0.15, 0.0),
-                Vec3::new(0.0, 0.0, 0.15),
-                Vec3::new(0.0, 0.0, -0.15),
-            ]
-            .iter()
-            .any(|p| solid((at + *p).floor()))
-            {
-                free = (t - CLEARANCE).clamp(0.0, wanted);
-                break;
-            }
-            t += PROBE_STEP;
-        }
+        let free = clearance(wanted, |t| eye + offset(look, t), &solid);
         let rate = if free < self.current { ZOOM_IN_RATE } else { ZOOM_OUT_RATE };
         self.current += (free - self.current) * (1.0 - (-rate * dt.max(0.0)).exp());
         // Obstructions are a hard bound: easing must never leave the camera inside newly met terrain.
@@ -126,6 +130,82 @@ impl ThirdPerson {
         }
         self.feet = (self.current > 0.01).then_some(feet);
         self.aim_eye(eye, look)
+    }
+}
+
+/// Sweep the near plane along either camera path. Obstructions always take priority over framing.
+fn clearance(wanted: f64, point: impl Fn(f64) -> Vec3, solid: &impl Fn(IVec3) -> bool) -> f64 {
+    let mut t = PROBE_STEP;
+    while t <= wanted + CLEARANCE {
+        let at = point(t);
+        if [
+            Vec3::ZERO,
+            Vec3::new(0.15, 0., 0.),
+            Vec3::new(-0.15, 0., 0.),
+            Vec3::new(0., 0.15, 0.),
+            Vec3::new(0., -0.15, 0.),
+            Vec3::new(0., 0., 0.15),
+            Vec3::new(0., 0., -0.15),
+        ]
+        .iter()
+        .any(|d| solid((at + *d).floor()))
+        {
+            return (t - CLEARANCE).clamp(0., wanted);
+        }
+        t += PROBE_STEP;
+    }
+    wanted
+}
+
+/// A front view on press. The mouse turns the camera alone, leaving body yaw and pitch untouched.
+pub struct Portrait {
+    yaw: f64,
+    pitch: f64,
+    distance: f64,
+    fresh: bool,
+}
+
+impl Portrait {
+    pub fn new(yaw: f64) -> Self {
+        Self { yaw: yaw + std::f64::consts::PI, pitch: -0.12, distance: 2.65, fresh: true }
+    }
+
+    pub fn adjust(&mut self, dx: f64, dy: f64, scroll: f64) {
+        self.yaw += dx;
+        self.pitch = (self.pitch - dy).clamp(-1.1, 0.65);
+        self.distance = (self.distance * (scroll * 0.14).exp()).clamp(1.05, 5.);
+    }
+
+    pub fn camera(&mut self, feet: Vec3, eye: Vec3, solid: impl Fn(IVec3) -> bool) -> Option<(Vec3, f64, f64)> {
+        use std::f64::consts::FRAC_PI_4;
+        // Bring the face closer to the centre as the player zooms in.
+        let close = ((2.65 - self.distance) / 1.6).clamp(0., 1.);
+        let center = feet + (eye - feet) * (0.57 + 0.32 * close);
+        let (sp, cp) = self.pitch.sin_cos();
+        let candidate = |yaw: f64| {
+            let dir = Vec3::new(yaw.sin() * cp, sp, -yaw.cos() * cp);
+            let d = clearance(self.distance, |t| center - dir * t, &solid);
+            (d, center - dir * d, yaw)
+        };
+        let mut best = candidate(self.yaw);
+        // When facing a wall, try a three-quarter view before going behind the shoulder.
+        if self.fresh || best.0 < 0.96 {
+            for turn in [1., -1., 2., -2., 3., -3., 4.] {
+                if best.0 >= self.distance * 0.92 {
+                    break;
+                }
+                let other = candidate(self.yaw + turn * FRAC_PI_4);
+                if other.0 > best.0 {
+                    best = other;
+                }
+            }
+        }
+        self.fresh = false;
+        if best.0 < 0.96 {
+            return None;
+        }
+        self.yaw = best.2;
+        Some((best.1, best.2, self.pitch))
     }
 }
 

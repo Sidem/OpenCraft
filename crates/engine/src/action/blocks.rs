@@ -93,6 +93,9 @@ impl Sim {
         if block::is_door(id) {
             self.remove_door_twin(pos, id, old_shape);
         }
+        if id == block::BED {
+            self.remove_bed_twin(pos, old_shape);
+        }
         self.clear_parts(pos);
         if id == block::TOWN_DEPOT {
             self.settlements.sleep(pos);
@@ -193,7 +196,7 @@ impl Sim {
             return self.put_ladder(player, pos, facing, against);
         }
         if placed == block::BED {
-            return self.put_bed(player, pos);
+            return self.put_bed(player, pos, facing);
         }
         if block::is_closed_door(placed) {
             return self.put_door(player, pos, placed, facing);

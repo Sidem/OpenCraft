@@ -3,10 +3,11 @@
 // while playing in first person with pointer lock active. To add a key: a variant, a line in the
 // keydown handler, and its handling in main.ts's action loop.
 
-import { WheelSteps } from './wheel-steps';
+import { WheelSteps } from './wheel-steps.ts';
 
 export type Action =
   | { kind: 'slot'; slot: number }
+  | { kind: 'unselect' }
   | { kind: 'scroll'; delta: number }
   | { kind: 'fly' }
   | { kind: 'drop' }
@@ -59,9 +60,12 @@ export class Input {
   private lookX = 0;
   private lookY = 0;
   private actions: Action[] = [];
-  private readonly wheel = new WheelSteps();
+  private wheel = new WheelSteps();
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  private readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
       if (!this.locked) this.reset();
@@ -77,6 +81,7 @@ export class Input {
     });
     canvas.addEventListener('mousedown', (e) => {
       if (!this.locked) return;
+      if (this.held('F2')) return;
       if (e.button === 0) this.mining = true;
       else if (e.button === 1) this.actions.push({ kind: 'pipette' });
       else if (e.button === 2) this.using = true;
@@ -166,6 +171,21 @@ export class Input {
       return;
     }
     if (!this.locked) return;
+    if (e.code === 'F2') {
+      e.preventDefault();
+      if (e.repeat || down === this.held('F2')) return;
+      // A frame can contain both the last orbit gesture and keyup. Keep it out of normal play.
+      this.lookX = this.lookY = 0;
+      this.wheel = new WheelSteps();
+      if (down) {
+        this.keys.add('F2');
+        this.mining = this.using = false;
+      } else {
+        this.keys.delete('F2');
+        this.actions = this.actions.filter(a => a.kind === 'debug' || a.kind === 'mute');
+      }
+      return;
+    }
     if (e.code === 'Escape') {
       if (down) this.unlock();
       return;
@@ -179,6 +199,7 @@ export class Input {
     if (down && !e.repeat) {
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (digit) this.actions.push({ kind: 'slot', slot: Number(digit[1]) - 1 });
+      else if (e.code === 'Digit0') this.actions.push({ kind: 'unselect' });
       else if (e.code === 'KeyF') this.actions.push({ kind: e.shiftKey ? 'flare' : 'fly' });
       else if (e.code === 'KeyQ') this.actions.push({ kind: 'drop' });
       else if (e.code === 'KeyJ') this.actions.push({ kind: 'swap-hands' });
@@ -206,6 +227,10 @@ export class Input {
   }
 
   private reset(): void {
+    if (this.held('F2')) {
+      this.actions = [];
+      this.wheel = new WheelSteps();
+    }
     this.keys.clear();
     this.mining = false;
     this.using = false;

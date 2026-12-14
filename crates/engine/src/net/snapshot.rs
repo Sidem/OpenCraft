@@ -30,6 +30,7 @@ impl Game {
     /// player.
     pub(crate) fn read_snapshot(bytes: &[u8], local: PlayerId, view_radius: u32) -> Result<Game, String> {
         let mut r = ByteReader::new(bytes);
+        r.version = crate::save::SAVE_VERSION;
         let save = r.count().and_then(|n| r.bytes(n)).ok_or(DAMAGED)?;
         let mut g = Game::from_save(save, view_radius)?;
         g.sim.rest = match g.sim.read_pending(&mut r).and_then(|_| crate::rest::Rest::read(&mut r)) {

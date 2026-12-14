@@ -24,7 +24,9 @@ use crate::research::{TechState, TECHS};
 use crate::satellites::{COMMS, POWER, SCIENCE};
 use crate::sim::Sim;
 
+mod food_lessons;
 mod side;
+pub use food_lessons::{next_food_lesson, FoodLessonId, FOOD_LESSON_COUNT};
 pub use side::{side, FISH_SIDE, FOOD_NO_WILD, FOOD_SIDE, SIDE_BASE, SIDE_HINTS, SLAG_SIDE};
 
 pub struct Hint {
@@ -93,8 +95,8 @@ pub const HINTS: &[Hint] = &[
     },
     Hint {
         text: "Research: build a *research lab*, wire it to a pole, give it *white science packs*, and press [T] to \
-               pick a Red tech (such as *Ore Scanning*, *Masonry* or *Underpasses*). Laying belts in the world also \
-               completes Red *deeds*.",
+               pick a White tech (such as *Ore Scanning*, *Masonry* or *Underpasses*). Laying belts in the world also \
+               completes White *deeds*.",
         done: |_, f| (0..TECHS.len()).any(|t| !crate::research::is_deed(t as u8) && f.research.progress(t as u8) > 0),
     },
     Hint {
@@ -103,9 +105,10 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.count(Kind::Pipe) > 0,
     },
     Hint {
-        text: "Upgrade in place: finish half of the White ring and craft a *green science pack* to open the Green ring, \
-               then research *Mechanics* for *green kits*. Hold kits and right-click a machine to make it Mk2, twice \
-               as fast; drag along a belt line to upgrade the belts, or [Shift]-click a belt for its whole line.",
+        text: "Upgrade in place: finish 3 techs or deeds in the White ring and craft a *green science pack* to open \
+               the Green ring, then research *Mechanics* for *green kits*. Hold kits and right-click a machine to \
+               make it Mk2, twice as fast; drag along a belt line to upgrade the belts, or [Shift]-click a belt for \
+               its whole line.",
         done: |_, f| tech_done(f, "Mechanics"),
     },
     Hint {
@@ -134,7 +137,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.processors_of(ARC_FURNACE) > 0,
     },
     Hint {
-        text: "Purple science: finish half of the blue ring and assemble *purple packs* from circuits, a steel beam \
+        text: "Purple science: finish 10 Blue techs and assemble *purple packs* from circuits, a steel beam \
                and a motor to open the purple ring. Labs take them in a fourth slot; purple kits make Mk4.",
         done: |_, f| f.research.ring_open(crate::research::Ring::Violet),
     },
@@ -145,9 +148,9 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.processors_of(SOLAR_PANEL) > 0,
     },
     Hint {
-        text: "Drones: a long road. Research Processors, Robotics, then Construction Drones: an assembler builds \
-               the drone from actuators, a drone cell and a guidance module. Build a *drone port* (a 3×3 pad, 40 kW \
-               while drones fly) and put drones in it.",
+        text: "Drones: a long road to *Construction Drones*. An assembler builds the drone from actuators, a drone \
+               cell and a guidance module. Build a *drone port* (a 3×3 pad, 40 kW while drones fly) and put drones \
+               in it.",
         done: |_, f| f.processors_of(DRONE_PORT) > 0,
     },
     Hint {
@@ -177,7 +180,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| tech_done(f, "Bauxite Processing"),
     },
     Hint {
-        text: "Trains: research Rails, Trains and Freight. Place *rail nodes* like power poles (a curve of track joins \
+        text: "Trains: research Railways. Place *rail nodes* like power poles (a curve of track joins \
                each pair, up to 32 blocks apart), put a *locomotive* on a node, couple wagons behind it, and build a \
                loading dock at one end and an unloading dock at the other. Hold the locomotive and click docks to \
                set its schedule; rail signals keep trains apart.",
@@ -192,7 +195,7 @@ pub const HINTS: &[Hint] = &[
     },
     Hint {
         text:
-            "Oil: research Oil Processing, find *oil sand* with the Scanner Mk2 (200 or more blocks out, deep down) and \
+            "Oil: research Oil Refining, find *oil sand* with the Scanner Mk2 (200 or more blocks out, deep down) and \
                stand a *pumpjack* right above it. It fills empty barrels, pressed from steel plates, with crude oil; \
                the refinery splits that into naphtha, diesel, heavy oil and sulfur, and every stream must be used or \
                stored. Diesel generators burn the diesel; the chemical plant makes plastic.",
@@ -205,7 +208,7 @@ pub const HINTS: &[Hint] = &[
         done: |_, f| f.processors_of(REACTOR) > 0,
     },
     Hint {
-        text: "Gold science: finish half of the purple ring and build a *research center*, which alone has slots for \
+        text: "Gold science: finish 14 Purple techs and build a *research center*, which alone has slots for \
                gold packs. Assemble packs from a plastic, a battery and a processor to open the gold ring; Mk5 Kits \
                makes gold kits for Mk5.",
         done: |_, f| f.research.ring_open(crate::research::Ring::Gold),
@@ -251,6 +254,27 @@ pub const HINTS: &[Hint] = &[
 
 /// The Go electric tip (`HINTS[GO_ELECTRIC]`): while it shows, the guide points at the nearest copper (`first_steps.rs`).
 pub const GO_ELECTRIC: usize = 4;
+/// The Drones tip (`HINTS[DRONES]`): dynamically names the next missing prerequisite from the research tree.
+pub const DRONES: usize = 18;
+
+/// Formats the live Drones tip from `research` so the player always sees the next missing prerequisite on the path to
+/// `Construction Drones`.
+pub fn drones_text(research: &crate::research::Research) -> String {
+    use crate::research::ids::CONSTRUCTION_DRONES;
+    match research.next_missing_prereq(CONSTRUCTION_DRONES) {
+        Some(next) if next != CONSTRUCTION_DRONES => format!(
+            "Drones: research *{}* next on the way to *Construction Drones*. An assembler builds the drone from \
+             actuators, a drone cell and a guidance module. Build a *drone port* (a 3×3 pad, 40 kW while drones fly) \
+             and put drones in it.",
+            TECHS[next as usize].name
+        ),
+        Some(_) => "Drones: research *Construction Drones*. An assembler builds the drone from actuators, a drone \
+                    cell and a guidance module. Build a *drone port* (a 3×3 pad, 40 kW while drones fly) and put \
+                    drones in it."
+            .to_string(),
+        None => "Drones: build a *drone port* (a 3×3 pad, 40 kW while drones fly) and put drones in it.".to_string(),
+    }
+}
 
 /// Tip `i`'s text, main or side (empty for none).
 pub fn text(i: usize) -> &'static str {

@@ -350,9 +350,11 @@ impl Sim {
         if self.players.iter().flatten().all(|c| c.crafts.orders.is_empty()) {
             return;
         }
+        let draining = self.hunger_draining();
         for (i, core) in self.players.iter_mut().enumerate() {
             if let Some(core) = core.as_mut().filter(|c| !c.crafts.orders.is_empty()) {
-                let speed = player_bonus(&self.factory.research, &core.inventory, Stat::Crafting);
+                let fed = if draining && core.hunger.satiety > 0 { crate::food::FED_HAND_BONUS_PERMILLE } else { 0 };
+                let speed = player_bonus(&self.factory.research, &core.inventory, Stat::Crafting) + fed;
                 core.crafts.tick(&mut core.inventory, PlayerId(i as u8), speed, &mut self.events);
             }
         }

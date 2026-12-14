@@ -23,7 +23,9 @@ fn the_decor_rows_are_the_last_of_the_table_where_research_says() {
     let clay = crate::recipes::clay::CLAY_RECIPES.len();
     let lift = crate::recipes::refit::REFIT_LIFT.len();
     let power_belt = crate::recipes::refit::REFIT_POWER_BELT.len();
-    let food = crate::recipes::farm::FOOD_MACHINES.len() + crate::recipes::farm::FISH_MACHINES.len();
+    let food = crate::recipes::farm::FOOD_MACHINES.len()
+        + crate::recipes::farm::FISH_MACHINES.len()
+        + crate::recipes::cooking::COOKING_RECIPES.len();
     assert_eq!(
         MACHINE_RECIPES.len(),
         DECOR_FIRST as usize

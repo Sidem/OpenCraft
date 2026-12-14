@@ -151,14 +151,25 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
         g.sim.factory.write_signals(&mut tail_w);
         g.sim.codex.puzzles.write_state(&mut tail_w);
         tail_w.bool(g.sim.codex.automatic);
+        g.sim.fruit.write_state(&mut tail_w);
+        g.sim.starter_grants.write_state(&mut tail_w);
         let mut core_w = ByteWriter::default();
         g.sim.write_state(&mut core_w);
         let core_at = v3.windows(core_w.bytes.len()).position(|b| b == core_w.bytes.as_slice()).expect("core bytes");
         let tail_at = core_at + core_w.bytes.len() - tail_w.bytes.len();
         v3.drain(tail_at..tail_at + tail_w.bytes.len());
     }
-    // Inventories grew from 135 to 279 slots in save 106: shrink each player's inventory back for save 92.
+    // Inventories grew from 135 to 279 slots in save 106, and `hunger` joined PlayerCore in save 121: strip for save 92.
     for p in g.sim.players.iter().flatten() {
+        let mut lead = ByteWriter::default();
+        p.inventory.write_state(&mut lead);
+        lead.u64(p.key);
+        p.crafts.write_state(&mut lead);
+        p.helpers.write_state(&mut lead);
+        let mut hw = ByteWriter::default();
+        p.hunger.write_state(&mut hw);
+        let hat = v3.windows(lead.bytes.len()).position(|b| b == lead.bytes.as_slice()).expect("player bytes");
+        v3.drain(hat + lead.bytes.len()..hat + lead.bytes.len() + hw.bytes.len());
         let (mut cur, mut old) = (ByteWriter::default(), ByteWriter::default());
         p.inventory.write_state(&mut cur);
         p.inventory.write_state_v104(&mut old);
@@ -234,7 +245,8 @@ fn legacy_v2_grader_save_with_12_output_slots_loads_cleanly() {
     v2.extend_from_slice(&[0u8; 4 * 6]); // 4 extra empty output slots (12 total)
     v2.extend_from_slice(&v3[out_end..magic_at]);
     v2.extend_from_slice(&w_v2.bytes);
-    v2.extend_from_slice(&v3[magic_at + w_v3.bytes.len()..]);
+    // Save 123 appended `play_ticks` (8 bytes) after loose items; save 92 ended right after loose items.
+    v2.extend_from_slice(&v3[magic_at + w_v3.bytes.len()..v3.len() - 8]);
 
     let loaded = Game::from_save(&v2, 3).expect("legacy v2 grader save loads cleanly");
     let loaded_info = loaded.sim.factory.grader_info(gpos).expect("grader restored");

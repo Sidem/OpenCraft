@@ -155,13 +155,14 @@ fn queueing_ai_survey_orders_ore_scanning_ahead_of_advanced_scanning() {
     assert_eq!(r.state(survey), TechState::Done);
 }
 
-/// Saves hold raw ids, so a tech that got a new prerequisite since (Hover Pack: batteries need acid or lye from
-/// v0.21.0) keeps its place and the prerequisite goes in front. A queued find stays too, though its codex comes later.
+/// Saves hold raw ids, so a tech that got a new prerequisite since (Hover Pack needs Bauxite Processing; Construction
+/// Drones needs Bauxite Processing) keeps its place and the missing prerequisite goes in front. A queued find stays too,
+/// though its codex comes later.
 #[test]
 fn a_loaded_queue_gains_the_prerequisites_its_techs_got_since() {
     let mut r = Research::default();
     r.open_ring(Ring::Violet);
-    for t in [ids::ELECTRONICS, ids::BAUXITE_PROCESSING, ids::PROCESSORS, ids::PLASTICS] {
+    for t in [ids::ELECTRONICS, ids::ORE_CRUSHING, ids::GLASS, ids::FLUID_HANDLING, ids::PROCESSORS] {
         while r.state(t) != TechState::Done {
             r.enqueue(t);
             let next = r.current.unwrap();
@@ -173,5 +174,5 @@ fn a_loaded_queue_gains_the_prerequisites_its_techs_got_since() {
     let mut w = ByteWriter::default();
     r.write_state(&mut w);
     let back = Research::read_state(&mut ByteReader::new(&w.bytes)).unwrap();
-    assert_eq!(order(&back), vec![ids::ACIDS_LYE_AND_LUBRICANTS, hover, ids::FISHING_GROUNDS]);
+    assert_eq!(order(&back), vec![ids::BAUXITE_PROCESSING, hover, ids::FISHING_GROUNDS]);
 }

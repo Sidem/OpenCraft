@@ -42,7 +42,8 @@ export class TownSection {
     this.el.classList.toggle('hidden', data.length === 0);
     if (data.length === 0) return false;
     this.harbour.update(pos);
-    const key = data.join(',');
+    const credit = g.town_payment_credit(...pos);
+    const key = data.join(',') + '|' + credit.join(',');
     if (key === this.drawn) return true;
     this.drawn = key;
 
@@ -62,11 +63,14 @@ export class TownSection {
 
     const at = 5 + orderLines * 3;
     this.upkeepHead.textContent = built === 0 ? 'Camp upkeep per minute' : 'Next payment · once a minute';
+    const [saved, carriedBefore, nextCredit, scale] = credit.length >= 6 ? credit : [0, 0, 0, 100000];
     const upkeep: HTMLElement[] = [];
     for (let i = 0; i < data[at]; i++) {
       const [item, n, held] = data.slice(at + 1 + i * 3, at + 4 + i * 3);
+      const base = credit.length > 6 + i ? credit[6 + i] : n;
+      const bill = base > n ? `${fmt(n)} (was ${fmt(base)})` : fmt(n);
       const stock = held < n ? 'add ' + fmt(n - held) : fmt(held) + ' held';
-      const row = this.line(item, fmt(n) + ' · ' + stock, -1, held >= n);
+      const row = this.line(item, bill + ' · ' + stock, -1, held >= n);
       row.classList.toggle('short', built > 0 && held < n);
       upkeep.push(row);
     }
@@ -76,9 +80,18 @@ export class TownSection {
       const k = food + 1 + 2 * i;
       extras.push(data[k + 1] + ' × ' + g.item_name(data[k]));
     }
-    upkeep.push(h('p', 'mp-note', extras.length
-      ? 'Discount included · using ' + extras.join(' + ') + '. Ordinary rates resume when supplies run out.'
-      : 'Optional · food and wool save materials here, carbs, fat and protein together the most.'));
+    const creditPct = scale > 0 ? Math.floor((nextCredit * 100) / scale) : 0;
+    const beforePct = scale > 0 ? Math.floor((carriedBefore * 100) / scale) : 0;
+    const parts: string[] = [];
+    if (saved > 0) parts.push(`Saves ${fmt(saved)} item${saved === 1 ? '' : 's'}`);
+    if (creditPct > 0) parts.push(`${creditPct}% toward next saved item`);
+    else if (beforePct > 0 && extras.length === 0) parts.push(`${beforePct}% credit carried`);
+    const note = extras.length
+      ? `${parts.length ? parts.join(' · ') + ' · ' : ''}Using ${extras.join(' + ')}.`
+      : parts.length
+        ? `${parts.join(' · ')} · Deliver food or wool to lower the next bill.`
+        : 'Optional · food and wool save materials here, carbs, fat and protein together the most.';
+    upkeep.push(h('p', 'mp-note', note));
     this.upkeep.replaceChildren(...upkeep);
     return true;
   }

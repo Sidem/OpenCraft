@@ -1,6 +1,8 @@
 use super::*;
 
+mod district;
 mod pull;
+mod verify;
 use crate::item::{BEEF, BONE_MEAL, BRAN, CHICKEN, FISHMEAL, MUTTON, PORK, WHEY};
 use crate::recipes::{Category, MACHINE_RECIPES};
 
@@ -224,4 +226,462 @@ fn a_fish_house_splits_both_fish_and_everything_it_makes_is_wanted() {
         let eaten = (0..4u8).all(|k| crate::settlements::food_need(k, 2, |i| i == item) != [0; 3]);
         assert!(eaten, "{item:?} feeds every kind of town");
     }
+}
+
+/// `MEAL-STOVE`: explicit player-food whitelist — raw ingredients and town-macro inputs cannot be eaten,
+/// and ready-to-eat portions match the spec (`FOOD-RETUNE`: a full stomach is one day, snack a quarter, meal half,
+/// mixed meal three quarters).
+#[test]
+fn player_food_whitelist_excludes_raw_ingredients_and_uses_exact_portions() {
+    use crate::item::{ANIMAL_FAT, CHERRIES, MIXED_MEAL, PACKED_MEAL, SOYBEANS, VEG_PROTEIN, WHEAT};
+    assert_eq!(PLAYER_FOODS.len(), 5);
+    assert_eq!(satiety_ticks(CHERRIES), SNACK_TICKS);
+    assert_eq!(satiety_ticks(crate::item::COCONUT), SNACK_TICKS);
+    assert_eq!(satiety_ticks(CHEESE), SNACK_TICKS);
+    assert_eq!(satiety_ticks(PACKED_MEAL), MEAL_TICKS);
+    assert_eq!(satiety_ticks(MIXED_MEAL), MIXED_MEAL_TICKS);
+    let meal: &PlayerFood = player_food(PACKED_MEAL).unwrap();
+    assert_eq!(player_food(CHERRIES).unwrap().kind.ticks(), SNACK_TICKS);
+    assert_eq!(meal.kind, PortionKind::Ordinary);
+    assert_eq!(meal.kind.ticks(), MEAL_TICKS);
+    assert_eq!(player_food(MIXED_MEAL).unwrap().kind.ticks(), MIXED_MEAL_TICKS);
+    assert_eq!((SNACK_TICKS, MEAL_TICKS, MIXED_MEAL_TICKS, MAX_SATIETY), (18_000, 36_000, 54_000, 72_000));
+
+    // Never infer edibility from town macros: raw crops, flour, raw meat, raw fish, milk, eggs, butter, oils are not edible.
+    for raw in [
+        POTATO,
+        WHEAT,
+        SOYBEANS,
+        FLOUR,
+        VEG_OIL,
+        VEG_PROTEIN,
+        MILK,
+        EGGS,
+        BUTTER,
+        BEEF,
+        MUTTON,
+        PORK,
+        CHICKEN,
+        ANIMAL_FAT,
+        WHITE_FISH,
+        OILY_FISH,
+        FISH_FILLET,
+        FISH_OIL,
+        BRAN,
+        WHEY,
+        BONE_MEAL,
+        FISHMEAL,
+    ] {
+        assert!(!is_edible(raw), "{raw:?} must not be directly edible");
+        assert_eq!(satiety_ticks(raw), 0);
+    }
+
+    // Cooked meals are kept out of town food macros until audited (`MEAL-STOVE`); raw tree fruit is a town food,
+    // cherries for Carbs and the coconut for Fat (`FRUIT`, D-076).
+    for player_only in [PACKED_MEAL, MIXED_MEAL] {
+        assert!(food(player_only).is_none(), "{player_only:?} must stay out of town FOODS");
+    }
+    let richest = |item| (0..3).max_by_key(|&m| shares(item)[m]).unwrap();
+    assert_eq!((richest(CHERRIES), richest(crate::item::COCONUT)), (0, 1), "cherries are Carbs, the coconut Fat");
+}
+
+/// `MEAL-STOVE`: every cooking recipe outputs an edible meal, scales conservatively with input energy (zero duplication),
+/// and includes a plant-only mixed meal option.
+#[test]
+fn cooking_recipes_never_duplicate_food_energy_and_include_plant_mixed_meals() {
+    use crate::item::{MIXED_MEAL, PACKED_MEAL, SOYBEANS, VEG_PROTEIN};
+    let cooking: Vec<_> = MACHINE_RECIPES.iter().filter(|r| r.category == Category::Cooking).collect();
+    assert!(!cooking.is_empty());
+
+    // Potato starter recipe: 1 potato -> 2 packed meals in 10 s (20 minutes of food).
+    let potato_row = &MACHINE_RECIPES[crate::recipes::COOK_POTATO_ROW as usize];
+    assert_eq!(potato_row.category, Category::Cooking);
+    assert_eq!(potato_row.inputs, &[(POTATO, 1)]);
+    assert_eq!(potato_row.outputs, &[(PACKED_MEAL, 2)]);
+    assert_eq!(potato_row.seconds, 10.0);
+
+    // Plant-only mixed meal options exist (Flour + Veg Protein, Potato + Soybeans).
+    assert!(cooking.iter().any(|r| { r.outputs[0].0 == MIXED_MEAL && r.inputs == [(FLOUR, 1), (VEG_PROTEIN, 1)] }));
+    assert!(cooking.iter().any(|r| { r.outputs[0].0 == MIXED_MEAL && r.inputs == [(POTATO, 1), (SOYBEANS, 1)] }));
+
+    // Zero duplication: for every recipe whose inputs are all in FOODS, output meal-days never exceed the
+    // conservative 2,300 kcal/day floor (with single rod catch explicitly allowed 1 meal per whole fish),
+    // and mixed recipes never yield more satiety ticks than cooking their inputs separately.
+    let single_ticks = |item: ItemId| -> Option<u64> {
+        cooking
+            .iter()
+            .find(|r| r.inputs.len() == 1 && r.inputs[0] == (item, 1))
+            .map(|r| u64::from(r.outputs[0].1) * u64::from(satiety_ticks(r.outputs[0].0)))
+    };
+    for r in &cooking {
+        assert_eq!(r.outputs.len(), 1);
+        let (out_item, out_n) = r.outputs[0];
+        assert!(is_edible(out_item), "{out_item:?} must be edible");
+        let out_ticks = u64::from(out_n) * u64::from(satiety_ticks(out_item));
+        if r.inputs.len() == 1 {
+            let (in_item, in_n) = r.inputs[0];
+            if in_item != OILY_FISH {
+                let in_kcal: u64 = kcal(in_item).iter().sum::<u64>() * u64::from(in_n);
+                // At least 2,300 kcal per packed meal (`MEAL_TICKS`) of satiety.
+                assert!(
+                    in_kcal * u64::from(MEAL_TICKS) >= out_ticks * 2_300,
+                    "{:?}: {in_kcal} kcal cannot legitimately yield {out_ticks} ticks",
+                    r.inputs
+                );
+            }
+        } else {
+            // Mixed recipe trades ingredients for density: never exceeds sum of individual cooked ticks (or raw kcal floor).
+            if r.inputs.iter().all(|&(it, _)| food(it).is_some()) {
+                let in_kcal: u64 = r.inputs.iter().map(|&(it, n)| kcal(it).iter().sum::<u64>() * u64::from(n)).sum();
+                assert!(
+                    in_kcal * u64::from(MEAL_TICKS) >= out_ticks * 2_500,
+                    "mixed recipe {:?} duplicates energy: {in_kcal} kcal -> {out_ticks} ticks",
+                    r.inputs
+                );
+            }
+            if r.inputs.iter().all(|&(it, _)| single_ticks(it).is_some()) {
+                let separate: u64 = r.inputs.iter().map(|&(it, n)| single_ticks(it).unwrap() * u64::from(n)).sum();
+                assert!(
+                    out_ticks <= separate,
+                    "mixed recipe {:?} yields more satiety ({out_ticks}) than cooking separately ({separate})",
+                    r.inputs
+                );
+            }
+        }
+    }
+}
+
+/// `MEAL-STOVE`: hand loading and belt feeding produce identical outputs on Camp Stove; mixed recipes (`Pick::Chosen`)
+/// do not steal reserved single ingredients; output backing up stops cleanly before spending fuel or ingredients.
+#[test]
+fn camp_stove_hand_matches_belt_protects_reserved_food_and_stops_cleanly_when_full() {
+    use crate::block::{BELT, COAL_ORE, STOVE};
+    use crate::item::{PACKED_MEAL, SOYBEANS};
+    use crate::math::IVec3;
+
+    // 0. Camp Stove is portless like the Smelter: no dedicated input/output gates, yet belts work on any side.
+    assert!(
+        crate::factory::footprint::ported(STOVE).is_none(),
+        "Camp Stove should have no dedicated input/output gates"
+    );
+
+    // 1. Hand vs belt parity: two identical stoves, one hand-loaded and one belt-fed with 1 potato + 1 coal.
+    let mut sim_hand = crate::sim::Sim::new(55, 1);
+    let at = IVec3::new(0, 80, 0);
+    let below = |p: IVec3| p - IVec3::new(0, 1, 0);
+    sim_hand.factory.place(&mut sim_hand.world, STOVE, at, 0, below(at), 0);
+    sim_hand.factory.set_recipe(at, Some(crate::recipes::COOK_POTATO_ROW));
+    assert_eq!(sim_hand.factory.insert(at, POTATO, 1), 1);
+    assert_eq!(sim_hand.factory.insert(at, COAL_ORE.into(), 1), 1);
+
+    let mut sim_belt = crate::sim::Sim::new(55, 1);
+    sim_belt.factory.place(&mut sim_belt.world, STOVE, at, 0, below(at), 0);
+    sim_belt.factory.set_recipe(at, Some(crate::recipes::COOK_POTATO_ROW));
+    // Processor dir=0 faces back toward the placer: Front (Out) = +Z, Back (In) = -Z, Left/Right (In) = ±X.
+    // Put input boxes -> belts on Back (-Z, dir=2 into stove) and Left (-X, dir=1 into stove), and let output stay in out buffer.
+    let back_belt = at + IVec3::new(0, 0, -1);
+    let back_box = at + IVec3::new(0, 0, -2);
+    let left_belt = at + IVec3::new(-1, 0, 0);
+    let left_box = at + IVec3::new(-2, 0, 0);
+    sim_belt.factory.place(&mut sim_belt.world, crate::block::STORAGE, back_box, 2, below(back_box), 0);
+    sim_belt.factory.place(&mut sim_belt.world, BELT, back_belt, 2, below(back_belt), 0);
+    sim_belt.factory.place(&mut sim_belt.world, crate::block::STORAGE, left_box, 1, below(left_box), 0);
+    sim_belt.factory.place(&mut sim_belt.world, BELT, left_belt, 1, below(left_belt), 0);
+    crate::inventory::add_to_slots(sim_belt.factory.box_slots_mut(back_box).unwrap(), POTATO, 1);
+    crate::inventory::add_to_slots(sim_belt.factory.box_slots_mut(left_box).unwrap(), COAL_ORE.into(), 1);
+
+    for _ in 0..900 {
+        sim_hand.step();
+        sim_belt.step();
+    }
+    let ph = sim_hand.factory.processor_at(at, STOVE);
+    let pb = sim_belt.factory.processor_at(at, STOVE);
+    assert_eq!(ph.out.count(PACKED_MEAL), 2, "hand-loaded stove cooks 2 meals");
+    assert_eq!(pb.out.count(PACKED_MEAL), 2, "belt-fed stove matches hand run");
+
+    // Belts also connect on the front (input) and right (output) faces, just like a Smelter.
+    let mut sim_any_side = crate::sim::Sim::new(58, 1);
+    sim_any_side.factory.place(&mut sim_any_side.world, STOVE, at, 0, below(at), 0);
+    sim_any_side.factory.set_recipe(at, Some(crate::recipes::COOK_POTATO_ROW));
+    let front_belt = at + IVec3::new(0, 0, 1);
+    let front_box = at + IVec3::new(0, 0, 2);
+    let right_belt = at + IVec3::new(1, 0, 0);
+    let right_box = at + IVec3::new(2, 0, 0);
+    sim_any_side.factory.place(&mut sim_any_side.world, crate::block::STORAGE, front_box, 0, below(front_box), 0);
+    sim_any_side.factory.place(&mut sim_any_side.world, BELT, front_belt, 0, below(front_belt), 0); // -Z into Front
+    sim_any_side.factory.place(&mut sim_any_side.world, BELT, right_belt, 1, below(right_belt), 0); // +X out of Right
+    sim_any_side.factory.place(&mut sim_any_side.world, crate::block::STORAGE, right_box, 1, below(right_box), 0);
+    crate::inventory::add_to_slots(sim_any_side.factory.box_slots_mut(front_box).unwrap(), POTATO, 1);
+    crate::inventory::add_to_slots(sim_any_side.factory.box_slots_mut(front_box).unwrap(), COAL_ORE.into(), 1);
+    for _ in 0..1200 {
+        sim_any_side.step();
+    }
+    assert_eq!(
+        sim_any_side.factory.storage_count_at(right_box, PACKED_MEAL),
+        2,
+        "portless stove takes belts on Front and outputs on Right like a Smelter"
+    );
+
+    // 2. Mixed recipe does not steal reserved food: select Potato + Soybeans, insert only Potato + fuel.
+    let mixed_row = MACHINE_RECIPES
+        .iter()
+        .position(|r| r.category == Category::Cooking && r.inputs == [(POTATO, 1), (SOYBEANS, 1)])
+        .unwrap();
+    let mut sim = crate::sim::Sim::new(56, 1);
+    sim.factory.place(&mut sim.world, STOVE, at, 0, below(at), 0);
+    sim.factory.set_recipe(at, Some(mixed_row as u16));
+    assert_eq!(sim.factory.insert(at, POTATO, 1), 1);
+    assert_eq!(sim.factory.insert(at, COAL_ORE.into(), 1), 1);
+    for _ in 0..700 {
+        sim.step();
+    }
+    let p = sim.factory.processor_at(at, STOVE);
+    assert_eq!(p.input.count(POTATO), 1, "reserved potato must not be consumed without soybeans");
+    assert_eq!(p.fuel.count(COAL_ORE.into()), 1, "fuel must not burn while waiting on second mixed ingredient");
+    assert_eq!(p.out.count(PACKED_MEAL), 0);
+
+    // 3. Output backing up stops cleanly before spending fuel or ingredients and loses nothing.
+    let mut sim_full = crate::sim::Sim::new(57, 1);
+    sim_full.factory.place(&mut sim_full.world, STOVE, at, 0, below(at), 0);
+    sim_full.factory.set_recipe(at, Some(crate::recipes::COOK_POTATO_ROW));
+    // Fill output slot to stack limit (24 packed meals = 12 potatoes).
+    assert_eq!(sim_full.factory.insert(at, POTATO, 14), 14);
+    assert_eq!(sim_full.factory.insert(at, COAL_ORE.into(), 14), 14);
+    for _ in 0..9000 {
+        sim_full.step();
+    }
+    let p = sim_full.factory.processor_at(at, STOVE);
+    assert_eq!(p.out.count(PACKED_MEAL), 24, "output stops at full stack");
+    assert_eq!(p.input.count(POTATO), 2, "remaining 2 potatoes untouched once output is full");
+    let fuel_left = p.fuel.count(COAL_ORE.into());
+    let burn_left = p.burn;
+    // Step further while blocked: neither ingredients nor fuel should drain.
+    for _ in 0..1000 {
+        sim_full.step();
+    }
+    let p2 = sim_full.factory.processor_at(at, STOVE);
+    assert_eq!(p2.out.count(PACKED_MEAL), 24);
+    assert_eq!(p2.input.count(POTATO), 2);
+    assert_eq!(p2.fuel.count(COAL_ORE.into()), fuel_left, "blocked stove must not spend extra fuel");
+    assert_eq!(p2.burn, burn_left, "blocked stove must not burn remaining ember while output is full");
+}
+
+/// `FOOD-RETUNE`: a 4-potato hand harvest cooks into 80 minutes of food (it was 4 hours), and the meal slot takes a
+/// ready-to-eat stack from the cursor or a shift-click, gives it back to an empty cursor and refuses anything else.
+#[test]
+fn retuned_potato_food_and_the_meal_slot_clicks() {
+    use crate::action::Action;
+    use crate::food::hunger::MEAL_SLOT_CLICK;
+    use crate::item::PACKED_MEAL;
+    use crate::sim::{PlayerId, Sim};
+    const P0: PlayerId = PlayerId(0);
+
+    let potato_row = &MACHINE_RECIPES[crate::recipes::COOK_POTATO_ROW as usize];
+    let (meal, per_potato) = potato_row.outputs[0];
+    assert_eq!(4 * per_potato * satiety_ticks(meal) / 3_600, 80, "one harvest = 80 minutes of food");
+
+    let mut sim = Sim::new(44, 1);
+    sim.starter_grants.activate(true);
+    sim.apply(P0, Action::Give { item: POTATO, count: 3 });
+    sim.apply(P0, Action::Give { item: PACKED_MEAL, count: 5 });
+    let slot_of =
+        |sim: &Sim, item| sim.player(P0).unwrap().inventory.slots.iter().position(|s| s.item == item).unwrap();
+
+    // A raw potato on the cursor is refused and stays on the cursor.
+    let p = slot_of(&sim, POTATO) as u16;
+    sim.apply(P0, Action::ClickSlot { slot: p, shift: false });
+    sim.apply(P0, Action::PackMeal { slot: MEAL_SLOT_CLICK, count: 0 });
+    let core = sim.player(P0).unwrap();
+    assert!(core.hunger.reserve.is_empty());
+    assert_eq!((core.inventory.cursor.item, core.inventory.cursor.count), (POTATO, 3));
+    sim.apply(P0, Action::ClickSlot { slot: p, shift: false });
+
+    // Meals on the cursor go in; an empty cursor takes them back out.
+    let m = slot_of(&sim, PACKED_MEAL) as u16;
+    sim.apply(P0, Action::ClickSlot { slot: m, shift: false });
+    sim.apply(P0, Action::PackMeal { slot: MEAL_SLOT_CLICK, count: 0 });
+    let core = sim.player(P0).unwrap();
+    assert_eq!((core.hunger.reserve.item, core.hunger.reserve.count), (PACKED_MEAL, 5));
+    assert!(core.inventory.cursor.is_empty());
+    sim.apply(P0, Action::PackMeal { slot: MEAL_SLOT_CLICK, count: 0 });
+    assert_eq!(sim.player(P0).unwrap().inventory.cursor.count, 5);
+    assert!(sim.player(P0).unwrap().hunger.reserve.is_empty());
+    sim.apply(P0, Action::ClickSlot { slot: m, shift: false });
+
+    // Shift-click packs meals into the slot but moves a potato as before.
+    sim.apply(P0, Action::ClickSlot { slot: m, shift: true });
+    sim.apply(P0, Action::ClickSlot { slot: p, shift: true });
+    let core = sim.player(P0).unwrap();
+    assert_eq!(core.hunger.reserve.count, 5);
+    assert_eq!(core.inventory.count(PACKED_MEAL), 0);
+    assert_eq!(core.inventory.count(POTATO), 3, "a potato is never packed");
+}
+
+/// `HUNGER`: integer satiety ticks, zero-waste auto-eat timing (normal vs accelerated parity), mixed meals at zero
+/// before warning, manual waste confirmation, fed hand-work benefit without locomotion/powered-tool impairment,
+/// Creative/away/opening pauses, two players sharing a stove, late join, full inventory, and save 1 tick before auto-eat.
+#[test]
+fn hunger_satiety_auto_eat_parity_and_persistence() {
+    use crate::action::Action;
+    use crate::block::STOVE;
+    use crate::item::{MIXED_MEAL, PACKED_MEAL};
+    use crate::math::IVec3;
+    use crate::mode::Mode;
+    use crate::sim::{PlayerId, Sim};
+
+    const P0: PlayerId = PlayerId(0);
+    const P1: PlayerId = PlayerId(1);
+
+    // 1. Opening pauses hunger until miner lesson finishes (`Progress::Over`); Creative always pauses.
+    let mut g = crate::Game::new_normal(22, 2);
+    assert!(!g.sim.hunger_draining(), "hunger pauses during opening miner lesson");
+    g.run_ticks(300);
+    assert_eq!(g.sim.player(P0).unwrap().hunger.satiety, MAX_SATIETY);
+
+    // Finish opening -> hunger drains 1/tick and fed hand-work bonus (+15%) is active.
+    g.sim.opening.as_mut().unwrap().progress = crate::opening::Progress::Over;
+    assert!(g.sim.hunger_draining());
+    assert_eq!(g.sim.fed_hand_bonus(P0), FED_HAND_BONUS_PERMILLE);
+
+    // Creative pauses hunger immediately.
+    let mut creative = Sim::new(7, 1);
+    creative.starter_grants.activate(true);
+    creative.set_mode(Mode::Creative);
+    assert!(!creative.hunger_draining());
+    for _ in 0..100 {
+        creative.step();
+    }
+    assert_eq!(creative.player(P0).unwrap().hunger.satiety, MAX_SATIETY);
+
+    // 2. Exact auto-eat schedule (`FOOD-RETUNE`): from full (20m) with 3 packed meals (10m each), meals consume
+    // with zero waste at 10m, 20m and 30m (20m left after 30m); and from 15m, at 5m, 15m and 25m.
+    let mut h_full = Hunger::full();
+    h_full.reserve = crate::inventory::Stack { item: PACKED_MEAL, count: 3 };
+    let mut ate_full = Vec::new();
+    for t in 1..=108_000u32 {
+        if h_full.step_tick().is_some() {
+            ate_full.push(t);
+        }
+    }
+    assert_eq!(ate_full, vec![36_000, 72_000, 108_000], "zero-waste packed meals from full at 10, 20, 30 min");
+    assert_eq!((h_full.satiety, h_full.reserve.count, h_full.hungry_ticks), (MAX_SATIETY, 0, 0));
+
+    let mut h_day = Hunger::full();
+    h_day.satiety = MIXED_MEAL_TICKS; // 15 min
+    h_day.reserve = crate::inventory::Stack { item: PACKED_MEAL, count: 3 };
+    let mut ate_day = Vec::new();
+    for t in 1..=108_000u32 {
+        if h_day.step_tick().is_some() {
+            ate_day.push(t);
+        }
+    }
+    assert_eq!(ate_day, vec![18_000, 54_000, 90_000], "from 15m start, meals fire at 5, 15, 25 min");
+    assert_eq!((h_day.satiety, h_day.reserve.count, h_day.hungry_ticks), (MIXED_MEAL_TICKS, 0, 0));
+
+    // 3. A mixed meal (15m) auto-eats as soon as it fits, before any warning or hungry_ticks.
+    let mut h_mix = Hunger::full();
+    h_mix.reserve = crate::inventory::Stack { item: MIXED_MEAL, count: 1 };
+    for _ in 0..54_000 {
+        h_mix.step_tick();
+    }
+    assert_eq!(h_mix.satiety, MAX_SATIETY, "mixed meal consumed cleanly at tick 54,000");
+    assert_eq!(h_mix.reserve.count, 0);
+    assert_eq!(h_mix.hungry_ticks, 0, "zero hungry ticks when mixed meal fits at 0");
+    assert!(!h_mix.is_low_warning());
+
+    // 4. Normal vs accelerated rest run parity: identical Sim state hashes and satiety after 20 min.
+    let setup = || {
+        let mut s = Sim::new(42, 1);
+        s.tick = crate::daytime::DAY_TICKS - crate::daytime::START;
+        s.starter_grants.activate(true);
+        let p = s.players[0].as_mut().unwrap();
+        p.hunger.reserve = crate::inventory::Stack { item: PACKED_MEAL, count: 2 };
+        let bed = IVec3::new(2, s.world.generator().height_at(2, 2) + 1, 2);
+        s.put_bed(P0, bed, 0);
+        (s, bed)
+    };
+    let (mut normal, _) = setup();
+    let (mut accel, bed) = setup();
+    accel.apply(P0, Action::Rest(crate::rest::Lying { at: bed, pace: 8 }));
+    assert_eq!(accel.rest_speed(), 8);
+    // Run 72,005 ticks: normal 1 tick/iter, accelerated in 8-tick bursts.
+    for _ in 0..72_005 {
+        normal.step();
+    }
+    let mut rem = 72_005;
+    while rem > 0 {
+        let step = rem.min(accel.rest_speed());
+        for _ in 0..step {
+            accel.step();
+        }
+        rem -= step;
+    }
+    assert_eq!(normal.player(P0).unwrap().hunger, accel.player(P0).unwrap().hunger);
+    assert_eq!(normal.state_hash(), accel.state_hash(), "normal and fast-rest runs match bit-for-bit");
+
+    // 5. Manual eat waste confirmation, raw ingredient rejection, pack/unpack, and save 1 tick before auto-eat.
+    let mut sim = Sim::new(43, 1);
+    sim.starter_grants.activate(true);
+    sim.apply(P0, Action::Give { item: PACKED_MEAL, count: 2 });
+    sim.apply(P0, Action::Give { item: POTATO, count: 2 });
+    // Raw potato cannot be eaten or packed.
+    sim.apply(P0, Action::Eat { slot: 1, allow_waste: true });
+    sim.apply(P0, Action::PackMeal { slot: 1, count: 2 });
+    assert_eq!(sim.player(P0).unwrap().inventory.count(POTATO), 2);
+    // Eating when full with allow_waste = false is refused; allow_waste = true explicitly consumes.
+    sim.apply(P0, Action::Eat { slot: 0, allow_waste: false });
+    assert_eq!(sim.player(P0).unwrap().inventory.count(PACKED_MEAL), 2, "refuses silent waste");
+    sim.apply(P0, Action::Eat { slot: 0, allow_waste: true });
+    assert_eq!(sim.player(P0).unwrap().inventory.count(PACKED_MEAL), 1, "explicit waste confirmed");
+    // Pack remaining meal into reserve, drain to 1 tick before auto-eat, save & reload, then step 1 tick!
+    sim.apply(P0, Action::PackMeal { slot: 0, count: 1 });
+    assert_eq!(sim.player(P0).unwrap().hunger.reserve.count, 1);
+    sim.players[0].as_mut().unwrap().hunger.satiety = 36_001; // 1 tick before 36,000 lets a 36,000 meal fit exactly
+    let mut w = crate::bytes::ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut reloaded = Sim::new(43, 1);
+    let mut r = crate::bytes::ByteReader::new(&w.bytes);
+    reloaded.read_state(&mut r).expect("reload 1 tick before auto-eat");
+    assert_eq!(reloaded.player(P0).unwrap().hunger.satiety, 36_001);
+    assert_eq!(reloaded.player(P0).unwrap().hunger.reserve.count, 1);
+    reloaded.step();
+    assert_eq!(reloaded.player(P0).unwrap().hunger.satiety, MAX_SATIETY, "auto-eats on the exact next tick");
+    assert_eq!(reloaded.player(P0).unwrap().hunger.reserve.count, 0);
+
+    // 6. Empty reserve -> removes fed bonus, records hungry_ticks; disconnect/reconnect preserves balance & reserve;
+    // two players sharing a stove + late join.
+    sim.players[0].as_mut().unwrap().hunger.satiety = 0;
+    sim.players[0].as_mut().unwrap().hunger.reserve = Default::default();
+    assert_eq!(sim.fed_hand_bonus(P0), 0, "empty removes fed hand-work benefit");
+    sim.step();
+    assert_eq!(sim.player(P0).unwrap().hunger.hungry_ticks, 1);
+
+    sim.apply(P1, Action::Join { key: 999 });
+    assert_eq!(sim.player(P1).unwrap().hunger.satiety, MAX_SATIETY, "late joiner starts full");
+    assert_eq!(sim.player(P1).unwrap().hunger.reserve.count, 1, "starter meal begins in reserve");
+    sim.apply(P1, Action::Give { item: PACKED_MEAL, count: 3 });
+    let s1 = sim.player(P1).unwrap().inventory.slots.iter().position(|s| s.item == PACKED_MEAL).unwrap() as u16;
+    sim.apply(P1, Action::PackMeal { slot: s1, count: 3 });
+    sim.apply(P1, Action::ToggleAutoEat { on: false });
+    sim.apply(P1, Action::Leave { pos: crate::math::Vec3::ZERO });
+    // While away, P1's hunger does not drain.
+    for _ in 0..500 {
+        sim.step();
+    }
+    sim.apply(P1, Action::Join { key: 999 });
+    let h1 = sim.player(P1).unwrap().hunger;
+    assert_eq!((h1.satiety, h1.reserve.count, h1.auto_eat), (MAX_SATIETY, 4, false), "away preserves hunger & reserve");
+
+    // Two players sharing one stove both take cooked meals cleanly.
+    let at = IVec3::new(0, 80, 0);
+    sim.factory.place(&mut sim.world, STOVE, at, 0, at - IVec3::new(0, 1, 0), 0);
+    sim.factory.set_recipe(at, Some(crate::recipes::COOK_POTATO_ROW));
+    sim.factory.insert(at, POTATO, 2);
+    sim.factory.insert(at, crate::block::COAL_ORE.into(), 2);
+    for _ in 0..1300 {
+        sim.step();
+    }
+    assert_eq!(sim.factory.processor_at(at, STOVE).out.count(PACKED_MEAL), 4);
+    sim.apply(P0, Action::TakeContents { pos: at });
+    assert_eq!(sim.player(P0).unwrap().inventory.count(PACKED_MEAL), 4);
 }

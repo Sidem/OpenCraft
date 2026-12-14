@@ -12,7 +12,7 @@ use crate::math::IVec3;
 use crate::sim::{PlayerId, SimEvent};
 use crate::TICK_RATE;
 
-use super::{read_slot, Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DWELL, RANGE, SPEED};
+use super::{read_slot, Drone, Job, Note, ANY_SLOT, CARGO_STACKS, DWELL, RANGE, RESERVE_SLOT, SPEED};
 
 /// Most stops one trip may hold in a save.
 const MAX_STOPS: usize = 64;
@@ -60,14 +60,33 @@ impl Trip {
         self.ticks >= self.total
     }
 
-    /// Landing from a fetch: what a stop brought for a pack slot goes into that slot first (while it is empty or holds
-    /// the same item), with a pickup toast; the rest of the hold lands as usual.
-    pub(super) fn fill_slots(&mut self, inv: &mut Inventory, player: PlayerId, events: &mut Vec<SimEvent>) {
+    /// Landing from a fetch: what a stop brought for a pack slot (or `RESERVE_SLOT` for the player's packed-meal
+    /// reserve) goes into that slot first, with a pickup toast; the rest of the hold lands as usual.
+    pub(super) fn fill_slots(
+        &mut self,
+        inv: &mut Inventory,
+        hunger: &mut crate::food::Hunger,
+        player: PlayerId,
+        events: &mut Vec<SimEvent>,
+    ) {
         if self.store {
             return;
         }
         for s in self.stops.iter().filter(|s| s.slot != ANY_SLOT) {
             let n = held(&self.hold, s.item).min(s.count);
+            if s.slot == RESERVE_SLOT {
+                if !crate::food::is_edible(s.item) || !(hunger.reserve.is_empty() || hunger.reserve.item == s.item) {
+                    continue;
+                }
+                let k = n.min(item::stack_size(s.item).saturating_sub(hunger.reserve.count));
+                if k == 0 {
+                    continue;
+                }
+                hunger.reserve = Stack { item: s.item, count: hunger.reserve.count + k };
+                unload(&mut self.hold, s.item, k);
+                events.push(SimEvent::Gained { player, item: s.item, count: k });
+                continue;
+            }
             let Some(at) = inv.open_mut().get_mut(usize::from(s.slot)) else { continue };
             let k = n.min(item::stack_size(s.item).saturating_sub(at.count));
             if k == 0 || !(at.is_empty() || at.item == s.item) {
@@ -120,12 +139,21 @@ pub(super) fn plan(
     drone: &mut Drone,
     factory: &Factory,
     inv: &mut Inventory,
+    hunger: &crate::food::Hunger,
     player: PlayerId,
     events: &mut Vec<SimEvent>,
 ) -> Option<Trip> {
     let home = drone.home;
     let store = !matches!(drone.jobs.first()?, Job::Fetch { .. });
-    let mut p = Planner { factory, home, cargo: CARGO_STACKS, stops: Vec::new(), hold: Vec::new() };
+    let mut p = Planner {
+        factory,
+        home,
+        meal_box: hunger.meal_box,
+        reserve: hunger.reserve,
+        cargo: CARGO_STACKS,
+        stops: Vec::new(),
+        hold: Vec::new(),
+    };
     let mut note = |note, item| events.push(SimEvent::DroneNote { player, note, item });
     while p.cargo > 0 {
         let Some(&job) = drone.jobs.first() else { break };
@@ -166,6 +194,8 @@ enum Left {
 struct Planner<'a> {
     factory: &'a Factory,
     home: IVec3,
+    meal_box: Option<IVec3>,
+    reserve: Stack,
     /// Stacks the trip can still carry.
     cargo: u32,
     stops: Vec<Stop>,
@@ -173,8 +203,8 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
-    /// Plans taking up to `count` of `item` for pack slot `slot` (no more than the pack takes, nor the cargo), in
-    /// the order `stock_near` gives.
+    /// Plans taking up to `count` of `item` for pack slot `slot` (or `RESERVE_SLOT` exclusively from the player's
+    /// designated `meal_box`), in the order `stock_near` gives.
     fn fetch(
         &mut self,
         inv: &Inventory,
@@ -185,7 +215,15 @@ impl Planner<'_> {
     ) -> Left {
         let stack = item::stack_size(item).max(1);
         let planned: u32 = self.stops.iter().filter(|s| s.item == item).map(|s| s.count).sum();
-        let room = inv.space_for(item).saturating_sub(planned);
+        let room = if slot == RESERVE_SLOT {
+            if self.reserve.is_empty() || self.reserve.item == item {
+                stack.saturating_sub(self.reserve.count).saturating_sub(planned)
+            } else {
+                0
+            }
+        } else {
+            inv.space_for(item).saturating_sub(planned)
+        };
         let want = count.min(self.cargo * stack).min(room);
         if want == 0 {
             note(Note::PackFull, item);
@@ -193,6 +231,9 @@ impl Planner<'_> {
         }
         let mut got = 0;
         for s in self.factory.stock_near(self.home, item, RANGE) {
+            if slot == RESERVE_SLOT && self.meal_box != Some(s.pos) {
+                continue;
+            }
             let take = s.count.min(want - got);
             self.stops.push(Stop { at: s.pos, item, count: take, tick: 0, slot });
             got += take;

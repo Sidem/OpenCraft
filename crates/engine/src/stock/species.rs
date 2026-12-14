@@ -2,8 +2,8 @@
 //! at `k = 6`× biology speed (`D-043`, `D-052`).
 
 use crate::item::{
-    self, ItemId, BRAN, CATTLE_CRATE, CHICKEN_CRATE, EGGS, MILK, PIG_CRATE, POTATO, SHEEP_CRATE, STRAW, WHEAT, WHEY,
-    WOOL,
+    self, ItemId, BRAN, CATTLE_CRATE, CATTLE_PAIR, CHICKEN_CRATE, CHICKEN_PAIR, EGGS, MILK, PIG_CRATE, PIG_PAIR,
+    POTATO, SHEEP_CRATE, SHEEP_PAIR, STRAW, WHEAT, WHEY, WOOL,
 };
 
 /// Livestock species index (saved as `u8`; append-only).
@@ -43,8 +43,10 @@ pub struct SpeciesSpec {
     pub id: Species,
     pub name: &'static str,
     pub young_name: &'static str,
-    /// Livestock crate item representing one starter/surplus head of this species.
+    /// Surplus livestock transport crate item (relocate to another pen or process in an Abattoir).
     pub crate_item: ItemId,
+    /// Starter breeding pair delivered by a Harbour (accepted only by an empty enclosed gate; never processed).
+    pub pair_item: ItemId,
     /// Primary renewable product (`MILK`, `WOOL`, `EGGS`, or `ItemId::NONE` for meat-only pigs).
     pub product_item: ItemId,
     /// True if this species grazes world grass pasture (`Cattle`, `Sheep`); false for grain/forage trough feeders.
@@ -92,6 +94,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         name: "Cattle",
         young_name: "Calf",
         crate_item: CATTLE_CRATE,
+        pair_item: CATTLE_PAIR,
         product_item: MILK,
         grazes_grass: true,
         mature_days: 12,
@@ -117,6 +120,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         name: "Sheep",
         young_name: "Lamb",
         crate_item: SHEEP_CRATE,
+        pair_item: SHEEP_PAIR,
         product_item: WOOL,
         grazes_grass: true,
         mature_days: 9,
@@ -142,6 +146,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         name: "Pig",
         young_name: "Piglet",
         crate_item: PIG_CRATE,
+        pair_item: PIG_PAIR,
         product_item: ItemId::NONE,
         grazes_grass: false,
         mature_days: 6,
@@ -167,6 +172,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
         name: "Chicken",
         young_name: "Chick",
         crate_item: CHICKEN_CRATE,
+        pair_item: CHICKEN_PAIR,
         product_item: EGGS,
         grazes_grass: false,
         mature_days: 4,
@@ -188,7 +194,7 @@ pub const SPECIES: [SpeciesSpec; SPECIES_COUNT] = [
     },
 ];
 
-/// Returns which species a livestock transport crate holds, if any.
+/// Returns which species a surplus livestock transport crate holds, if any.
 pub const fn species_of_crate(item: ItemId) -> Option<Species> {
     match item {
         CATTLE_CRATE => Some(Species::Cattle),
@@ -199,10 +205,27 @@ pub const fn species_of_crate(item: ItemId) -> Option<Species> {
     }
 }
 
-/// True if `item` is a livestock transport crate (purchasable as starter stock at Harbours).
+/// True if `item` is a surplus livestock transport crate (relocation or Abattoir).
 #[inline]
 pub const fn is_livestock_crate(item: ItemId) -> bool {
     species_of_crate(item).is_some()
+}
+
+/// Returns which species a harbour starter breeding pair holds, if any.
+pub const fn species_of_pair(item: ItemId) -> Option<Species> {
+    match item {
+        CATTLE_PAIR => Some(Species::Cattle),
+        SHEEP_PAIR => Some(Species::Sheep),
+        PIG_PAIR => Some(Species::Pig),
+        CHICKEN_PAIR => Some(Species::Chicken),
+        _ => None,
+    }
+}
+
+/// True if `item` is a harbour starter breeding pair (accepted only by an empty enclosed gate; never processed).
+#[inline]
+pub const fn is_breeding_pair(item: ItemId) -> bool {
+    species_of_pair(item).is_some()
 }
 
 /// Feed dry-matter value (tenths of kg DM) of one item deposited into a Pasture Gate's feed trough.

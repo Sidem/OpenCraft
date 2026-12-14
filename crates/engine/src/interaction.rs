@@ -271,7 +271,12 @@ impl Game {
         // A crouched swing with a Mk3+ belt takes more blocks and as much longer as the root of their count.
         let wide = self.wide_swing(hit);
         let time = def.break_time * wide.map_or(1.0, |w| (w.1 as f32).sqrt());
-        let speed = tool_belt::speed(self.inventory().belt(), hit.id);
+        let belt = self.inventory().belt();
+        let mut speed = tool_belt::speed(belt, hit.id);
+        // Small fed hand-work benefit (+15%) applies only to bare-hand work, never to powered tools (`HUNGER`).
+        if belt == crate::item::ItemId::NONE {
+            speed *= 1.0 + self.sim.fed_hand_bonus(self.local) as f32 / 1000.0;
+        }
         self.mine_progress += if time == 0.0 { 1.0 } else { dt * speed / time };
         if self.mine_progress < 1.0 {
             return;
@@ -385,6 +390,14 @@ impl Game {
         }
         let inv = self.inventory();
         let held = inv.selected_stack();
+        // Picking up the fruit fallen under a fruit tree, empty-handed or holding its fruit (`food/fruit.rs`).
+        if !body.input.crouch
+            && self
+                .fruit_crop(hit.block)
+                .is_some_and(|t| t.crop.ground > 0 && (held.is_empty() || held.item == t.tree.fruit))
+        {
+            return Some(Action::Gather { pos: hit.block });
+        }
         // Farmland hand interactions: RMB harvests ripe/frosted crops, sows fallow plots with held seed,
         // and tills flat dirt/turf when aiming at its top face with seed (or crouching empty-handed).
         if hit.id == block::FARMLAND && !body.input.crouch {

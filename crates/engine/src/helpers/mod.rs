@@ -140,6 +140,12 @@ pub(crate) fn before_drone_orders(sim: &Sim, stream: &[u8]) -> Vec<u8> {
         lead.u64(p.key);
         p.crafts.write_state(&mut lead);
         let at = out.windows(lead.bytes.len()).position(|s| s == lead.bytes).expect("the player's bytes");
+        let mut helpers_w = ByteWriter::default();
+        p.helpers.write_state(&mut helpers_w);
+        let mut hunger_w = ByteWriter::default();
+        p.hunger.write_state(&mut hunger_w);
+        let h_start = at + lead.bytes.len() + helpers_w.bytes.len();
+        out.splice(h_start..h_start + hunger_w.bytes.len(), []);
         let start = at + lead.bytes.len() + 5; // after thrusting and jet
         let mut drone = ByteWriter::default();
         p.helpers.drone.write_state(&mut drone);

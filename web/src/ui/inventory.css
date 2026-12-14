@@ -149,7 +149,7 @@
   margin-top: 14px;
 }
 
-/* Equipment: the robot band (gear-figure.css), and beside it the upgrade buttons of the worn ladders, stacked. */
+/* Equipment: the surveyor outline (gear-figure.css), and beside it the upgrade buttons of the worn ladders, stacked. */
 .inv-gear-row {
   display: flex;
   align-items: center;

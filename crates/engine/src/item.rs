@@ -239,7 +239,7 @@ pub fn stack_size(id: ItemId) -> u32 {
 /// How many item ids there are: the table is `0..ITEM_COUNT`, blocks then `EXTRA`.
 pub const ITEM_COUNT: usize = 256 + EXTRA.len();
 
-const EXTRA: [ItemDef; 271] = [
+const EXTRA: [ItemDef; 280] = [
     ingot("Iron Ingot", tex::IRON_INGOT),
     ingot("Copper Ingot", tex::COPPER_INGOT),
     part("Iron Plate", tex::IRON_PLATE, [0.85, 0.14, 0.85]),
@@ -527,6 +527,33 @@ const EXTRA: [ItemDef; 271] = [
         size: [1.0; 3],
         places: block::BED,
     },
+    ItemDef { name: "Cattle Breeding Pair", stack: 1, tex: [tex::PLANKS; 3], size: [0.84, 0.74, 0.84], places: AIR },
+    ItemDef { name: "Sheep Breeding Pair", stack: 1, tex: [tex::PLANKS; 3], size: [0.80, 0.68, 0.80], places: AIR },
+    ItemDef { name: "Pig Breeding Pair", stack: 1, tex: [tex::PLANKS; 3], size: [0.80, 0.64, 0.80], places: AIR },
+    ItemDef { name: "Chicken Breeding Pair", stack: 1, tex: [tex::PLANKS; 3], size: [0.76, 0.56, 0.76], places: AIR },
+    wide_machine("Camp Stove", [tex::SMELTER_TOP, tex::SMELTER_SIDE, tex::STONE_BRICKS], block::STOVE),
+    ItemDef {
+        name: "Cherries",
+        stack: 24,
+        tex: [tex::PIGMENT_RED, tex::PIGMENT_RED, tex::PIGMENT_RED],
+        size: [0.44, 0.34, 0.44],
+        places: AIR,
+    },
+    ItemDef {
+        name: "Packed Meal",
+        stack: 24,
+        tex: [tex::PLANKS, tex::TERRACOTTA, tex::PLANKS],
+        size: [0.64, 0.36, 0.52],
+        places: AIR,
+    },
+    ItemDef {
+        name: "Hearty Meal",
+        stack: 24,
+        tex: [tex::MAT_BRASS, tex::TERRACOTTA, tex::PLANKS],
+        size: [0.68, 0.40, 0.56],
+        places: AIR,
+    },
+    ItemDef { name: "Coconut", stack: 24, tex: [tex::LOG_SIDE; 3], size: [0.40, 0.38, 0.46], places: AIR },
 ];
 
 /// A wood's log: bark round, the oak's rings at the ends; it places nothing.

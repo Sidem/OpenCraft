@@ -210,7 +210,9 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::RED_PACK | tex::GREEN_PACK | tex::IRON_ROD..=tex::FLASK_GLASS | tex::HANDLE | tex::STEEL | tex::GEAR => {
             items::pixel(layer, x, y)
         }
-        tex::AVATAR_SUIT..=tex::AVATAR_VISOR | tex::AVATAR_JOINT..=tex::AVATAR_PACK => avatar::pixel(layer, x, y),
+        tex::AVATAR_SUIT..=tex::AVATAR_IRIS | tex::AVATAR_JOINT..=tex::AVATAR_PACK | tex::HAIR..=tex::DENIM => {
+            avatar::pixel(layer, x, y)
+        }
         tex::STRATEGY_FOG => [56, 68, 79, 255],
         tex::STONE_PICKAXE..=tex::IRON_SHOVEL => {
             let i = layer - tex::STONE_PICKAXE;

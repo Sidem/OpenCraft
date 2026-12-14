@@ -107,7 +107,7 @@ export class RecipePicker {
         ? ''
         : tech >= 0
           ? `Research ${this.game.tech_name(tech)} first`
-          : 'Finish half of the previous ring and its parts first';
+          : 'Finish the previous ring’s required techs and pack parts first';
       if (c.lock.textContent !== note) c.lock.textContent = note;
     }
     // Recipes you can use first, the locked ones after them; each group keeps the engine's order.

@@ -75,7 +75,7 @@ export class CraftInfo {
       t.state === 'locked'
         ? lock >= 0
           ? `Research ${g.tech_name(lock)} to unlock it (T). Click for how to get it.`
-          : 'Finish half of the previous ring and its parts to unlock this pack (T).'
+          : 'Finish the previous ring’s required techs and pack parts to unlock this pack (T).'
         : t.state === 'ready'
           ? `Click to queue · Shift-click up to ${BULK_CRAFT} · Alt-click pins to To-do`
           : 'Click for where missing materials come from · Alt-click pins to To-do';

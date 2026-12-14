@@ -186,7 +186,7 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     assert!(card.state.starts_with("Cattle · "), "{}", card.state);
     assert!(card.pct.is_some_and(|p| p > 0 && p <= 100), "Condition {:?}", card.pct);
     let yields: Vec<_> = card.yields.iter().map(|y| y.0).collect();
-    assert_eq!(yields, [crate::item::MILK, crate::item::BEEF], "cattle give milk, and beef at the Abattoir");
+    assert_eq!(yields, [crate::item::MILK], "cattle teach milk before surplus beef");
     assert!(card.render(true).contains("Trough "), "grass and trough are the detail");
 
     // LOGIC-CTRL PastureCover & HerdCount sensors read real pasture stats!
@@ -254,9 +254,12 @@ fn pasture_pen_grazing_reproduction_products_manure_sensors_and_v111_save() {
     // Manure is accepted by FARM-SOIL as a complete N+P+K fertiliser!
     assert!(crate::farm::is_fertiliser(MANURE));
 
-    // Verify all 4 starter livestock crates are offered at Harbours for old/new worlds!
+    // Verify all 4 starter breeding pairs (and NOT slaughter crates) are offered at Harbours!
+    for pair in [crate::item::CATTLE_PAIR, crate::item::SHEEP_PAIR, crate::item::PIG_PAIR, crate::item::CHICKEN_PAIR] {
+        assert!(sim.settlements.offers(pair), "Harbour offers starter breeding pair {pair:?}");
+    }
     for cr in [CATTLE_CRATE, SHEEP_CRATE, PIG_CRATE, CHICKEN_CRATE] {
-        assert!(sim.settlements.offers(cr), "Harbour offers starter crate {cr:?}");
+        assert!(!sim.settlements.offers(cr), "Harbour never sells slaughter crate {cr:?}");
     }
     let _ = (EGGS, WOOL, MAX_COVER_KG_HA, AnimalAction::Graze);
 
@@ -396,4 +399,210 @@ fn cattle_stand_flank_to_flank_and_nose_to_rump() {
     }
     let gap = line[0].x_mm - line[1].x_mm;
     assert!((length - 10..length + 60).contains(&gap), "nose to rump {gap} mm vs barrel {length} mm");
+}
+
+/// Builds an enclosed 7×7 grass paddock at `(ox, y, oz)` with a Pasture Gate on its north edge.
+fn build_paddock(sim: &mut Sim, ox: i32, y: i32, oz: i32) -> IVec3 {
+    for x in ox..=ox + 6 {
+        for z in oz..=oz + 6 {
+            sim.world.set_block_anywhere(IVec3::new(x, y - 1, z), GRASS);
+            let edge = x == ox || x == ox + 6 || z == oz || z == oz + 6;
+            sim.world.set_block_anywhere(IVec3::new(x, y, z), if edge { WOOD_FENCE } else { AIR });
+            sim.world.set_block_anywhere(IVec3::new(x, y + 1, z), AIR);
+        }
+    }
+    let gate = IVec3::new(ox + 3, y, oz);
+    sim.world.set_block_anywhere(gate, PASTURE_GATE);
+    sim.factory.place(&mut sim.world, PASTURE_GATE, gate, 0, gate - IVec3::new(0, 1, 0), 0);
+    gate
+}
+
+/// Places a Harbour camp at `at` that never stalls on upkeep unless `stalled` is set.
+fn place_harbour(sim: &mut Sim, at: IVec3) {
+    use crate::block::TOWN_DEPOT;
+    use crate::settlements::{Town, HARBOUR};
+    sim.factory.place(&mut sim.world, TOWN_DEPOT, at, 0, at - IVec3::new(0, 1, 0), 0);
+    let mut t = Town::new(at, HARBOUR);
+    (t.built, t.planned, t.due) = (1, 1, u64::MAX);
+    t.delivered = vec![0; t.order().len()];
+    sim.settlements.towns.push(t);
+}
+
+#[test]
+fn stock_trade_protects_harbour_contracts_founders_and_pasture_economy() {
+    use crate::action::Action;
+    use crate::block::{ABATTOIR, LOG, RECYCLER, STONE};
+    use crate::item::{ItemId, CATTLE_PAIR, CHICKEN_PAIR, PIG_PAIR, SHEEP_PAIR};
+    use crate::sim::PlayerId;
+
+    let mut sim = Sim::new(77, 2);
+    sim.factory.research.complete_all();
+    let y = 120;
+    let h1 = IVec3::new(3000, y, -3000);
+    let h2 = IVec3::new(3400, y, -3000);
+    place_harbour(&mut sim, h1);
+    place_harbour(&mut sim, h2);
+    let abattoir = IVec3::new(20, y, 0);
+    let recycler = IVec3::new(26, y, 0);
+    sim.factory.place(&mut sim.world, ABATTOIR, abattoir, 0, abattoir - IVec3::new(0, 1, 0), 0);
+    sim.factory.place(&mut sim.world, RECYCLER, recycler, 0, recycler - IVec3::new(0, 1, 0), 0);
+
+    // 1. Stone and logs cannot turn starter pairs into meat or coins: Abattoir and Recycler reject every breeding pair.
+    for pair in [CATTLE_PAIR, SHEEP_PAIR, PIG_PAIR, CHICKEN_PAIR] {
+        assert_eq!(sim.factory.insert(abattoir, pair, 1), 0, "Abattoir rejects starter pair {pair:?}");
+        assert_eq!(sim.factory.insert(recycler, pair, 1), 0, "Recycler rejects starter pair {pair:?}");
+    }
+
+    // Without an empty enclosed pen, starter pair orders are refused.
+    sim.apply(PlayerId(0), Action::SetHarbourProduct { pos: h1, item: CATTLE_PAIR });
+    assert_eq!(sim.settlements.towns[0].product, ItemId::NONE, "needs an empty enclosed gate first");
+
+    // Build an enclosed gate for Cattle, plus an unrelated full Sheep pen.
+    let gate_cattle = build_paddock(&mut sim, 0, y, 0);
+    let gate_sheep = build_paddock(&mut sim, 40, y, 0);
+    sim.step();
+    assert!(sim.stock.pen_at(gate_sheep).unwrap().enclosed);
+    // Stock sheep pen directly via transport crate (existing crate route still works!).
+    assert_eq!(sim.factory.insert(gate_sheep, SHEEP_CRATE, 1), 1);
+    sim.step();
+    assert_eq!(sim.stock.pen_at(gate_sheep).unwrap().animals.len(), 2);
+
+    // Unrelated full sheep pen does NOT block ordering Cattle for the empty gate, AND blocks Sheep starter pair!
+    sim.apply(PlayerId(0), Action::SetHarbourProduct { pos: h1, item: SHEEP_PAIR });
+    assert_eq!(sim.settlements.towns[0].product, ItemId::NONE, "Sheep herd already exists");
+    sim.apply(PlayerId(0), Action::SetHarbourProduct { pos: h1, item: CATTLE_PAIR });
+    assert_eq!(sim.settlements.towns[0].product, CATTLE_PAIR, "Cattle starter pair accepted");
+
+    // Two players ordering at two harbours simultaneously: second harbour refused!
+    let p2 = PlayerId(1);
+    sim.apply(p2, Action::Join { key: 99 });
+    sim.apply(p2, Action::SetHarbourProduct { pos: h2, item: CATTLE_PAIR });
+    assert_eq!(sim.settlements.towns[1].product, ItemId::NONE, "duplicate concurrent harbour order refused");
+
+    // Pay halfway (4 stone, 2 logs), save & reload mid-delivery -> preserves paid progress!
+    sim.step();
+    assert_eq!(sim.factory.insert(h1, ItemId::block(STONE), 4), 4);
+    assert_eq!(sim.factory.insert(h1, ItemId::block(LOG), 2), 2);
+    for _ in 0..720 {
+        sim.step();
+    }
+    let mut w = ByteWriter::default();
+    sim.write_state(&mut w);
+    let mut back = Sim::new(77, 2);
+    let mut reader = ByteReader::new(&w.bytes);
+    reader.version = crate::save::SAVE_VERSION;
+    back.read_state(&mut reader).expect("reload mid-delivery");
+    assert_eq!(back.settlements.towns[0].product, CATTLE_PAIR);
+    let sim = &mut back;
+    sim.step(); // sync depot wants after reload
+
+    // Finish paying the remaining 4 logs; contract delivers ONE pair and stops!
+    assert_eq!(sim.factory.insert(h1, ItemId::block(LOG), 4), 4);
+    for _ in 0..2000 {
+        sim.step();
+    }
+    assert_eq!(sim.settlements.towns[0].product, ItemId::NONE, "starter contract stops after one breeding pair");
+    let (_, out) = sim.factory.depot_perk(h1).unwrap();
+    assert_eq!(out.count(CATTLE_PAIR), 1, "delivered exactly one Cattle Breeding Pair");
+
+    // Repeated order while pair sits undelivered in harbour output -> refused!
+    sim.apply(PlayerId(0), Action::SetHarbourProduct { pos: h1, item: CATTLE_PAIR });
+    assert_eq!(sim.settlements.towns[0].product, ItemId::NONE, "undelivered pair blocks repeat order");
+
+    // Non-empty gate refuses starter pair (preserving it in input); empty enclosed gate accepts it!
+    let mut took = 0;
+    sim.factory.take_contents(h1, |it, n| {
+        if it == CATTLE_PAIR {
+            took += n;
+            n
+        } else {
+            0
+        }
+    });
+    assert_eq!(took, 1);
+    assert_eq!(sim.factory.insert(gate_sheep, CATTLE_PAIR, 1), 1);
+    sim.step();
+    assert_eq!(sim.stock.pen_at(gate_sheep).unwrap().animals.len(), 2, "wrong/non-empty pen refuses starter pair");
+    assert_eq!(sim.factory.processor_at(gate_sheep, PASTURE_GATE).input.count(CATTLE_PAIR), 1, "preserved undelivered");
+    // Take the refused pair back out of the sheep gate and move it to the empty cattle gate.
+    sim.factory.processor_at_mut(gate_sheep, PASTURE_GATE).input.remove(CATTLE_PAIR, 1);
+
+    assert_eq!(sim.factory.insert(gate_cattle, CATTLE_PAIR, 1), 1);
+    sim.step();
+    assert_eq!(sim.stock.pen_at(gate_cattle).unwrap().animals.len(), 2, "empty enclosed gate accepts starter pair");
+
+    // Healthy starting cow gives milk by the very next 2-minute collection, and card teaches milk/manure before Abattoir.
+    let card = sim.stock.pen_at(gate_cattle).unwrap().card();
+    assert!(card.yields.iter().any(|&(it, _)| it == MILK), "card shows Milk yield");
+    assert!(!card.yields.iter().any(|&(it, _)| it == crate::item::BEEF), "no Abattoir prompt before surplus exists");
+    let next_col = (sim.tick / (DAY_TICKS / 10) + 1) * (DAY_TICKS / 10);
+    sim.tick = next_col;
+    sim.step();
+    assert!(
+        sim.factory.processor_at(gate_cattle, PASTURE_GATE).out.count(MILK) >= 1,
+        "healthy starting cow gives milk by next collection"
+    );
+
+    // 2. Founder protection & genuine surplus relocation to a new paddock!
+    {
+        let pen = sim.stock.pen_at_mut(gate_cattle).unwrap();
+        // Founders have mother_id == 0. Even if target_head == 0, founders are never crated.
+        let mut out = super::PenOutput::default();
+        pen.step(&sim.world, &sim.atmosphere, sim.tick + 1, true);
+        assert_eq!(pen.animals.len(), 2, "founders protected");
+        // Add a pregnant female offspring + one male offspring -> pregnancy protects her!
+        let mature_age = u64::from(Species::Cattle.spec().mature_days) * DAY_TICKS;
+        let g = pen.animals[0].genome;
+        let mut fem_off = super::Animal::new(10, Species::Cattle, false, 3500, y * 1000, 3500, 0, mature_age, 1, g);
+        fem_off.gestation_ticks = 1000;
+        let male_off = super::Animal::new(11, Species::Cattle, true, 3500, y * 1000, 3500, 0, mature_age, 1, g);
+        pen.animals.push(fem_off);
+        pen.animals.push(male_off);
+        let _ = &mut out;
+    }
+    sim.tick = (sim.tick / (DAY_TICKS / 10) + 1) * (DAY_TICKS / 10);
+    sim.step();
+    assert_eq!(sim.stock.pen_at(gate_cattle).unwrap().animals.len(), 4, "pregnant female protected from crating");
+
+    // Clear pregnancy (with cooldown so they don't re-mate on the same tick), block output -> herd stays intact;
+    // free output -> genuine pen-born surplus crates out!
+    {
+        let pen = sim.stock.pen_at_mut(gate_cattle).unwrap();
+        pen.animals[2].gestation_ticks = 0;
+        pen.animals[2].repro_cooldown = 10_000;
+        let blocked =
+            pen.step(&sim.world, &sim.atmosphere, (sim.tick / (DAY_TICKS / 10) + 1) * (DAY_TICKS / 10), false);
+        assert_eq!(blocked.crate_count, 0, "blocked belt leaves herd intact");
+        assert_eq!(pen.animals.len(), 4);
+        let freed = pen.step(&sim.world, &sim.atmosphere, (sim.tick / (DAY_TICKS / 10) + 2) * (DAY_TICKS / 10), true);
+        assert_eq!((freed.crate_item, freed.crate_count), (CATTLE_CRATE, 1), "pen-born surplus crates out");
+        assert_eq!(pen.animals.len(), 2, "founders remain");
+        assert!(pen.animals.iter().all(|a| a.mother_id == 0), "only founders left");
+    }
+
+    // Relocate surplus crate to a brand-new paddock!
+    let gate_new = build_paddock(sim, 80, y, 0);
+    sim.step();
+    assert_eq!(sim.factory.insert(gate_new, CATTLE_CRATE, 1), 1);
+    sim.step();
+    assert_eq!(sim.stock.pen_at(gate_new).unwrap().animals.len(), 2, "surplus crate stocks a new paddock");
+
+    // 3. Lost herd replacement during a harbour shortage!
+    sim.stock.remove_pen(gate_cattle);
+    sim.stock.remove_pen(gate_new);
+    let gate_replace = build_paddock(sim, 120, y, 0);
+    sim.step();
+    sim.settlements.towns[0].stalled = true; // shortage!
+    sim.apply(PlayerId(0), Action::SetHarbourProduct { pos: h1, item: CATTLE_PAIR });
+    assert_eq!(sim.settlements.towns[0].product, CATTLE_PAIR, "replacement after lost herd works during shortages");
+    let _ = gate_replace;
+
+    // 4. Fence gap preview diagnoses an open fence block!
+    let gap_pos = IVec3::new(121, y, 0);
+    sim.world.set_block_anywhere(gap_pos, AIR);
+    sim.stock.block_changed(&mut sim.world, gap_pos);
+    let open_pen = sim.stock.pen_at(gate_replace).unwrap();
+    assert!(!open_pen.enclosed);
+    assert!(open_pen.gap.is_some(), "diagnoses fence gap cell");
+    assert!(open_pen.card().state.contains("Fence gap"), "card previews fence gap: {}", open_pen.card().state);
 }

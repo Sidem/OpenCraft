@@ -45,6 +45,19 @@ fn with_leftovers() -> (Sim, Vec<IVec3>, IVec3) {
 fn reload(sim: &Sim, version: u32) -> Sim {
     let mut w = ByteWriter::default();
     sim.write_state(&mut w);
+    if version < 121 {
+        for p in sim.players.iter().flatten() {
+            let mut lead = ByteWriter::default();
+            p.inventory.write_state(&mut lead);
+            lead.u64(p.key);
+            p.crafts.write_state(&mut lead);
+            p.helpers.write_state(&mut lead);
+            let mut hw = ByteWriter::default();
+            p.hunger.write_state(&mut hw);
+            let hat = w.bytes.windows(lead.bytes.len()).position(|b| b == lead.bytes.as_slice()).expect("player bytes");
+            w.bytes.drain(hat + lead.bytes.len()..hat + lead.bytes.len() + hw.bytes.len());
+        }
+    }
     if version < 106 {
         for p in sim.players.iter().flatten() {
             let (mut cur, mut old) = (ByteWriter::default(), ByteWriter::default());

@@ -104,7 +104,7 @@ pub(super) fn mesh_shaped_blocks(
                     }
                 });
                 match kind(s) {
-                    Kind::Full | Kind::Ladder { .. } | Kind::Door { .. } => {}
+                    Kind::Full | Kind::Ladder { .. } | Kind::Door { .. } | Kind::Bed { .. } => {}
                     Kind::Slab { quarters, top } => emit_slab(ctx, quarters, top),
                     Kind::VSlab { quarters, dir } => emit_vslab(ctx, quarters, dir),
                     Kind::Stair { dir, inverted } => emit_stair(ctx, dir, inverted, corner),

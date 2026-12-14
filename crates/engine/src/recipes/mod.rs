@@ -16,6 +16,7 @@ mod chemistry;
 pub(crate) mod clay;
 mod compute;
 pub mod content;
+pub(crate) mod cooking;
 mod decor;
 pub mod dye;
 mod electronics;
@@ -55,6 +56,7 @@ mod wiring;
 use aluminium::*;
 use chemistry::*;
 use compute::*;
+use cooking::STOVE_RECIPE;
 use electronics::*;
 use farm::{
     ABATTOIR_RECIPE, DAIRY_RECIPE, FARM_DEPOT_RECIPE, FISHING_PLATFORM_RECIPE, FISH_HOUSE_RECIPE, GRAIN_SILO_RECIPE,
@@ -329,6 +331,7 @@ pub const RECIPES: &[Recipe] = &[
     FISH_HOUSE_RECIPE,
     LOGIC_BENCH_RECIPE,
     BED_RECIPE,
+    STOVE_RECIPE,
 ];
 
 /// The item that is block `id`, to keep the tables short.

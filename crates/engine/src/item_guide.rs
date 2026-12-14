@@ -16,9 +16,9 @@
 use crate::block::{self, BlockId};
 use crate::factory::{first_maker, tenths, tenths_a_minute, tiers};
 use crate::item::{
-    ItemId, CATTLE_CRATE, CHARCOAL, CHICKEN_CRATE, COIN, CRUDE_BARREL, DIESEL_BARREL, EGGS, LPG_BARREL, MANURE,
-    METHANE_BARREL, MILK, OILY_FISH, PIG_CRATE, POTATO, RAW_GAS_BARREL, SCRAP_METAL, SHEEP_CRATE, SOYBEANS, STRAW,
-    WHEAT, WHITE_FISH, WOOL,
+    ItemId, CATTLE_CRATE, CATTLE_PAIR, CHARCOAL, CHERRIES, CHICKEN_CRATE, CHICKEN_PAIR, COCONUT, COIN, CRUDE_BARREL,
+    DIESEL_BARREL, EGGS, LPG_BARREL, MANURE, METHANE_BARREL, MILK, OILY_FISH, PIG_CRATE, PIG_PAIR, POTATO,
+    RAW_GAS_BARREL, SCRAP_METAL, SHEEP_CRATE, SHEEP_PAIR, SOYBEANS, STRAW, WHEAT, WHITE_FISH, WOOL,
 };
 use crate::recipes::{Category, MACHINE_RECIPES, RECIPES};
 use crate::research::{Research, Unlock, TECHS};
@@ -282,13 +282,19 @@ const FOUND: &[(ItemId, &str)] = &[
     (EGGS, "Laid daily by Chickens fed grain or bran in a Pasture Gate pen."),
     (WOOL, "Sheared from Sheep grazing in a fenced Pasture Gate pen."),
     (MANURE, "Every well-fed herd leaves some: it comes out of the Pasture Gate with the rest, so filter the belt."),
-    (CATTLE_CRATE, "Starter breeding Cattle traded at a Harbour, or surplus mature head from a Cattle pasture."),
-    (SHEEP_CRATE, "Starter breeding Sheep traded at a Harbour, or surplus mature head from a Sheep pasture."),
-    (PIG_CRATE, "Starter breeding Pigs traded at a Harbour, or surplus mature head from a Pig pasture."),
-    (CHICKEN_CRATE, "Starter breeding Chickens traded at a Harbour, or surplus mature head from a Chicken pasture."),
+    (CATTLE_CRATE, "Surplus mature Cattle from a Cattle pasture: relocate to a new paddock or process in an Abattoir."),
+    (SHEEP_CRATE, "Surplus mature Sheep from a Sheep pasture: relocate to a new paddock or process in an Abattoir."),
+    (PIG_CRATE, "Surplus mature Pigs from a Pig pasture: relocate to a new paddock or process in an Abattoir."),
+    (CHICKEN_CRATE, "Surplus mature Chickens from a Chicken pasture: relocate to a new paddock or process in an Abattoir."),
+    (CATTLE_PAIR, "One-shot starter Cattle breeding pair traded at a Harbour for a matching empty enclosed Pasture Gate."),
+    (SHEEP_PAIR, "One-shot starter Sheep breeding pair traded at a Harbour for a matching empty enclosed Pasture Gate."),
+    (PIG_PAIR, "One-shot starter Pig breeding pair traded at a Harbour for a matching empty enclosed Pasture Gate."),
+    (CHICKEN_PAIR, "One-shot starter Chicken breeding pair traded at a Harbour for a matching empty enclosed Pasture Gate."),
     (WHITE_FISH, "Caught with a Fishing Rod or a Fishing Platform on a white-fish ground, where sea birds circle over the sea."),
     (OILY_FISH, "Caught with a Fishing Rod or a Fishing Platform on an oily-fish ground, where sea birds circle over the sea."),
-    (POTATO, "Cool, wet-climate root crop grown on tilled farmland; towns eat it as it is."),
+    (POTATO, "Cool, wet-climate root crop grown on tilled farmland; towns eat it as it is, or cook it on a Camp Stove."),
+    (CHERRIES, "Cherry trees bear them in autumn: hit a tree to shake one down, or pick up what fell under it."),
+    (COCONUT, "Palms by warm shores bear them in autumn: hit a palm to shake one down, or pick up what fell."),
     (STRAW, "Harvested alongside wheat and soybeans; burns as biomass fuel."),
 ];
 

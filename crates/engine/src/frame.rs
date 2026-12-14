@@ -65,14 +65,22 @@ impl Game {
         let feet = eye - Vec3::new(0.0, self.body().eye_height(), 0.0);
         let eye = self.crouch_glide.apply(eye, self.body().crouched(), dt);
         let eye = self.step_glide.apply(eye, dt);
+        let lying_eye = self.local_lying_eye(feet);
+        let fp_eye = self.rest_glide.apply(eye, lying_eye, dt);
+        let cam_eye = if self.third_person.distance > 0.0 {
+            lying_eye.map_or(fp_eye, |p| p + Vec3::new(0.0, 0.45, 0.0))
+        } else {
+            fp_eye
+        };
         let (look, solid) = (self.body().look_dir(), &self.sim.world);
-        let solid = |p| solid.get_block(p).is_some_and(|b| block::SOLID[b as usize] && !block::is_leaves(b));
+        let solid =
+            |p| solid.get_block(p).is_some_and(|b| block::SOLID[b as usize] && !block::is_leaves(b) && b != block::BED);
         let before = self.render_eye;
         if self.strategy.active() {
             self.advance_strategy(feet, dt);
             self.render_eye = self.strategy.eye();
         } else {
-            self.render_eye = self.third_person.camera(eye, feet, look, dt, solid);
+            self.render_eye = self.third_person.camera(cam_eye, feet, look, dt, solid);
         }
         self.settle_view(before, self.render_eye, dt);
         if self.strategy.active() {
@@ -81,6 +89,25 @@ impl Game {
             self.update_target_at(self.render_eye);
         } else {
             self.update_target();
+        }
+        // Keep targeting and the saved view separate from a temporary orbit.
+        self.third_person.showing_portrait = false;
+        if let Some(view) = &mut self.third_person.portrait {
+            let world = &self.sim.world;
+            let p_eye = lying_eye.map_or(fp_eye, |p| p + Vec3::new(0.0, 0.35, 0.0));
+            if let Some((pos, yaw, pitch)) = view
+                .camera(feet, p_eye, |p| world.get_block(p).is_none_or(|b| block::SOLID[b as usize] && b != block::BED))
+            {
+                self.third_person.feet = Some(feet);
+                self.third_person.showing_portrait = true;
+                self.render_eye = pos;
+                self.strategy.render_yaw = yaw;
+                self.strategy.render_pitch = pitch;
+                self.target = None;
+                self.target_item = None;
+                self.target_car = None;
+                self.target_lifter = None;
+            }
         }
         self.track_selected_item();
         self.update_scope(dt, self.render_eye);
@@ -102,6 +129,7 @@ impl Game {
         let wind_ms = self.reading_here().wind() as f32 * 0.01;
         self.smoke.begin_frame(dt, wind_ms);
         self.write_item_instances(dt, eye);
+        self.write_fruit_instances(eye);
         self.write_avatars(dt, eye);
         self.write_move_marker(eye);
         self.write_drone_instances(eye, alpha);
@@ -125,6 +153,7 @@ impl Game {
         );
         let factory_to = self.instances.len() / crate::factory::INSTANCE_FLOATS;
         self.write_signs(eye);
+        self.write_beds(eye);
         self.write_leds(eye);
         self.write_streets(eye);
         self.write_placed_torches(eye);
@@ -187,6 +216,12 @@ impl Game {
         self.fast.carry += dt.clamp(0.0, 0.1) * f64::from(speed - 1);
         let n = ((self.fast.carry + TICK_SLACK) / TICK) as u32;
         self.fast.carry = (self.fast.carry - f64::from(n) * TICK).max(0.0);
-        self.skip_time(f64::from(n) * TICK);
+        for _ in 0..n {
+            if self.world_speed() <= 1 {
+                self.fast.carry = 0.0;
+                break;
+            }
+            self.skip_time(TICK);
+        }
     }
 }

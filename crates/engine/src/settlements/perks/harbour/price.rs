@@ -46,7 +46,7 @@ fn build() -> Vec<Option<Price>> {
             if crate::farm::crop_of_item(item).is_some() {
                 return Some(seed_price.clone());
             }
-            if crate::stock::is_livestock_crate(item) {
+            if crate::stock::is_breeding_pair(item) {
                 return Some(crate_price.clone());
             }
             let content = content(item)?;

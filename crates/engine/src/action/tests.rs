@@ -680,6 +680,14 @@ fn samples() -> Vec<Action> {
         Action::BenchRun { pos },
         Action::BenchPost { pos, post: 2 },
         Action::Rest(crate::rest::Lying { at: pos, pace: 6 }),
+        Action::Gather { pos },
+        Action::ClaimStarter,
+        Action::Eat { slot: 0, allow_waste: false },
+        Action::PackMeal { slot: 1, count: 3 },
+        Action::ToggleAutoEat { on: true },
+        Action::SetHome { bed: pos, meal_box: Some(pos + IVec3::new(1, 0, 0)) },
+        Action::RefillReserve { bed: pos, box_pos: pos + IVec3::new(1, 0, 0) },
+        Action::SetWake { target: 1 },
     ]
 }
 

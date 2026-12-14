@@ -5,6 +5,8 @@
 //! blocks leave the world at once (`tree.rs`), the host draws it falling (`Sim::fallen`, not state), and after
 //! `FALL_TICKS` the trunk's logs, its limbs as sticks, its crown as leaves and a sapling or two land where the trunk
 //! lies. The crown comes down with it: a leaf the tree holds is never broken by itself (`sim::leaf_held_by_tree`).
+//! A fruit tree with fruit hanging is shaken, not chopped: each swing drops one fruit until none hangs, and a felled
+//! one gives half what still hangs and what lay under it (`food/fruit.rs`).
 //!
 //! Invariants: chops and falls change only through actions and ticks, and are saved (`write_state`); a chop is
 //! keyed by its trunk's foot (`tree::Trunk`), so swings at any of its low logs add up. Old worlds' oaks and logs a
@@ -18,6 +20,7 @@ pub use tree::{trunk, Trunk};
 use super::{PlayerId, Sim, SimEvent};
 use crate::block::{self, BlockId};
 use crate::bytes::{ByteReader, ByteWriter};
+use crate::food::fruit::{fruit_tree, FruitTree};
 use crate::item::{ItemId, STICK};
 use crate::math::{hash3, IVec3, Vec3};
 use crate::tool_belt;
@@ -171,6 +174,9 @@ impl Sim {
             return;
         }
         let log = self.world.block_anywhere_or_generate(trunk.foot);
+        if fruit_tree(log).is_some_and(|tree| self.shake_fruit(player, &trunk, tree, at)) {
+            return;
+        }
         let Some(core) = self.player(player) else { return };
         let speed = tool_belt::speed(core.inventory.belt(), log);
         let seed = self.world.generator().seed();
@@ -192,6 +198,25 @@ impl Sim {
             self.felling.chops.remove(at_);
             self.fell(&trunk, from);
         }
+    }
+
+    /// A swing at a fruit tree with fruit hanging shakes one down on the swinger's side instead of chopping; false when
+    /// none hangs.
+    fn shake_fruit(&mut self, player: PlayerId, trunk: &Trunk, tree: &FruitTree, at: Vec3) -> bool {
+        let early = crate::opening::hut_tree(self.opening) == Some(trunk.foot);
+        if !self.fruit.shake(tree, trunk.foot, self.tick, self.world.generator().seed(), early) {
+            return false;
+        }
+        let (cx, cz) = (trunk.centre[0] as f64, trunk.centre[1] as f64);
+        let len = ((at.x - cx).powi(2) + (at.z - cz).powi(2)).sqrt().max(1e-3);
+        let (ux, uz) = ((at.x - cx) / len, (at.z - cz) / len);
+        let r = trunk.radius as f64 + 0.5;
+        let pos = Vec3::new(cx + ux * r, at.y + 0.8, cz + uz * r);
+        self.events.push(SimEvent::Chopped { player, pos: at, struck: false, felled: false });
+        self.events.push(SimEvent::Dropped { pos, vel: Vec3::new(ux, 1.0, uz), item: tree.fruit, count: 1 });
+        // Counts as made, as a harvest does, so towns take fruit (`settlements::Made`).
+        self.settlements.made.insert(tree.fruit);
+        true
     }
 
     /// Where the chop of the tree on `foot` is, or would go, in `chops` (sorted by foot).
@@ -237,6 +262,11 @@ impl Sim {
             drops.push((crown, ItemId::block(block::sapling_of(leaf)), 1 + taken.leaves / LEAVES_PER_SAPLING));
             // Leaves can't be picked off a grown tree (`sim::leaf_held_by_tree`): its crown gives them here.
             drops.push((crown, ItemId::block(block::def(leaf).drop), taken.leaves.div_ceil(LEAVES_PER_ITEM)));
+        }
+        if let Some(tree) = fruit_tree(taken.log) {
+            let early = crate::opening::hut_tree(self.opening) == Some(trunk.foot);
+            let seed = self.world.generator().seed();
+            drops.push((crown, tree.fruit, self.fruit.fell(tree, trunk.foot, self.tick, seed, early)));
         }
         let drops = drops
             .into_iter()

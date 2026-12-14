@@ -1,0 +1,15 @@
+/* The "Claim meal" chip in the left HUD column (HUNGER, ui/hunger-cue.ts) while first-entry supplies wait for room.
+   The meal slot itself is on the hotbar (meal-slot.css). */
+#hunger-cue {
+  align-self: flex-start;
+}
+
+#hunger-cue .claim-btn {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.7);
+  background: var(--panel);
+  color: #fde68a;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}

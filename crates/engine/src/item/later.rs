@@ -261,3 +261,19 @@ pub const LOGIC_BENCH_ITEM: ItemId = ItemId(525);
 /// The Bed (REST): places `block::BED`; lying in it (or in a town house) lets the world run faster while every player
 /// rests (`rest/`).
 pub const BED_ITEM: ItemId = ItemId(526);
+/// Starter breeding pairs (`STOCK-TRADE`): one-shot harbour deliveries accepted only by a matching empty enclosed
+/// Pasture Gate; never accepted by the Abattoir or Recycler.
+pub const CATTLE_PAIR: ItemId = ItemId(527);
+pub const SHEEP_PAIR: ItemId = ItemId(528);
+pub const PIG_PAIR: ItemId = ItemId(529);
+pub const CHICKEN_PAIR: ItemId = ItemId(530);
+/// Camp Stove (`MEAL-STOVE`): places `block::STOVE`, cooking ready-to-eat meals from raw crops, eggs, meat and fish.
+pub const STOVE_ITEM: ItemId = ItemId(531);
+/// Cherries (`FRUIT`, D-076): the cherry tree's fruit, shaken off it or gathered under it in autumn (`food/fruit.rs`);
+/// a snack, and Carbs for a town. Id 532 was the unreleased Wild Berries, which old saves carry over as cherries.
+pub const CHERRIES: ItemId = ItemId(532);
+/// Ready-to-eat player meals cooked in the Camp Stove (`MEAL-STOVE`): 1-day ordinary meal and 1.5-day hearty mixed meal.
+pub const PACKED_MEAL: ItemId = ItemId(533);
+pub const MIXED_MEAL: ItemId = ItemId(534);
+/// Coconut (`FRUIT`, D-076): the palm's fruit, like cherries; a snack, and Fat for a town.
+pub const COCONUT: ItemId = ItemId(535);

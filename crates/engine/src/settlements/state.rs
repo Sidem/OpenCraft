@@ -7,7 +7,7 @@ use crate::bytes::{ByteReader, ByteWriter};
 use super::build::TownDrone;
 use super::perks::harbour::{price, Made};
 use super::plots::Plot;
-use super::{Settlements, Town, HARBOUR, KINDS, STAGES};
+use super::{Settlements, Town, CREDIT_SCALE, HARBOUR, KINDS, STAGES};
 
 impl Settlements {
     pub fn write_state(&self, w: &mut ByteWriter) {
@@ -30,6 +30,9 @@ impl Settlements {
             w.item(t.product);
             w.count(t.paid.len());
             t.paid.iter().for_each(|&p| w.u32(p));
+            w.u32(t.food_credit);
+            w.u8(t.credit_tie);
+            w.u64(t.last_fed);
         }
         self.made.write_state(w);
     }
@@ -67,6 +70,11 @@ impl Settlements {
                     town.product = product;
                     town.paid = if paid.len() == price.len() { paid } else { vec![0; price.len()] };
                 }
+            }
+            if r.version >= 119 {
+                town.food_credit = r.u32()?.min(CREDIT_SCALE as u32 - 1);
+                town.credit_tie = r.u8()?;
+                town.last_fed = r.u64()?;
             }
             towns.push(town);
         }

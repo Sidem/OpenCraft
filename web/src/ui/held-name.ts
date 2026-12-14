@@ -21,18 +21,21 @@ export class HeldName {
   /** Call every frame with the frame's time in milliseconds. */
   update(now: number): void {
     const g = this.game;
-    const slot = g.selected_slot(), item = g.slot_item(slot);
+    const slot = g.selected_slot(), inBar = slot < g.hotbar_size();
+    const item = inBar ? g.slot_item(slot) : 0;
     const shapeMode = g.held_shapeable_block() ? g.held_shape_mode() : -1;
     const paintInfo = g.held_paint_info();
     const paintHex = paintInfo ? g.held_paint_hex() : '';
-    const held = g.slot_count(slot) > 0;
+    const held = inBar && g.slot_count(slot) > 0;
     const key = held ? `${slot}:${item}:${shapeMode}:${paintInfo}` : `${slot}:`;
     if (key !== this.key) {
+      const hadKey = this.key !== '';
       this.key = key;
       this.shownAt = now;
       this.swatch.style.display = paintHex ? 'inline-block' : 'none';
       if (paintHex) this.swatch.style.backgroundColor = paintHex;
-      if (!held) this.label.textContent = '';
+      if (!inBar) this.label.textContent = hadKey ? 'Empty hands' : '';
+      else if (!held) this.label.textContent = '';
       else if (paintInfo) this.label.textContent = `${g.item_name(item)} · ${paintInfo}`;
       else if (shapeMode === 0) this.label.textContent = `${g.item_name(item)} · Shift+R shapes`;
       else if (shapeMode > 0) this.label.textContent = `${g.item_name(item)} · ${g.held_shape_name()}`;

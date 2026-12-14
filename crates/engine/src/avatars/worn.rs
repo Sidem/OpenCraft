@@ -1,6 +1,6 @@
-//! Worn gear on the Kestrel rig (GEAR-BODY): each equipment slot has a body anchor, and what is worn there is drawn
+//! Worn gear on the surveyor rig (GEAR-BODY): each equipment slot has a body anchor, and what is worn there is drawn
 //! from its own item model (`item_models/wear.rs`, tier stripes included), so a player can tell at a glance what
-//! another carries. With nothing worn the robot is bare: no pack, no thruster bells, no antenna. Presentation only.
+//! another carries. With nothing worn the surveyor is bare: no pack, no thruster bells, no antenna. Presentation only.
 //! Anchors are in the rig's frame before its yaw (x right, y up, -z ahead), sizes in blocks a model unit (`K_*`).
 //! To show a new slot: an anchor and a call from `model.rs`.
 
@@ -14,7 +14,7 @@ use crate::math::Vec3;
 use std::f64::consts::PI;
 
 /// Model units to blocks: a pack on the back, a hauler moved down to the waist under a flight pack, the tool belt, the
-/// exo frame (shoulder bar to hips), goggles on the helmet.
+/// exo frame (shoulder bar to hips), goggles over the eyes.
 const K_PACK: f64 = 0.62;
 const K_LOW_PACK: f64 = 0.48;
 const K_BELT: f64 = 0.46;
@@ -87,7 +87,7 @@ pub(super) fn head(rig: &mut Rig, worn: &[ItemId; SLOTS], head: Vec3, tilt: f64)
     let yaw = rig.head_yaw;
     let mut on_head = Rig { out: rig.out, at, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
     let turn = mul(rx_m(tilt), yaw_m(PI));
-    let parts = placed_parts(goggles, super::model::rotate(Vec3::new(0.0, 0.1, -0.16), tilt), turn, K_GOGGLES);
+    let parts = placed_parts(goggles, super::model::rotate(Vec3::new(0.0, 0.012, -0.154), tilt), turn, K_GOGGLES);
     on_head.model_parts(&parts);
 }
 
@@ -100,14 +100,14 @@ pub(super) fn ankle(rig: &mut Rig, worn: &[ItemId; SLOTS], ankle: Vec3, side: f6
     }
     let spring = boots == SPRING_BOOTS;
     let cuff = if spring { tex::MAT_EMBER } else { tex::MAT_AETHER };
-    rig.part(ankle + Vec3::new(0.0, 0.06, 0.0), [0.18, 0.05, 0.19], 0.0, 0.0, 1.0, cuff);
+    rig.round_part(ankle + Vec3::new(0.0, 0.08, 0.0), [0.138, 0.048, 0.144], 0.0, 0.0, 1.0, cuff);
     if spring {
-        for (y, turn) in [(-0.12, 0.0), (-0.09, 0.8)] {
-            rig.round_part(ankle + Vec3::new(0.0, y, 0.12), [0.09, 0.025, 0.09], 0.0, turn, 1.0, tex::MAT_METAL);
+        for (y, turn) in [(-0.06, 0.0), (-0.03, 0.8)] {
+            rig.round_part(ankle + Vec3::new(0.0, y, 0.11), [0.082, 0.024, 0.082], 0.0, turn, 1.0, tex::MAT_METAL);
         }
     } else {
-        rig.part(ankle + Vec3::new(side * 0.1, -0.02, 0.0), [0.04, 0.08, 0.08], 0.0, 0.0, 1.0, tex::MAT_METAL);
-        rig.part(ankle + Vec3::new(side * 0.122, -0.02, 0.0), [0.006, 0.03, 0.03], 0.0, 0.0, 1.0, tex::LAMP_BLUE);
+        rig.part(ankle + Vec3::new(side * 0.088, 0.0, 0.0), [0.036, 0.075, 0.075], 0.0, 0.0, 1.0, tex::MAT_METAL);
+        rig.part(ankle + Vec3::new(side * 0.108, 0.0, 0.0), [0.006, 0.028, 0.028], 0.0, 0.0, 1.0, tex::LAMP_BLUE);
     }
 }
 
@@ -115,7 +115,7 @@ pub(super) fn ankle(rig: &mut Rig, worn: &[ItemId; SLOTS], ankle: Vec3, side: f6
 pub(super) fn wrist(rig: &mut Rig, worn: &[ItemId; SLOTS], elbow: Vec3, wrist: Vec3) {
     let Some(tier) = equipment::ladder_tier(worn[GLOVES]) else { return };
     let cuff = if tier == 0 { tex::MAT_FABRIC } else { tex::stripe(tier) };
-    rig.link(wrist + (elbow - wrist) * 0.3, wrist + (elbow - wrist) * 0.08, [0.15, 0.0, 0.16], cuff);
+    rig.round_link(wrist + (elbow - wrist) * 0.3, wrist + (elbow - wrist) * 0.08, [0.102, 0.0, 0.108], cuff);
 }
 
 /// The flame under a thrusting flight pack at `at`: from both jetpack nozzles, or a blue wash under the hover fans.

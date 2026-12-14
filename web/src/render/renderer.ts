@@ -8,6 +8,7 @@
 
 import { BoxPipeline } from './boxes';
 import { AnimalPass } from './animals';
+import { AvatarPass } from './avatars';
 import { ChunkMeshes, chunkKey, CHUNK, type ChunkMesh } from './chunk-meshes';
 import { CropPass } from './crops';
 import { FirePipeline } from './fire';
@@ -65,6 +66,7 @@ export class Renderer {
   private readonly shapedTranslucent: TerrainProgram;
 
   private readonly boxes: BoxPipeline;
+  private readonly avatars: AvatarPass;
   private readonly halos: HaloPipeline;
   private readonly smoke: SmokePipeline;
   private readonly fire: FirePipeline;
@@ -141,6 +143,7 @@ export class Renderer {
     this.shapedTranslucent = pass(shapedVert, ['SHAPED', 'TRANSLUCENT']);
 
     this.boxes = new BoxPipeline(gl, instanceFloats, this.linearOn);
+    this.avatars = new AvatarPass(gl, this.linearOn);
     this.halos = new HaloPipeline(gl);
     this.smoke = new SmokePipeline(gl);
     this.fire = new FirePipeline(gl);
@@ -394,6 +397,7 @@ export class Renderer {
     drawCalls += this.boxes.drawXray(this.viewProj, sky, fog, f.xray, f.xrayCount, f.xrayRound, f.xrayRoundCount, f.xrayRadius, f.xrayFade, f.beltScroll);
     drawCalls += this.boxes.drawStatic(this.viewProj, this.planes, f.eye, sky, fog, f.beltScroll);
     drawCalls += this.boxes.draw(this.viewProj, sky, fog, f.boxes, f.boxCount, f.round, f.roundCount, undefined, f.beltScroll);
+    drawCalls += this.avatars.draw(this.viewProj, sky, fog, f.avatars, f.avatarCount);
     t.mark('grass');
     drawCalls += this.grass.draw(this.viewProj, f.eye, sky, fog, f.seasonGround, ground, wv, this.grassQuality)[0];
     drawCalls += this.crops.draw(this.viewProj, f.eye, sky, fog, ground, wv)[0];

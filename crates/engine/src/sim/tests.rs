@@ -88,7 +88,10 @@ const B: PlayerId = PlayerId(1);
 // (previous: 6_738_546_570_426_149_935, which leaving them out still gives).
 // Saves 116 and 117: each belt saves its pulse, and the core ends with whether a sensor was at work (previous:
 // 14_264_959_243_276_015_167, which leaving both out still gives).
-const GOLDEN_HASH: u64 = 12_291_952_802_061_760_615;
+// Updated for saves 119–121 (town food credit, starter bed/forage/starter grants, PlayerCore::hunger, and FARM-PACE research unlocks).
+// FOOD-RETUNE: a full stomach is 72,000 ticks, not 108,000 (previous: 16_028_729_023_735_455_569, which setting every
+// player's satiety back to 108,000 still gives).
+const GOLDEN_HASH: u64 = 3_717_737_285_366_058_129;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

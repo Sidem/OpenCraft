@@ -73,6 +73,7 @@ import { ResearchPanel } from './ui/research';
 import { SoundLab } from './ui/sound-lab';
 import { Vignette } from './ui/vignette';
 import { XrayBadge } from './ui/xray-badge';
+import { HungerCue } from './ui/hunger-cue';
 import { RestCue } from './ui/rest-cue';
 import { WorldMap } from './ui/worldmap';
 import { LeavePrompt } from './ui/leave-prompt';
@@ -165,7 +166,7 @@ async function main(): Promise<void> {
   const comfort = new ComfortStore();
   const vignette = new Vignette(comfort);
   vignette.previewing = () => menu.previewing;
-  const xray = new XrayBadge(game), rest = new RestCue(game);
+  const xray = new XrayBadge(game), rest = new RestCue(game), hunger = new HungerCue(game, (id) => hud.itemIcon(id));
   const comfortPanel = new ComfortPanel(comfort);
   document.getElementById('comfort')!.append(comfortPanel.screen);
   const skyStore = new SkyStore();
@@ -295,17 +296,18 @@ async function main(): Promise<void> {
     const dt = Math.min((now - last) / 1000, 0.1);
     last = now;
 
-    if (input.locked) {
-      // Looking through a telescope, the same mouse movement turns the picture as far as it always does.
-      views.advance((MOUSE_SENSITIVITY * comfort.settings.sensitivity) / 100 / game.scope_zoom());
-    }
-    plans.advance(input.held('KeyX'), input.held('KeyZ'));
+    // Also release the inspection view when a panel or window blur takes the pointer.
+    views.advance((MOUSE_SENSITIVITY * comfort.settings.sensitivity) / 100 / game.scope_zoom());
+    plans.advance(!input.held('F2') && input.held('KeyX'), !input.held('F2') && input.held('KeyZ'));
     for (const a of input.takeActions()) {
       if (views.action(a) || plans.action(a)) continue;
       if (a.kind === 'debug') hud.toggleDebug();
       else if (a.kind === 'hint') hints.skip();
       else if (a.kind === 'map') minimap.toggle();
-      else if (a.kind === 'slot') game.select_slot(a.slot);
+      else if (a.kind === 'slot') {
+        if (game.selected_slot() === a.slot) game.unselect_slot();
+        else game.select_slot(a.slot);
+      } else if (a.kind === 'unselect') game.unselect_slot();
       else if (a.kind === 'fly') game.toggle_fly();
       else if (a.kind === 'flare') raiseFlare(game, coop);
       else if (a.kind === 'drop') game.drop_selected();
@@ -443,6 +445,7 @@ async function main(): Promise<void> {
       wasReady = ready;
     }
 
+    views.frame();
     scope.update();
     const hasTarget = game.has_target();
     signFaces.update();
@@ -455,6 +458,7 @@ async function main(): Promise<void> {
       pitch: game.camera_pitch(),
       target: hasTarget ? [game.target_x(), game.target_y(), game.target_z()] : null,
       targetFit: !hasTarget ? [] : Array.from(game.target_fit()),
+      targetCorners: !hasTarget ? [] : Array.from(game.target_corners()),
       selectedItem: Array.from(game.selected_item_box()),
       mineProgress: game.mine_progress(),
       time: game.sun_time(),
@@ -487,6 +491,7 @@ async function main(): Promise<void> {
     vignette.update(dt, game.camera_yaw(), game.camera_pitch(), game.eye_x(), game.eye_y(), game.eye_z());
     xray.update();
     rest.update();
+    hunger.update();
     const labels = new Float32Array(wasm.memory.buffer, game.label_ptr(), game.label_count() * 4);
     nameTags.update(labels, game.label_count(), renderer, (id) => coop?.name(id));
 

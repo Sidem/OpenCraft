@@ -64,8 +64,8 @@ impl Game {
         }
     }
 
-    /// Game time played in this world, in seconds.
+    /// Real-time seconds played in this world (unaffected by accelerated sleep ticks).
     pub fn play_seconds(&self) -> f64 {
-        self.sim.tick as f64 * TICK
+        self.play_ticks as f64 * TICK
     }
 }

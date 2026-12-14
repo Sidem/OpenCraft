@@ -1,0 +1,19 @@
+/* The empty-hands hotbar slot (empty-hand.ts): sits right after slot 9, matching the 1–9, 0 number row. */
+.slot.empty-hand {
+  border-style: dashed;
+}
+
+.slot.empty-hand svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s;
+}
+
+.slot.empty-hand.selected svg {
+  stroke: rgba(255, 255, 255, 0.92);
+}

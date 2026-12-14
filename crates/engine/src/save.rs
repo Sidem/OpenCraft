@@ -58,7 +58,16 @@ use crate::Game;
 /// handed an item on this tick (`Belt::pulse`).
 /// 117 = whether a sensor has ever switched a machine by itself (`Codex::automatic`) ends the core.
 /// 118 = each town plot saves what is laid on the way to its door (`settlements/walks.rs`; older plots have none).
-pub const SAVE_VERSION: u32 = 118;
+/// 119 = each town saves carried food-discount credit, rotating tie cursor, and last-fed tick (`settlements/state.rs`).
+/// 120 = workers' hut site (`opening/hut.rs`), starter warm-bed state (`farm/save.rs`), bounded berry forage regrowth
+/// (`food/forage.rs`), and per-identity first-entry food grants (`food/starter.rs`).
+/// 121 = per-player hunger, packed-meal reserve, auto-eat toggle, and home shelter binding (`food/hunger.rs`, `rest/shelter.rs`).
+/// 122 = this year's fruit taken from trees (`food/fruit.rs`) replaces the berry regrowth list; the unreleased Berry Bush
+/// block (307) reads as air (`ByteReader::block`) and the hut keeps its cherry tree's foot where the bush was.
+/// 123 = 2×1×1 bed shapes (`shape::BED_FOOT_BASE..=55`) and real-time `play_ticks` saved after loose items so recorded
+/// play time never speeds up during accelerated sleep (`api/save.rs`).
+/// 124 = `Inventory::selected` may be `NO_SLOT` (`HOTBAR_SLOTS`, empty hands / no hotbar slot selected).
+pub const SAVE_VERSION: u32 = 124;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.
@@ -90,6 +99,7 @@ impl Game {
             }
         }
         self.items.write_state(&mut w);
+        w.u64(self.play_ticks);
         w.bytes
     }
 
@@ -163,6 +173,7 @@ fn read_game(r: &mut ByteReader, seed: u32, layers: Layers, view_radius: u32) ->
         g.bodies.push(if present { Some(Player::read_state(r)?) } else { None });
     }
     g.items = Items::read_state(r)?;
+    g.play_ticks = if r.version >= 123 { r.u64()? } else { g.sim.tick };
     // The local player must exist in the core and as a body, and nothing may follow.
     let local_body = g.bodies.get(g.local.0 as usize).is_some_and(Option::is_some);
     if !r.is_done() || !local_body || g.sim.player(g.local).is_none() {

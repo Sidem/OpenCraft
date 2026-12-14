@@ -81,7 +81,7 @@ impl Factory {
             s.step(belts);
         }
         for (i, (m, &p)) in sinks.processors.iter_mut().zip(&power.process_pole).enumerate() {
-            if switch::is_listed(manual_off, m.pos) {
+            if switch::is_listed(manual_off, m.pos) || (!m.draws_power() && power.off.contains(&m.pos)) {
                 (m.speed, m.status) = (0, process::Status::Off);
                 continue;
             }

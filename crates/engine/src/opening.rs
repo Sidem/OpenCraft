@@ -43,6 +43,8 @@ pub struct Opening {
     /// scenes from before version 67.
     pub coal: Option<IVec3>,
     pub iron: Option<IVec3>,
+    /// The workers' hut beside the iron line (`opening/hut.rs`, `HOME-START`). None in scenes from before version 120.
+    pub hut: Option<HutSite>,
 }
 
 /// How far the world's opening has got. It never goes back.
@@ -302,11 +304,15 @@ impl Opening {
                     w.ivec3(p);
                 }
             }
+            w.bool(o.hut.is_some());
+            if let Some(h) = o.hut {
+                h.write_state(w);
+            }
         }
     }
 
     /// Before version 57 there was no progress byte: the scene starts at `Start` (see `migrate`). Before version 67
-    /// there were no patches.
+    /// there were no patches. Before version 120 there was no workers' hut.
     pub fn read_state(r: &mut ByteReader) -> Option<Option<Opening>> {
         if !r.bool()? {
             return Some(None);
@@ -320,7 +326,8 @@ impl Opening {
             Some(Some(r.ivec3()?))
         };
         let (coal, iron) = (patch()?, patch()?);
-        Some(Some(Opening { gap, loose, source, out, progress, coal, iron }))
+        let hut = if r.version >= 120 && r.bool()? { Some(HutSite::read_state(r)?) } else { None };
+        Some(Some(Opening { gap, loose, source, out, progress, coal, iron, hut }))
     }
 }
 
@@ -368,10 +375,27 @@ impl Sim {
         }
         let furnace = LINE.iter().position(|&b| b == SMELTER).unwrap_or(0) as i32;
         self.factory.insert(line(furnace), ItemId::from(COAL_ORE), COAL);
+        let hut = self.build_hut(k, ground, coal, iron);
+        // First-entry food supplies for a new normal world with a workers' hut (`HOME-START`): meal goes straight
+        // into the meal slot and the player starts empty-handed (`NO_SLOT`).
+        self.starter_grants.activate(false);
+        if let Some(Some(core)) = self.players.first_mut() {
+            let id_key = crate::food::identity_key(PlayerId(0), core.key);
+            self.starter_grants.grant_on_entry(id_key, &mut core.inventory, &mut core.hunger, &mut self.codex);
+            core.inventory.selected = crate::inventory::NO_SLOT;
+        }
         // Building it is not news: no sounds or drops on the first tick.
         self.events.clear();
-        self.opening =
-            Some(Opening { gap: line(GAP), loose, source: line(0), out: last, progress: Progress::Start, coal, iron });
+        self.opening = Some(Opening {
+            gap: line(GAP),
+            loose,
+            source: line(0),
+            out: last,
+            progress: Progress::Start,
+            coal,
+            iron,
+            hut: Some(hut),
+        });
         k as f64 * FRAC_PI_2
     }
 }
@@ -389,7 +413,9 @@ fn roughness(gen: &WorldGen, k: usize, ground: i32) -> i32 {
     sum
 }
 
+mod hut;
 mod miners;
+pub use hut::{hut_tree, HutSite};
 pub(crate) use miners::{box_spot, on as miners_on};
 #[cfg(test)]
 mod tests;

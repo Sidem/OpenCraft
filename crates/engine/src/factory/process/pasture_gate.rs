@@ -5,7 +5,7 @@
 use crate::block::{tex, PASTURE_GATE};
 use crate::item::{self, ItemId};
 use crate::sim::SimEvent;
-use crate::stock::{feed_value_tenths, species_of_crate, Stock};
+use crate::stock::{feed_value_tenths, species_of_crate, species_of_pair, Stock};
 use crate::weather::Atmosphere;
 use crate::world::World;
 
@@ -67,13 +67,18 @@ impl Processor {
         }
         let pen = stock.ensure_pen(world, self.pos, tick);
 
-        // 1. Ingest any livestock crates or feed items waiting in the gate's input buffer.
+        // 1. Ingest any starter breeding pairs, surplus transport crates, or feed items waiting in the gate's input.
         for slot in 0..self.input.slots.len() {
             let stack = self.input.slots[slot];
             if stack.is_empty() {
                 continue;
             }
-            if let Some(sp) = species_of_crate(stack.item) {
+            if let Some(sp) = species_of_pair(stack.item) {
+                if pen.stock_from_pair(sp) {
+                    self.input.remove(stack.item, 1);
+                    events.push(SimEvent::Consumed { item: stack.item, count: 1 });
+                }
+            } else if let Some(sp) = species_of_crate(stack.item) {
                 if pen.stock_from_crate(sp) {
                     self.input.remove(stack.item, 1);
                     events.push(SimEvent::Consumed { item: stack.item, count: 1 });

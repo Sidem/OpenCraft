@@ -232,6 +232,20 @@ pub fn next_tier(item: ItemId) -> Option<(ItemId, ItemId, u32)> {
 pub(crate) fn before_head_slot(sim: &crate::sim::Sim, stream: &[u8]) -> Vec<u8> {
     let mut out = stream.to_vec();
     for p in sim.players.iter().flatten() {
+        // Save 121 appended `PlayerCore::hunger` right after `helpers`: strip it for pre-121 readers.
+        let mut lead = crate::bytes::ByteWriter::default();
+        p.inventory.write_state(&mut lead);
+        lead.u64(p.key);
+        p.crafts.write_state(&mut lead);
+        p.helpers.write_state(&mut lead);
+        let mut hunger_w = crate::bytes::ByteWriter::default();
+        p.hunger.write_state(&mut hunger_w);
+        if let Some(at) = out.windows(lead.bytes.len()).position(|s| s == lead.bytes) {
+            let h_start = at + lead.bytes.len();
+            if out.get(h_start..h_start + hunger_w.bytes.len()) == Some(hunger_w.bytes.as_slice()) {
+                out.drain(h_start..h_start + hunger_w.bytes.len());
+            }
+        }
         let mut now = crate::bytes::ByteWriter::default();
         p.inventory.write_state(&mut now);
         let at = out.windows(now.bytes.len()).position(|s| s == now.bytes).expect("the inventory's bytes");

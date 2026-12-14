@@ -21,9 +21,30 @@ impl Sim {
                 }
                 if self.players[slot].is_none() {
                     let back = self.away.iter().position(|a| key != 0 && a.key == key);
-                    let inventory = back.map(|i| self.away.remove(i).inventory).unwrap_or_default();
-                    self.players[slot] =
-                        Some(PlayerCore { inventory, key, crafts: Default::default(), helpers: Default::default() });
+                    let (mut inventory, mut hunger) = back
+                        .map(|i| {
+                            let a = self.away.remove(i);
+                            (a.inventory, a.hunger)
+                        })
+                        .unwrap_or_else(|| (Default::default(), crate::food::Hunger::full()));
+                    if self.mode == crate::mode::Mode::Normal && self.starter_grants.active {
+                        let id_key = crate::food::identity_key(player, key);
+                        for (item, count) in
+                            self.starter_grants.grant_on_entry(id_key, &mut inventory, &mut hunger, &mut self.codex)
+                        {
+                            self.events.push(SimEvent::Gained { player, item, count });
+                        }
+                        if back.is_none() {
+                            inventory.selected = crate::inventory::NO_SLOT;
+                        }
+                    }
+                    self.players[slot] = Some(PlayerCore {
+                        inventory,
+                        key,
+                        crafts: Default::default(),
+                        helpers: Default::default(),
+                        hunger,
+                    });
                 }
             }
             Action::Leave { pos } => {
@@ -34,7 +55,7 @@ impl Sim {
                 core.crafts.cancel_all(&mut core.inventory, player, &mut self.events);
                 if core.key != 0 {
                     self.away.retain(|a| a.key != core.key);
-                    self.away.push(Away { key: core.key, pos, inventory: core.inventory });
+                    self.away.push(Away { key: core.key, pos, inventory: core.inventory, hunger: core.hunger });
                 }
             }
             _ => self.apply_to_player(player, action),
@@ -100,7 +121,15 @@ impl Sim {
             }
             Action::FilterPick { pos, item, out } => self.factory.filter_pick(pos, item, out),
             Action::FilterRest { pos, out } => self.factory.filter_rest(pos, out),
-            Action::SetHarbourProduct { pos, item } => self.settlements.set_product(pos, item),
+            Action::SetHarbourProduct { pos, item } => {
+                let ok = match crate::stock::species_of_pair(item) {
+                    Some(sp) => self.starter_pair_eligible(sp, Some(pos)),
+                    None => true,
+                };
+                if ok {
+                    self.settlements.set_product(pos, item);
+                }
+            }
             Action::OpenVault { pos, dials } => self.open_vault(player, pos, dials),
             Action::SetSensor { pos, rule } => self.factory.set_sensor(pos, rule),
             Action::ConfigureSensor { pos, config } => self.factory.configure_sensor(pos, config),
@@ -217,7 +246,17 @@ impl Sim {
             Action::QueueResearch { tech } => self.factory.research.enqueue(tech),
             Action::UnqueueResearch { tech } => self.factory.research.dequeue(tech),
             Action::Insert { pos, item } => {
-                let put = self.factory.insert(pos, item, inv.count(item));
+                // Bulk cooking into a Camp Stove protects the player's last plantable crop seed by default;
+                // dragging onto the stove (`InsertCursor`) remains a deliberate override (`HOME-START`).
+                let held = inv.count(item);
+                let avail = if self.world.block_anywhere_or_generate(pos) == crate::block::STOVE
+                    && crate::farm::crop_of_item(item).is_some()
+                {
+                    held.saturating_sub(1)
+                } else {
+                    held
+                };
+                let put = self.factory.insert(pos, item, avail);
                 if put > 0 {
                     inv.remove(item, put);
                 }
@@ -261,10 +300,12 @@ impl Sim {
             Action::SelectSlot { slot } => inv.select(slot as usize),
             Action::ScrollSlot { delta } => inv.scroll(delta as i32),
             Action::DropSelected { count } => {
-                // A tool's count is its uses, so it goes whole.
-                let whole = tools::tool(inv.selected_stack().item).is_some();
-                if let Some((item, count)) = inv.take_slot(inv.selected, if whole { u32::MAX } else { count }) {
-                    self.events.push(SimEvent::Thrown { player, item, count });
+                if inv.selected < crate::inventory::HOTBAR_SLOTS {
+                    // A tool's count is its uses, so it goes whole.
+                    let whole = tools::tool(inv.selected_stack().item).is_some();
+                    if let Some((item, count)) = inv.take_slot(inv.selected, if whole { u32::MAX } else { count }) {
+                        self.events.push(SimEvent::Thrown { player, item, count });
+                    }
                 }
             }
             Action::PickUp { item, count } => {
@@ -347,6 +388,81 @@ impl Sim {
                         inv.remove(stack.item, 1);
                     }
                     self.events.push(SimEvent::Consumed { item: stack.item, count: 1 });
+                }
+            }
+            Action::Gather { pos } => {
+                let hut = crate::opening::hut_tree(self.opening);
+                if let Some((item, count)) =
+                    crate::food::fruit::gather(&mut self.fruit, &mut self.world, inv, pos, self.tick, hut)
+                {
+                    self.settlements.made.insert(item);
+                    self.codex.record(item);
+                    self.events.push(SimEvent::Gained { player, item, count });
+                }
+            }
+            Action::ClaimStarter => {
+                let id_key = crate::food::identity_key(player, core.key);
+                for (item, count) in self.starter_grants.claim(id_key, inv, &mut core.hunger, &mut self.codex) {
+                    self.events.push(SimEvent::Gained { player, item, count });
+                }
+            }
+            Action::Eat { slot, allow_waste } => {
+                if slot == u16::MAX {
+                    let item = core.hunger.reserve.item;
+                    if core.hunger.reserve.is_empty() || !crate::food::is_edible(item) {
+                        return;
+                    }
+                    if !allow_waste && core.hunger.manual_waste(item) > 0 {
+                        return;
+                    }
+                    core.hunger.reserve.count -= 1;
+                    if core.hunger.reserve.count == 0 {
+                        core.hunger.reserve = crate::inventory::Stack::default();
+                    }
+                    core.hunger.eat_item(item);
+                    self.events.push(SimEvent::Consumed { item, count: 1 });
+                } else {
+                    let s = inv.slots.get(usize::from(slot)).copied().unwrap_or_default();
+                    if s.is_empty() || !crate::food::is_edible(s.item) {
+                        return;
+                    }
+                    if !allow_waste && core.hunger.manual_waste(s.item) > 0 {
+                        return;
+                    }
+                    if inv.take_slot(usize::from(slot), 1).is_some() {
+                        core.hunger.eat_item(s.item);
+                        self.events.push(SimEvent::Consumed { item: s.item, count: 1 });
+                    }
+                }
+            }
+            Action::PackMeal { slot, count } => {
+                if slot == u16::MAX {
+                    core.hunger.unpack_to(inv, count);
+                } else if slot == crate::food::hunger::MEAL_SLOT_CLICK {
+                    core.hunger.click_cursor(inv);
+                } else {
+                    core.hunger.pack_from(inv, usize::from(slot), count);
+                }
+            }
+            Action::ToggleAutoEat { on } => {
+                core.hunger.auto_eat = on;
+            }
+            Action::SetHome { bed, meal_box } => {
+                if !self.bed_at(bed) || !crate::rest::check_shelter(self, bed).sheltered {
+                    return;
+                }
+                let valid_box = meal_box.filter(|b| crate::rest::adjacent_meal_boxes(self, bed).contains(b));
+                if let Some(Some(c)) = self.players.get_mut(player.0 as usize) {
+                    c.hunger.home = Some(bed);
+                    c.hunger.meal_box = valid_box;
+                }
+            }
+            Action::RefillReserve { bed, box_pos } => {
+                crate::rest::refill_reserve_from_box(self, player, bed, box_pos);
+            }
+            Action::SetWake { target } => {
+                if let Some(t) = crate::rest::WakeTarget::from_u8(target) {
+                    self.rest.set_wake(player, t);
                 }
             }
         }

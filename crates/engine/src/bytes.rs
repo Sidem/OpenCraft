@@ -14,6 +14,9 @@ use crate::item::ItemId;
 use crate::math::{IVec3, Vec3};
 use crate::save::SAVE_VERSION;
 
+/// The unreleased Berry Bush's block id in saves 120 and 121.
+const RETIRED_BERRY_BUSH: BlockId = 307;
+
 #[derive(Default)]
 pub struct ByteWriter {
     pub bytes: Vec<u8>,
@@ -182,11 +185,15 @@ impl<'a> ByteReader<'a> {
         Some(Vec3::new(self.f64()?, self.f64()?, self.f64()?))
     }
 
-    /// A block id that exists (unknown ids would index past the block tables).
+    /// A block id that exists (unknown ids would index past the block tables). Before save 122 the unreleased
+    /// Berry Bush was block 307: it reads as air.
     #[inline(never)]
     pub fn block(&mut self) -> Option<BlockId> {
         let first = self.u8()?;
         let id = if first == BLOCK_ESCAPE { self.u16()? } else { first as BlockId };
+        if id == RETIRED_BERRY_BUSH && self.version < 122 {
+            return Some(crate::block::AIR);
+        }
         ((id as usize) < BLOCK_COUNT).then_some(id)
     }
 

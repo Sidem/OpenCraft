@@ -436,7 +436,7 @@ fn players_see_each_other_through_state_bytes() {
     assert!(client.bodies[c].is_some() && client.body().pos == spot);
     client.update(0.0);
     assert_eq!(client.label_count(), 2);
-    assert!(client.instance_count() > 60, "both articulated avatars are visible");
+    assert!(client.avatar_count() >= 2, "both articulated skinned avatars are visible");
     host.remove_player(c as u32);
     host.run_ticks(STATE_TICKS);
     assert!(client.push_states(&host.take_states()));

@@ -61,9 +61,35 @@ fn consuming_the_last_item_in_a_hotbar_slot_refills_it_from_the_backpack() {
 fn scroll_wraps() {
     let mut inv = Inventory::default();
     inv.scroll(-1);
+    assert_eq!(inv.selected, NO_SLOT, "scrolling left from slot 1 enters empty hands");
+    inv.scroll(-1);
     assert_eq!(inv.selected, HOTBAR_SLOTS - 1);
     inv.scroll(1);
+    assert_eq!(inv.selected, NO_SLOT, "scrolling right from slot 9 enters empty hands");
+    inv.scroll(1);
     assert_eq!(inv.selected, 0);
+}
+
+#[test]
+fn unselect_holds_nothing_even_with_full_hotbar_and_roundtrips() {
+    let mut inv = Inventory::default();
+    for i in 0..=HOTBAR_SLOTS {
+        inv.slots[i] = Stack { item: ItemId(1 + i as u16), count: 5 };
+    }
+    inv.select(NO_SLOT);
+    assert_eq!(inv.selected, NO_SLOT);
+    assert!(inv.selected_stack().is_empty(), "NO_SLOT never reads backpack slot 0");
+    inv.offhand = Stack { item: ItemId(crate::block::TORCH), count: 2 };
+    inv.swap_offhand();
+    assert_eq!(inv.slots[HOTBAR_SLOTS], Stack { item: ItemId(1 + HOTBAR_SLOTS as u16), count: 5 });
+    assert_eq!(inv.offhand.count, 2, "swap_offhand with NO_SLOT leaves backpack untouched");
+
+    let mut w = ByteWriter::default();
+    inv.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    let back = Inventory::read_state(&mut r).expect("NO_SLOT roundtrips in v124");
+    assert_eq!(back.selected, NO_SLOT);
+    assert!(back.selected_stack().is_empty());
 }
 
 #[test]

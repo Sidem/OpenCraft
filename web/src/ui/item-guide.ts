@@ -188,7 +188,7 @@ export class ItemGuide {
           lock(
             tech >= 0
               ? `Research ${g.tech_name(tech)} to unlock it (T)`
-              : 'Finish half of the previous ring and its parts to unlock it (T)',
+              : 'Finish the previous ring’s required techs and pack parts to unlock it (T)',
           ),
         );
       } else if (g.craftable_times(way.recipe) > 0) {
@@ -209,7 +209,7 @@ export class ItemGuide {
           lock(
             tech >= 0
               ? `Research ${g.tech_name(tech)} to unlock it (T)`
-              : 'Finish half of the previous ring and its parts to unlock it (T)',
+              : 'Finish the previous ring’s required techs and pack parts to unlock it (T)',
           ),
         );
       }

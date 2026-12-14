@@ -84,6 +84,7 @@ impl Game {
             Kind::Stair { dir, .. } => (shape::MODE_STAIR, Some(dir)),
             Kind::Slope { dir, .. } => (shape::MODE_SLOPE, Some(dir)),
             Kind::Ladder { .. } | Kind::Door { .. } => (shape::MODE_CUBE, None),
+            Kind::Bed { dir, .. } => (shape::MODE_CUBE, Some(dir)),
         };
         self.held_shape_mode = mode;
         if let Some(dir) = shape_dir.or(facing) {
@@ -97,7 +98,7 @@ impl Game {
         let open = self.inventory().open();
         let slot_of = |it: ItemId| {
             let sel = self.inventory().selected;
-            if open.get(sel).is_some_and(|s| !s.is_empty() && s.item == it) {
+            if sel < HOTBAR_SLOTS && open.get(sel).is_some_and(|s| !s.is_empty() && s.item == it) {
                 return Some(sel);
             }
             open.iter().position(|s| !s.is_empty() && s.item == it)
@@ -113,7 +114,7 @@ impl Game {
     /// Selects `slot` when on the hotbar, else moves/swaps it from the backpack into the hotbar.
     fn bring_slot_to_hand(&mut self, slot: usize) {
         let inv = self.inventory();
-        if slot == inv.selected {
+        if inv.selected < HOTBAR_SLOTS && slot == inv.selected {
             return;
         }
         if slot < HOTBAR_SLOTS {
@@ -124,10 +125,14 @@ impl Game {
             self.act(Action::ClickSlot { slot: slot as u16, shift: true });
             self.act(Action::SelectSlot { slot: empty as u8 });
         } else if inv.cursor.is_empty() {
-            let sel = inv.selected as u16;
+            let unselected = inv.selected >= HOTBAR_SLOTS;
+            let sel = if unselected { 0 } else { inv.selected } as u16;
             self.act(Action::ClickSlot { slot: slot as u16, shift: false });
             self.act(Action::ClickSlot { slot: sel, shift: false });
             self.act(Action::ClickSlot { slot: slot as u16, shift: false });
+            if unselected {
+                self.act(Action::SelectSlot { slot: sel as u8 });
+            }
         }
     }
 

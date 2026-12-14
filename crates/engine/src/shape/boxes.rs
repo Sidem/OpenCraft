@@ -129,6 +129,13 @@ pub fn boxes_for(cell: IVec3, shape: u8, corner: Corner) -> CellBoxes {
         Kind::Door { dir, .. } => {
             push_local(&mut out, origin, dir, [0.0, 0.0, 0.80], [1.0, 1.0, 0.94]);
         }
+        Kind::Bed { dir, head } => {
+            // Low mattress & frame (`y: 0..0.50`) across the cell, plus headboard (`0..0.94`) at the head end.
+            push_local(&mut out, origin, dir, [0.04, 0.0, 0.0], [0.96, 0.50, 1.0]);
+            if head {
+                push_local(&mut out, origin, dir, [0.04, 0.0, 0.84], [0.96, 0.94, 0.98]);
+            }
+        }
     }
     out
 }

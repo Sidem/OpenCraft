@@ -52,6 +52,9 @@ pub const LADDER_BASE: u8 = 32;
 /// Flat 1×2 doors: lower half (`40..44`) and upper half (`44..48`), exterior face toward `DIRS[dir]`.
 pub const DOOR_LOWER_BASE: u8 = 40;
 pub const DOOR_UPPER_BASE: u8 = 44;
+/// 2×1×1 beds: foot cell (`48..52`) and head cell (`52..56`), `DIRS[dir]` pointing from foot toward head.
+pub const BED_FOOT_BASE: u8 = 48;
+pub const BED_HEAD_BASE: u8 = 52;
 
 /// Player-selectable placement modes cycled with Shift+R.
 pub const MODE_COUNT: u8 = 8;
@@ -96,6 +99,11 @@ pub enum Kind {
     Door {
         dir: u8,
         upper: bool,
+    },
+    /// 2×1×1 bed half (`DIRS[dir]` points from foot cell toward head cell).
+    Bed {
+        dir: u8,
+        head: bool,
     },
 }
 
@@ -152,7 +160,7 @@ pub const fn is_shapeable(id: BlockId) -> bool {
 pub const fn accepts_shape(id: BlockId, shape: u8) -> bool {
     match shape {
         FULL => true,
-        SLAB_B2 if id == block::BED => true,
+        SLAB_B2 | BED_FOOT_BASE..=55 if id == block::BED => true,
         SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 => is_shapeable(id),
         LADDER_BASE..=35 => id == block::LADDER,
         DOOR_LOWER_BASE..=47 => block::is_door(id),
@@ -163,7 +171,10 @@ pub const fn accepts_shape(id: BlockId, shape: u8) -> bool {
 /// Whether `shape` is a valid encoded shape byte (used to validate saves and co-op actions).
 #[inline]
 pub const fn is_valid(shape: u8) -> bool {
-    matches!(shape, FULL | SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 | LADDER_BASE..=35 | DOOR_LOWER_BASE..=47)
+    matches!(
+        shape,
+        FULL | SLAB_B1..=SLAB_T3 | VSLAB_HALF_BASE..=31 | LADDER_BASE..=35 | DOOR_LOWER_BASE..=47 | BED_FOOT_BASE..=55
+    )
 }
 
 #[inline]
@@ -179,6 +190,25 @@ pub const fn door_lower(dir: u8) -> u8 {
 #[inline]
 pub const fn door_upper(dir: u8) -> u8 {
     DOOR_UPPER_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn bed_foot(dir: u8) -> u8 {
+    BED_FOOT_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn bed_head(dir: u8) -> u8 {
+    BED_HEAD_BASE + (dir & 3)
+}
+
+#[inline]
+pub const fn bed_part(shape: u8) -> Option<(u8, bool)> {
+    match shape {
+        BED_FOOT_BASE..=51 => Some((shape - BED_FOOT_BASE, false)),
+        BED_HEAD_BASE..=55 => Some((shape - BED_HEAD_BASE, true)),
+        _ => None,
+    }
 }
 
 #[inline]
@@ -214,6 +244,8 @@ pub const fn kind(shape: u8) -> Kind {
         LADDER_BASE..=35 => Kind::Ladder { dir: shape - LADDER_BASE },
         DOOR_LOWER_BASE..=43 => Kind::Door { dir: shape - DOOR_LOWER_BASE, upper: false },
         DOOR_UPPER_BASE..=47 => Kind::Door { dir: shape - DOOR_UPPER_BASE, upper: true },
+        BED_FOOT_BASE..=51 => Kind::Bed { dir: shape - BED_FOOT_BASE, head: false },
+        BED_HEAD_BASE..=55 => Kind::Bed { dir: shape - BED_HEAD_BASE, head: true },
         _ => Kind::Full,
     }
 }
@@ -236,6 +268,8 @@ pub const fn encode(k: Kind) -> u8 {
         Kind::Ladder { dir } => ladder_shape(dir),
         Kind::Door { dir, upper: false } => door_lower(dir),
         Kind::Door { dir, upper: true } => door_upper(dir),
+        Kind::Bed { dir, head: false } => bed_foot(dir),
+        Kind::Bed { dir, head: true } => bed_head(dir),
     }
 }
 
@@ -372,7 +406,7 @@ pub const fn full_face_mask(shape: u8, corner: Corner) -> u8 {
                 Corner::InnerRight => cap | back | (1 << dir_face((dir + 1) & 3)),
             }
         }
-        Kind::Ladder { .. } | Kind::Door { .. } => 0,
+        Kind::Ladder { .. } | Kind::Door { .. } | Kind::Bed { .. } => 0,
     }
 }
 #[inline]
@@ -440,6 +474,6 @@ pub const fn shape_label(shape: u8) -> &'static str {
         Kind::Stair { inverted: true, .. } => "Inverted Stairs",
         Kind::Slope { inverted: false, .. } => "Pitched Slope",
         Kind::Slope { inverted: true, .. } => "Inverted Slope",
-        Kind::Ladder { .. } | Kind::Door { .. } => "",
+        Kind::Ladder { .. } | Kind::Door { .. } | Kind::Bed { .. } => "",
     }
 }

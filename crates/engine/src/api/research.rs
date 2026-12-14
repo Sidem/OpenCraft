@@ -6,7 +6,9 @@ use wasm_bindgen::prelude::*;
 use crate::action::Action;
 use crate::item::ItemId;
 use crate::item::RED_PACK;
-use crate::research::{is_bonus, is_deed, pack_part_techs, Deed, Ring, TechState, MAX_QUEUE, RING_COUNT, TECHS};
+use crate::research::{
+    is_bonus, is_deed, pack_part_techs, ring_required, Deed, Ring, TechState, MAX_QUEUE, RING_COUNT, TECHS,
+};
 use crate::Game;
 
 #[wasm_bindgen]
@@ -117,11 +119,16 @@ impl Game {
         Ring::from_u8(r).filter(|&ring| ring != Ring::Sky).map_or(-1, |ring| self.tier_colour(ring as u8) as i32)
     }
 
-    /// Techs of the ring before `r` still to finish before `r`'s pack recipe unlocks (half that ring, rounded up).
+    /// Completed ordinary techs required in ring `r` to unlock the next ring's science pack recipe.
+    pub fn ring_required(&self, r: u8) -> u32 {
+        Ring::from_u8(r).map_or(0, ring_required)
+    }
+
+    /// Techs of the ring before `r` still to finish before `r`'s pack recipe unlocks.
     pub fn ring_threshold_left(&self, r: u8) -> u32 {
         let Some(prev) = Ring::from_u8(r).and_then(Ring::prev) else { return 0 };
-        let (done, total) = self.sim.factory.research.ring_progress(prev);
-        total.div_ceil(2).saturating_sub(done)
+        let (done, _) = self.sim.factory.research.ring_progress(prev);
+        ring_required(prev).saturating_sub(done)
     }
 
     /// The techs that make ring `r`'s pack parts and are not done yet (its pack recipe waits for them too).

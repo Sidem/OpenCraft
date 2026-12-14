@@ -13,7 +13,7 @@ use super::agent::{Animal, PeerView, PenEnv, BRAIN_INTERVAL, TAU_MRAD};
 use super::bouts::{dither, TROUGH_SHARE_MILLI};
 use super::collide::{body_radius_mm, resolve_pen_collisions};
 use super::genetics::{next_u64, Genome};
-use super::paddock::flood_paddock;
+use super::paddock::{find_gap, flood_paddock};
 use super::pasture::Grass;
 use super::species::Species;
 
@@ -98,6 +98,8 @@ pub struct Pen {
     pub next_animal_id: u32,
     /// Individual autonomous neural-net animals living inside this pasture.
     pub animals: Vec<Animal>,
+    /// Derived (not saved): nearest diagnosed fence gap when `!self.enclosed`, for HUD preview.
+    pub gap: Option<IVec3>,
 }
 
 impl Pen {
@@ -130,6 +132,7 @@ impl Pen {
             rng,
             next_animal_id: 1,
             animals: Vec::new(),
+            gap: None,
         }
     }
 
@@ -177,6 +180,7 @@ impl Pen {
                 self.mask = p.mask;
                 self.total_cells = p.total;
                 self.grass_cells = p.grass_count;
+                self.gap = None;
                 self.clamp_animals_inside();
                 return;
             }
@@ -187,6 +191,37 @@ impl Pen {
         self.mask = [0u64; 16];
         self.total_cells = 0;
         self.grass_cells = 0;
+        self.gap = find_gap(world, self.gate);
+    }
+
+    /// Accepts a Harbour starter breeding pair (`STOCK-TRADE`): ONLY into a matching empty enclosed gate.
+    pub fn stock_from_pair(&mut self, species: Species) -> bool {
+        if !self.enclosed || self.total_cells == 0 || !self.animals.is_empty() {
+            return false;
+        }
+        if self.species.is_some_and(|s| s != species) {
+            return false;
+        }
+        self.stock_from_crate(species)
+    }
+
+    /// True if this pen currently has at least one pen-born mature surplus pair above its founder & sex reserves.
+    pub fn has_surplus_adults(&self) -> bool {
+        let target = usize::from(if self.target_head == 0 { DEFAULT_TARGET_HEAD } else { self.target_head });
+        let reserve_per_sex = (target / 2).max(1);
+        let mature_count = self.animals.iter().filter(|a| a.is_mature()).count();
+        if mature_count < target + 2 {
+            return false;
+        }
+        let spare = |male| {
+            let total_sex = self.animals.iter().filter(|a| a.is_mature() && a.male == male).count();
+            total_sex > reserve_per_sex
+                && self
+                    .animals
+                    .iter()
+                    .any(|a| a.is_mature() && a.male == male && a.gestation_ticks == 0 && a.mother_id != 0)
+        };
+        spare(true) && spare(false)
     }
 
     /// Adds a starter breeding pair (1 male + 1 female with diverse founder genomes) from a livestock crate.
@@ -443,20 +478,27 @@ impl Pen {
             self.manure_milli %= 1000;
         }
 
-        // 3. Auto-crate surplus mature animals above target_head (preserving breeding stock & high-yield genetics!).
+        // 3. Auto-crate genuine pen-born surplus mature pairs above target_head:
+        //    - Never crate founders (`mother_id == 0`).
+        //    - Always preserve at least `reserve_per_sex = (target / 2).max(1)` mature adults of each sex.
+        //    - Never crate pregnant females (`gestation_ticks > 0`).
+        //    - Leave the herd intact when output is full (`!crate_space`).
         let target = usize::from(if self.target_head == 0 { DEFAULT_TARGET_HEAD } else { self.target_head });
+        let reserve_per_sex = (target / 2).max(1);
         let mature_count = self.animals.iter().filter(|a| a.is_mature()).count();
-        // One crate always represents a pair. Keep a breeding pair and never remove an animal into a blocked belt.
         if crate_space && mature_count >= target + 2 {
-            let adult = |male| {
+            let pick_surplus = |male| {
+                let total_sex = self.animals.iter().filter(|a| a.is_mature() && a.male == male).count();
+                if total_sex <= reserve_per_sex {
+                    return None;
+                }
                 self.animals
                     .iter()
                     .enumerate()
-                    .filter(move |(_, a)| a.is_mature() && a.male == male && a.gestation_ticks == 0)
+                    .find(|(_, a)| a.is_mature() && a.male == male && a.gestation_ticks == 0 && a.mother_id != 0)
                     .map(|(i, _)| i)
-                    .nth(1)
             };
-            if let (Some(m), Some(f)) = (adult(true), adult(false)) {
+            if let (Some(m), Some(f)) = (pick_surplus(true), pick_surplus(false)) {
                 self.animals.remove(m.max(f));
                 self.animals.remove(m.min(f));
                 out.crate_item = spec.crate_item;

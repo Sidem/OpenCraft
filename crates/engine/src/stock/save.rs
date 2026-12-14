@@ -198,6 +198,7 @@ impl Stock {
                 rng,
                 next_animal_id,
                 animals,
+                gap: None,
             };
             match cover {
                 Some(cover) => {

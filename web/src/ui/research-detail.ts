@@ -53,7 +53,7 @@ export class TechDetail {
     const rows: [string, string][] = [
       ['🧪', 'Labs turn science packs into research; deeds finish by doing the job in the world.'],
       ['👆', 'Click any tech to inspect it, then press Research (or double-click) on a lab tech.'],
-      ['🔓', 'Finish half of a ring and craft the next science pack to open the next ring.'],
+      ['🔓', 'Finish the required techs in a ring and craft the next science pack to open the next ring.'],
     ];
     const list = h('ul', 'rd-intro');
     for (const [icon, text] of rows) {

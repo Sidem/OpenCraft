@@ -1,0 +1,52 @@
+/* The meal slot (meal-slot.ts): set apart at the end of the hotbar, the stomach's fill as a bar along its foot and
+   a small dot for auto-eat. */
+.slot.meal-slot {
+  margin-left: 8px;
+  border-style: dashed;
+  border-color: rgba(74, 222, 128, 0.35);
+}
+
+.slot.meal-slot.low {
+  border-color: rgba(245, 158, 11, 0.8);
+}
+
+.meal-slot .meal-bar {
+  position: absolute;
+  left: 5px;
+  right: 5px;
+  bottom: 3px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.25);
+  overflow: hidden;
+}
+
+.meal-slot .meal-fill {
+  height: 100%;
+  background: #4ade80;
+  transition: width 0.25s;
+}
+
+.meal-slot.low .meal-fill {
+  background: #f59e0b;
+}
+
+.meal-slot .meal-auto {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.meal-slot .meal-auto.on {
+  background: #4ade80;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .meal-slot .meal-fill {
+    transition: none;
+  }
+}

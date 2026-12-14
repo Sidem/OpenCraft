@@ -202,7 +202,8 @@ fn town_seed(t: &Town) -> u32 {
 
 /// What the town's people go by when they plan a slot.
 fn mood_of(sim: &Sim, t: &Town) -> Mood {
-    let fed = sim.factory.depot_held(t.pos).is_some_and(|b| FOODS.iter().any(|f| b.count_like(f.item) > 0));
+    let recent = t.last_fed > 0 && sim.tick.saturating_sub(t.last_fed) <= DAY_TICKS;
+    let fed = recent || sim.factory.depot_held(t.pos).is_some_and(|b| FOODS.iter().any(|f| b.count_like(f.item) > 0));
     let sky = Reading::at(&sim.atmosphere, sim.world.generator(), t.pos.x, t.pos.y, t.pos.z).sky.kind();
     Mood { seed: town_seed(t), fed, rain: sky >= Kind::Rain }
 }

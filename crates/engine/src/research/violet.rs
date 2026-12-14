@@ -111,7 +111,7 @@ pub(super) const VIOLET: [Tech; 27] = [
         ring: Ring::Violet,
         wedge: Wedge::RobotsDrones,
         deed: None,
-        needs: &[PROCESSORS, ROBOTICS, ACIDS_LYE_AND_LUBRICANTS],
+        needs: &[PROCESSORS, ROBOTICS, BAUXITE_PROCESSING],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 240,
         seconds: 40.0,
@@ -189,13 +189,13 @@ pub(super) const VIOLET: [Tech; 27] = [
     },
     Tech {
         name: "Bauxite Processing",
-        blurb: "Crushers grind bauxite ore, and electrolytic cells (300 kW) turn 15 crushed bauxite and 2 quicklime \
-                into 2 aluminium ingots and 2 slag: 5 ore an ingot, 3.75 once washed. Constructors press the \
-                ingots into plates.",
+        blurb: "Crushers grind bauxite ore, electrolytic cells (300 kW) smelt aluminium ingots and constructors press \
+                aluminium plates and steel barrels. The chemical plant leaches wood-ash lye with water so assemblers \
+                can build alkaline batteries.",
         ring: Ring::Violet,
         wedge: Wedge::OresMetals,
         deed: None,
-        needs: &[ORE_CRUSHING, ELECTRONICS],
+        needs: &[ORE_CRUSHING, ELECTRONICS, GLASS, FLUID_HANDLING],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 120,
         seconds: 30.0,
@@ -204,6 +204,11 @@ pub(super) const VIOLET: [Tech; 27] = [
             Unlock::MachineRecipe(BAUXITE_RECIPES[0]),
             Unlock::MachineRecipe(BAUXITE_RECIPES[1]),
             Unlock::MachineRecipe(BAUXITE_RECIPES[2]),
+            Unlock::Recipe(EMPTY_BARREL),
+            Unlock::MachineRecipe(BARREL_MACHINE_RECIPE),
+            r(CHEMICAL_PLANT),
+            Unlock::MachineRecipe(LYE_ROW),
+            Unlock::MachineRecipe(BAUXITE_RECIPES[3]),
         ],
     },
     Tech {
@@ -234,7 +239,7 @@ pub(super) const VIOLET: [Tech; 27] = [
         ring: Ring::Violet,
         wedge: Wedge::YourGear,
         deed: None,
-        needs: &[ACIDS_LYE_AND_LUBRICANTS, PROCESSORS],
+        needs: &[BAUXITE_PROCESSING, PROCESSORS],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 160,
         seconds: 40.0,
@@ -260,14 +265,12 @@ pub(super) const VIOLET: [Tech; 27] = [
         ring: Ring::Violet,
         wedge: Wedge::Chemistry,
         deed: None,
-        needs: &[FLUID_HANDLING, ELECTRONICS],
+        needs: &[FLUID_HANDLING, ELECTRONICS, BAUXITE_PROCESSING],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 160,
         seconds: 40.0,
         unlocks: &[
             r(PUMPJACK),
-            Unlock::Recipe(EMPTY_BARREL),
-            Unlock::MachineRecipe(BARREL_MACHINE_RECIPE),
             r(REFINERY),
             r(CRACKER),
             Unlock::MachineRecipe(DISTIL_RECIPE),
@@ -285,14 +288,13 @@ pub(super) const VIOLET: [Tech; 27] = [
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 120,
         seconds: 40.0,
-        unlocks: &[r(CHEMICAL_PLANT), Unlock::MachineRecipe(PLASTIC_RECIPE)],
+        unlocks: &[Unlock::MachineRecipe(PLASTIC_RECIPE)],
     },
     Tech {
         name: "Acids, Lye and Lubricants",
-        blurb: "The chemical plant fills an empty barrel with acid from a sulfur, or with lye from 2 wood ash, and a \
-                unit of water (3 seconds), and turns a heavy oil barrel and an empty one into 2 lubricant barrels. \
-                Batteries: 2 aluminium plates and 8 copper wire with a lye barrel in an assembler, or with an acid \
-                barrel in the chemical plant, which gives the barrel back.",
+        blurb: "The chemical plant fills an empty barrel with acid from a sulfur and a unit of water (3 seconds), \
+                turns a heavy oil barrel and an empty one into 2 lubricant barrels, and builds acid batteries from 2 \
+                aluminium plates, 8 copper wire and an acid barrel while returning the empty barrel.",
         ring: Ring::Violet,
         wedge: Wedge::Chemistry,
         deed: None,
@@ -303,8 +305,6 @@ pub(super) const VIOLET: [Tech; 27] = [
         unlocks: &[
             Unlock::MachineRecipe(ACID_RECIPE),
             Unlock::MachineRecipe(LUBRICANT_RECIPE),
-            Unlock::MachineRecipe(LYE_ROW),
-            Unlock::MachineRecipe(BAUXITE_RECIPES[3]),
             Unlock::MachineRecipe(ACID_BATTERY_ROW),
         ],
     },
@@ -328,7 +328,7 @@ pub(super) const VIOLET: [Tech; 27] = [
         ring: Ring::Violet,
         wedge: Wedge::Chemistry,
         deed: None,
-        needs: &[OIL_REFINING, FLUID_HANDLING],
+        needs: &[BAUXITE_PROCESSING, FLUID_HANDLING],
         packs: &[RED_PACK, GREEN_PACK, BLUE_PACK, VIOLET_PACK],
         units: 160,
         seconds: 40.0,

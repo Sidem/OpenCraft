@@ -39,6 +39,12 @@ pub(crate) struct RestHands {
     wait: f64,
 }
 
+impl RestHands {
+    pub(crate) fn lying_cell(&self) -> Option<IVec3> {
+        self.lying.map(|l| l.0)
+    }
+}
+
 #[wasm_bindgen]
 impl Game {
     /// The rest cue: [local player lying (0/1), players lying, players, world speed, could lie here (0/1), this machine's
@@ -68,14 +74,30 @@ impl Game {
         let Some((at, spot)) = self.rest_spot() else { return false };
         self.spend_use();
         self.rest_hands.lying = Some((at, spot, self.sim.tick));
+        if let Some((_, yaw)) = self.sim.bed_lie_pose(at) {
+            let body = self.body_mut();
+            body.yaw = yaw;
+            body.pitch = 0.28;
+        }
         self.act(Action::Rest(Lying { at, pace: self.pace() }));
         true
     }
 
-    /// Where the use button would lie down: the aimed bed (on top of it), or an empty hand in a town house (here).
+    /// Target 1st-person eye position while the local player is lying down (pillow of a bed, or low on a town floor).
+    pub(crate) fn local_lying_eye(&self, feet: Vec3) -> Option<Vec3> {
+        let at = self.sim.rest.of(self.local).map(|l| l.at).or_else(|| self.rest_hands.lying.map(|l| l.0))?;
+        Some(self.sim.bed_pillow_eye(at).unwrap_or(feet + Vec3::new(0.0, 0.36, 0.0)))
+    }
+
+    /// Where the use button would lie down (only while it is dark): the aimed bed, or an empty hand in a town house.
     fn rest_spot(&self) -> Option<(IVec3, Vec3)> {
+        if !crate::daytime::is_dark(self.sim.tick) {
+            return None;
+        }
         if let Some(hit) = self.target.filter(|h| h.id == BED) {
-            return Some((hit.block, hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5)));
+            let (mid, _) =
+                self.sim.bed_lie_pose(hit.block).unwrap_or((hit.block.as_vec3() + Vec3::new(0.5, 0.5, 0.5), 0.0));
+            return Some((hit.block, mid));
         }
         // Not on a sign, lamp or machine a town house might hold: those have their own use.
         let plain = |id| crate::factory::machine(id).is_none() && id != block::SIGN && !block::is_led(id);

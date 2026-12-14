@@ -45,6 +45,8 @@ pub const SPEED: f64 = 16.0;
 pub const DWELL: u32 = TICK_RATE / 2;
 /// A fetch or store tied to no pack slot.
 pub const ANY_SLOT: u16 = u16::MAX;
+/// Sentinel fetch target delivering ready-to-eat meals directly into the player's `hunger.reserve` (`FARM-SCALE`).
+pub const RESERVE_SLOT: u16 = u16::MAX - 1;
 
 /// Reads a pack slot index (16-bit since save 106, 8-bit before with `u8::MAX` as `ANY_SLOT`).
 pub(super) fn read_slot(r: &mut ByteReader) -> Option<u16> {
@@ -284,16 +286,49 @@ impl Sim {
         }
     }
 
+    /// Requests the player's personal drone to fetch ready-to-eat meals from their designated home `meal_box` up to
+    /// `target` reserve count (`FARM-SCALE` item 4). Disabled when `auto_eat` is off unless `explicit` is true.
+    /// Respects range, ownership, box filters, atomic withdrawal, and returns cleanly on cancellation.
+    pub fn request_meal_drone_fetch(&mut self, player: PlayerId, at: IVec3, target: u32, explicit: bool) -> bool {
+        let Some(core) = self.player(player) else { return false };
+        if !core.hunger.auto_eat && !explicit {
+            return false;
+        }
+        if core.inventory.count(PERSONAL_DRONE) == 0 || core.hunger.reserve.count >= target {
+            return false;
+        }
+        let Some(box_pos) = core.hunger.meal_box else { return false };
+        // Respect existing personal drone range limit.
+        if (box_pos.x - at.x).abs().max((box_pos.z - at.z).abs()).max((box_pos.y - at.y).abs()) > RANGE {
+            return false;
+        }
+        // Avoid duplicate meal-reserve fetches already queued or in flight.
+        let busy = core.helpers.drone.jobs.iter().any(|j| matches!(j, Job::Fetch { slot: RESERVE_SLOT, .. }))
+            || core.helpers.drone.trip.as_ref().is_some_and(|t| t.stops.iter().any(|s| s.slot == RESERVE_SLOT));
+        if busy {
+            return false;
+        }
+        let Some((item, avail)) = crate::rest::preview_box_refill(self, box_pos, core.hunger.reserve) else {
+            return false;
+        };
+        let need = target.saturating_sub(core.hunger.reserve.count).min(avail);
+        if need == 0 {
+            return false;
+        }
+        self.drone_order(player, DroneOrder::Job(Job::Fetch { item, count: need, slot: RESERVE_SLOT }), at);
+        true
+    }
+
     /// One tick of every player's drone: the trip in flight moves on; else the next job starts.
     pub(crate) fn run_drones(&mut self) {
         let half = self.settlements.gear_works();
         for (slot, core) in self.players.iter_mut().enumerate() {
             let Some(core) = core else { continue };
             let player = PlayerId(slot as u8);
-            let (drone, inv) = (&mut core.helpers.drone, &mut core.inventory);
+            let (drone, inv, hunger) = (&mut core.helpers.drone, &mut core.inventory, &mut core.hunger);
             if let Some(t) = drone.trip.as_mut() {
                 if t.advance(&mut self.factory) {
-                    t.fill_slots(inv, player, &mut self.events);
+                    t.fill_slots(inv, hunger, player, &mut self.events);
                     let (hold, toast) = (std::mem::take(&mut t.hold), !t.store);
                     drone.trip = None;
                     for s in hold.into_iter().filter(|s| s.count > 0) {
@@ -313,7 +348,7 @@ impl Sim {
                 }
                 continue;
             }
-            drone.trip = trip::plan(drone, &self.factory, inv, player, &mut self.events);
+            drone.trip = trip::plan(drone, &self.factory, inv, hunger, player, &mut self.events);
         }
     }
 

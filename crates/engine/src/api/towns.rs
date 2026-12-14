@@ -63,6 +63,25 @@ impl Game {
         out
     }
 
+    /// Prospective food/wool savings and carried fractional credit for the depot at `(x, y, z)`:
+    /// `[saved_goods, carried_before, next_credit, credit_scale, coverage_milli, base_len, base_n...]`.
+    /// Empty for non-depot blocks. Pure preview: earns nothing.
+    pub fn town_payment_credit(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
+        let Some(t) = self.town_at(IVec3::new(x, y, z)) else { return Vec::new() };
+        let held = self.sim.factory.depot_held(t.pos);
+        let pay = t.prospective_payment(&self.sim.settlements.made, held);
+        let mut out = vec![
+            pay.saved,
+            t.food_credit,
+            pay.next_credit,
+            crate::settlements::CREDIT_SCALE as u32,
+            pay.coverage,
+            pay.base.len() as u32,
+        ];
+        out.extend(pay.base.iter().map(|&(_, n)| n));
+        out
+    }
+
     /// A food's share of Carbs, Fat and Protein in its energy, per mille (`[0, 0, 0]` for anything not eaten), for the
     /// three-colour strip on its icon and tooltip.
     pub fn food_shares(&self, item: u16) -> Vec<u32> {
@@ -112,11 +131,21 @@ impl Game {
 
     /// What that harbour may take on: the products it offers that the players' machines have made, in item order.
     pub fn harbour_offers(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
-        if self.town_at(IVec3::new(x, y, z)).is_none_or(|t| t.kind != HARBOUR) {
-            return Vec::new();
-        }
+        let Some(t) = self.town_at(IVec3::new(x, y, z)).filter(|t| t.kind == HARBOUR) else { return Vec::new() };
         let s = &self.sim.settlements;
-        (0..ITEM_COUNT as u16).filter(|&i| s.offers(ItemId(i))).map(u32::from).collect()
+        (0..ITEM_COUNT as u16)
+            .filter(|&i| {
+                let item = ItemId(i);
+                if !s.offers(item) {
+                    return false;
+                }
+                match crate::stock::species_of_pair(item) {
+                    Some(sp) => t.product == item || self.sim.starter_pair_eligible(sp, Some(t.pos)),
+                    None => true,
+                }
+            })
+            .map(u32::from)
+            .collect()
     }
 
     /// How many times its raw materials a harbour asks for a product.

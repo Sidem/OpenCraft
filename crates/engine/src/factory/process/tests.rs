@@ -651,8 +651,12 @@ fn lye_is_wood_ash_and_water_in_a_barrel_like_acid_and_unlocks_with_it() {
     assert!(super::refinery::PLANT_SPEC.recipe(LYE_ROW).is_some());
     assert_eq!(water_use(LYE_ROW), water_use(ACID_RECIPE));
     let tech = |row| Research::default().locked_by(crate::research::Unlock::MachineRecipe(row));
-    assert_eq!(tech(LYE_ROW), tech(ACID_RECIPE));
-    assert_eq!(tech(crate::recipes::BAUXITE_RECIPES[3]), tech(ACID_RECIPE), "the alkaline battery waits for lye");
+    assert_eq!(tech(LYE_ROW), Some(crate::research::ids::BAUXITE_PROCESSING));
+    assert_eq!(
+        tech(crate::recipes::BAUXITE_RECIPES[3]),
+        Some(crate::research::ids::BAUXITE_PROCESSING),
+        "the alkaline battery and lye unlock together at Bauxite Processing for the petroleum-free route"
+    );
 }
 
 #[test]

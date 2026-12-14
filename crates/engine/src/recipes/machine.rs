@@ -12,6 +12,7 @@
 
 use super::automate::AUTOMATE;
 use super::clay::CLAY_RECIPES;
+use super::cooking::COOKING_RECIPES;
 use super::decor::DECOR;
 use super::dye::DYE;
 use super::farm::{FISH_MACHINES, FOOD_MACHINES};
@@ -83,6 +84,8 @@ pub enum Category {
     Abattoir,
     /// Any whole fish split into fillet, fish oil and fishmeal (the fish house).
     Filleting,
+    /// Raw foods cooked into ready-to-eat player meals (the camp stove).
+    Cooking,
 }
 
 /// Something a machine makes: `inputs` are used up when a batch starts, `outputs` appear after
@@ -128,6 +131,7 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
             + FOOD_MACHINES.len()
             + CELLS.len()
             + FISH_MACHINES.len()
+            + COOKING_RECIPES.len()
     },
 >(&[
     MAIN,
@@ -149,6 +153,7 @@ pub const MACHINE_RECIPES: &[MachineRecipe] = &join::<
     FOOD_MACHINES,
     CELLS,
     FISH_MACHINES,
+    COOKING_RECIPES,
 ]);
 
 const MAIN: &[MachineRecipe] = &[

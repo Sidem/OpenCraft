@@ -64,6 +64,7 @@ mod food;
 mod footprint_preview;
 mod forester_preview;
 mod frame;
+mod fruit_view;
 mod ghost_build;
 mod ghost_mode;
 mod ghost_models;
@@ -171,7 +172,7 @@ use wasm_bindgen::prelude::*;
 use action::Action;
 use avatars::Avatars;
 use belt_line::BeltLine;
-use camera::{CrouchGlide, StepGlide, ThirdPerson};
+use camera::{CrouchGlide, RestGlide, StepGlide, ThirdPerson};
 use deposits::DepositState;
 use entities::Items;
 use inventory::Inventory;
@@ -210,6 +211,8 @@ pub struct Game {
     spawn: Vec3,
     /// Frame time not yet run as ticks, in seconds.
     accumulator: f64,
+    /// Real-time gameplay ticks played in this world (excludes extra accelerated sleep ticks; `save.rs`, `api/save.rs`).
+    play_ticks: u64,
     /// The console's time speed (`frame.rs`, `set_time_speed`): extra ticks run silently each frame.
     fast: frame::FastTime,
     /// Lying down and this machine's rest pace (`rest/hands.rs`).
@@ -224,6 +227,8 @@ pub struct Game {
     crouch_glide: CrouchGlide,
     /// Eases vertical step-up / step-down shifts on stairs, slabs and slopes (camera.rs).
     step_glide: StepGlide,
+    /// Eases the eye down onto the pillow while lying in bed (camera.rs).
+    rest_glide: RestGlide,
     /// The optional third-person camera and the avatar it shows (camera.rs).
     third_person: ThirdPerson,
     strategy: strategy::Strategy,
@@ -310,6 +315,8 @@ pub struct Game {
     smoke: factory::smoke::SmokeTrack,
     /// This frame's fire emitters and active flamethrower jets (`fire_view.rs`).
     fire_view: fire_view::FireView,
+    /// The fruit trees round the camera (`fruit_view.rs`).
+    fruit_view: fruit_view::FruitView,
     /// Whether first person shows the local player's hand and what it holds (a comfort setting; `avatars.rs`).
     show_hand: bool,
     /// Whether belts carry the local player's body (a local setting, `authority.rs` `step_bodies`).
@@ -396,6 +403,7 @@ impl Game {
             avatars: Avatars::default(),
             spawn,
             accumulator: 0.0,
+            play_ticks: 0,
             fast: frame::FastTime::default(),
             rest_hands: Default::default(),
             forecast_memo: Default::default(),
@@ -403,6 +411,7 @@ impl Game {
             render_eye: eye,
             crouch_glide: CrouchGlide::default(),
             step_glide: StepGlide::default(),
+            rest_glide: RestGlide::default(),
             third_person: ThirdPerson::default(),
             strategy: strategy::Strategy::default(),
             target: None,
@@ -454,6 +463,7 @@ impl Game {
             halos: Vec::new(),
             smoke: factory::smoke::SmokeTrack::default(),
             fire_view: fire_view::FireView::default(),
+            fruit_view: Default::default(),
             show_hand: true,
             ride_belts: true,
             wire_props: Default::default(),
@@ -524,6 +534,7 @@ impl Game {
         self.sweep_ice();
         if self.role.may_step(self.sim.tick) {
             self.step_core();
+            self.play_ticks += 1;
         }
         self.net_tick();
     }

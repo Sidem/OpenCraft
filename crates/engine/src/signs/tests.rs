@@ -91,7 +91,8 @@ fn the_sign_is_followed_only_by_the_forester_and_the_trees() {
         usize::from(crate::block::FARMLAND)
     );
     assert_eq!(usize::from(crate::block::FARMLAND) + crate::block::FARM_COUNT, usize::from(crate::block::BED));
-    assert_eq!(usize::from(crate::block::BED) + crate::block::BED_COUNT, BLOCK_COUNT);
+    assert_eq!(usize::from(crate::block::BED) + crate::block::BED_COUNT, usize::from(crate::block::STOVE));
+    assert_eq!(usize::from(crate::block::STOVE) + crate::block::STOVE_COUNT, BLOCK_COUNT);
 }
 
 #[test]
@@ -225,6 +226,8 @@ fn signs_are_saved_and_older_saves_have_none() {
         sim.factory.write_signals(&mut logic);
         sim.codex.puzzles.write_state(&mut logic);
         logic.bool(sim.codex.automatic);
+        sim.fruit.write_state(&mut logic);
+        sim.starter_grants.write_state(&mut logic);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -260,7 +263,10 @@ fn signs_are_saved_and_older_saves_have_none() {
     fresh.write_state(&mut w);
     let cut = crate::helpers::before_drone_orders(&fresh, &w.bytes);
     // (Cut the signs' count, the LED colours', the switched-off machines', active fires, the empty codex, chunk shapes, surface paint + charges, the elevator, the bare turf faces, the waterlogged cells, the air (12 bytes before its first step), empty lifters (8 bytes), empty milestones (1 byte), no ghost setups (5 bytes), empty farms (8 bytes), empty stock (8 bytes), no fished grounds or lines in the water (8 bytes) and no signal wires or solved puzzles (24 bytes) and no sensor at work (1 byte), which a save 62 does not have either.)
-    let old = &cut[..cut.len() - 133];
+    let mut extra = ByteWriter::default();
+    fresh.fruit.write_state(&mut extra);
+    fresh.starter_grants.write_state(&mut extra);
+    let old = &cut[..cut.len() - (133 + 1 + extra.bytes.len())];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;
     assert!(sim.read_state(&mut r).is_some() && r.is_done(), "a version 62 core");

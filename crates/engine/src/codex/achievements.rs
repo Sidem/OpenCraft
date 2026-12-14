@@ -5,9 +5,9 @@
 use crate::block::{IRON_ORE, SENSOR, TOWN_DEPOT};
 use crate::item::{
     ItemId, ACID_BARREL, ALUMINIUM_INGOT, BONE_MEAL, BRAN, CHEESE, CIRCUIT, COPPER_WIRE, CRUDE_BARREL, EGGS, FISHMEAL,
-    FLOUR, FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, MANURE, METHANE_BARREL, MILK, OILY_FISH,
-    OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT, WHEY,
-    WHITE_FISH, WOOL,
+    FLOUR, FUEL_CELL, HYDROGEN_BARREL, IRON_INGOT, LOGIC_BENCH_ITEM, MANURE, METHANE_BARREL, MILK, MIXED_MEAL,
+    OILY_FISH, OXYGEN_BARREL, PIGMENT_BLUE, PLASTIC, POTATO, ROCKET_FUEL_BARREL, SILICON, SOYBEANS, STEEL_INGOT, WHEAT,
+    WHEY, WHITE_FISH, WOOL,
 };
 
 use super::data::{ALL_ORES, ALL_PIGMENTS, ALL_SATELLITES, ELEMENTS};
@@ -207,6 +207,12 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         desc: "Feed a town: deliver food to its depot.",
         icon: FLOUR,
         rule: Rule::Fed,
+    },
+    Achievement {
+        title: "Hearty Fare",
+        desc: "Cook a mixed meal on a Camp Stove.",
+        icon: MIXED_MEAL,
+        rule: Rule::All(&[MIXED_MEAL]),
     },
 ];
 

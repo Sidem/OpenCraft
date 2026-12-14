@@ -15,61 +15,52 @@ use crate::math::{IVec3, Vec3};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Action {
-    /// Breaks the block at `pos` by hand: ore keeps `HAND_YIELD` (more with a better Tool Belt: `tool_belt/`) and
-    /// costs its deposit a block; machines drop their contents.
+    /// Breaks the block at `pos` by hand (ores yield `HAND_YIELD`; machines drop their contents).
     BreakBlock {
         pos: IVec3,
     },
-    /// Crouch-mining with a Tool Belt Mk3 or better (`tool_belt/`): breaks the block at `pos` and the cells its
-    /// tier takes with it, hit through face `face` (`tool_belt::FACES`). Never another kind of block or a machine.
+    /// Crouch-mining with a Tool Belt Mk3+ (`tool_belt/`): breaks `pos` and neighbours on `face`.
     MineWide {
         pos: IVec3,
         face: u8,
     },
-    /// The authority's sweep saw dirt at `pos` that could green (`grass_sweep.rs`): the core checks again and starts
-    /// its grass timer (`Sim::check_grass`). The authority's to issue, like pickups.
+    /// Authority sweep: checks dirt at `pos` and starts its grass timer (`Sim::check_grass`).
     GrowGrass {
         pos: IVec3,
     },
-    /// The authority's ice sweep saw exposed top-layer still water at `pos` below freezing (`ice_sweep.rs`): the core
-    /// checks again and turns it into `block::ICE` (`Sim::freeze_water`).
+    /// Authority sweep: freezes exposed still water at `pos` into `block::ICE`.
     FreezeWater {
         pos: IVec3,
     },
-    /// The authority's ice sweep saw `block::ICE` at `pos` above freezing (`ice_sweep.rs`): the core checks again and
-    /// schedules `TimerKind::IceMelt` (`Sim::check_ice`).
+    /// Authority sweep: schedules `TimerKind::IceMelt` for `block::ICE` at `pos` above freezing.
     CheckIceMelt {
         pos: IVec3,
     },
-    /// The authority's once-per-second check for a player carrying `ICE_ITEM` at `pos` above freezing (`ice_sweep.rs`):
-    /// the core applies half-life decay to the player's ice stacks (`Sim::melt_inventory_ice`).
+    /// Authority check: applies half-life melt decay to inventory `ICE_ITEM` at `pos` above freezing.
     MeltInventoryIce {
         pos: IVec3,
     },
-    /// Places one item from `slot` at `pos`. `facing` is the belt direction (`factory::dir_from_yaw`;
-    /// a multi-block machine's turn); `against` is the clicked block, which gives a miner its drill face
-    /// and deposit. A multi-block machine takes `pos` as its anchor and needs every cell free.
+    /// Places one item from `slot` at `pos` with `facing` against `against` (multi-block uses `pos` as anchor).
     PlaceBlock {
         pos: IVec3,
         slot: u8,
         facing: u8,
         against: IVec3,
     },
-    /// Opens or closes the door at `pos`, with the doors of its state stacked above and below it (`doors.rs`).
+    /// Opens or closes the door stack at `pos` (`doors.rs`).
     ToggleDoor {
         pos: IVec3,
     },
-    /// Turns the belt or router at `pos` a quarter turn clockwise (the R key).
+    /// Turns the belt or router at `pos` a quarter turn clockwise (R).
     Rotate {
         pos: IVec3,
     },
-    /// Bends the flat belt at `pos` to take items in from its back, left or right (`factory::BENDS`; Shift+R).
+    /// Bends the flat belt at `pos` to take items from back, left, or right (`factory::BENDS`; Shift+R).
     BendBelt {
         pos: IVec3,
         bend: u8,
     },
-    /// Writes line `line` of the sign with a cell at `pos` (`text`: UTF-8, zero-padded) and sets its board and ink
-    /// colours (0xRRGGBB); `signs/`.
+    /// Writes sign `line` at `pos` (`text` UTF-8 zero-padded) with board/ink RGB colours (`signs/`).
     EditSign {
         pos: IVec3,
         line: u8,
@@ -77,14 +68,13 @@ pub enum Action {
         back: u32,
         ink: u32,
     },
-    /// Sets the LED lamp at `pos` to brightness step `step` (an index of `block::LED_STEPS`) and colour `rgb`
-    /// (0xRRGGBB); `led/`.
+    /// Sets LED lamp at `pos` to brightness `step` and colour `rgb` (`led/`).
     SetLed {
         pos: IVec3,
         step: u8,
         rgb: u32,
     },
-    /// Switches the active machine at `pos` on or off (`factory/switch.rs`): off draws no power or fuel.
+    /// Switches the active machine at `pos` on or off (`factory/switch.rs`).
     SetMachineEnabled {
         pos: IVec3,
         on: bool,
@@ -93,123 +83,111 @@ pub enum Action {
     TakeContents {
         pos: IVec3,
     },
-    /// Takes the stack in slot `slot` of the processor at `pos` (its panel's order: inputs, fuel, outputs) into the
-    /// inventory; what doesn't fit stays.
+    /// Takes processor slot `slot` at `pos` into the inventory.
     TakeMachineSlot {
         pos: IVec3,
         slot: u8,
     },
-    /// Puts as much of the stack held on the cursor into the machine at `pos` as it takes (the inventory screen
-    /// opened beside a machine panel); the rest stays held.
+    /// Puts held cursor stack into the machine at `pos`.
     InsertCursor {
         pos: IVec3,
     },
-    /// Chooses what the harbour whose depot is at `pos` sends out (`NONE` for nothing): a product it offers that the
-    /// players' machines have made (`Settlements::set_product`).
+    /// Sets harbour depot product at `pos` (`NONE` clears; `Settlements::set_product`).
     SetHarbourProduct {
         pos: IVec3,
         item: ItemId,
     },
-    /// Turns the rings of the vault door at `pos` to `dials` (`sim/vault.rs`: the digits packed in base 5): opens it if they fit.
+    /// Turns the vault dials at `pos` (`sim/vault.rs`).
     OpenVault {
         pos: IVec3,
         dials: u32,
     },
-    /// Tunes the pod launcher or landing pad at `pos` to `channel` (a `grid_colour::PALETTE` index; `pods.rs`).
+    /// Tunes pod launcher or landing pad at `pos` to `channel` (`pods.rs`).
     SetChannel {
         pos: IVec3,
         channel: u8,
     },
-    /// Cuts the ground plants of the 3 × 3 columns centred on the column of the ground block at `pos`, under the
-    /// player's thrown Bladerang (`bladerang.rs`, `world/cover_clear.rs`). Does nothing without one in the pack or left hand.
+    /// Cuts ground plants in a 3×3 around `pos` under a thrown Bladerang.
     ClearCover {
         pos: IVec3,
     },
-    /// Hangs a coil of rope from `slot` down from the free cell `pos`, or on from the bottom of the strand when `pos`
-    /// holds rope: up to `rope::PER_COIL` cells, to the floor below (`action/rope.rs`).
+    /// Hangs a coil of rope from `slot` starting at `pos` (`action/rope.rs`).
     HangRope {
         pos: IVec3,
         slot: u8,
     },
-    /// Takes one `item` riding the belt at `pos` into the player's inventory (`factory/belt_items.rs`): of the belt's items
-    /// of that kind, the one nearest `at` (its progress along the belt, in 255ths). Does nothing if none is there any more
-    /// (it moved on while the action travelled) or the inventory has no room.
+    /// Takes one `item` nearest `at` (in 255ths) off belt `pos` into inventory.
     TakeBeltItem {
         pos: IVec3,
         item: ItemId,
         at: u8,
     },
-    /// Marks lesson `bit` taught for the whole world (`lessons.rs`): the player saw it through or waved it away.
+    /// Marks lesson `bit` taught for the world (`lessons.rs`).
     LessonTaught {
         bit: u8,
     },
-    /// Chooses what the machine at `pos` makes (`MACHINE_RECIPES` index; `u16::MAX` for nothing).
-    /// The inputs it held go back to the player.
+    /// Sets machine recipe at `pos` (`MACHINE_RECIPES` index; `u16::MAX` clears).
     SetRecipe {
         pos: IVec3,
         recipe: u16,
     },
-    /// Also sends `item` out output `out` of the filter at `pos` (`factory::filter_rules`: straight, left, right;
-    /// `UNPICKED` drops it from every list, `DROP + o` from output `o`'s only).
+    /// Routes `item` out filter output `out` at `pos` (`factory::filter_rules`).
     FilterPick {
         pos: IVec3,
         item: ItemId,
         out: u8,
     },
-    /// Makes output `out` of the filter at `pos` the one that takes everything not picked.
+    /// Sets default catch-all output `out` on filter `pos`.
     FilterRest {
         pos: IVec3,
         out: u8,
     },
-    /// A swing at the grown tree's log `pos`, landing at `at` from the side `from` (sixteenths of a turn from +x
-    /// towards +z): `sim/felling.rs`.
+    /// Swings at tree log `pos` at `at` from direction `from` (`sim/felling.rs`).
     ChopTree {
         pos: IVec3,
         at: Vec3,
         from: u8,
     },
-    /// Chooses the rule of the sensor at `pos` (`factory::sensor::RULES` index).
+    /// Sets sensor rule index at `pos` (`factory::sensor::RULES`).
     SetSensor {
         pos: IVec3,
         rule: u8,
     },
-    /// Plants a ghost (`ghosts.rs`) of what the item in `slot` places, at `pos` and `facing`; nothing is used.
+    /// Plants a ghost from inventory `slot` at `pos` and `facing`.
     PlaceGhost {
         pos: IVec3,
         slot: u8,
         facing: u8,
     },
-    /// Builds the ghost covering `pos` for real, paying with its item from anywhere in the player's pack (`ghosts.rs`).
+    /// Builds the ghost at `pos` using matching item from pack.
     BuildGhost {
         pos: IVec3,
     },
-    /// Plants a ghost of `block` at `pos` outright (a stamped blueprint: `blueprint/`); nothing is used.
+    /// Plants a blueprint ghost of `block`/`tier` at `pos` and `facing`.
     PlantGhost {
         pos: IVec3,
         block: BlockId,
         facing: u8,
         tier: u8,
     },
-    /// Adds how the ghost anchored at `pos` is to be set up once built (`factory::Setup`: recipe, wires, shape); sent
-    /// after its `PlantGhost`.
+    /// Attaches post-build `setup` to ghost at `pos`.
     SetGhost {
         pos: IVec3,
         setup: Setup,
     },
-    /// Whether ghosts are built with exactly the Mk they name, or with any (the closest first).
+    /// Toggles exact Mk matching when building ghosts.
     ExactPlans {
         on: bool,
     },
-    /// Marks the block (or machine) at `pos` for tear-down: a ghost of air that drones break (`drones/`).
+    /// Marks block or machine at `pos` for drone removal.
     MarkRemoval {
         pos: IVec3,
     },
-    /// Starts or stops the jetpack's thrust (`helpers/`): the player holds jump in the air with one in the pack.
+    /// Toggles jetpack thrust (`helpers/`).
     Jetpack {
         on: bool,
     },
-    /// An order to the personal drone; `at` is the player's cell, the drone's home (`helpers/drone/`). Tag 38, the
-    /// old `Fetch { item, at }`, reads as a fetch of a stack.
+    /// Personal drone order anchored at `at` (`helpers/drone/`).
     Drone {
         order: DroneOrder,
         at: IVec3,
@@ -282,21 +260,18 @@ pub enum Action {
     Hover {
         on: bool,
     },
-    /// Sets the cargo route of the drone port with a cell at `from` to the port with one at `to`, or with `clear`
-    /// removes it (`drones/cargo.rs`).
+    /// Sets or clears (`clear`) the cargo drone route from `from` to `to` (`drones/cargo.rs`).
     SetRoute {
         from: IVec3,
         to: IVec3,
         clear: bool,
     },
-    /// The hover pack starts (`on`) or stops charging from the power pole at `pole` (`helpers/`): the hands send it
-    /// as the player walks into or out of the pole's reach.
+    /// Starts (`on`) or stops charging the hover pack from `pole` (`helpers/`).
     Charge {
         pole: IVec3,
         on: bool,
     },
-    /// Raises the tiered machine at `pos` one tier, to `tier` (the held kit's), with kits from the inventory
-    /// (`factory/upgrades.rs`); nothing when its next tier is another, so a click held or sent twice never climbs on.
+    /// Raises the tiered machine at `pos` one tier to `tier` with kits from inventory (`factory/upgrades.rs`).
     Upgrade {
         pos: IVec3,
         tier: u8,
@@ -318,8 +293,7 @@ pub enum Action {
         pos: IVec3,
         item: ItemId,
     },
-    /// Queues `times` crafts of a hand recipe (`crafting.rs`), with the crafts of any missing parts; what
-    /// the inventory can't pay for is left out.
+    /// Queues `times` crafts of hand recipe `recipe` plus missing parts (`crafting.rs`).
     Craft {
         recipe: u16,
         times: u32,
@@ -328,20 +302,17 @@ pub enum Action {
     CancelCraft {
         order: u16,
     },
-    /// Takes `times` batches of hand recipe `recipe`'s item apart at once (`take_apart.rs`): most of its inputs come
-    /// back, some iron as scrap. Does nothing for what cannot be taken apart or is not held.
+    /// Disassembles `times` batches of hand recipe `recipe` (`take_apart.rs`).
     TakeApart {
         recipe: u16,
         times: u16,
     },
-    /// Equipment-panel click on worn-gear `slot` (`equipment.rs`): the cursor stack swaps with the gear (only gear for
-    /// that slot goes on); `shift` takes it off into the inventory.
+    /// Equipment-panel click on worn-gear `slot` (`equipment.rs`; `shift` removes to inventory).
     ClickGear {
         slot: u8,
         shift: bool,
     },
-    /// Raises the gear worn in equipment `slot` (the pack, gloves or Tool Belt) one tier in place, for what that step
-    /// takes from the inventory (`equipment::next_tier`).
+    /// Upgrades gear worn in equipment `slot` one tier in place (`equipment::next_tier`).
     UpgradeGear {
         slot: u8,
     },
@@ -354,8 +325,7 @@ pub enum Action {
         slot: u16,
         shift: bool,
     },
-    /// Box-screen click on the box's `slot`: like `ClickSlot` with the cursor stack; `shift` moves the
-    /// stack into the inventory (what doesn't fit stays).
+    /// Box-screen click on `slot` (`shift` moves to inventory).
     ClickBox {
         pos: IVec3,
         slot: u8,
@@ -366,8 +336,7 @@ pub enum Action {
         pos: IVec3,
         slot: u16,
     },
-    /// Shift-right-click on inventory `slot`: moves every stack of its item between hotbar and backpack
-    /// (until the other side is full).
+    /// Shift-right-click on inventory `slot`: moves all stacks of its item between hotbar and backpack.
     QuickMoveAll {
         slot: u16,
     },
@@ -381,9 +350,7 @@ pub enum Action {
         pos: IVec3,
         slot: u8,
     },
-    /// Right-click on inventory `slot` with the cursor stack: takes half of the slot (rounded up) onto an empty cursor,
-    /// or half of what is left onto a cursor holding the same item. With `shift` (the cursor holds a stack): puts one
-    /// item of the cursor into the slot.
+    /// Right-click on inventory `slot` (takes half; with `shift`, places one from cursor).
     RightClickSlot {
         slot: u16,
         shift: bool,
@@ -418,8 +385,7 @@ pub enum Action {
         pos: IVec3,
         label: u8,
     },
-    /// Locks (`on`) or unlocks slot `slot` of the storage box at `pos`: a locked stack never leaves by belt
-    /// (`factory/box_locks.rs`).
+    /// Locks (`on`) or unlocks box `slot` at `pos` against belt withdrawal (`factory/box_locks.rs`).
     LockBoxSlot {
         pos: IVec3,
         slot: u8,
@@ -446,13 +412,11 @@ pub enum Action {
         item: ItemId,
         count: u32,
     },
-    /// The player joins (nothing happens if it is already here): with what it had when it left, if
-    /// `key` is away, else with an empty inventory.
+    /// Player joins (restores `Sim::away` state if `key` is away, else fresh inventory).
     Join {
         key: u64,
     },
-    /// The player leaves and its id is free again. With a key, its inventory and `pos` (where its
-    /// body stood) wait in `Sim::away`; without one they are gone.
+    /// Player leaves (persists inventory and `pos` in `Sim::away` when keyed).
     Leave {
         pos: Vec3,
     },
@@ -585,6 +549,40 @@ pub enum Action {
     },
     /// Lies down in the bed (or town house) at `at`, at the pace this player's machine holds; pace 0 gets up (`rest/`).
     Rest(crate::rest::Lying),
+    /// Picks up the fruit fallen under the fruit tree whose log is at `pos`, as much as fits (`food/fruit.rs`).
+    Gather {
+        pos: IVec3,
+    },
+    /// Claims any pending first-entry food supplies that overflowed a full inventory (`food/starter.rs`).
+    ClaimStarter,
+    /// Eats one food from `slot` (`u16::MAX` = reserve); refuses waste unless `allow_waste` (`HUNGER`).
+    Eat {
+        slot: u16,
+        allow_waste: bool,
+    },
+    /// Packs `count` edible items from `slot` into reserve, or unpacks when `slot == u16::MAX` (`HUNGER`).
+    PackMeal {
+        slot: u16,
+        count: u32,
+    },
+    /// Toggles safe automatic eating from the meal reserve (`HUNGER`).
+    ToggleAutoEat {
+        on: bool,
+    },
+    /// Binds a sheltered bed as home and optionally designates one adjacent meal box (`HOME-REST`).
+    SetHome {
+        bed: IVec3,
+        meal_box: Option<IVec3>,
+    },
+    /// Refills this player's meal reserve from one designated box beside a sheltered bed (`HOME-REST`).
+    RefillReserve {
+        bed: IVec3,
+        box_pos: IVec3,
+    },
+    /// Selects an optional wake target (`WakeTarget` byte) for resting (`HOME-REST`).
+    SetWake {
+        target: u8,
+    },
 }
 
 mod apply;

@@ -74,6 +74,39 @@ impl World {
         shape::boxes_for(p, s, self.cell_corner(p, s))
     }
 
+    /// Placed beds inside loaded chunks within `max_dist` of `eye`: `(foot_or_single_cell, dir, is_legacy_single)`.
+    /// Scans each chunk's tiny sparse shape list (zero voxel scans, zero core allocations).
+    pub fn loaded_beds(&self, eye: crate::math::Vec3, max_dist: f64) -> Vec<(IVec3, u8, bool)> {
+        let mut out = Vec::new();
+        let cs = crate::chunk::CHUNK_SIZE;
+        let reach = max_dist + f64::from(cs);
+        for (&cp, e) in &self.chunks {
+            if !e.chunk.has_shapes() {
+                continue;
+            }
+            let mid = (cp * cs).as_vec3() + crate::math::Vec3::new(1.0, 1.0, 1.0) * (f64::from(cs) * 0.5) - eye;
+            if mid.length() > reach {
+                continue;
+            }
+            let base = cp * cs;
+            for &(idx, s) in e.chunk.shapes() {
+                let (lx, lz, ly) = ((idx & 31) as usize, ((idx >> 5) & 31) as usize, ((idx >> 10) & 31) as usize);
+                if e.chunk.get(lx, ly, lz) != crate::block::BED {
+                    continue;
+                }
+                let pos = base + IVec3::new(lx as i32, ly as i32, lz as i32);
+                if let Some((dir, head)) = shape::bed_part(s) {
+                    if !head {
+                        out.push((pos, dir, false));
+                    }
+                } else if s == shape::SLAB_B2 {
+                    out.push((pos, 0, true));
+                }
+            }
+        }
+        out
+    }
+
     /// 4-bit cardinal connection bitmask (`1 << dir` for `DIRS[dir]`) for a thin `WOOD_FENCE` at `p`.
     pub fn fence_mask_at(&self, p: IVec3) -> u8 {
         let mut mask = 0u8;

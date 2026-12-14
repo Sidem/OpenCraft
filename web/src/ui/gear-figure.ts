@@ -1,5 +1,5 @@
 // The equipment band of the inventory screen (GEAR-BODY): the gear slots stand in two rows either side of an outline of
-// the player's robot seen from behind, upper-body gear in the top row and the rest below, each on the side where it
+// the surveyor seen from behind, upper-body gear in the top row and the rest below, each on the side where it
 // shows on the avatar (engine `avatars/worn.rs`). A marker on the outline lights where something is worn, and pointing
 // at a slot rings its marker. An empty slot shows a faint sketch of the gear it takes (`gear_slot_example`) instead of
 // a written name; the name is in its tooltip. Slots come in the engine's order (`equipment::SLOT_NAMES`), the left hand
@@ -18,12 +18,17 @@ const PLACES: [string, number, number][] = [
 ];
 
 const OUTLINE = [
-  '<rect x="36" y="5" width="28" height="23" rx="7"/>', '<rect x="45" y="28" width="10" height="5"/>',
-  '<rect x="30" y="33" width="40" height="44" rx="6"/>', '<rect x="32" y="78" width="36" height="10" rx="3"/>',
-  '<rect x="14" y="36" width="12" height="56" rx="6"/>', '<rect x="74" y="36" width="12" height="56" rx="6"/>',
-  '<circle cx="20" cy="98" r="6"/>', '<circle cx="80" cy="98" r="6"/>',
-  '<rect x="34" y="90" width="13" height="52" rx="5"/>', '<rect x="53" y="90" width="13" height="52" rx="5"/>',
-  '<rect x="32" y="142" width="17" height="10" rx="3"/>', '<rect x="51" y="142" width="17" height="10" rx="3"/>',
+  // Hair, nape and folded neckerchief.
+  '<path d="M37 20V8l7-5 15 2 4 5v10h-3v5l-5 3v5H45v-5l-5-3v-5z"/>',
+  '<path d="M38 16l4 2v4h16v-4l4-2M39 31h22l3 5-14 3-14-3z"/>',
+  // Work jacket, braces and belt.
+  '<path d="M36 35l-9 3 4 20 2 20h34l2-20 4-20-9-3-14 4z"/>',
+  '<path d="M35 36l8 42M65 36 57 78M32 78h36v9H32z"/>',
+  // Rolled sleeves, gloves and boots, mirrored about the spine.
+  ...[1, -1].map(s => `<g transform="translate(50 0) scale(${s} 1)">
+    <path d="M23 38l7 3 4 35-11 1-4-19zM24 77l1 14h10l-2-15M24 91l-2 7 3 6h9l2-9-1-4zM22 69l11-1"/>
+    <path d="M0 87h17l1 28-2 26H3l-1-26-2-13zM2 141h15l2 11H2zM3 120h14"/>
+  </g>`),
 ].join('');
 
 export class GearFigure {

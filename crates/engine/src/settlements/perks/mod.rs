@@ -46,7 +46,7 @@ pub fn period(built: u8) -> u64 {
 impl Town {
     fn starter_trade(&self) -> bool {
         self.kind == HARBOUR
-            && (crate::farm::crop_of_item(self.product).is_some() || crate::stock::is_livestock_crate(self.product))
+            && (crate::farm::crop_of_item(self.product).is_some() || crate::stock::is_breeding_pair(self.product))
     }
 
     /// Whether its perk works now: a camp at least, awake and supplied.
@@ -100,14 +100,21 @@ impl Town {
     }
 
     /// One tick of its perk: a batch when one is due, from what it has taken in to what it gives.
-    pub fn step_perk(&mut self, input: &mut Buffer, out: &mut Buffer, tick: u64, events: &mut Vec<SimEvent>) {
+    pub fn step_perk(
+        &mut self,
+        input: &mut Buffer,
+        out: &mut Buffer,
+        tick: u64,
+        can_deliver: bool,
+        events: &mut Vec<SimEvent>,
+    ) {
         let period = period(self.built);
         if !self.perk_on() || !tick.is_multiple_of(period) {
             return;
         }
         match self.kind {
             FORGE => forge::batch(input, out, tick / period, events),
-            HARBOUR => harbour::batch(self, input, out, events),
+            HARBOUR => harbour::batch(self, input, out, can_deliver, events),
             _ => {}
         }
     }

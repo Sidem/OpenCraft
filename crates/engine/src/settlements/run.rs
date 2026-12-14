@@ -17,8 +17,41 @@ pub(crate) const MINUTE: u64 = 60 * TICK_RATE as u64;
 /// (percent; D-068, D-063).
 pub const FOOD_PCT: u32 = 33;
 pub const WOOL_PCT: u32 = 10;
+/// Fixed-point credit units per saved upkeep good (`100,000` = 1 whole saved item).
+pub const CREDIT_SCALE: u64 = 100_000;
+/// Credit earned per unit of eligible upkeep per thousandth of food coverage (`33 * 1000 / 100_000 = 33%`).
+const FOOD_CREDIT_PER_MILLI: u64 = FOOD_PCT as u64;
+/// Credit earned per unit of eligible upkeep when wool is present (`10_000 / 100_000 = 10%`).
+const WOOL_CREDIT: u64 = WOOL_PCT as u64 * 1_000;
 /// The food tip's bit in `Sim::taught`, set by the first minute a town eats.
 const FED: u32 = 1 << (crate::lessons::SIDE_BIT as usize + crate::hints::FOOD_SIDE);
+
+/// One prospective minute's upkeep payment, shared by simulation, panel and HUD (`TOWN-CREDIT`).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Payment {
+    pub base: Vec<Line>,
+    pub food: Vec<Line>,
+    pub wool: u32,
+    pub net: Vec<Line>,
+    pub saved: u32,
+    /// Food coverage in per mille (`0..=1000`).
+    pub coverage: u32,
+    /// Credit carried forward after this payment (`0..CREDIT_SCALE`).
+    pub next_credit: u32,
+    /// Next rotating tie-breaker cursor after this payment.
+    pub next_tie: u8,
+}
+
+impl Payment {
+    /// Optional local deliveries consumed by this payment (food items, then wool if present).
+    pub fn extras(&self) -> Vec<Line> {
+        let mut out = self.food.clone();
+        if self.wool > 0 {
+            out.push((crate::item::WOOL, self.wool));
+        }
+        out
+    }
+}
 
 impl Sim {
     /// Tells each depot what its town and its perk take in now, and marks the drone ports a river town relays.
@@ -42,21 +75,47 @@ impl Sim {
         self.codex.fed = self.taught & FED != 0;
     }
 
+    /// True if `item` currently exists in any player's inventory (online or away) or anywhere in the factory.
+    pub(crate) fn has_item_anywhere(&self, item: crate::item::ItemId) -> bool {
+        let in_players = self.players.iter().flatten().any(|p| p.inventory.count(item) > 0);
+        let in_away = self.away.iter().any(|a| a.inventory.count(item) > 0);
+        in_players || in_away || self.factory.has_item(item)
+    }
+
+    /// Whether a Harbour may order or deliver a one-shot starter breeding pair for `sp` (`STOCK-TRADE`):
+    /// requires no living herd of `sp`, no undelivered starter pair of `sp` anywhere in the simulation, no other awake
+    /// harbour already holding an open contract for `sp`, and at least one matching empty enclosed Pasture Gate.
+    pub(crate) fn starter_pair_eligible(&self, sp: crate::stock::Species, harbour: Option<crate::math::IVec3>) -> bool {
+        let pair = sp.spec().pair_item;
+        let has_herd = self.stock.pens.iter().any(|p| p.species == Some(sp) && !p.animals.is_empty());
+        let other_contract =
+            self.settlements.towns.iter().any(|t| !t.dormant && t.product == pair && harbour != Some(t.pos));
+        let empty_pen =
+            self.stock.pens.iter().any(|p| p.enclosed && p.animals.is_empty() && p.species.is_none_or(|s| s == sp));
+        !has_herd && !other_contract && !self.has_item_anywhere(pair) && empty_pen
+    }
+
     /// Runs each town on what its depot holds, then its perk, plans the buildings of a stage just built, and flies its
     /// drones.
     pub(crate) fn step_towns(&mut self) {
         for i in 0..self.settlements.towns.len() {
-            let (t, made) = (&mut self.settlements.towns[i], &self.settlements.made);
-            if t.dormant {
+            if self.settlements.towns[i].dormant {
                 continue;
             }
+            let pos = self.settlements.towns[i].pos;
+            let product = self.settlements.towns[i].product;
+            let can_deliver = match crate::stock::species_of_pair(product) {
+                Some(sp) => self.starter_pair_eligible(sp, Some(pos)),
+                None => true,
+            };
+            let (t, made) = (&mut self.settlements.towns[i], &self.settlements.made);
             if let Some(store) = self.factory.depot_store(t.pos) {
                 if t.step(store, made, self.tick, &mut self.events) {
                     self.taught |= FED;
                 }
             }
             if let Some((input, out)) = self.factory.depot_perk(t.pos) {
-                t.step_perk(input, out, self.tick, &mut self.events);
+                t.step_perk(input, out, self.tick, can_deliver, &mut self.events);
             }
             while self.settlements.towns[i].planned < self.settlements.towns[i].built {
                 self.plan_stage(i);
@@ -73,39 +132,112 @@ fn is_bonus(item: crate::item::ItemId) -> bool {
 }
 
 impl Town {
-    /// Local deliveries discount only the next payment: the food it eats toward a minute of its whole need takes up to
-    /// [`FOOD_PCT`] off its goods, by the share of the need it meets, and wool [`WOOL_PCT`] more (D-068). Shared by
-    /// simulation, panel and HUD.
-    pub(crate) fn next_payment(&self, made: &Made, store: Option<&Buffer>) -> (Vec<Line>, Vec<Line>) {
-        let mut goods = super::upkeep(self.kind, self.built.max(1), |i| made.has(i));
-        let Some(store) = store.filter(|_| self.built > 0) else { return (goods, vec![]) };
+    /// Computes the next prospective upkeep payment using integer fixed-point savings (`CREDIT_SCALE = 100,000` per
+    /// saved item), proportional + largest-remainder allocation with rotating tie-breaking, and bounded carry.
+    /// Excludes wares and late goods (lines past `built + 1`) and never takes the last required unit off a line.
+    /// Pure read: commits nothing until [`Town::step`] succeeds.
+    pub(crate) fn prospective_payment(&self, made: &Made, store: Option<&Buffer>) -> Payment {
+        let base = super::upkeep(self.kind, self.built.max(1), |i| made.has(i));
+        let Some(store) = store.filter(|_| self.built > 0) else {
+            return Payment {
+                net: base.clone(),
+                base,
+                food: Vec::new(),
+                wool: 0,
+                saved: 0,
+                coverage: 0,
+                next_credit: self.food_credit,
+                next_tie: self.credit_tie,
+            };
+        };
         let held = |item| store.count_like(item);
         let need = super::food_need(self.kind, self.built, |_| true);
-        let (mut extras, fed) = crate::food::cover(held, need);
-        let mut percent = (u64::from(FOOD_PCT) * fed / 1000) as u32;
-        if held(crate::item::WOOL) > 0 {
-            extras.push((crate::item::WOOL, 1));
-            percent += WOOL_PCT;
+        let (food, coverage) = crate::food::cover(held, need);
+        let wool = u32::from(held(crate::item::WOOL) > 0);
+
+        let eligible_len = (usize::from(self.built) + 1).min(base.len());
+        let eligible_qty: u64 = base[..eligible_len].iter().map(|&(_, n)| u64::from(n)).sum();
+        let max_save: u32 = base[..eligible_len].iter().map(|&(_, n)| n.saturating_sub(1)).sum();
+
+        let rate = FOOD_CREDIT_PER_MILLI * coverage + if wool > 0 { WOOL_CREDIT } else { 0 };
+        let earned = eligible_qty * rate;
+        let pool = u64::from(self.food_credit) + earned;
+        let (saved, next_credit) = if max_save == 0 {
+            (0, 0)
+        } else if pool / CREDIT_SCALE >= u64::from(max_save) {
+            // At the floor cap across every eligible line: never accumulate impossible savings.
+            (max_save, 0)
+        } else {
+            ((pool / CREDIT_SCALE) as u32, (pool % CREDIT_SCALE) as u32)
+        };
+
+        let mut net = base.clone();
+        let mut next_tie = self.credit_tie;
+        if saved > 0 && eligible_qty > 0 {
+            let mut cuts = vec![0u32; eligible_len];
+            let mut rems = vec![0u64; eligible_len];
+            let mut allocated = 0u32;
+            for i in 0..eligible_len {
+                let cap = base[i].1.saturating_sub(1);
+                let num = u64::from(saved) * u64::from(base[i].1);
+                let floor = ((num / eligible_qty) as u32).min(cap);
+                cuts[i] = floor;
+                rems[i] = if floor < cap { num % eligible_qty } else { 0 };
+                allocated += floor;
+            }
+            let mut left = saved - allocated;
+            while left > 0 {
+                let start = usize::from(next_tie) % eligible_len;
+                let mut best: Option<usize> = None;
+                for offset in 0..eligible_len {
+                    let idx = (start + offset) % eligible_len;
+                    let cap = base[idx].1.saturating_sub(1);
+                    if cuts[idx] >= cap {
+                        continue;
+                    }
+                    if best.is_none_or(|b| rems[idx] > rems[b]) {
+                        best = Some(idx);
+                    }
+                }
+                let Some(idx) = best else { break };
+                cuts[idx] += 1;
+                rems[idx] = 0;
+                left -= 1;
+                next_tie = ((idx + 1) % eligible_len) as u8;
+            }
+            for i in 0..eligible_len {
+                net[i].1 = base[i].1 - cuts[i];
+            }
         }
-        for (_, n) in goods.iter_mut().take(usize::from(self.built) + 1) {
-            *n = n.saturating_sub(*n * percent / 100).max(1);
-        }
-        (goods, extras)
+
+        Payment { base, food, wool, net, saved, coverage: coverage as u32, next_credit, next_tie }
+    }
+
+    /// Local deliveries discount only the next payment (`prospective_payment`): returns `(net_goods, extras)`.
+    pub(crate) fn next_payment(&self, made: &Made, store: Option<&Buffer>) -> (Vec<Line>, Vec<Line>) {
+        let p = self.prospective_payment(made, store);
+        let extras = p.extras();
+        (p.net, extras)
     }
 
     /// One tick: the upkeep (goods and food) when due, then deliveries toward the open order unless stalled. True on a
-    /// minute it ate food.
+    /// minute it ate food. Commits food, goods, credit and tie cursor together only on successful payment.
     pub fn step(&mut self, store: &mut Buffer, made: &Made, tick: u64, events: &mut Vec<SimEvent>) -> bool {
         let upkeep = self.upkeep(made);
         let mut ate = false;
         if !upkeep.is_empty() && tick >= self.due {
-            let (mut bill, extras) = self.next_payment(made, Some(store));
-            ate = extras.iter().any(|l| crate::food::food(l.0).is_some());
-            bill.extend(extras);
+            let pay = self.prospective_payment(made, Some(store));
+            let mut bill = pay.net.clone();
+            bill.extend(pay.extras());
             self.stalled = !take_upkeep(store, &bill, events);
-            ate &= !self.stalled;
             if !self.stalled {
+                self.food_credit = pay.next_credit;
+                self.credit_tie = pay.next_tie;
                 self.due = tick + MINUTE;
+                if !pay.food.is_empty() {
+                    ate = true;
+                    self.last_fed = tick.max(1);
+                }
             }
         }
         if self.stalled {

@@ -26,7 +26,9 @@ mod violet;
 
 pub use bonus::{is_bonus, Bonus};
 pub use queue::MAX_QUEUE;
-pub use rings::{is_deed, pack_part_techs, pack_recipe_ring, Deed, Ring, Wedge, BELT_DEED_TARGET, RING_COUNT};
+pub use rings::{
+    is_deed, pack_part_techs, pack_recipe_ring, ring_required, Deed, Ring, Wedge, BELT_DEED_TARGET, RING_COUNT,
+};
 pub use techs::TECHS;
 
 /// Whether `tech` can be researched only in an AI lab (compute-only endless techs).

@@ -172,10 +172,10 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::EGGS => &EGGS_ICON,
         item::WOOL => &WOOL_ICON,
         item::MANURE => &MANURE_ICON,
-        item::CATTLE_CRATE => &CATTLE_CRATE_ICON,
-        item::SHEEP_CRATE => &SHEEP_CRATE_ICON,
-        item::PIG_CRATE => &PIG_CRATE_ICON,
-        item::CHICKEN_CRATE => &CHICKEN_CRATE_ICON,
+        item::CATTLE_CRATE | item::CATTLE_PAIR => &CATTLE_CRATE_ICON,
+        item::SHEEP_CRATE | item::SHEEP_PAIR => &SHEEP_CRATE_ICON,
+        item::PIG_CRATE | item::PIG_PAIR => &PIG_CRATE_ICON,
+        item::CHICKEN_CRATE | item::CHICKEN_PAIR => &CHICKEN_CRATE_ICON,
         _ => &[],
     }
 }

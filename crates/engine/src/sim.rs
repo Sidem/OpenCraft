@@ -72,6 +72,8 @@ pub struct PlayerCore {
     pub crafts: CraftQueue,
     /// Jetpack and personal drone (`helpers/`).
     pub helpers: Helpers,
+    /// Per-player satiety, packed-meal reserve, auto-eat toggle, and home shelter (`food/hunger.rs`, save 121).
+    pub hunger: crate::food::Hunger,
 }
 
 /// A player who left, kept under their key until they join again.
@@ -80,6 +82,7 @@ pub struct Away {
     /// Where their body was, so they come back there.
     pub pos: Vec3,
     pub inventory: Inventory,
+    pub hunger: crate::food::Hunger,
 }
 
 pub struct Sim {
@@ -133,6 +136,10 @@ pub struct Sim {
     pub stock: crate::stock::Stock,
     /// Fishing grounds' fish stocks, once fished (`fish/`, save 113).
     pub fish: crate::fish::Fisheries,
+    /// This year's record of fruit taken from trees (`food/fruit.rs`, save 122).
+    pub fruit: crate::food::Fruit,
+    /// Per-identity first-entry food supplies and claimable overflow grants (`food/starter.rs`, save 120).
+    pub starter_grants: crate::food::StarterGrants,
     /// Remaining Paint Sprayer surface charges per pigment colour (`colour/`).
     pub paint: crate::colour::PaintCharges,
     /// Who lies down to rest, never saved (`rest/`).
@@ -191,6 +198,8 @@ impl Sim {
             farms: crate::farm::Farms::default(),
             stock: crate::stock::Stock::default(),
             fish: crate::fish::Fisheries::default(),
+            fruit: crate::food::Fruit::default(),
+            starter_grants: crate::food::StarterGrants::default(),
             paint: crate::colour::PaintCharges::default(),
             rest: Default::default(),
             fallen: Vec::new(),
@@ -248,6 +257,7 @@ impl Sim {
         }
         self.run_crafting();
         self.run_helpers();
+        self.step_hunger();
         self.step_rest();
         self.step_air();
         self.run_timers();
@@ -284,6 +294,39 @@ impl Sim {
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());
         self.milestones.note(self.tick + 1, &self.events[events_from..], elevator_done);
         self.tick += 1;
+    }
+
+    /// True when player hunger drains on active simulation ticks: normal mode with starter supplies active, once the
+    /// opening miner lesson is finished (or immediately in established worlds without an opening scene).
+    pub fn hunger_draining(&self) -> bool {
+        self.mode == Mode::Normal
+            && self.starter_grants.active
+            && self.opening.as_ref().is_none_or(|o| o.progress == crate::opening::Progress::Over)
+    }
+
+    /// Small fed hand-work bonus in thousandths (`+150` = +15% bare-hand mining and hand crafting while fed and
+    /// hunger is active; `0` when hungry, Creative, or in sandbox worlds).
+    pub fn fed_hand_bonus(&self, player: PlayerId) -> u32 {
+        if !self.hunger_draining() {
+            return 0;
+        }
+        if self.player(player).is_some_and(|p| p.hunger.satiety > 0) {
+            crate::food::FED_HAND_BONUS_PERMILLE
+        } else {
+            0
+        }
+    }
+
+    /// Advances every present player's satiety and safe reserve auto-eating by one active tick (`HUNGER`).
+    fn step_hunger(&mut self) {
+        if !self.hunger_draining() {
+            return;
+        }
+        for core in self.players.iter_mut().flatten() {
+            if let Some(item) = core.hunger.step_tick() {
+                self.events.push(SimEvent::Consumed { item, count: 1 });
+            }
+        }
     }
 
     /// Moves the air on when a step falls due, and hands the factory the sun its clouds let through (`weather/`).

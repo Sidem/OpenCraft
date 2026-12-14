@@ -25,7 +25,9 @@ mod tests;
 pub use agent::{Animal, AnimalAction};
 pub use genetics::{Genome, Phenotype};
 pub use pen::{Pen, PenOutput, MAX_COVER_KG_HA, MAX_PEN_AGENTS, MIN_GRAZE_COVER};
-pub use species::{feed_value_tenths, is_feed_item, is_livestock_crate, species_of_crate, Species};
+pub use species::{
+    feed_value_tenths, is_breeding_pair, is_feed_item, is_livestock_crate, species_of_crate, species_of_pair, Species,
+};
 
 use crate::math::{IVec3, Vec3};
 use crate::world::World;

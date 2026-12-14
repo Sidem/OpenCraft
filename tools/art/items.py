@@ -222,38 +222,37 @@ def fog(seed=165):
 # ---------------------------------------------------------------------------------------------------- the avatar
 
 def suit(seed=47):
-    """Deep teal fabric: woven, with a seam down the middle and darker stitched panels."""
+    """Deep teal canvas work-jacket fabric: fine weave with soft organic shading."""
     X, Y = coords()
-    weave = ((XS % 4 < 2) ^ (YS % 4 < 2)) * 0.06
-    v = 0.4 + weave + (fbm(X, Y, 6, 3, seed) - 0.5) * 0.25
-    img = paint(TEAL, v, 0.3)
-    seam = (np.abs(XS - 63) < 2) | (np.abs(YS - 63) < 2)
-    img[seam] = TEAL[1]
-    img[(np.abs(XS - 63) < 1) & (YS % 6 < 3)] = TEAL[4]
+    weave = ((XS % 4 < 2) ^ (YS % 4 < 2)) * 0.05
+    v = 0.44 + weave + (fbm(X, Y, 6, 3, seed) - 0.5) * 0.22
+    img = paint(TEAL, np.clip(v, 0, 1), 0.3)
     return rgba(img)
 
 
 def skin(seed=48):
-    """The robot's body shell: matt cream ceramic with soft panel lines."""
+    """Warm human skin with subtle organic tone variation (no panel lines)."""
     X, Y = coords()
-    v = 0.44 + (fbm(X, Y, 5, 3, seed) - 0.5) * 0.2
-    img = paint(ramp(["#4a4a42", "#8a8878", "#c4c0a8", "#e6e2c8", "#f8f4dc"]), v, 0.3)
-    img[(XS % 64 == 0) | (YS % 64 == 0)] = ramp(["#4a4a42", "#8a8878"])[0]
+    v = 0.50 + (fbm(X, Y, 4, 3, seed) - 0.5) * 0.14
+    img = paint(ramp(["#9e5e3a", "#c07b50", "#da9565", "#ebb082", "#f6c9a4"]), np.clip(v, 0, 1), 0.25)
     return rgba(img)
 
 
 def helmet(seed=49):
-    f = Face(seed, BRONZE, 6)
-    f.rect((12, 12, 116, 116), ramp(["#4a1c08", "#a8480c", "#e87a20", "#ffb050", "#ffe8b0"]), 0.55, 1.0, 6)
-    f.bar((22, 100), (100, 24), 6, ramp(["#a8480c", "#e87a20", "#ffe8b0"]), 0.9)
-    return f.rgba()
+    """Woven burnt-orange neckerchief & sleeve band cloth."""
+    X, Y = coords()
+    weave = ((XS % 4 < 2) ^ (YS % 4 < 2)) * 0.05
+    v = 0.48 + weave + (fbm(X, Y, 5, 3, seed) - 0.5) * 0.18
+    img = paint(ramp(["#6e280e", "#a84418", "#da6728", "#ec8a46", "#f8b478"]), np.clip(v, 0, 1), 0.25)
+    return rgba(img)
 
 
 def visor(seed=50):
+    """Deep warm dark-brown human iris (AVATAR_IRIS), non-glowing."""
     X, Y = coords()
-    v = 0.18 + 0.5 * np.clip(np.sin((X + Y) * 7) ** 8, 0, 1) * 0.5 + (fbm(X, Y, 5, 2, seed) - 0.5) * 0.2
-    img = paint(ramp(["#02080c", "#06202a", "#0d4a58", "#3fd0d0", "#9af0ea"]), np.clip(v, 0, 1), 0.25)
-    return rgba(img, glow=np.where(v > 0.5, 0.4, 0.05))
+    v = 0.35 + (fbm(X, Y, 5, 2, seed) - 0.5) * 0.22
+    img = paint(ramp(["#0f0a09", "#1d1412", "#2e1f1a", "#4a3126"]), np.clip(v, 0, 1), 0.25)
+    return rgba(img)
 
 
 def joint(seed=162):

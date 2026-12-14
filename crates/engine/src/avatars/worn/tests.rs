@@ -1,4 +1,4 @@
-//! Worn gear shows on the robot where it is worn, in its tier's colours, and a bare robot carries nothing.
+//! Worn gear shows on the surveyor where it is worn, in its tier's colours, and a bare surveyor carries nothing.
 
 use super::*;
 use crate::avatars::model::push_avatar_muzzle;
@@ -9,13 +9,16 @@ const AT: Vec3 = Vec3::new(0.0, 0.0, -4.0);
 
 fn draw(worn: [ItemId; SLOTS], m: &Motion) -> Vec<f32> {
     let mut out = Vec::new();
+    let mut skins = Vec::new();
     push_avatar_muzzle(
         &mut out,
+        &mut skins,
         AT,
         0.0,
         0.0,
         m,
         &Outfit { hands: [ItemId::NONE; 2], worn },
+        0xf0,
         &mut None,
         &mut Vec::new(),
     );
@@ -36,7 +39,7 @@ fn dressed() -> [ItemId; SLOTS] {
 }
 
 #[test]
-fn every_worn_item_is_drawn_on_the_body_and_a_bare_robot_carries_no_pack() {
+fn every_worn_item_is_drawn_on_the_body_and_a_bare_surveyor_carries_no_pack() {
     let still = Motion::default();
     let bare = draw([ItemId::NONE; SLOTS], &still);
     let full = draw(dressed(), &still);

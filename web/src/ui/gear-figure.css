@@ -1,4 +1,4 @@
-/* The equipment band (gear-figure.ts): two rows of slots either side of the robot outline, which spans both rows. */
+/* The equipment band (gear-figure.ts): two rows of slots either side of the surveyor outline, which spans both rows. */
 
 .gear-figure {
   display: grid;

@@ -20,6 +20,7 @@ pub mod field;
 pub mod greenhouse;
 mod harvest;
 mod save;
+pub mod scale;
 pub mod soil;
 pub mod thermal;
 
@@ -29,13 +30,41 @@ mod tests;
 pub use crops::{crop_of_item, CropId, HAND_RECOVERY_PCT};
 use field::MAX_HAND_SPAN;
 pub use field::{Field, FieldKind, FieldStatus};
+#[cfg(test)]
+pub use scale::SkipReason;
+pub use scale::{district_stock_summary, preview_soil_pad, preview_sprinkler_coverage, preview_water_channel};
 pub use soil::{fertiliser_of_item, is_fertiliser, Limiting, Soil};
+
+/// Marked workers'-hut starter potato bed (`HOME-START`): grants its first replanting a one-time warm head start
+/// (~10 normal minutes) and persists its spent state across reloads.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct StarterBed {
+    pub min: IVec3,
+    pub width: u8,
+    pub depth: u8,
+    /// First replanting tick on this bed (`0` while unused); cells sown within a quarter-day share the one-time boost.
+    pub active_sown_tick: u64,
+    /// True once the one-time warm start has been spent (harvested or window closed).
+    pub spent: bool,
+}
+
+impl StarterBed {
+    #[inline]
+    pub fn contains(&self, pos: IVec3) -> bool {
+        pos.y == self.min.y
+            && pos.x >= self.min.x
+            && pos.x < self.min.x + i32::from(self.width)
+            && pos.z >= self.min.z
+            && pos.z < self.min.z + i32::from(self.depth)
+    }
+}
 
 /// World-wide collection of agricultural field records (`Sim::farms`).
 #[derive(Default, Clone, Debug)]
 pub struct Farms {
     pub fields: Vec<Field>,
     pub(super) next_id: u32,
+    pub starter_bed: Option<StarterBed>,
 }
 
 impl Farms {
@@ -102,7 +131,8 @@ impl Farms {
                 self.fields.remove(fi);
             }
         }
-        if let Some(idx) = self.find_mergeable_hand_patch(pos, crop, tick) {
+        let want_warm = self.take_starter_warm(pos, tick);
+        if let Some(idx) = self.find_mergeable_hand_patch(pos, crop, tick, want_warm) {
             let f = &mut self.fields[idx];
             let old_env = (f.sky_exposure, f.enclosed, f.glass_permille);
             f.insert_hand_cell(pos);
@@ -114,6 +144,7 @@ impl Farms {
         }
         let id = self.alloc_id();
         let mut f = Field::new(id, pos, 1, 1, FieldKind::Hand, tick);
+        f.starter_warm = want_warm;
         if let Some((soil, pn, pfn, pp, pk, pfym, moist)) = carried {
             f.soil = soil;
             f.pending_n = pn;
@@ -165,7 +196,13 @@ impl Farms {
         tick: u64,
     ) -> Option<(ItemId, u32, u32)> {
         if let Some(idx) = self.fields.iter().position(|f| f.crop.is_some() && f.has_cell(pos)) {
+            let was_warm = self.fields[idx].starter_warm;
             let (crop, main, straw) = self.fields[idx].harvest_cell(pos, recovery_pct)?;
+            if was_warm {
+                if let Some(bed) = &mut self.starter_bed {
+                    bed.spent = true;
+                }
+            }
             if self.fields[idx].kind == FieldKind::Hand && self.fields[idx].planted_mask == 0 {
                 let f = &mut self.fields[idx];
                 // Restore all remaining FARMLAND cells in the patch as a fallow soil record so Broadbalk N/P/K persists!
@@ -190,6 +227,7 @@ impl Farms {
                     f.moisture_sum = 0;
                     f.moisture_days = 0;
                     f.harvest_soil_factor = 0;
+                    f.starter_warm = false;
                     f.planted_mask = mask;
                     f.refresh_caches(world);
                 }
@@ -388,15 +426,64 @@ impl Farms {
         id
     }
 
+    /// Places the workers'-hut 2×2 ripe starter potato bed (`HOME-START`) at `min`: worn arable soil yields 4
+    /// potatoes per cell on hand harvest, and the bed grants a one-time warm head start on its first replanting.
+    pub fn place_starter_bed(&mut self, world: &mut World, min: IVec3, width: u8, depth: u8, tick: u64) {
+        let mut mask = 0u64;
+        for dz in 0..i32::from(depth.min(8)) {
+            for dx in 0..i32::from(width.min(8)) {
+                let p = IVec3::new(min.x + dx, min.y, min.z + dz);
+                world.set_block_anywhere(p, FARMLAND);
+                mask |= 1u64 << ((dz as u32) * 8 + (dx as u32));
+            }
+        }
+        let id = self.alloc_id();
+        let mut f = Field::new(id, min, width, depth, FieldKind::Hand, tick);
+        f.planted_mask = mask;
+        f.crop = Some(CropId::Potatoes);
+        f.status = FieldStatus::Ripe;
+        f.soil = Soil::virgin(2500.0);
+        f.moisture = field::INITIAL_MOISTURE;
+        f.moisture_sum = 1000;
+        f.moisture_days = 1;
+        f.refresh_caches(world);
+        self.fields.push(f);
+        self.starter_bed = Some(StarterBed { min, width, depth, active_sown_tick: 0, spent: false });
+    }
+
+    /// True if `pos` lies on the workers'-hut starter bed whose one-time warm head start has not yet been spent.
+    pub fn is_warm_starter_ready(&self, pos: IVec3) -> bool {
+        self.starter_bed.is_some_and(|b| !b.spent && b.active_sown_tick == 0 && b.contains(pos))
+    }
+
+    /// Consumes or joins the one-time starter warm-bed window when sowing at `pos`.
+    fn take_starter_warm(&mut self, pos: IVec3, tick: u64) -> bool {
+        let Some(bed) = &mut self.starter_bed else { return false };
+        if bed.spent || !bed.contains(pos) {
+            return false;
+        }
+        const WINDOW: u64 = DAY_TICKS / 4;
+        if bed.active_sown_tick == 0 {
+            bed.active_sown_tick = tick.max(1);
+            true
+        } else if tick.saturating_sub(bed.active_sown_tick) <= WINDOW {
+            true
+        } else {
+            bed.spent = true;
+            false
+        }
+    }
+
     /// Finds an adjacent `Hand` patch of the same `crop` sown within the same quarter-day whose bounding box stays
     /// within `MAX_HAND_SPAN × MAX_HAND_SPAN` and whose cells don't collide with any other field's planted cells.
-    fn find_mergeable_hand_patch(&self, pos: IVec3, crop: CropId, tick: u64) -> Option<usize> {
+    fn find_mergeable_hand_patch(&self, pos: IVec3, crop: CropId, tick: u64, starter_warm: bool) -> Option<usize> {
         const MERGE_WINDOW: u64 = DAY_TICKS / 4;
         const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         for (i, f) in self.fields.iter().enumerate() {
             if f.kind != FieldKind::Hand
                 || f.min.y != pos.y
                 || f.crop != Some(crop)
+                || f.starter_warm != starter_warm
                 || !matches!(f.status, FieldStatus::Waiting | FieldStatus::Growing)
                 || tick.saturating_sub(f.sown_tick) > MERGE_WINDOW
             {

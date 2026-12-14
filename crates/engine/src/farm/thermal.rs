@@ -15,6 +15,19 @@ use super::crops::{CropId, BIOLOGY_SPEED, CELL_M2, ITEM_KG};
 const REAL_DAYS: u64 = 365;
 /// Minimum sky/light exposure (thousandths) needed for a crop to accumulate growth.
 pub const MIN_SKY_EXPOSURE: u16 = 150;
+/// One-time warm starter bed growth duration (`HOME-START`): 10.0 normal minutes at 60 Hz (target band 8–12 min).
+pub const STARTER_WARM_TICKS: u64 = 36_000;
+
+/// Computes the one-time warm-bed schedule (`HOME-START`) for the first replanting on the marked starter bed:
+/// 10 normal minutes (`36,000` ticks) in open sun, frost-protected, scaled cleanly by partial shade.
+pub fn schedule_starter_warm(sow_tick: u64, sky_exposure: u16) -> CropSchedule {
+    if sky_exposure < MIN_SKY_EXPOSURE {
+        return CropSchedule::NEVER;
+    }
+    let sky = u64::from(sky_exposure.clamp(500, 1000));
+    let dur = STARTER_WARM_TICKS * 1000 / sky;
+    CropSchedule { active_start_tick: sow_tick, ripe_tick: sow_tick.saturating_add(dur), frost_tick: 0 }
+}
 
 /// Predicted outcome computed immediately at sowing (or when shade changes significantly).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

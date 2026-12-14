@@ -1,5 +1,6 @@
 // Overlays drawn after the world (`Overlays`, owned by the renderer): mining cracks (the player's own and the blocks
-// quarries are digging), the target's outline (hugging a pole or belt's model when the engine gives its fit), the
+// quarries are digging), the target's outline (hugging a pole or belt's model when the engine gives its fit; soft
+// ground gets a light one on its cell and a brighter one bent onto its rounded shape, `target_corners`), the
 // outlines of a belt line being dragged out (the engine's `line_cells`: a flat box under each cell, cyan where a belt
 // will go, the kit's tier colour where one will be upgraded, red past what the hand holds), and placement boxes (amber:
 // the one a held quarry would dig or the one whose panel is open, a held multi-block machine's footprint with red cells
@@ -13,7 +14,7 @@ import { createProgram, uniforms, type Uniforms } from './gl';
 
 type Overlaid = Pick<
   FrameInfo,
-  'cracks' | 'target' | 'targetFit' | 'selectedItem' | 'mineProgress' | 'lineCells' | 'quarryBoxes' | 'chopMark'
+  'cracks' | 'target' | 'targetFit' | 'targetCorners' | 'selectedItem' | 'mineProgress' | 'lineCells' | 'quarryBoxes' | 'chopMark'
 >;
 /** How far the selected item's outline stands off its box, so it clears the item. */
 const SELECT_PAD = 0.02;
@@ -27,7 +28,8 @@ export class Overlays {
   constructor(private readonly gl: WebGL2RenderingContext) {
     const lineProg = createProgram(gl, lineVert, lineFrag);
     const crackProg = createProgram(gl, crackVert, crackFrag);
-    this.line = { prog: lineProg, u: uniforms(gl, lineProg, ['u_viewProj', 'u_offset', 'u_scale', 'u_color'] as const) };
+    const lineNames = ['u_viewProj', 'u_offset', 'u_scale', 'u_color', 'u_bend', 'u_lift'] as const;
+    this.line = { prog: lineProg, u: uniforms(gl, lineProg, lineNames) };
     this.crack = { prog: crackProg, u: uniforms(gl, crackProg, ['u_viewProj', 'u_offset', 'u_progress'] as const) };
 
     // Cube geometry for the mining-crack overlay.
@@ -67,20 +69,24 @@ export class Overlays {
       gl.depthMask(false);
       gl.useProgram(this.line.prog);
       gl.uniformMatrix4fv(this.line.u.u_viewProj, false, viewProj);
-      const fit = f.targetFit;
-      if (fit.length === 6) {
-        gl.uniform3f(this.line.u.u_offset, ox + fit[0], oy + fit[1], oz + fit[2]);
-        gl.uniform3f(this.line.u.u_scale, fit[3], fit[4], fit[5]);
-      } else {
-        gl.uniform3f(this.line.u.u_offset, ox, oy, oz);
-        gl.uniform3f(this.line.u.u_scale, 1, 1, 1);
-      }
-      gl.uniform4f(this.line.u.u_color, 0.05, 0.05, 0.08, 0.6);
       gl.bindVertexArray(this.lineVao);
-      gl.drawArrays(gl.LINES, 0, 24);
+      const fit = f.targetFit;
+      if (fit.length !== 6 && f.targetCorners.length === 24) {
+        drawCalls += drawSoftTarget(gl, this.line, f.targetCorners, ox, oy, oz);
+      } else {
+        if (fit.length === 6) {
+          gl.uniform3f(this.line.u.u_offset, ox + fit[0], oy + fit[1], oz + fit[2]);
+          gl.uniform3f(this.line.u.u_scale, fit[3], fit[4], fit[5]);
+        } else {
+          gl.uniform3f(this.line.u.u_offset, ox, oy, oz);
+          gl.uniform3f(this.line.u.u_scale, 1, 1, 1);
+        }
+        gl.uniform4f(this.line.u.u_color, 0.05, 0.05, 0.08, 0.6);
+        gl.drawArrays(gl.LINES, 0, 24);
+        drawCalls++;
+      }
       gl.depthMask(true);
       gl.disable(gl.BLEND);
-      drawCalls++;
     }
     const item = f.selectedItem;
     if (item.length === 6) {
@@ -100,9 +106,32 @@ export class Overlays {
   }
 }
 
-type LineProgram = { prog: WebGLProgram; u: Uniforms<'u_viewProj' | 'u_offset' | 'u_scale' | 'u_color'> };
+type LineProgram = {
+  prog: WebGLProgram;
+  u: Uniforms<'u_viewProj' | 'u_offset' | 'u_scale' | 'u_color' | 'u_bend' | 'u_lift'>;
+};
 type CrackProgram = { prog: WebGLProgram; u: Uniforms<'u_viewProj' | 'u_offset' | 'u_progress'> };
 type Eye = [number, number, number];
+
+/** No corner bend: every outline but the soft target's is its straight box. */
+const NO_BEND = new Float32Array(24);
+
+/** A soft target (engine `target_corners`): a faint highlight on its real cell, a brighter one on the rounded shape
+ * drawn (its box corners bent by the mesher's offsets, lifted toward the eye so it wins against the surface). */
+function drawSoftTarget(gl: WebGL2RenderingContext, line: LineProgram, corners: number[], ox: number, oy: number,
+  oz: number): number {
+  gl.uniform3f(line.u.u_offset, ox, oy, oz);
+  gl.uniform3f(line.u.u_scale, 1, 1, 1);
+  gl.uniform4f(line.u.u_color, 1, 1, 0.92, 0.3);
+  gl.drawArrays(gl.LINES, 0, 24);
+  gl.uniform3fv(line.u.u_bend, corners);
+  gl.uniform1f(line.u.u_lift, 1);
+  gl.uniform4f(line.u.u_color, 1, 1, 0.92, 0.75);
+  gl.drawArrays(gl.LINES, 0, 24);
+  gl.uniform3fv(line.u.u_bend, NO_BEND);
+  gl.uniform1f(line.u.u_lift, 0);
+  return 2;
+}
 
 /** The felling mark (engine `chop_mark_at`: x, y, z or empty): two nested bright outlines, seen through the trunk. */
 function drawChopMark(gl: WebGL2RenderingContext, line: LineProgram, edges: WebGLVertexArrayObject, viewProj: Float32Array,
@@ -260,8 +289,14 @@ layout(location = 0) in vec3 a_pos;
 uniform mat4 u_viewProj;
 uniform vec3 u_offset;
 uniform vec3 u_scale;
+uniform vec3 u_bend[8];
+uniform float u_lift;
 void main() {
-  gl_Position = u_viewProj * vec4(u_offset + a_pos * u_scale * 1.004 - 0.002, 1.0);
+  // Box-edge vertices sit on 0/1 corners: bend each by its corner's offset (zero except for a soft target).
+  ivec3 c = ivec3(clamp(a_pos + 0.5, 0.0, 1.0));
+  vec3 bend = u_bend[c.x + c.y * 2 + c.z * 4];
+  gl_Position = u_viewProj * vec4(u_offset + a_pos * u_scale * 1.004 - 0.002 + bend, 1.0);
+  gl_Position.z -= u_lift * 0.002 * gl_Position.w;
 }
 `;
 

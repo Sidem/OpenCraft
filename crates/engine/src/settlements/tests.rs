@@ -146,7 +146,7 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 138]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 153]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;
@@ -545,6 +545,7 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
             || crate::stock::species::STOCK_PRODUCTS.contains(&item)
             || crate::fish::rod::CAUGHT.contains(&item)
             || item == crate::item::POTATO
+            || crate::food::fruit::FRUIT_TREES.iter().any(|t| t.fruit == item)
     };
     for f in FOODS {
         assert!(made_somehow(f.item), "{:?} is a food nobody can make", f.item);
@@ -591,11 +592,12 @@ fn towns_eat_energy_in_their_kinds_mix_from_any_foods() {
     }
     town.step(&mut store, &made, 0, &mut Vec::new());
     assert!(!town.stalled, "discovery alone cannot change upkeep");
-    // Two flour meet the camp's carbs, about half its need: about a sixth off (one of its ten stone).
+    // Two flour meet the camp's carbs and save 3 of 20 items (leaving carried credit).
     store.add(FLOUR, 2);
     let (bill, extra) = town.next_payment(&made, Some(&store));
     assert_eq!(extra, vec![(FLOUR, 2)]);
-    assert_eq!(bill[0].1, 9);
+    assert_eq!(bill[0].1 + bill[1].1, 17);
+    assert!(bill[0].1 < base[0].1);
     town.step(&mut store, &made, MINUTE, &mut Vec::new());
     assert!(town.stalled);
     assert_eq!(store.count(FLOUR), 2, "a short payment consumes nothing");
@@ -641,10 +643,14 @@ fn a_town_fed_its_whole_need_pays_a_third_less() {
         assert_eq!(store.add(item, 3000), 0);
     }
     let base = town.upkeep(&made);
-    let (bill, extra) = town.next_payment(&made, Some(&store));
-    let pct = super::FOOD_PCT;
+    let pay = town.prospective_payment(&made, Some(&store));
+    let (bill, extra) = (pay.net.clone(), pay.extras());
+    let eligible_base: u32 = base.iter().take(4).map(|l| l.1).sum();
+    let eligible_net: u32 = bill.iter().take(4).map(|l| l.1).sum();
+    assert_eq!(eligible_base - eligible_net, pay.saved);
+    assert_eq!(pay.saved, (u64::from(eligible_base) * u64::from(super::FOOD_PCT) / 100) as u32);
     for (b, p) in bill.iter().zip(&base).take(4) {
-        assert_eq!(b.1, (p.1 - p.1 * pct / 100).max(1), "{:?}", b.0);
+        assert!(b.1 >= 1 && b.1 <= p.1, "{:?}", b.0);
     }
     let eaten: u64 = extra.iter().map(|&(i, n)| u64::from(n) * kcal(i).iter().sum::<u64>()).sum();
     assert!((830_000..830_000 * 3 / 2).contains(&eaten), "ate {eaten} kcal");
@@ -682,4 +688,143 @@ fn a_camp_eats_hand_harvested_potatoes_and_that_teaches_the_food_tip() {
     }
     assert_ne!(sim.taught & bit, 0, "the first minute it eats teaches the food tip");
     assert!(sim.factory.depot_store(at).unwrap().count(POTATO) < 500, "it ate potatoes");
+}
+
+#[test]
+fn town_credit_four_potatoes_saves_one_item_carries_remainder_and_stays_accurate_over_100_payments() {
+    use super::CREDIT_SCALE;
+    use crate::block::{CLAY_BRICKS, GLASS, PLANKS};
+    use crate::factory::Buffer;
+    use crate::item::{BATTERY, BUTTER, FLOUR, POTATO, WHITE_FISH, WOOL};
+
+    let mut made = Made::default();
+    let mut town = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+    (town.built, town.delivered) = (1, vec![0; ORDERS[1].len()]);
+
+    // 1. At a 10+10 harbour camp, 4 potatoes save 1 item and leave fractional credit; previews earn nothing.
+    let mut store = Buffer::new(24);
+    store.add(POTATO, 4);
+    let preview = town.prospective_payment(&made, Some(&store));
+    assert_eq!(preview.base, vec![(ItemId::block(PLANKS), 10), (ItemId::block(GLASS), 10)]);
+    assert_eq!(preview.food, vec![(POTATO, 4)]);
+    assert_eq!(preview.saved, 1, "4 potatoes save 1 item at a 10+10 camp");
+    assert!(preview.next_credit > 0 && u64::from(preview.next_credit) < CREDIT_SCALE);
+    assert_eq!(town.food_credit, 0, "preview never mutates state");
+
+    // Stalled tick earns nothing and touches neither food nor credit.
+    town.step(&mut store, &made, 0, &mut Vec::new());
+    assert!(town.stalled);
+    assert_eq!((town.food_credit, town.credit_tie, town.last_fed, store.count(POTATO)), (0, 0, 0, 4));
+
+    // Commit with exact net goods: empties buffer, commits credit, tie cursor, and last_fed (shared meal trigger).
+    for &(item, n) in &preview.net {
+        store.add(item, n);
+    }
+    assert!(town.step(&mut store, &made, 10, &mut Vec::new()));
+    assert!(!town.stalled);
+    assert_eq!(store.count(POTATO), 0, "buffer emptied");
+    assert_eq!(town.food_credit, preview.next_credit);
+    assert_eq!(town.credit_tie, preview.next_tie);
+    assert_eq!(town.last_fed, 10, "successful food payment triggers shared meal even when buffer emptied");
+
+    // 2. Over 100 identical 4-potato payments, total rounding error is strictly below 1 item and tie rotates fairly.
+    let mut t100 = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+    (t100.built, t100.delivered) = (1, vec![0; ORDERS[1].len()]);
+    let mut total_saved = 0u64;
+    let mut saved_by_line = [0u32; 2];
+    let mut per_payment_earned = 0u64;
+    for k in 0..100u64 {
+        let mut s = Buffer::new(24);
+        s.add(POTATO, 4);
+        let p = t100.prospective_payment(&made, Some(&s));
+        per_payment_earned = 20 * (33 * u64::from(p.coverage));
+        for &(item, n) in &p.net {
+            s.add(item, n);
+        }
+        assert!(t100.step(&mut s, &made, k * MINUTE, &mut Vec::new()));
+        total_saved += u64::from(p.saved);
+        saved_by_line[0] += p.base[0].1 - p.net[0].1;
+        saved_by_line[1] += p.base[1].1 - p.net[1].1;
+    }
+    let exact_scaled = 100 * per_payment_earned;
+    let realised_scaled = total_saved * CREDIT_SCALE + u64::from(t100.food_credit);
+    assert_eq!(realised_scaled, exact_scaled, "exact conservation in fixed point");
+    assert!(exact_scaled / CREDIT_SCALE == total_saved, "rounding error strictly below 1 item");
+    assert!((saved_by_line[0] as i32 - saved_by_line[1] as i32).abs() <= 1, "tie rotates fairly: {saved_by_line:?}");
+
+    // 3. No food, wool only, full diet + wool, and late goods / wares excluded + line floors >= 1.
+    let mut t = Town::new(IVec3::new(0, 70, 0), HARBOUR);
+    (t.built, t.delivered) = (3, vec![0; ORDERS[3].len()]);
+    made.insert(BATTERY); // Harbour late good
+    let mut s = Buffer::new(240);
+    let empty_pay = t.prospective_payment(&made, Some(&s));
+    assert_eq!((empty_pay.saved, empty_pay.wool, empty_pay.coverage), (0, 0, 0));
+    s.add(WOOL, 1);
+    let wool_pay = t.prospective_payment(&made, Some(&s));
+    assert_eq!(wool_pay.wool, 1);
+    assert_eq!(wool_pay.saved, 15, "10% of 150 eligible goods");
+    assert_eq!(wool_pay.net.last(), wool_pay.base.last(), "late good BATTERY excluded from savings");
+
+    for item in [FLOUR, BUTTER, WHITE_FISH] {
+        s.add(item, 3000);
+    }
+    let full_pay = t.prospective_payment(&made, Some(&s));
+    assert_eq!(full_pay.coverage, 1000);
+    assert_eq!(full_pay.saved, 64, "43% of 150 = 64.5 -> 64 saved + 50,000 credit");
+    assert_eq!(full_pay.next_credit, 50_000);
+    assert_eq!(full_pay.net.last(), full_pay.base.last(), "late good still untouched");
+    assert!(full_pay.net.iter().all(|&(_, n)| n >= 1), "never takes the last unit off a line");
+
+    // Wares excluded on river towns.
+    let mut rt = Town::new(IVec3::new(0, 70, 0), RIVER_TOWN);
+    (rt.built, rt.delivered) = (2, vec![0; ORDERS[2].len()]);
+    made.insert(ItemId::block(CLAY_BRICKS));
+    let rt_pay = rt.prospective_payment(&made, Some(&s));
+    let ware_idx = rt_pay.base.iter().position(|l| l.0 == ItemId::block(CLAY_BRICKS)).unwrap();
+    assert_eq!(rt_pay.net[ware_idx], rt_pay.base[ware_idx], "wares excluded from discount");
+
+    // 4. Reload (v119 round-trip and old v118 migration starts at zero), dismantle preserves credit, co-op hash parity.
+    let mut w = ByteWriter::default();
+    Settlements { towns: vec![town.clone()], made: made.clone() }.write_state(&mut w);
+    let mut r = ByteReader::new(&w.bytes);
+    r.version = crate::save::SAVE_VERSION;
+    let back = Settlements::read_state(&mut r).expect("v119 reads back");
+    assert_eq!(back.towns[0].food_credit, town.food_credit);
+    assert_eq!(back.towns[0].credit_tie, town.credit_tie);
+    assert_eq!(back.towns[0].last_fed, town.last_fed);
+
+    // Strip the 13 trailing v119 town bytes to simulate a v118 save.
+    let mut s_v118 = Settlements { towns: vec![town.clone()], made: Made::default() };
+    let mut w118 = ByteWriter::default();
+    w118.count(1);
+    let t0 = &s_v118.towns[0];
+    w118.ivec3(t0.pos);
+    w118.u8(t0.kind);
+    w118.u8(t0.built);
+    w118.count(t0.delivered.len());
+    t0.delivered.iter().for_each(|&d| w118.u32(d));
+    w118.bool(t0.stalled);
+    w118.u64(t0.due);
+    w118.bool(t0.dormant);
+    w118.u8(t0.planned);
+    w118.count(0);
+    w118.u16(0);
+    w118.count(0);
+    w118.item(t0.product);
+    w118.count(0);
+    s_v118.made.write_state(&mut w118);
+    let mut r118 = ByteReader::new(&w118.bytes);
+    r118.version = 118;
+    let old = Settlements::read_state(&mut r118).expect("v118 migrates cleanly");
+    assert_eq!((old.towns[0].food_credit, old.towns[0].credit_tie, old.towns[0].last_fed), (0, 0, 0));
+
+    // Dismantle (dormant) and wake preserves credit.
+    let pos = s_v118.towns[0].pos;
+    let kind = s_v118.towns[0].kind;
+    s_v118.sleep(pos);
+    assert!(s_v118.towns[0].dormant);
+    assert_eq!(s_v118.towns[0].food_credit, town.food_credit);
+    s_v118.found(pos, kind, 500);
+    assert!(!s_v118.towns[0].dormant);
+    assert_eq!(s_v118.towns[0].food_credit, town.food_credit);
 }

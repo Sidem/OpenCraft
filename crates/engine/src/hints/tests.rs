@@ -190,6 +190,10 @@ fn the_farm_tips_stay_until_the_tractor_works_and_a_herd_grazes() {
     sim.factory.research.finish("Fields & Crops");
     assert_eq!(shown(&sim), (true, false));
     sim.factory.research.finish("Pastures");
+    assert_eq!(shown(&sim), (true, false), "Pastures hint waits until a harbour camp can supply breeding pairs");
+    let mut harbour = crate::settlements::Town::new(IVec3::new(0, 70, 900), crate::settlements::HARBOUR);
+    harbour.built = 1;
+    sim.settlements.towns.push(harbour);
     assert_eq!(shown(&sim), (true, true));
 
     // A fenced 6×6 lawn high in the air, its gate in the fence.
@@ -267,4 +271,131 @@ fn the_food_tip_only_names_a_wild_field_where_one_grows() {
     let text = old.hint_text(tip);
     assert!(text.contains("harbour") && !text.contains("wild"), "{text}");
     assert!(old.sim.settlements.offers(crate::item::POTATO), "and the harbour does offer potatoes, never made before");
+}
+
+#[test]
+fn drones_hint_names_live_next_missing_prerequisite_and_labels_are_current() {
+    let mut g = crate::Game::new(1337, 2);
+    g.sim.factory.research.open_ring(crate::research::Ring::Violet);
+    for name in ["Electronics", "Ore Crushing", "Glass", "Fluid Handling", "Processors", "Robotics"] {
+        g.sim.factory.research.finish(name);
+    }
+    let text = g.hint_text(super::DRONES as u32);
+    assert!(text.contains("*Bauxite Processing*"), "should point to Bauxite Processing next: {text}");
+    g.sim.factory.research.finish("Bauxite Processing");
+    let text = g.hint_text(super::DRONES as u32);
+    assert!(text.contains("*Construction Drones*"), "should point to Construction Drones once prereqs done: {text}");
+    for h in HINTS {
+        assert!(!h.text.contains("Red tech") && !h.text.contains("Red *deeds*"), "stale Red label: {}", h.text);
+        assert!(!h.text.contains("Oil Processing"), "stale Oil Processing label: {}", h.text);
+    }
+}
+
+/// `FOOD-LESSONS`: contextual food lessons stay silent during opening miners, only trigger when inputs are available,
+/// yield cleanly when an input is missing, skip out-of-order completed actions, remain dismissible & recoverable in
+/// the guide, never gate the industrial route, and never recommend processing founders.
+#[test]
+fn food_lessons_follow_available_inputs_yield_when_missing_and_protect_founders() {
+    use crate::action::Action;
+    use crate::block::{AIR, GRASS, PASTURE_GATE, PLANKS, WOOD_FENCE};
+    use crate::hints::{next_food_lesson, FoodLessonId, FOOD_LESSON_COUNT};
+    use crate::item::{BRAN, CATTLE_PAIR, MILK, POTATO, WHITE_FISH};
+    use crate::sim::{PlayerId, Sim};
+
+    const P0: PlayerId = PlayerId(0);
+
+    // 1. Silent during opening belt/miner lesson; activates once opening finishes.
+    let mut g = crate::Game::new_normal(22, 2);
+    assert_eq!(next_food_lesson(&g.sim, P0, 0), None, "never replaces opening belt/miner prompt");
+    g.sim.opening.as_mut().unwrap().progress = crate::opening::Progress::Over;
+    let (id, _) = next_food_lesson(&g.sim, P0, 0).expect("ripe potatoes ready");
+    assert_eq!(id, FoodLessonId::PickPotatoes);
+
+    // Dismissing PickPotatoes yields cleanly to PatchRoof (since no potato held yet for CookPotato, no sown field yet!).
+    let mask = 1u32 << (FoodLessonId::PickPotatoes as u8);
+    assert_eq!(next_food_lesson(&g.sim, P0, mask).map(|x| x.0), Some(FoodLessonId::PatchRoof));
+    // Every dismissed lesson remains recoverable in the guide.
+    assert!(!g.food_lesson_text(FoodLessonId::PickPotatoes as u32, mask).is_empty());
+    assert_eq!(g.food_lesson_count() as usize, FOOD_LESSON_COUNT);
+
+    // 2. Harvest 1 cell -> CookPotato becomes actionable (potatoes + starter stove available).
+    let hut = g.sim.opening.unwrap().hut.unwrap();
+    g.act(Action::Harvest { pos: hut.garden });
+    g.run_ticks(1);
+    assert_eq!(next_food_lesson(&g.sim, P0, 0).map(|x| x.0), Some(FoodLessonId::CookPotato));
+
+    // Patch roof out of order -> PatchRoof automatically completes and never nags later.
+    g.sim.world.set_block_anywhere(hut.roof_gap, PLANKS);
+    let mask_cook = 1u32 << (FoodLessonId::CookPotato as u8);
+    assert_ne!(next_food_lesson(&g.sim, P0, mask_cook).map(|x| x.0), Some(FoodLessonId::PatchRoof));
+
+    // 3. Sow 1 potato -> InspectGrowth becomes actionable; dismiss -> HarbourPotatoes waits for an awake harbour!
+    let slot = g.inventory().slots.iter().position(|s| s.item == POTATO).unwrap() as u8;
+    g.act(Action::Sow { pos: hut.garden, slot });
+    g.run_ticks(1);
+    assert_eq!(next_food_lesson(&g.sim, P0, mask_cook).map(|x| x.0), Some(FoodLessonId::InspectGrowth));
+    let mask3 = mask_cook | (1u32 << (FoodLessonId::InspectGrowth as u8));
+    assert_eq!(next_food_lesson(&g.sim, P0, mask3), None, "no harbour/fish/pair yet -> yields quietly");
+
+    // 4. Catch fish -> CookCatch; hold cattle pair -> ClosePasture; milk -> DairyOrManure; bran + harbour -> chickens.
+    let mut s = Sim::new(77, 1);
+    s.codex.record(WHITE_FISH);
+    assert_eq!(next_food_lesson(&s, P0, 0).map(|x| x.0), Some(FoodLessonId::CookCatch));
+    let m_fish = 1u32 << (FoodLessonId::CookCatch as u8);
+
+    s.apply(P0, Action::Give { item: CATTLE_PAIR, count: 1 });
+    assert_eq!(next_food_lesson(&s, P0, m_fish).map(|x| x.0), Some(FoodLessonId::ClosePasture));
+    let m_past = m_fish | (1u32 << (FoodLessonId::ClosePasture as u8));
+
+    s.apply(P0, Action::Give { item: MILK, count: 4 });
+    assert_eq!(next_food_lesson(&s, P0, m_past).map(|x| x.0), Some(FoodLessonId::DairyOrManure));
+    let m_dairy = m_past | (1u32 << (FoodLessonId::DairyOrManure as u8));
+
+    // Secondary species needs an awake built harbour + bran.
+    s.apply(P0, Action::Give { item: BRAN, count: 2 });
+    assert_eq!(next_food_lesson(&s, P0, m_dairy), None, "missing harbour -> yields instead of nagging");
+    let mut h = crate::settlements::Town::new(IVec3::new(300, 70, 300), crate::settlements::HARBOUR);
+    h.built = 1;
+    h.dormant = false;
+    s.settlements.towns.push(h);
+    let (sid, stext) = next_food_lesson(&s, P0, m_dairy).expect("harbour + bran offers chickens");
+    assert_eq!(sid, FoodLessonId::SecondarySpecies);
+    assert!(stext.contains("chickens"), "{stext}");
+    let m_sec = m_dairy | (1u32 << (FoodLessonId::SecondarySpecies as u8));
+
+    // 5. SurplusAdult NEVER recommends processing founders: stock a pen with founders only -> None!
+    let y = 80;
+    for z in -4..=4 {
+        for x in -4..=4 {
+            s.world.set_block_anywhere(IVec3::new(x, y - 1, z), GRASS);
+            for dy in 0..=3 {
+                s.world.set_block_anywhere(IVec3::new(x, y + dy, z), AIR);
+            }
+            if (x.abs() == 3 || z.abs() == 3) && (x, z) != (0, 3) {
+                s.world.set_block_anywhere(IVec3::new(x, y, z), WOOD_FENCE);
+            }
+        }
+    }
+    let gate = IVec3::new(0, y, 3);
+    s.factory.place(&mut s.world, PASTURE_GATE, gate, 0, IVec3::new(0, y - 1, 3), 0);
+    s.step();
+    s.factory.insert(gate, CATTLE_PAIR, 1);
+    s.step();
+    assert_eq!(next_food_lesson(&s, P0, m_sec), None, "founders only: NEVER recommends Abattoir/processing");
+
+    // Add genuinely surplus adult offspring (`mother_id != 0`, mature, both sexes beyond target/2 breeding reserve).
+    let pen = s.stock.pens.iter_mut().find(|p| p.gate == gate).unwrap();
+    let template = pen.animals[0].clone();
+    pen.target_head = 2;
+    for extra_id in 10..14u32 {
+        let mut a = template.clone();
+        a.id = extra_id;
+        a.mother_id = 1;
+        a.male = extra_id % 2 == 0;
+        a.age_ticks = crate::daytime::DAY_TICKS * 20;
+        pen.animals.push(a);
+    }
+    let (surp_id, surp_text) = next_food_lesson(&s, P0, m_sec).expect("genuine surplus adult offers choice");
+    assert_eq!(surp_id, FoodLessonId::SurplusAdult);
+    assert!(surp_text.contains("never founders") && surp_text.contains("Abattoir"), "{surp_text}");
 }

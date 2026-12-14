@@ -281,7 +281,9 @@ pub use farm::{
 };
 /// The bed, id 305 (`bed.rs`, REST).
 mod bed;
+mod stove;
 pub use bed::{BED, BED_COUNT};
+pub use stove::{STOVE, STOVE_COUNT};
 const BASE_COUNT: usize = 129;
 pub const BLOCK_COUNT: usize = BASE_COUNT
     + DECOR_COUNT
@@ -311,7 +313,8 @@ pub const BLOCK_COUNT: usize = BASE_COUNT
     + WALL_TORCH_COUNT
     + POWER_BELT_COUNT
     + FARM_COUNT
-    + BED_COUNT;
+    + BED_COUNT
+    + STOVE_COUNT;
 
 /// Every block's row (`defs.rs`), built with `make.rs`.
 mod defs;

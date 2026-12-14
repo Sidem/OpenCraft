@@ -1,5 +1,7 @@
 /* In-game HUD (hud.ts): crosshair, target readout and mining bar, hotbar, pickup toasts, debug. */
 
+#hud.inspect-player { visibility: hidden; }
+
 #hud {
   position: fixed;
   inset: 0;

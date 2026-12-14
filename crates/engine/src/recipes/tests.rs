@@ -11,13 +11,13 @@ use crate::item::{COPPER_INGOT, COPPER_WIRE, IRON_INGOT, IRON_PLATE, IRON_ROD};
 use crate::research::{pack_slot, Research, Unlock};
 use crate::tools;
 use Category::{
-    Abattoir, Arc, Assembly, Blasting, Chemistry, Cracking, Crushing, Dairy, Distilling, Electrolysis, Enrichment,
-    Fabrication, Filleting, Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, Refit, Reforming, Smelting,
-    Splitting, Washing,
+    Abattoir, Arc, Assembly, Blasting, Chemistry, Cooking, Cracking, Crushing, Dairy, Distilling, Electrolysis,
+    Enrichment, Fabrication, Filleting, Firing, GasProcessing, Glassmaking, Launch, Milling, Pressing, Refit,
+    Reforming, Smelting, Splitting, Washing,
 };
 
 /// Every category (the match below stops compiling until a new one is listed).
-const CATEGORIES: [Category; 24] = [
+const CATEGORIES: [Category; 25] = [
     Smelting,
     Pressing,
     Assembly,
@@ -42,11 +42,12 @@ const CATEGORIES: [Category; 24] = [
     Dairy,
     Abattoir,
     Filleting,
+    Cooking,
 ];
 const _: fn(Category) = |c| match c {
     Smelting | Pressing | Assembly | Blasting | Crushing | Arc | Electrolysis | Distilling | Cracking | Chemistry
     | Splitting | Washing | Enrichment | Fabrication | Launch | Refit | GasProcessing | Reforming | Glassmaking
-    | Firing | Milling | Dairy | Abattoir | Filleting => {}
+    | Firing | Milling | Dairy | Abattoir | Filleting | Cooking => {}
 };
 
 /// Blocks the world has (generated, or left by worked-out deposits): breaking them is how their drops
@@ -113,8 +114,14 @@ const GATHERED: &[ItemId] = &[
     item::SHEEP_CRATE,
     item::PIG_CRATE,
     item::CHICKEN_CRATE,
+    item::CATTLE_PAIR,
+    item::SHEEP_PAIR,
+    item::PIG_PAIR,
+    item::CHICKEN_PAIR,
     item::WHITE_FISH,
     item::OILY_FISH,
+    item::CHERRIES,
+    item::COCONUT,
 ];
 /// Known exceptions: none.
 const NO_USE_YET: &[ItemId] = &[];
@@ -171,7 +178,9 @@ fn lint_items(hand: &[Recipe], machine: &[MachineRecipe]) -> Vec<String> {
             || crate::farm::crop_of_item(it).is_some()
             || crate::farm::is_fertiliser(it)
             || crate::stock::is_feed_item(it)
-            || crate::stock::is_livestock_crate(it);
+            || crate::stock::is_livestock_crate(it)
+            || crate::stock::is_breeding_pair(it)
+            || crate::food::is_edible(it);
         if !used && !end && !NO_USE_YET.contains(&it) {
             errors.push(format!("{} has no use", item::name(each)));
         }

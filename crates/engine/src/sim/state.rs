@@ -39,6 +39,7 @@ impl Sim {
                 w.u64(p.key);
                 p.crafts.write_state(w);
                 p.helpers.write_state(w);
+                p.hunger.write_state(w);
             }
         }
         w.count(self.away.len());
@@ -46,6 +47,7 @@ impl Sim {
             w.u64(a.key);
             w.vec3(a.pos);
             a.inventory.write_state(w);
+            a.hunger.write_state(w);
         }
         self.world.write_state(w);
         self.factory.write_state(w);
@@ -81,6 +83,8 @@ impl Sim {
         self.factory.write_signals(w);
         self.codex.puzzles.write_state(w);
         w.bool(self.codex.automatic);
+        self.fruit.write_state(w);
+        self.starter_grants.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -99,7 +103,8 @@ impl Sim {
                 let (inventory, key) = (Inventory::read_state(r)?, if keyed { r.u64()? } else { 0 });
                 let crafts = if r.version >= 23 { CraftQueue::read_state(r)? } else { CraftQueue::default() };
                 let helpers = if r.version >= 28 { Helpers::read_state(r)? } else { Helpers::default() };
-                Some(PlayerCore { inventory, key, crafts, helpers })
+                let hunger = if r.version >= 121 { crate::food::Hunger::read_state(r)? } else { Default::default() };
+                Some(PlayerCore { inventory, key, crafts, helpers, hunger })
             } else {
                 None
             });
@@ -107,7 +112,9 @@ impl Sim {
         self.away.clear();
         for _ in 0..if keyed { r.count()? } else { 0 } {
             let (key, pos) = (r.u64()?, r.vec3()?);
-            self.away.push(Away { key, pos, inventory: Inventory::read_state(r)? });
+            let inventory = Inventory::read_state(r)?;
+            let hunger = if r.version >= 121 { crate::food::Hunger::read_state(r)? } else { Default::default() };
+            self.away.push(Away { key, pos, inventory, hunger });
         }
         self.world.read_state(r)?;
         self.factory = Factory::read_state(&mut self.world, r)?;
@@ -186,6 +193,24 @@ impl Sim {
             self.codex.puzzles = crate::codex::Puzzles::read_state(r)?;
         }
         self.codex.automatic = r.version >= 117 && r.bool()?;
+        self.fruit = crate::food::Fruit::read_state(r)?;
+        self.starter_grants = if r.version >= 120 {
+            crate::food::StarterGrants::read_state(r)?
+        } else {
+            let mut grants = crate::food::StarterGrants::default();
+            if self.mode == Mode::Normal {
+                // Established pre-v120 normal worlds lack a workers' hut: grant starter meal + plantable potatoes once
+                // per identity (with claimable overflow when inventory is full).
+                grants.activate(true);
+                for (i, slot) in self.players.iter_mut().enumerate() {
+                    if let Some(core) = slot {
+                        let id_key = crate::food::identity_key(super::PlayerId(i as u8), core.key);
+                        grants.grant_on_entry(id_key, &mut core.inventory, &mut core.hunger, &mut self.codex);
+                    }
+                }
+            }
+            grants
+        };
         self.note_towns();
         Some(())
     }

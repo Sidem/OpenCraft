@@ -222,6 +222,11 @@ fn a_version_76_save_still_loads_and_saves_with_only_the_head_slot_and_the_new_t
         + 12
         + 24
         + 1
+        // Save 120: starter_bed flag (+1), empty forage (+4), migrated starter grants with 1 granted identity (+18);
+        // Save 121: per-player hunger (+21 * players); Save 123: real-time play_ticks (+8).
+        + 23
+        + 21 * players
+        + 8
         + g.sim.factory.count(crate::factory::Kind::Belt);
     assert_eq!(saved.len(), V76_SAVE.len() + (2 + 864) * players - 31 + added + leds + codex_bytes);
     let back = Game::load(&saved, 2).expect("the new format loads");

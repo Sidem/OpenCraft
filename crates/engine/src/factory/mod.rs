@@ -87,7 +87,6 @@ use crate::block::{
 };
 use crate::deposits::{DepositKey, Deposits};
 use crate::inventory::Stack;
-#[cfg(test)]
 use crate::item::ItemId;
 use crate::math::IVec3;
 #[cfg(test)]
@@ -297,6 +296,19 @@ impl Factory {
         self.processors.iter().filter(|p| p.spec.block == block).count()
     }
 
+    /// Read-only slice of every placed processor in deterministic order.
+    pub fn processors(&self) -> &[Processor] {
+        &self.processors
+    }
+
+    /// Every non-empty Grain Silo bulk commodity `(item, count)` in deterministic processor order.
+    pub fn bulk_stocks(&self) -> impl Iterator<Item = (ItemId, u32)> + '_ {
+        self.processors.iter().filter_map(|p| match &p.extra {
+            process::Extra::Bulk(b) if b.count > 0 => Some((b.item, b.count)),
+            _ => None,
+        })
+    }
+
     /// Whether any `block` machine holds `item` to work on (a crusher fed slag: `hints::SIDE_HINTS`).
     pub fn any_fed(&self, block: BlockId, item: crate::item::ItemId) -> bool {
         self.processors.iter().any(|p| p.spec.block == block && p.input.count(item) > 0)
@@ -445,6 +457,16 @@ impl Factory {
         self.dirty = true;
         self.layout_gen = self.layout_gen.wrapping_add(1);
         true
+    }
+
+    /// True if `item` currently sits anywhere inside the factory (boxes, machines, belts, routers, trains or drop pods).
+    pub fn has_item(&self, item: ItemId) -> bool {
+        self.storages.iter().any(|s| s.contents().iter().any(|st| st.item == item && st.count > 0))
+            || self.processors.iter().any(|p| p.contents().iter().any(|st| st.item == item && st.count > 0))
+            || self.belts.iter().any(|b| b.contents().iter().any(|st| st.item == item && st.count > 0))
+            || self.routers.iter().any(|r| r.contents().iter().any(|st| st.item == item && st.count > 0))
+            || self.trains.iter().any(|t| t.cargo.contents().iter().any(|st| st.item == item && st.count > 0))
+            || self.pods.list.iter().any(|p| p.cargo.iter().any(|st| st.item == item && st.count > 0))
     }
 
     /// Removes the machine at `pos`, returning whatever it was holding or carrying.

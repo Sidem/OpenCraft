@@ -56,7 +56,7 @@ pub const FAST_BELT_TOP: u16 = 46;
 pub const AVATAR_SUIT: u16 = 47;
 pub const AVATAR_SKIN: u16 = 48;
 pub const AVATAR_HELMET: u16 = 49;
-pub const AVATAR_VISOR: u16 = 50;
+pub const AVATAR_IRIS: u16 = 50;
 pub const STONE_PICKAXE: u16 = 51;
 pub const STONE_AXE: u16 = 52;
 pub const STONE_SHOVEL: u16 = 53;
@@ -168,7 +168,7 @@ pub const SOLAR_TOP: u16 = 158;
 pub const SOLAR_SIDE: u16 = 159;
 pub const ACCUMULATOR_TOP: u16 = 160;
 pub const ACCUMULATOR_SIDE: u16 = 161;
-/// Kestrel robot materials (`textures/avatar.rs`).
+/// Surveyor materials (`textures/avatar.rs`).
 pub const AVATAR_JOINT: u16 = 162;
 pub const AVATAR_TRIM: u16 = 163;
 pub const AVATAR_PACK: u16 = 164;
@@ -409,7 +409,13 @@ pub const POST_FIRST: u16 = LOGIC_FIRST + 9;
 pub const POST_LAST: u16 = POST_FIRST + 4;
 /// The Research Center's dome shell (`factory/process/center.rs`, `textures/compute.rs`), made to go round it.
 pub const CENTER_DOME: u16 = POST_LAST + 1;
-pub const COUNT: usize = CENTER_DOME as usize + 1;
+/// Surveyor materials.
+pub const HAIR: u16 = CENTER_DOME + 1;
+pub const LINEN: u16 = HAIR + 1;
+pub const LEATHER: u16 = LINEN + 1;
+pub const LIP: u16 = LEATHER + 1;
+pub const DENIM: u16 = LIP + 1;
+pub const COUNT: usize = DENIM as usize + 1;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {

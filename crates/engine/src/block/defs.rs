@@ -23,6 +23,7 @@ use super::power_belt::POWER_BELT_DEFS;
 use super::rope::ROPE_DEFS;
 use super::sign::SIGN_DEFS;
 use super::spring::SPRING_DEFS;
+use super::stove::STOVE_DEFS;
 use super::street::STREET_DEFS;
 use super::thumper::THUMPER_DEFS;
 use super::tints::TINT_DEFS;
@@ -64,6 +65,7 @@ pub(crate) const DEFS: [BlockDef; BLOCK_COUNT] = crate::join::join(&[
     &POWER_BELT_DEFS,
     &FARM_DEFS,
     &BED_DEFS,
+    &STOVE_DEFS,
 ]);
 
 const BASE_DEFS: [BlockDef; BASE_COUNT] = [

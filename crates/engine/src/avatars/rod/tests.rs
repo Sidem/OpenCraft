@@ -77,10 +77,21 @@ fn the_first_person_rod_stays_inside_the_body_and_an_avatars_tip_is_high_ahead()
         run(&mut m, Some(CAST), 400, 40, &mut check);
         run(&mut m, None, 441, 60, &mut check);
     }
-    let (mut out, mut muzzle) = (Vec::new(), None);
+    let (mut out, mut skins, mut muzzle) = (Vec::new(), Vec::new(), None);
     let outfit = crate::avatars::worn::Outfit::bare([FISHING_ROD, ItemId::NONE]);
     let at = Vec3::new(0.0, 0.0, -5.0);
-    model::push_avatar_muzzle(&mut out, at, 0.0, 0.0, &Motion::default(), &outfit, &mut muzzle, &mut Vec::new());
+    model::push_avatar_muzzle(
+        &mut out,
+        &mut skins,
+        at,
+        0.0,
+        0.0,
+        &Motion::default(),
+        &outfit,
+        0xf0,
+        &mut muzzle,
+        &mut Vec::new(),
+    );
     let tip = muzzle.expect("a tip").tip - at;
     assert!(tip.y > 1.4 && tip.z < -0.6, "carried tip up and ahead: {tip:?}");
 }

@@ -140,7 +140,8 @@ impl Minimap {
                 }
                 let step = if n == 0 { 0 } else { column_height(v) - column_height(n) };
                 let k = 256 + step.clamp(-SHADE_MAX_STEP, SHADE_MAX_STEP) * SHADE_PER_BLOCK;
-                let [r, g, b] = self.colors[block].map(|c| ((c as i32 * k) >> 8).min(255) as u8);
+                let base = self.colors.get(block).copied().unwrap_or([120, 128, 112]);
+                let [r, g, b] = base.map(|c| ((c as i32 * k) >> 8).min(255) as u8);
                 out[p..p + 4].copy_from_slice(&[r, g, b, 255]);
             }
         }

@@ -45,7 +45,11 @@ impl Processor {
             return self.hangar_room(item).min(self.input.space_for(item));
         }
         if self.spec.pick == Pick::Recycle {
-            return if millicoins(item) > 0 { self.input.space_for(item) } else { 0 };
+            return if millicoins(item) > 0 && !crate::stock::is_breeding_pair(item) {
+                self.input.space_for(item)
+            } else {
+                0
+            };
         }
         if self.spec.pick == Pick::Eject {
             return self.eject_room(item);
@@ -80,7 +84,11 @@ impl Processor {
             Pick::Pump => item == EMPTY_BARREL,
             Pick::Forest => item.places().is_some_and(is_sapling),
             Pick::Farm => unreachable!(),
-            Pick::Pasture => crate::stock::is_livestock_crate(item) || crate::stock::is_feed_item(item),
+            Pick::Pasture => {
+                crate::stock::is_breeding_pair(item)
+                    || crate::stock::is_livestock_crate(item)
+                    || crate::stock::is_feed_item(item)
+            }
             Pick::Grade
             | Pick::Bulk
             | Pick::Irrigate

@@ -11,6 +11,7 @@ import './hud-columns.css';
 import './target-card.css';
 import type { FrameTimes } from '../render/frame-stats';
 import type { Game } from '../wasm/engine.js';
+import { EmptyHandSlot } from './empty-hand';
 import { HeldName } from './held-name';
 import { layerCanvases, paintItemIcon } from './item-icon';
 import { keyLabels } from './keyboard-layout';
@@ -89,6 +90,7 @@ export function showAmount(game: Game, root: HTMLElement, count: HTMLElement, it
 /** DOM overlay: hotbar, target readout, mining progress, pickup toasts and the F3 debug panel. */
 export class Hud {
   private readonly slots: Slot[] = [];
+  private readonly emptyHand: EmptyHandSlot;
   private readonly offhand: OffhandSlot;
   private readonly icons = new Map<number, HTMLCanvasElement>();
   private readonly layers: HTMLCanvasElement[] = [];
@@ -126,23 +128,19 @@ export class Hud {
 
     const bar = $<HTMLDivElement>('hotbar');
     for (let i = 0; i < game.hotbar_size(); i++) {
-      const root = document.createElement('div');
-      root.className = 'slot';
-      const key = document.createElement('span');
-      key.className = 'key';
-      key.textContent = String(i + 1);
+      const root = Object.assign(document.createElement('div'), { className: 'slot' });
+      const key = Object.assign(document.createElement('span'), { className: 'key', textContent: String(i + 1) });
       const icon = document.createElement('canvas');
       icon.width = icon.height = ICON_PX;
-      const count = document.createElement('span');
-      count.className = 'count';
+      const count = Object.assign(document.createElement('span'), { className: 'count' });
       root.append(key, icon, count);
       bar.append(root);
       this.slots.push({ root, icon, count, item: -1, n: -1 });
     }
+    this.emptyHand = new EmptyHandSlot(game);
     this.offhand = new OffhandSlot(game, (item) => this.itemIcon(item));
-    bar.append(this.offhand.root);
     this.heldName = new HeldName(game);
-    bar.append(this.heldName.el);
+    bar.append(this.emptyHand.root, this.offhand.root, this.heldName.el);
     keyLabels.subscribe(() => {
       this.controlsKey = null;
       this.cardCache = '';
@@ -192,6 +190,7 @@ export class Hud {
           s.n = n;
         }
       });
+      this.emptyHand.update();
       this.offhand.update();
     }
     this.heldName.update(now);

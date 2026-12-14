@@ -174,7 +174,7 @@ impl Game {
     }
 
     fn first_person(&self) -> bool {
-        !self.strategy.active() && !self.third_person.active()
+        !self.strategy.active() && !self.third_person.active() && self.third_person.portrait.is_none()
     }
 }
 

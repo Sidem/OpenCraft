@@ -18,7 +18,7 @@ use super::env::{
 };
 use super::greenhouse::{detect_enclosure, passive_warmth_tenths, GH_MAX_HEIGHT, GH_PAD_XZ};
 use super::soil::{Limiting, Soil};
-use super::thermal::{schedule_crop, MIN_SKY_EXPOSURE};
+use super::thermal::{schedule_crop, schedule_starter_warm, MIN_SKY_EXPOSURE};
 
 /// Maximum horizontal span of a player-tilled hand plot (8 × 8 cells).
 pub const MAX_HAND_SPAN: i32 = 8;
@@ -122,6 +122,8 @@ pub struct Field {
     pub heat_tick: u64,
     /// Last tick a powered Grow Light lit this field.
     pub light_tick: u64,
+    /// True while this field is running the one-time warm starter-bed head start (`HOME-START`).
+    pub starter_warm: bool,
 }
 
 impl Field {
@@ -160,6 +162,7 @@ impl Field {
             grow_lit: false,
             heat_tick: 0,
             light_tick: 0,
+            starter_warm: false,
         }
     }
 
@@ -354,10 +357,13 @@ impl Field {
 
     /// Sows `crop` on this field at `tick`, immediately scheduling thermal emergence, ripening, or frost.
     pub fn sow(&mut self, world: &World, crop: CropId, tick: u64) {
-        let c = self.center();
-        let climate = Climate::at(world.generator(), c.x, c.z);
-        let sched =
-            schedule_crop(climate, c.y, tick, crop, self.effective_light(), i32::from(self.temp_boost_tenths()));
+        let sched = if self.starter_warm {
+            schedule_starter_warm(tick, self.effective_light())
+        } else {
+            let c = self.center();
+            let climate = Climate::at(world.generator(), c.x, c.z);
+            schedule_crop(climate, c.y, tick, crop, self.effective_light(), i32::from(self.temp_boost_tenths()))
+        };
         self.crop = Some(crop);
         self.sown_tick = tick;
         self.active_start_tick = sched.active_start_tick;
@@ -386,6 +392,16 @@ impl Field {
             self.ripe_tick = 0;
             self.frost_tick = 0;
             self.status = FieldStatus::Waiting;
+            return;
+        }
+        if self.starter_warm {
+            let base = if self.active_start_tick > 0 { self.active_start_tick } else { tick };
+            let sched = schedule_starter_warm(base, eff_light);
+            self.active_start_tick = sched.active_start_tick;
+            self.ripe_tick = sched.ripe_tick;
+            self.frost_tick = 0;
+            self.status =
+                if self.ripe_tick > 0 && tick >= self.ripe_tick { FieldStatus::Ripe } else { FieldStatus::Growing };
             return;
         }
         let c = self.center();

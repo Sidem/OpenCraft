@@ -1,4 +1,4 @@
-//! Kestrel survey robots: presentation-only poses, interpolated co-op bodies and name anchors.
+//! Human surveyors: presentation-only poses, interpolated co-op bodies and name anchors.
 //! `motion` blends locomotion and hand gestures; `model` draws the articulated procedural rig.
 //! No animation changes physics, saves or the deterministic core. Tune the rig in `model.rs`.
 
@@ -13,11 +13,12 @@ use crate::tool_belt::hand_item;
 use crate::Game;
 use motion::Motion;
 
+mod grasp;
 mod grip;
-mod hand;
 mod model;
 mod motion;
 pub(crate) mod rod;
+pub(crate) mod skeleton;
 mod tool_hold;
 mod view_hand;
 mod worn;
@@ -43,6 +44,8 @@ pub struct Avatars {
     shown: Vec<Option<Shown>>,
     local_motion: Motion,
     pub labels: Vec<f32>,
+    /// Skinned 22-bone avatar records for `web/src/render/avatars.ts`, `skeleton::AVATAR_FLOATS` floats each.
+    pub skins: Vec<f32>,
     /// The held lights this frame: `held_light::LIGHT_FLOATS` a lit player, camera-relative.
     pub lights: Vec<f32>,
     /// Exact world-space `(player_id, muzzle_tip, barrel_dir, bell_diameter)` of every rendered flamethrower this frame,
@@ -96,9 +99,11 @@ impl Game {
         let (hands, reach) = ([right, inv.offhand.item], held_light::reach_of(inv));
         let outfit = worn::Outfit { hands, worn: inv.worn };
         let focus = self.avatar_focus() - eye;
-        // The first-person hand: not from behind or above, nor while looking through the telescope, operating a lifter
-        // or planning a blueprint (it would hide what it is planned on).
+        let local_lying = self.sim.rest.of(self.local).is_some() || self.rest_hands.lying_cell().is_some();
+        // The first-person hand: not from behind or above, nor while resting in bed, looking through the telescope,
+        // operating a lifter or planning a blueprint (it would hide what it is planned on).
         let view_hand = self.show_hand
+            && !local_lying
             && self.third_person.feet.is_none()
             && !self.strategy.active()
             && !self.scope_active()
@@ -106,6 +111,7 @@ impl Game {
             && !(self.ghost_mode && self.library.held.is_some());
         let a = &mut self.avatars;
         a.labels.clear();
+        a.skins.clear();
         a.lights.clear();
         a.muzzles.clear();
         a.torch_flames.clear();
@@ -116,22 +122,29 @@ impl Game {
                 continue;
             };
             if slot == local {
+                let local_bed = self.sim.rest.of(self.local).map(|l| l.at).or_else(|| self.rest_hands.lying_cell());
+                let local_pose = local_bed.and_then(|at| self.sim.bed_lie_pose(at));
                 a.local_motion.advance(body, dt);
-                a.local_motion.focus = Some(focus);
+                a.local_motion.set_lying(local_bed.is_some(), dt);
+                a.local_motion.focus = (!self.third_person.showing_portrait && local_bed.is_none()).then_some(focus);
                 a.local_motion.rod.advance(right == FISHING_ROD, self.sim.fish.cast(self.local), self.sim.tick, dt);
                 // In first person the light sits just below the eye; seen from behind, at the avatar's chest.
                 let at = self.third_person.feet.map_or(Vec3::new(0.0, -0.3, 0.0), |feet| feet - eye + CHEST);
                 add_light(&mut a.lights, at, reach);
+                let light = self.sim.world.light_at((body.pos + Vec3::new(0.0, 1.1, 0.0)).floor());
                 let mut muzzle = None;
                 if let Some(feet) = self.third_person.feet {
+                    let (draw_feet, draw_yaw) = local_pose.unwrap_or((feet, body.yaw));
                     let mut torches = Vec::new();
                     model::push_avatar_muzzle(
                         &mut self.instances,
-                        feet - eye,
-                        body.yaw,
-                        body.pitch,
+                        &mut a.skins,
+                        draw_feet - eye,
+                        draw_yaw,
+                        if self.third_person.showing_portrait || local_bed.is_some() { 0.0 } else { body.pitch },
                         &a.local_motion,
                         &outfit,
+                        light,
                         &mut muzzle,
                         &mut torches,
                     );
@@ -145,7 +158,18 @@ impl Game {
                     }
                 } else if view_hand {
                     let (yaw, pitch, m) = (body.yaw, body.pitch, &a.local_motion);
-                    let (m_out, right_torch) = view_hand::push_view_hand(&mut self.instances, yaw, pitch, m, hands[0]);
+                    let raise = f64::from(u8::from(self.left.using));
+                    let (m_out, right_torch, left_torch) = view_hand::push_view_hands(
+                        &mut self.instances,
+                        &mut a.skins,
+                        yaw,
+                        pitch,
+                        m,
+                        hands[0],
+                        hands[1],
+                        raise,
+                        light,
+                    );
                     muzzle = m_out;
                     if let Some(t) = right_torch {
                         a.torch_flames.push(HeldTorchFlame {
@@ -155,9 +179,7 @@ impl Game {
                             seed: 1.7,
                         });
                     }
-                    let raise = f64::from(u8::from(self.left.using));
-                    if let Some(t) = view_hand::push_view_left_hand(&mut self.instances, yaw, pitch, m, hands[1], raise)
-                    {
+                    if let Some(t) = left_torch {
                         a.torch_flames.push(HeldTorchFlame {
                             rel: t.tip,
                             width: t.width,
@@ -185,27 +207,34 @@ impl Game {
             }
             s.yaw += ((body.yaw - s.yaw + PI).rem_euclid(TAU) - PI) * k;
             s.pitch += (body.pitch - s.pitch) * k;
+            let player = PlayerId(slot as u8);
+            let remote_bed = self.sim.rest.of(player).map(|l| l.at);
+            let remote_pose = remote_bed.and_then(|at| self.sim.bed_lie_pose(at));
             s.motion.advance(body, dt);
-            let at = s.pos - eye;
+            s.motion.set_lying(remote_bed.is_some(), dt);
+            let (draw_pos, draw_yaw) = remote_pose.unwrap_or((s.pos, s.yaw));
+            let at = draw_pos - eye;
             let inv = self.sim.players.get(slot).and_then(Option::as_ref).map(|p| &p.inventory);
-            let world = &self.sim.world;
+            let world = &mut self.sim.world;
             let outfit =
                 inv.map_or(worn::Outfit { hands: [ItemId::NONE; 2], worn: [ItemId::NONE; SLOTS] }, |i| worn::Outfit {
                     hands: [hand_item(world, body, i, i.selected_stack().item), i.offhand.item],
                     worn: i.worn,
                 });
             add_light(&mut a.lights, at + CHEST, inv.map_or(0.0, held_light::reach_of));
-            let player = PlayerId(slot as u8);
+            let light = world.light_at((draw_pos + Vec3::new(0.0, 1.1, 0.0)).floor());
             s.motion.rod.advance(outfit.hands[0] == FISHING_ROD, self.sim.fish.cast(player), self.sim.tick, dt);
             let mut muzzle = None;
             let mut torches = Vec::new();
             let shown = model::push_avatar_muzzle(
                 &mut self.instances,
+                &mut a.skins,
                 at,
-                s.yaw,
-                s.pitch,
+                draw_yaw,
+                if remote_bed.is_some() { 0.0 } else { s.pitch },
                 &s.motion,
                 &outfit,
+                light,
                 &mut muzzle,
                 &mut torches,
             );

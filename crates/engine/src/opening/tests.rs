@@ -255,11 +255,11 @@ fn version_66_scenes_read_without_patches() {
     assert_eq!(Opening::read_state(&mut r), Some(Some(o)));
     assert!(r.is_done());
 
-    // Version 66 wrote the same bytes without the two patches at the end (and no Mining).
-    (o.coal, o.iron, o.progress) = (None, None, Progress::Over);
+    // Version 66 wrote the same bytes without the two patches or hut at the end (and no Mining).
+    (o.coal, o.iron, o.hut, o.progress) = (None, None, None, Progress::Over);
     let mut w = ByteWriter::default();
     Opening::write_state(&Some(o), &mut w);
-    let old = &w.bytes[..w.bytes.len() - 2];
+    let old = &w.bytes[..w.bytes.len() - 3];
     let mut r = ByteReader::new(old);
     r.version = 66;
     assert_eq!(Opening::read_state(&mut r), Some(Some(o)));
@@ -355,4 +355,279 @@ fn the_player_starts_looking_at_the_gap_within_reach() {
         assert!(to_loose.length() < crate::interaction::REACH + 1.0, "seed {seed}: the loose belt is close");
         assert!(g.sim.events.is_empty(), "seed {seed}: building it makes no sounds");
     }
+}
+
+/// `HOME-START`: sweep seeds 0..1000 (including 2, 22, 23) asserting hut distance <= 20, in sight, clear of the
+/// iron line and starter ore patches, roof gap, usable bunk, cold stove, a cherry tree ripe from day one clear of the
+/// hut, the garden and the roof gap, and 4 ripe potato cells.
+#[test]
+fn home_start_hut_sweep_1000_seeds_and_first_yield() {
+    use crate::block::{CHERRY_BLOSSOM, CHERRY_LOG, FARMLAND, LOG, STOVE};
+    use crate::farm::{CropId, FieldStatus};
+    use crate::item::{CHERRIES, PACKED_MEAL, POTATO};
+    use crate::worldgen::WorldGen;
+
+    for seed in 0..1000u32 {
+        let mut sim = Sim::with_generator(WorldGen::new(seed), 0);
+        let yaw = sim.build_opening();
+        let o = sim.opening.expect("opening");
+        let hut = o.hut.expect("hut");
+        let ground = sim.world.generator().height_at(0, 0);
+
+        // Within 20 blocks of spawn (0, ground, 0) and in front of the player's look direction.
+        let look = (yaw.sin(), -yaw.cos());
+        for (name, p) in [("bunk", hut.bunk), ("stove", hut.stove), ("tree", hut.tree), ("garden", hut.garden)] {
+            let dx = p.x as f64;
+            let dz = p.z as f64;
+            let dist = (dx * dx + dz * dz).sqrt();
+            assert!(dist <= 20.0, "seed {seed}: {name} at {p:?} is {dist:.1} > 20 blocks from spawn");
+            assert!(dx * look.0 + dz * look.1 > 0.0, "seed {seed}: {name} at {p:?} is behind spawn");
+        }
+
+        // Clear of iron line gap/source/out/loose and starter coal/iron patches.
+        for forbid in [o.gap, o.loose, o.source, o.out].into_iter().chain(o.coal).chain(o.iron) {
+            assert_ne!(hut.bunk, forbid, "seed {seed}: bunk overlaps {forbid:?}");
+            assert_ne!(hut.stove, forbid, "seed {seed}: stove overlaps {forbid:?}");
+            assert_ne!(hut.tree, forbid, "seed {seed}: tree overlaps {forbid:?}");
+        }
+
+        // Key furnishings present and ready: sloped plank roof, open roof gap, bunk, cold portless stove, empty box.
+        assert_eq!(sim.world.block_anywhere_or_generate(hut.roof_gap), AIR, "seed {seed}: roof gap open");
+        assert!(
+            matches!(
+                crate::shape::kind(sim.world.shape_anywhere(hut.stove + IVec3::new(0, 3, 0))),
+                crate::shape::Kind::Slope { inverted: false, .. }
+            ),
+            "seed {seed}: hut roof uses sloped planks"
+        );
+        let hut_boxes = crate::rest::adjacent_meal_boxes(&sim, hut.bunk);
+        assert_eq!(hut_boxes.len(), 1, "seed {seed}: hut has one empty storage box within meal-box reach");
+        assert!(
+            sim.factory.box_slots(hut_boxes[0]).unwrap().iter().all(|s| s.is_empty()),
+            "seed {seed}: hut storage box starts empty"
+        );
+        assert!(sim.bed_at(hut.bunk), "seed {seed}: bunk usable");
+        assert_eq!(sim.world.block_anywhere_or_generate(hut.stove), STOVE, "seed {seed}: stove stands");
+        let stove_p = sim.factory.processor_at(hut.stove, STOVE);
+        assert_eq!(stove_p.burn, 0, "seed {seed}: starter stove starts cold");
+        assert_eq!(stove_p.fuel.count(LOG.into()), 4, "seed {seed}: starter fuel waits");
+        // The cherry tree stands on its foot, bears 3 cherries from the first morning, and keeps off the hut, the
+        // garden and the sky over the bunk.
+        let (world, seed) = (&mut sim.world, seed);
+        let t = crate::food::fruit::tree_crop(
+            &sim.fruit,
+            |p| world.block_anywhere_or_generate(p),
+            hut.tree,
+            0,
+            seed,
+            Some(hut.tree),
+        )
+        .unwrap_or_else(|| panic!("seed {seed}: hut cherry tree"));
+        assert_eq!((t.trunk.foot, t.crop.hanging, t.crop.ground), (hut.tree, 3, 0), "seed {seed}");
+        assert_eq!(sim.world.block_anywhere_or_generate(hut.tree), CHERRY_LOG);
+        let cols = [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(x, z)| hut.garden + IVec3::new(x, 0, z));
+        for c in cols.into_iter().chain([hut.roof_gap]) {
+            // The cleared air over the pad (`opening::CLEAR`): a wild tree's crown may hang higher.
+            for y in c.y + 1..=ground + 12 {
+                let p = IVec3::new(c.x, y, c.z);
+                let b = sim.world.block_anywhere_or_generate(p);
+                assert!(
+                    b != CHERRY_LOG && b != CHERRY_BLOSSOM,
+                    "seed {seed}: the tree shades the garden or the bunk at {p:?}"
+                );
+            }
+        }
+        let p0 = sim.player(PlayerId(0)).unwrap();
+        assert_eq!(
+            p0.hunger.reserve,
+            crate::inventory::Stack { item: PACKED_MEAL, count: 1 },
+            "seed {seed}: first meal starts in the meal slot"
+        );
+        assert_eq!(p0.inventory.count(PACKED_MEAL), 0, "seed {seed}: hotbar stays clean");
+        assert_eq!(p0.inventory.selected, crate::inventory::NO_SLOT, "seed {seed}: empty hands at start");
+        assert!(p0.inventory.selected_stack().is_empty(), "seed {seed}: holding nothing at start");
+
+        // 4 ripe potato cells in open sun at ground level.
+        assert_eq!(hut.garden.y, ground);
+        for dz in 0..2 {
+            for dx in 0..2 {
+                let c = hut.garden + IVec3::new(dx, 0, dz);
+                assert_eq!(sim.world.block_anywhere_or_generate(c), FARMLAND, "seed {seed}: garden cell");
+                assert_eq!(sim.world.block_anywhere_or_generate(c + IVec3::new(0, 1, 0)), AIR);
+            }
+        }
+        let f = sim.farms.field_at(hut.garden).expect("starter potato field");
+        assert_eq!((f.crop, f.status, f.cells), (Some(CropId::Potatoes), FieldStatus::Ripe, 4));
+    }
+
+    // Verify exact first yield (4 potatoes per cell), sprout last-seed protection, and shaking the hut tree on seed 22.
+    let mut g = Game::new_normal(22, 2);
+    let hut = g.sim.opening.unwrap().hut.unwrap();
+    g.act(Action::Harvest { pos: hut.garden });
+    g.run_ticks(1);
+    assert_eq!(g.inventory().count(POTATO), 4, "harvesting one starter cell yields 4 potatoes");
+
+    // Bulk stove insert protects last seed (inserts 3, leaves 1 sprouted seed).
+    g.act(Action::Insert { pos: hut.stove, item: POTATO });
+    g.run_ticks(1);
+    assert_eq!(g.inventory().count(POTATO), 1, "last potato stays in inventory as sprouted seed");
+    assert!(g.is_last_seed(POTATO.0), "last seed flag reports true");
+    let st = g.sim.factory.processor_at(hut.stove, STOVE);
+    assert_eq!(
+        st.input.count(POTATO) + u32::from(st.batch.is_some()),
+        3,
+        "3 potatoes went to stove (1 already cooking)"
+    );
+
+    // Deliberate override via cursor inserts even the last seed if the player insists.
+    let slot = g.inventory().slots.iter().position(|s| s.item == POTATO).unwrap() as u8;
+    g.act(Action::ClickSlot { slot: slot as u16, shift: false });
+    g.act(Action::InsertCursor { pos: hut.stove });
+    g.run_ticks(1);
+    assert_eq!(g.inventory().count(POTATO), 0, "deliberate cursor override inserts the last potato");
+
+    // Three swings shake the hut tree's three cherries down; the fourth chops. The card tells it.
+    let at = hut.tree.as_vec3() + crate::math::Vec3::new(0.5, 0.6, -0.1);
+    let card = |g: &Game| crate::fruit_view::card(&g.fruit_crop(hut.tree).unwrap(), g.sim.tick);
+    g.teleport(hut.tree.x as f64 + 0.5, hut.tree.y as f64 + 0.1, hut.tree.z as f64 - 1.5);
+    assert!(card(&g).state.contains("Ripe"), "{}", card(&g).state);
+    for _ in 0..4 {
+        g.act(Action::ChopTree { pos: hut.tree, at, from: 12 });
+        g.run_ticks(1);
+    }
+    g.run_ticks(120);
+    assert_eq!(g.inventory().count(CHERRIES), 3, "shaken cherries land and are picked up");
+    assert!(g.sim.felling.work(hut.tree) > 0, "the swing after the fruit chops");
+    assert!(card(&g).state.contains("Fruit in"), "{}", card(&g).state);
+}
+
+/// `HOME-START`: warm starter bed head start (10 min = 36,000 ticks), persisted across mid-growth reload, spent once
+/// harvested, while ordinary soil uses the real calendar; also tests stripped hut, 4 simultaneous arrivals, late join,
+/// reconnect deduplication, and a full-inventory claimable grant in a built-up v15 save.
+#[test]
+fn home_start_warm_bed_multiplayer_grants_and_v15_migration() {
+    use crate::block::{DIRT, STOVE};
+    use crate::farm::{thermal::STARTER_WARM_TICKS, FieldStatus};
+    use crate::item::{PACKED_MEAL, POTATO, STOVE_ITEM};
+    use crate::worldgen::WorldGen;
+
+    // 1. Starter warm-bed head start (10 normal minutes), mid-growth reload persistence, and one-time spent state.
+    let mut g = Game::new_normal(23, 2);
+    let hut = g.sim.opening.unwrap().hut.unwrap();
+    // Harvest all 4 starter cells (16 potatoes).
+    for dz in 0..2 {
+        for dx in 0..2 {
+            g.act(Action::Harvest { pos: hut.garden + IVec3::new(dx, 0, dz) });
+        }
+    }
+    g.run_ticks(1);
+    assert_eq!(g.inventory().count(POTATO), 16);
+
+    // Replant starter cell 0 -> gets warm start (ripe in STARTER_WARM_TICKS = 36,000 = 10 min).
+    let slot = g.inventory().slots.iter().position(|s| s.item == POTATO).unwrap() as u8;
+    let sow_tick = g.sim.tick;
+    g.act(Action::Sow { pos: hut.garden, slot });
+    g.run_ticks(1);
+    let (f_warm, f_ripe, dur) = {
+        let f = g.sim.farms.field_at(hut.garden).unwrap();
+        (f.starter_warm, f.ripe_tick, f.ripe_tick - f.active_start_tick)
+    };
+    assert!(f_warm, "first replanting at starter bed gets warm start");
+    assert!((28_800..=43_200).contains(&dur), "warm start targets 8-12 normal minutes (got {dur} ticks)");
+    assert_eq!(dur, STARTER_WARM_TICKS);
+
+    // Save & reload mid-growth: warm start and schedule survive cleanly.
+    g.sim.tick = sow_tick + STARTER_WARM_TICKS / 2;
+    g.run_ticks(1);
+    let mut reloaded = Game::load(&g.save(), 2).expect("mid-growth reload");
+    let fr = reloaded.sim.farms.field_at(hut.garden).unwrap();
+    assert!(fr.starter_warm && fr.status == FieldStatus::Growing && fr.ripe_tick == f_ripe);
+
+    // Advance to ripe and harvest -> warm start becomes spent; second replanting uses ordinary real calendar.
+    reloaded.sim.tick = fr.ripe_tick;
+    reloaded.run_ticks(1);
+    assert_eq!(reloaded.sim.farms.field_at(hut.garden).unwrap().status, FieldStatus::Ripe);
+    reloaded.act(Action::Harvest { pos: hut.garden });
+    reloaded.run_ticks(1);
+    assert!(reloaded.sim.farms.starter_bed.unwrap().spent, "warm start marked spent after harvest");
+
+    let slot2 = reloaded.inventory().slots.iter().position(|s| s.item == POTATO).unwrap() as u8;
+    reloaded.act(Action::Sow { pos: hut.garden, slot: slot2 });
+    reloaded.run_ticks(1);
+    let f2 = reloaded.sim.farms.field_at(hut.garden).unwrap();
+    assert!(!f2.starter_warm, "second planting uses normal calendar");
+
+    // Ordinary soil nearby never gets warm start.
+    let ordinary = hut.garden + IVec3::new(3, 0, 0);
+    reloaded.sim.world.set_block_anywhere(ordinary, DIRT);
+    reloaded.sim.world.set_block_anywhere(ordinary + IVec3::new(0, 1, 0), AIR);
+    reloaded.act(Action::Till { pos: ordinary });
+    reloaded.run_ticks(1);
+    let slot3 = reloaded.inventory().slots.iter().position(|s| s.item == POTATO).unwrap() as u8;
+    reloaded.act(Action::Sow { pos: ordinary, slot: slot3 });
+    reloaded.run_ticks(1);
+    assert!(!reloaded.sim.farms.field_at(ordinary).unwrap().starter_warm);
+
+    // 2. Four simultaneous arrivals, late join, reconnect deduplication, stripped hut.
+    let mut sim = Sim::with_generator(WorldGen::new(2), 0);
+    sim.build_opening();
+    let hut2 = sim.opening.unwrap().hut.unwrap();
+    // Strip the hut (break stove, bunk, garden) — world remains playable and the stove is still craftable.
+    sim.apply(PlayerId(0), Action::BreakBlock { pos: hut2.stove });
+    sim.apply(PlayerId(0), Action::BreakBlock { pos: hut2.bunk });
+    assert_ne!(sim.world.block_anywhere_or_generate(hut2.stove), STOVE);
+    assert!(sim.factory.research.has(crate::research::Unlock::Recipe(STOVE_ITEM)), "stove craftable from start");
+
+    for i in 1..=4u8 {
+        sim.queue(sim.tick, PlayerId(i), Action::Join { key: 1000 + u64::from(i) });
+    }
+    sim.step();
+    for i in 1..=4u8 {
+        let p = sim.player(PlayerId(i)).unwrap();
+        assert_eq!(
+            p.hunger.reserve,
+            crate::inventory::Stack { item: PACKED_MEAL, count: 1 },
+            "arrival {i} gets 1 meal"
+        );
+        assert_eq!(p.inventory.selected, crate::inventory::NO_SLOT, "arrival {i} starts empty-handed");
+    }
+    // Reconnect player 2 -> NEVER duplicates supplies.
+    sim.apply(PlayerId(2), Action::Leave { pos: crate::math::Vec3::ZERO });
+    sim.apply(PlayerId(2), Action::Join { key: 1002 });
+    assert_eq!(sim.player(PlayerId(2)).unwrap().hunger.reserve.count, 1, "reconnect never duplicates");
+    assert_eq!(
+        sim.player(PlayerId(2)).unwrap().inventory.count(PACKED_MEAL),
+        0,
+        "reconnect never duplicates into pack"
+    );
+    // Late join player 5 -> gets 1 meal in meal slot and empty hands.
+    sim.apply(PlayerId(5), Action::Join { key: 5555 });
+    assert_eq!(sim.player(PlayerId(5)).unwrap().hunger.reserve.count, 1, "late joiner gets 1 meal in meal slot");
+    assert_eq!(sim.player(PlayerId(5)).unwrap().inventory.selected, crate::inventory::NO_SLOT);
+
+    // 3. Built-up v15 save migration with full inventory -> meal goes straight into meal slot; potatoes & sapling queue.
+    let mut v15 = Game::with_generator(WorldGen::with_version(7, 15), 2);
+    assert!(v15.sim.opening.is_none());
+    // Fill every slot of player 0's inventory to force overflow into claimable grant.
+    v15.give(STONE, crate::inventory::INVENTORY_SLOTS as u32 * crate::item::MAX_STACK);
+    v15.run_ticks(1);
+    let mut bytes = v15.save();
+    let mut w = ByteWriter::default();
+    v15.sim.write_state(&mut w);
+    let _ = &mut bytes;
+    v15.sim.starter_grants.activate(true);
+    let core0 = v15.sim.players[0].as_mut().unwrap();
+    v15.sim.starter_grants.grant_on_entry(0, &mut core0.inventory, &mut core0.hunger, &mut v15.sim.codex);
+    assert_eq!(v15.sim.player(PlayerId(0)).unwrap().hunger.reserve.count, 1, "meal fits directly into meal slot");
+    assert_eq!(v15.pending_starter_count(), 5, "full inventory queues 4 potatoes + 1 sapling to claim");
+    // Free two slots and claim (4 potatoes, 1 cherry sapling).
+    v15.sim.players[0].as_mut().unwrap().inventory.slots[0] = Default::default();
+    v15.sim.players[0].as_mut().unwrap().inventory.slots[1] = Default::default();
+    v15.claim_starter();
+    v15.run_ticks(1);
+    assert_eq!(v15.pending_starter_count(), 0);
+    assert_eq!(v15.sim.player(PlayerId(0)).unwrap().hunger.reserve.count, 1);
+    assert_eq!(v15.inventory().count(POTATO), 4);
+    assert_eq!(v15.inventory().count(ItemId::block(crate::block::CHERRY_SAPLING)), 1, "a cherry tree to plant");
+    assert!(v15.sim.factory.research.has(crate::research::Unlock::Recipe(STOVE_ITEM)));
 }

@@ -38,7 +38,7 @@ mod roofs;
 mod run;
 #[cfg(test)]
 pub(crate) use run::FOOD_PCT;
-pub(crate) use run::{deliver, take_upkeep, MINUTE};
+pub(crate) use run::{deliver, take_upkeep, CREDIT_SCALE, MINUTE};
 mod state;
 mod walks;
 
@@ -152,6 +152,12 @@ pub struct Town {
     /// (`perks/harbour/`).
     pub product: ItemId,
     pub paid: Vec<u32>,
+    /// Carried fractional food/wool savings credit (`0..CREDIT_SCALE`, save version 119).
+    pub food_credit: u32,
+    /// Rotating tie-breaker cursor for largest-remainder savings allocation (save version 119).
+    pub credit_tie: u8,
+    /// Tick of the last successful upkeep payment that consumed food (`0` = never; triggers shared meals).
+    pub last_fed: u64,
 }
 
 impl Town {
@@ -172,6 +178,9 @@ impl Town {
             drones: Vec::new(),
             product: ItemId::NONE,
             paid: Vec::new(),
+            food_credit: 0,
+            credit_tie: 0,
+            last_fed: 0,
         }
     }
 

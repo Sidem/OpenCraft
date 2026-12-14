@@ -177,11 +177,26 @@ fn an_untouched_ground_saves_nothing_and_old_saves_load_with_none_fished() {
     assert!(r.is_done());
     assert_eq!(back.fish.records, sim.fish.records);
     // A version 112 save ends before the fisheries (two empty counts: records, lines in the water): none fished. After
-    // them come no signal wires and no solved puzzle (24, save 115), and no sensor at
-    // work (1, save 117).
+    // them come no signal wires and no solved puzzle (24, save 115), no sensor at work (1, save 117), forage (4, save
+    // 120), starter grants (10, save 120); inside PlayerCore sits hunger (save 121) and inside Farms sits starter_bed (1, save 120).
+    let fresh = Sim::new(1337, 1);
     let mut w = ByteWriter::default();
-    Sim::new(1337, 1).write_state(&mut w);
-    let old = &w.bytes[..w.bytes.len() - 8 - 25];
+    fresh.write_state(&mut w);
+    for p in fresh.players.iter().flatten() {
+        let mut lead = ByteWriter::default();
+        p.inventory.write_state(&mut lead);
+        lead.u64(p.key);
+        p.crafts.write_state(&mut lead);
+        p.helpers.write_state(&mut lead);
+        let mut hw = ByteWriter::default();
+        p.hunger.write_state(&mut hw);
+        let hat = w.bytes.windows(lead.bytes.len()).position(|b| b == lead.bytes.as_slice()).expect("player bytes");
+        w.bytes.drain(hat + lead.bytes.len()..hat + lead.bytes.len() + hw.bytes.len());
+    }
+    // Strip the 1-byte `starter_bed` flag appended to empty Farms in save 120 (immediately before empty stock + fish + signals + puzzles + automatic + forage + starter_grants).
+    let end_after_farms = 8 + 8 + 25 + 14;
+    w.bytes.remove(w.bytes.len() - end_after_farms - 1);
+    let old = &w.bytes[..w.bytes.len() - 8 - 25 - 14];
     let mut old_sim = Sim::new(1337, 1);
     let mut r = ByteReader::new(old);
     r.version = 112;

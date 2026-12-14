@@ -41,6 +41,7 @@ const DIGITS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Dig
 
 /** In the order shown. A key takes the colour of the first row that uses it. */
 export const BINDINGS: readonly Binding[] = [
+  key('move', ['F2'], 'Hold {F2}', 'See yourself. Move the mouse to orbit and scroll to zoom. Release to return.'),
   mouse('move', ['move'], 'Mouse', 'Look around'),
   key('move', [...WASD, ...ARROWS], '{KeyW} {KeyA} {KeyS} {KeyD}', 'Walk (the arrow keys work too)'),
   key('move', ['Space'], '{Space}', 'Jump; in water, swim up'),
@@ -55,7 +56,8 @@ export const BINDINGS: readonly Binding[] = [
   key('build', ['KeyR'], '{KeyR}', 'Turn the belt, built building, stair, roof slope or vertical slab you point at (connect/sever wire with a pole, or eyedropper paint with a Paint Sprayer)'),
   key('build', [...SHIFTS, 'KeyR'], '{ShiftLeft} + {KeyR}', 'Bend the belt you point at (or next belt laid); with a building block or roof tile, cycle shape; with a Paint Sprayer, cycle pigment colour'),
   key('build', ['KeyI'], '{KeyI}', 'Pick up the item on a belt you point at (or the one you clicked to select)'),
-  mouse('build', ['wheel'], '{Digit1}–{Digit9} / wheel', 'Pick a hotbar slot', DIGITS),
+  mouse('build', ['wheel'], '{Digit1}–{Digit9} / wheel', 'Pick a hotbar slot (press the active number again to hold nothing)', DIGITS),
+  key('build', ['Digit0'], '{Digit0}', 'Empty hands (unselect the active hotbar slot)'),
   key('build', ['KeyJ'], '{KeyJ}', 'Swap the selected slot with your left hand (a torch there still lights the way)'),
   key('build', ['KeyG'], '{KeyG}', 'Use your left hand (or a scanner, drill, telescope or hook in your right): ping a scanner (it looks for the ore in your right hand), hold on the ground to core-drill, raise or lower a telescope'),
   key('build', ['KeyQ'], '{KeyQ}', 'Drop one item'),

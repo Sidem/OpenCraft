@@ -21,11 +21,12 @@ const TOOL_AT: [f64; 3] = [0.0, 0.0, 0.0];
 /// Where the middle of anything else sits from the hand's centre: about as far ahead as the old block cube's middle,
 /// and high enough that a thin item (a drone) shows over the first-person hand while a block's top stays below the
 /// crosshair. It turns about there.
-const HOLD_AT: [f64; 3] = [0.0, 0.088, -0.1];
+pub(super) const HOLD_AT: [f64; 3] = [0.0, 0.088, -0.1];
+pub(super) const HOLD_OFFSET: Vec3 = Vec3::new(HOLD_AT[0], HOLD_AT[1], HOLD_AT[2]);
 /// First person draws held items this much larger than the hand's scale (as games draw view models), so a block shows
 /// about 30% wider on screen than its old cube (measured: 192 px before, 206 px at 1.0 on an 800 px view) while every
 /// item stays inside the body (`avatars/tests.rs`).
-const VIEW_GROW: f64 = 1.15;
+pub(super) const VIEW_GROW: f64 = 1.15;
 
 /// One box of a held item, ready for the rig.
 pub(super) struct HeldPart {
@@ -179,16 +180,16 @@ pub(super) fn placed_parts(item: ItemId, at: Vec3, turn: M3, k: f64) -> Vec<Held
 }
 
 /// A part of a held item in model space: its box's size as drawn and the turn from that box to the model.
-struct ModelPart {
-    center: [f64; 3],
-    size: [f32; 3],
-    basis: M3,
-    tex: [u16; 3],
-    taper: Option<f32>,
+pub(super) struct ModelPart {
+    pub center: [f64; 3],
+    pub size: [f32; 3],
+    pub basis: M3,
+    pub tex: [u16; 3],
+    pub taper: Option<f32>,
 }
 
 /// The parts of `held`'s model, or a block's cube (none for nothing or an unknown item).
-fn model(held: ItemId) -> Vec<ModelPart> {
+pub(super) fn model(held: ItemId) -> Vec<ModelPart> {
     let parts = item_models::held_parts(held);
     if parts.is_empty() {
         return item::def(held)

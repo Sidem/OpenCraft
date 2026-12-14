@@ -30,10 +30,11 @@ pub struct Lying {
     pub pace: u8,
 }
 
-/// Who lies down, by `PlayerId`.
+/// Who lies down, by `PlayerId`, plus each player's optional wake target (`HOME-REST`).
 #[derive(Default, Clone, PartialEq, Debug)]
 pub struct Rest {
     lying: Vec<Option<Lying>>,
+    wake: Vec<WakeTarget>,
 }
 
 impl Rest {
@@ -41,9 +42,35 @@ impl Rest {
         self.lying.get(player.0 as usize).copied().flatten()
     }
 
+    pub fn wake_of(&self, player: PlayerId) -> WakeTarget {
+        self.wake.get(player.0 as usize).copied().unwrap_or(WakeTarget::None)
+    }
+
+    pub(crate) fn set_wake(&mut self, player: PlayerId, target: WakeTarget) {
+        let i = player.0 as usize;
+        if target == WakeTarget::None {
+            if i < self.wake.len() {
+                self.wake[i] = WakeTarget::None;
+                while self.wake.last() == Some(&WakeTarget::None) {
+                    self.wake.pop();
+                }
+            }
+            return;
+        }
+        if self.wake.len() <= i {
+            self.wake.resize(i + 1, WakeTarget::None);
+        }
+        self.wake[i] = target;
+    }
+
     /// Gets `player` up (they joined, left or stood up).
     pub(crate) fn forget(&mut self, player: PlayerId) {
         self.set(player, None);
+    }
+
+    /// Wakes every lying player (safety stop before an uncovered hunger tick, or wake target reached).
+    pub(crate) fn forget_all(&mut self) {
+        self.lying.fill(None);
     }
 
     fn set(&mut self, player: PlayerId, lying: Option<Lying>) {
@@ -54,37 +81,49 @@ impl Rest {
         self.lying[i] = lying;
     }
 
-    /// Snapshot bytes: a count, then per player a flag and, when lying, the cell and the pace.
+    /// Snapshot bytes: a count, then per player a flag and, when lying, the cell, pace, and wake target.
     pub(crate) fn write(&self, w: &mut ByteWriter) {
         w.count(self.lying.len());
-        for l in &self.lying {
+        for (i, l) in self.lying.iter().enumerate() {
             w.u8(u8::from(l.is_some()));
             if let Some(l) = l {
                 w.ivec3(l.at);
                 w.u8(l.pace);
+                w.u8(self.wake.get(i).copied().unwrap_or(WakeTarget::None) as u8);
             }
         }
     }
 
     pub(crate) fn read(r: &mut ByteReader) -> Option<Rest> {
         let mut lying = Vec::new();
+        let mut wake = Vec::new();
         for _ in 0..r.count()? {
-            lying.push(match r.u8()? {
-                0 => None,
-                _ => Some(Lying { at: r.ivec3()?, pace: r.u8()? }),
-            });
+            match r.u8()? {
+                0 => {
+                    lying.push(None);
+                    wake.push(WakeTarget::None);
+                }
+                _ => {
+                    lying.push(Some(Lying { at: r.ivec3()?, pace: r.u8()? }));
+                    let w = if r.version >= 121 { WakeTarget::from_u8(r.u8()?)? } else { WakeTarget::None };
+                    wake.push(w);
+                }
+            }
         }
-        Some(Rest { lying })
+        while wake.last() == Some(&WakeTarget::None) {
+            wake.pop();
+        }
+        Some(Rest { lying, wake })
     }
 }
 
 impl Sim {
     /// `Action::Rest`: `player` lies down at `at` with their machine's `pace` (lying again only updates it), or gets up
-    /// with pace 0. Refused where there is no bed.
+    /// with pace 0. Refused during daylight or where there is no bed.
     pub(crate) fn rest(&mut self, player: PlayerId, at: IVec3, pace: u8) {
         if pace == 0 {
             self.rest.forget(player);
-        } else if self.bed_at(at) {
+        } else if crate::daytime::is_dark(self.tick) && self.bed_at(at) {
             self.rest.set(player, Some(Lying { at, pace: pace.clamp(MIN_SPEED, MAX_SPEED) }));
         }
     }
@@ -104,19 +143,104 @@ impl Sim {
         self.world.block_anywhere_or_generate(at) == BED || in_town_house(self, at)
     }
 
-    /// Places a bed at `pos`: always a bottom half slab (`block/bed.rs`).
-    pub(crate) fn put_bed(&mut self, player: PlayerId, pos: IVec3) -> bool {
-        let old = self.world.block_anywhere_or_generate(pos);
-        if !crate::block::replaceable(old) || !self.world.set_shaped_anywhere(pos, BED, shape::SLAB_B2) {
+    /// Places a 2×1×1 bed anchored at `pos` (foot) extending along `DIRS[facing % 4]` (head), if both cells are free.
+    pub(crate) fn put_bed(&mut self, player: PlayerId, pos: IVec3, facing: u8) -> bool {
+        let dir = facing % 4;
+        let head = pos + crate::factory::DIRS[dir as usize];
+        let old_foot = self.world.block_anywhere_or_generate(pos);
+        let old_head = self.world.block_anywhere_or_generate(head);
+        if !crate::block::replaceable(old_foot) || !crate::block::replaceable(old_head) {
+            return false;
+        }
+        if !self.world.set_shaped_anywhere(pos, BED, shape::bed_foot(dir)) {
+            return false;
+        }
+        if !self.world.set_shaped_anywhere(head, BED, shape::bed_head(dir)) {
+            self.world.set_block_anywhere(pos, old_foot);
             return false;
         }
         self.events.push(SimEvent::BlockPlaced { player, pos, block: BED });
-        self.block_changed(pos, old);
+        self.block_changed(pos, old_foot);
+        self.block_changed(head, old_head);
         true
     }
 
-    /// Every `CHECK_TICKS`: whoever lies where there is no bed any more gets up.
+    /// Clears the twin cell of a 2×1×1 bed when either half is broken (`action/blocks.rs`), without a second drop.
+    pub(crate) fn remove_bed_twin(&mut self, pos: IVec3, old_shape: u8) {
+        let Some((dir, is_head)) = shape::bed_part(old_shape) else { return };
+        let step = crate::factory::DIRS[dir as usize];
+        let twin = if is_head { pos - step } else { pos + step };
+        if self.world.block_anywhere_or_generate(twin) == BED && self.world.set_block_anywhere(twin, crate::block::AIR)
+        {
+            self.block_changed(twin, BED);
+        }
+    }
+
+    /// Returns `(foot_cell, head_cell, dir)` for a placed bed cell `at` (or `(at, at, 0)` for legacy 1×1 beds).
+    pub(crate) fn bed_cells_and_dir(&self, at: IVec3) -> Option<(IVec3, IVec3, u8)> {
+        let b = self.world.get_block(at).or_else(|| self.world.block_anywhere(at))?;
+        if b != BED {
+            return None;
+        }
+        let s = self.world.shape_anywhere(at);
+        if let Some((dir, is_head)) = shape::bed_part(s) {
+            let step = crate::factory::DIRS[dir as usize];
+            let (foot, head) = if is_head { (at - step, at) } else { (at, at + step) };
+            Some((foot, head, dir))
+        } else {
+            Some((at, at, 0))
+        }
+    }
+
+    /// World-space `(mattress_center, lying_yaw)` for a placed bed cell `at`.
+    /// `lying_yaw` faces from head toward foot so the supine avatar rests head-on-pillow and feet-at-footboard.
+    pub(crate) fn bed_lie_pose(&self, at: IVec3) -> Option<(crate::math::Vec3, f64)> {
+        let (foot, head, dir) = self.bed_cells_and_dir(at)?;
+        let mid = (foot.as_vec3() + head.as_vec3()) * 0.5 + crate::math::Vec3::new(0.5, 0.50, 0.5);
+        let yaw = f64::from((dir + 2) & 3) * std::f64::consts::FRAC_PI_2;
+        Some((mid, yaw))
+    }
+
+    /// World-space 1st-person eye position resting on the pillow of a placed bed at `at`.
+    pub(crate) fn bed_pillow_eye(&self, at: IVec3) -> Option<crate::math::Vec3> {
+        let (_, head, dir) = self.bed_cells_and_dir(at)?;
+        let step = crate::factory::DIRS[(dir & 3) as usize].as_vec3();
+        // Centered on the pillow (`0.13` forward of the head cell center toward the footboard, `0.72` above floor).
+        Some(head.as_vec3() + crate::math::Vec3::new(0.5, 0.72, 0.5) - step * 0.13)
+    }
+
+    /// Every tick while resting: wakes everyone when daylight returns, stops fast rest before any resting player hits
+    /// an uncovered hunger tick (`HUNGER`) or reaches their wake target (`HOME-REST`). Every `CHECK_TICKS`: verifies
+    /// beds and homes.
     pub(crate) fn step_rest(&mut self) {
+        if self.rest.lying.iter().any(Option::is_some) && !crate::daytime::is_dark(self.tick) {
+            self.rest.forget_all();
+            return;
+        }
+        if self.rest_speed() > 1 {
+            let draining = self.hunger_draining();
+            let mut stop = false;
+            for (i, core) in self.players.iter().enumerate() {
+                let Some(core) = core else { continue };
+                let id = PlayerId(i as u8);
+                if self.rest.of(id).is_none() {
+                    continue;
+                }
+                if draining && core.hunger.would_go_uncovered_next_tick() {
+                    stop = true;
+                    break;
+                }
+                let wake = self.rest.wake_of(id);
+                if wake != WakeTarget::None && shelter::wake_target_reached(self, wake, self.tick + 1) {
+                    stop = true;
+                    break;
+                }
+            }
+            if stop {
+                self.rest.forget_all();
+                return;
+            }
+        }
         if !self.tick.is_multiple_of(CHECK_TICKS) {
             return;
         }
@@ -126,6 +250,7 @@ impl Sim {
                 self.rest.forget(id);
             }
         }
+        shelter::validate_homes(self);
     }
 }
 
@@ -139,6 +264,12 @@ fn in_town_house(sim: &Sim, at: IVec3) -> bool {
     })
 }
 
+pub(crate) mod bed_view;
 pub(crate) mod hands;
+pub mod shelter;
+pub use shelter::{
+    adjacent_meal_boxes, check_shelter, nearest_food_hint, preview_box_refill, refill_reserve_from_box, validate_homes,
+    wake_preview, WakeTarget,
+};
 #[cfg(test)]
 mod tests;

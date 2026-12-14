@@ -8,7 +8,7 @@ use crate::bytes::{ByteReader, ByteWriter};
 use super::crops::CropId;
 use super::field::{Field, FieldKind, FieldStatus};
 use super::soil::{Limiting, Soil};
-use super::Farms;
+use super::{Farms, StarterBed};
 
 impl Farms {
     pub fn write_state(&self, w: &mut ByteWriter) {
@@ -54,6 +54,15 @@ impl Farms {
             w.bool(f.grow_lit);
             w.u64(f.heat_tick);
             w.u64(f.light_tick);
+            w.bool(f.starter_warm);
+        }
+        w.bool(self.starter_bed.is_some());
+        if let Some(b) = self.starter_bed {
+            w.ivec3(b.min);
+            w.u8(b.width);
+            w.u8(b.depth);
+            w.u64(b.active_sown_tick);
+            w.bool(b.spent);
         }
     }
 
@@ -133,6 +142,7 @@ impl Farms {
             } else {
                 (false, 0, 0, false, 0, 0)
             };
+            let starter_warm = r.version >= 120 && r.bool()?;
             if width == 0 || depth == 0 || width > 64 || depth > 64 {
                 return None;
             }
@@ -170,8 +180,20 @@ impl Farms {
                 grow_lit,
                 heat_tick,
                 light_tick,
+                starter_warm,
             });
         }
-        Some(Farms { fields, next_id })
+        let starter_bed = if r.version >= 120 && r.bool()? {
+            Some(StarterBed {
+                min: r.ivec3()?,
+                width: r.u8()?,
+                depth: r.u8()?,
+                active_sown_tick: r.u64()?,
+                spent: r.bool()?,
+            })
+        } else {
+            None
+        };
+        Some(Farms { fields, next_id, starter_bed })
     }
 }

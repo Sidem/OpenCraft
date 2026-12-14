@@ -68,7 +68,8 @@ test('every key takes a colour from the first row that uses it', () => {
   assert.equal(categoryOf('ShiftLeft'), 'move'); // sprint comes before Shift+R
   assert.equal(categoryOf('KeyR'), 'build');
   assert.equal(categoryOf('KeyM'), 'screens');
-  assert.equal(categoryOf('Digit0'), null);
+  assert.equal(categoryOf('Digit0'), 'build');
+  assert.equal(categoryOf('Minus'), null);
 });
 
 test('labels and texts fill in with the layout\'s caps', () => {

@@ -3,7 +3,8 @@
 //! Hard materials (stone, granite, basalt, sandstone, ores, bricks, concrete, planks, machines) have softness `0.0`
 //! and render as crisp 90° cubes. Softer natural grounds (dirt/turf, clay/kaolin, sand) round smoothly along outer
 //! edges bordering air or water, and 1-block height steps on soft ground are walkable like stairs.
-//! To add a soft material or tune rounding strength: adjust `SOFT_EARTH`, `SOFT_CLAY`, `SOFT_SAND` or `SOFTNESS`.
+//! To add a soft material or tune rounding strength: adjust `SOFT_EARTH`, `SOFT_CLAY`, `SOFT_SAND` or `SOFTNESS`
+//! (caps and the lone-corner scale live in `mesher/blob`: `MAX_DISP`, `CORNER_SCALE`).
 
 use super::{
     BlockId, CLAY, DARK_SAND, DARK_SOIL, DIRT, GRASS, GREEN_SAND, GREEN_SOIL, KAOLIN, OIL_SAND, PALE_SAND, PALE_SOIL,
@@ -14,7 +15,7 @@ use super::{
 pub const SOFT_EARTH: f32 = 0.85;
 /// Outer-edge smoothing scale (`λ`) for plastic clay/kaolin beds: ~0.26 edge bevel.
 pub const SOFT_CLAY: f32 = 1.05;
-/// Outer-edge smoothing scale (`λ`) for loose granular sand (sand, stained sands, oil sand): ~0.34 edge bevel.
+/// Outer-edge smoothing scale (`λ`) for loose granular sand (sand, stained sands, oil sand): ~0.34 edge bevel before the `MAX_DISP` cap.
 pub const SOFT_SAND: f32 = 1.35;
 
 /// Per-block outer-edge softness (`0.0` = hard crisp cube).

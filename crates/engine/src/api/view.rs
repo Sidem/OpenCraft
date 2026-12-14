@@ -32,6 +32,20 @@ impl Game {
             self.switch_view(2);
         }
     }
+    /// Held inspection is local presentation. Releasing it restores the original view and aim.
+    pub fn inspect_player(&mut self, held: bool, dx: f64, dy: f64, scroll: f64) {
+        if held && !self.strategy.active() {
+            let yaw = self.body().yaw;
+            self.third_person.portrait.get_or_insert_with(|| crate::camera::Portrait::new(yaw)).adjust(dx, dy, scroll);
+        } else {
+            self.third_person.portrait = None;
+        }
+    }
+
+    pub fn showing_player(&self) -> bool {
+        self.third_person.showing_portrait
+    }
+
     pub fn camera_yaw(&self) -> f64 {
         self.strategy.render_yaw
     }

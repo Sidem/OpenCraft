@@ -3,8 +3,8 @@
 //!
 //! - **Rings** open by milestone: Red from the start; Green, Blue, Violet and Gold when their first science pack is
 //!   crafted/produced; Sky on the first rocket launch.
-//! - **Pack recipes** unlock once at least half of the preceding ring is researched (`done * 2 >= total`) and the
-//!   pack's ingredient techs are done.
+//! - **Pack recipes** unlock once the preceding ring reaches its fixed target (`ring_required`: 3 White, 6 Green, 10
+//!   Blue, 14 Purple) and the pack's ingredient techs are done, so discovering optional techs never moves the goal.
 //! - **Deeds** (Red ring) finish by doing the job (`BELT_DEED_TARGET` belts laid, or a connected belt climb of
 //!   `CLIMB_DEED_STEPS` vertical blocks) and cannot be lab-researched.
 
@@ -12,7 +12,9 @@ use std::collections::{HashSet, VecDeque};
 
 use crate::block::BELT;
 use crate::codex::Codex;
-use crate::item::{ItemId, BLUE_PACK, GOLD_PACK, GREEN_PACK, OILY_FISH, VIOLET_PACK, WHITE_FISH};
+use crate::item::{
+    ItemId, BLUE_PACK, GOLD_PACK, GREEN_PACK, OILY_FISH, POTATO, SOYBEANS, VIOLET_PACK, WHEAT, WHITE_FISH,
+};
 use crate::math::IVec3;
 use crate::recipes::{BLUE_RECIPES, GOLD_RECIPES, VIOLET_RECIPES};
 use crate::sim::SimEvent;
@@ -141,13 +143,25 @@ pub fn pack_recipe_ring(unlock: Unlock) -> Option<Ring> {
     }
 }
 
+/// Completed ordinary (non-endless) techs required in `ring` to unlock the next ring's science pack recipe.
+/// Fixed targets keep optional or discovered techs (such as Fishing Grounds) from moving the goal.
+pub const fn ring_required(ring: Ring) -> u32 {
+    match ring {
+        Ring::Red => 3,
+        Ring::Green => 6,
+        Ring::Blue => 10,
+        Ring::Violet => 14,
+        Ring::Gold | Ring::Sky => 0,
+    }
+}
+
 /// The techs that must be done for a ring's pack ingredients to be known.
 pub const fn pack_part_techs(ring: Ring) -> &'static [u8] {
     match ring {
         Ring::Green => &[], // belts and screws are available from the start
         Ring::Blue => &[ASSEMBLY, STEELMAKING],
         Ring::Violet => &[ELECTRONICS, ASSEMBLY, STEELMAKING],
-        Ring::Gold => &[PLASTICS, ACIDS_LYE_AND_LUBRICANTS, PROCESSORS],
+        Ring::Gold => &[PLASTICS, BAUXITE_PROCESSING, PROCESSORS],
         Ring::Red | Ring::Sky => &[],
     }
 }
@@ -158,23 +172,31 @@ pub fn is_deed(tech: u8) -> bool {
 }
 
 /// Find techs (`docs/specs/world.md` section 5, `⬡`): hidden from the research screen, and not chosen or queued, until
-/// the world gives one of the items in their row (the codex has it). To add one: a row, the tech and its items.
-pub const FINDS: &[(u8, &[ItemId])] = &[(FISHING_GROUNDS, &[WHITE_FISH, OILY_FISH])];
+/// the world gives one of the items in their row (the codex has it) or an alternate reveal tech is done.
+/// To add one: a row, the tech, its items, and any alternate reveal tech.
+pub const FINDS: &[(u8, &[ItemId], Option<u8>)] = &[
+    (FISHING_GROUNDS, &[WHITE_FISH, OILY_FISH], None),
+    (FIELDS_AND_CROPS, &[POTATO, WHEAT, SOYBEANS], Some(SETTLEMENTS)),
+];
 
 impl Research {
     /// Brings the found finds up to date with the codex (it only ever gains items, so finds stay found).
     pub fn note_finds(&mut self, codex: &Codex) {
-        for (i, (_, items)) in FINDS.iter().enumerate() {
+        for (i, (_, items, _)) in FINDS.iter().enumerate() {
             if items.iter().any(|&item| codex.has(item)) {
                 self.found |= 1 << i;
             }
         }
     }
 
-    /// Whether `tech` is a find not found yet (and not already done, as after `complete_all`).
+    /// Whether `tech` is a find not found yet (never hides a tech that is done, in progress, or chosen/queued).
     pub fn hidden(&self, tech: u8) -> bool {
-        self.state(tech) != TechState::Done
-            && FINDS.iter().enumerate().any(|(i, &(t, _))| t == tech && self.found & (1 << i) == 0)
+        if self.state(tech) == TechState::Done || self.progress(tech) > 0 || self.is_chosen(tech) {
+            return false;
+        }
+        FINDS.iter().enumerate().any(|(i, &(t, _, alt))| {
+            t == tech && self.found & (1 << i) == 0 && !alt.is_some_and(|a| self.state(a) == TechState::Done)
+        })
     }
 }
 
@@ -211,16 +233,16 @@ impl Research {
         (done, total)
     }
 
-    /// Whether `ring`'s science pack recipe is unlocked: already open, OR at least half of the previous ring is done
+    /// Whether `ring`'s science pack recipe is unlocked: already open, OR the previous ring reached `ring_required`
     /// and the pack's ingredient techs are done.
     pub fn ring_pack_unlocked(&self, ring: Ring) -> bool {
         if self.ring_open(ring) {
             return true;
         }
         let Some(prev) = ring.prev() else { return true };
-        let (done, total) = self.ring_progress(prev);
-        let half = total > 0 && done * 2 >= total;
-        half && pack_part_techs(ring).iter().all(|&t| self.state(t) == TechState::Done)
+        let req = ring_required(prev);
+        let (done, _) = self.ring_progress(prev);
+        req > 0 && done >= req && pack_part_techs(ring).iter().all(|&t| self.state(t) == TechState::Done)
     }
 
     /// Progress toward a deed tech (`belts_laid` for `LayBelts`, 0/1 for `ClimbBelt`).

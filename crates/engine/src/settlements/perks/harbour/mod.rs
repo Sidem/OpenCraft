@@ -24,9 +24,9 @@ use crate::settlements::{Settlements, Town, HARBOUR};
 
 impl Settlements {
     /// Whether a harbour may take on `item`: one it offers that the players' machines have made,
-    /// starter crop seeds (for old worlds), or starter livestock crates (`FARM-STOCK`).
+    /// starter crop seeds (for old worlds), or starter breeding pairs (`STOCK-TRADE`).
     pub fn offers(&self, item: ItemId) -> bool {
-        (self.made.has(item) || crate::farm::crop_of_item(item).is_some() || crate::stock::is_livestock_crate(item))
+        (self.made.has(item) || crate::farm::crop_of_item(item).is_some() || crate::stock::is_breeding_pair(item))
             && price(item).is_some()
     }
 
@@ -51,8 +51,20 @@ pub(super) fn wants(town: &Town) -> Vec<(ItemId, u32)> {
 }
 
 /// One batch: up to `BATCH` raw materials paid in, line by line, then the product out once all is paid (and it fits).
-pub(super) fn batch(town: &mut Town, input: &mut Buffer, out: &mut Buffer, events: &mut Vec<SimEvent>) {
+/// For starter breeding pairs (`STOCK-TRADE`): rechecks `can_deliver` at delivery, preserves undelivered stock if
+/// ineligible or output is blocked, and stops the contract immediately after delivering one breeding pair.
+pub(super) fn batch(
+    town: &mut Town,
+    input: &mut Buffer,
+    out: &mut Buffer,
+    can_deliver: bool,
+    events: &mut Vec<SimEvent>,
+) {
     let Some(price) = price(town.product) else { return };
+    let starter_pair = crate::stock::is_breeding_pair(town.product);
+    if starter_pair && !can_deliver {
+        return;
+    }
     let mut left = BATCH;
     for (&(item, n), paid) in price.iter().zip(&mut town.paid) {
         let take = (n - (*paid).min(n)).min(input.count_like(item)).min(left);
@@ -65,8 +77,14 @@ pub(super) fn batch(town: &mut Town, input: &mut Buffer, out: &mut Buffer, event
         }
     }
     if price.iter().zip(&town.paid).all(|(l, &p)| p >= l.1) && out.can_hold(town.product, 1) {
-        out.add(town.product, 1);
-        events.push(SimEvent::Produced { item: town.product, count: 1 });
-        town.paid.fill(0);
+        let delivered = town.product;
+        out.add(delivered, 1);
+        events.push(SimEvent::Produced { item: delivered, count: 1 });
+        if starter_pair {
+            town.product = ItemId::NONE;
+            town.paid.clear();
+        } else {
+            town.paid.fill(0);
+        }
     }
 }

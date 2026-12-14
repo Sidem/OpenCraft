@@ -101,6 +101,7 @@ export class NowCard {
     } else {
       const unlocked = g.ring_pack_unlocked(r);
       const left = unlocked ? 0 : g.ring_threshold_left(r);
+      const req = g.ring_required(r - 1);
       const prev = g.ring_name(r - 1);
       const red = r === 1;
       const stepLabel =
@@ -108,7 +109,9 @@ export class NowCard {
           ? red
             ? `Finish ${left} more ${prev} tech or deed`
             : `Research ${left} more ${prev} tech${left === 1 ? '' : 's'}`
-          : `Finish half the ${prev} ring`;
+          : red
+            ? `Finish ${req} ${prev} techs or deeds`
+            : `Finish ${req} ${prev} techs`;
       list.append(step(left === 0, stepLabel));
       for (const t of g.ring_parts_left(r)) {
         const s = step(false, 'Research ');

@@ -111,6 +111,8 @@ pub const ACID_BATTERY_ROW: u16 = 252;
 /// Lye from wood ash in the chemical plant (`CELLS`), the alkaline battery's electrolyte (Acids, Lye and Lubricants).
 pub const LYE_ROW: u16 = 253;
 // Rows 254 and 255 are the Fish House's, white and oily fish (`FISH_MACHINES` in `recipes/farm.rs`, after `CELLS`).
+/// Camp Stove cooking rows (`COOKING_RECIPES` in `recipes/cooking.rs`, after `FISH_MACHINES`).
+pub const COOK_POTATO_ROW: u16 = 256;
 /// Legacy dyed-concrete assembler rows (136..141 in `DECOR`, 166..177 in `DYE`), kept at their indices for old-save
 /// machines but retired from new play in favour of spray-painting concrete in place (`L-COLOUR`).
 pub const fn is_retired_recipe(row: u16) -> bool {

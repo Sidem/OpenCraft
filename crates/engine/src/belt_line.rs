@@ -396,7 +396,10 @@ impl Game {
                 let has = |s: usize| sim_inv.slots[s].item == item && !sim_inv.slots[s].is_empty();
                 has(slot as usize)
                     .then_some(slot)
-                    .or_else(|| has(sim_inv.selected).then_some(sim_inv.selected as u8))
+                    .or_else(|| {
+                        (sim_inv.selected < crate::inventory::HOTBAR_SLOTS && has(sim_inv.selected))
+                            .then_some(sim_inv.selected as u8)
+                    })
                     .or_else(|| (0..sim_inv.capacity()).find(|&s| has(s)).map(|s| s as u8))
             } else {
                 take_simulated_slot_prefer(&mut sim_inv, item, slot as usize)
@@ -430,7 +433,7 @@ fn take_simulated_slot_prefer(inv: &mut crate::inventory::Inventory, item: ItemI
     let has = |s: usize| s < inv.capacity() && inv.slots[s].item == item && !inv.slots[s].is_empty();
     let slot = if has(preferred) {
         preferred
-    } else if has(inv.selected) {
+    } else if inv.selected < crate::inventory::HOTBAR_SLOTS && has(inv.selected) {
         inv.selected
     } else {
         (0..inv.capacity()).find(|&s| has(s))?

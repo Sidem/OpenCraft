@@ -134,6 +134,46 @@ const BONE_MEAL: [Part; 12] = Build::new()
     .with(cylinder([0.15, -0.30, 0.32], 0.08, 0.07, tex::PIGMENT_WHITE))
     .done();
 
+/// Three cherries on their joined stems, so they hang from a tree as well as lie in a hand (bottom = -0.17).
+const CHERRIES: [Part; 6] = [
+    oval([-0.10, -0.08, 0.0], [0.18, 0.18, 0.18], 1.0, tex::PIGMENT_RED),
+    oval([0.10, -0.08, 0.02], [0.18, 0.18, 0.18], 1.0, tex::PIGMENT_RED),
+    oval([0.0, -0.07, -0.12], [0.17, 0.17, 0.17], 1.0, tex::PIGMENT_RED),
+    part([-0.05, 0.06, 0.0], [0.02, 0.16, 0.02], tex::LEAVES),
+    part([0.05, 0.06, 0.01], [0.02, 0.16, 0.02], tex::LEAVES),
+    part([0.0, 0.14, -0.02], [0.08, 0.02, 0.06], tex::LOG_SIDE),
+];
+
+/// A brown husked coconut, a little longer than wide, with its three dark eyes on top (bottom = -0.19).
+const COCONUT: [Part; 4] = [
+    oval([0.0, 0.0, 0.0], [0.40, 0.38, 0.46], 1.0, tex::LOG_SIDE),
+    cylinder([-0.05, 0.185, 0.06], 0.05, 0.02, tex::MAT_GUNMETAL),
+    cylinder([0.05, 0.185, 0.06], 0.05, 0.02, tex::MAT_GUNMETAL),
+    cylinder([0.0, 0.185, 0.14], 0.05, 0.02, tex::MAT_GUNMETAL),
+];
+
+/// A waxed-paper lunch tin of cooked food with strap (bottom = -0.18).
+const PACKED_MEAL: [Part; 6] = [
+    part([0.0, -0.06, 0.0], [0.58, 0.24, 0.44], tex::TERRACOTTA),
+    part([0.0, 0.08, 0.0], [0.62, 0.06, 0.48], tex::PLANKS),
+    part([0.0, 0.0, 0.0], [0.10, 0.28, 0.50], tex::PIGMENT_WHITE),
+    part([0.0, 0.12, 0.0], [0.14, 0.03, 0.14], tex::MAT_BRASS),
+    part([-0.24, -0.06, 0.23], [0.06, 0.16, 0.03], tex::MAT_METAL),
+    part([0.24, -0.06, 0.23], [0.06, 0.16, 0.03], tex::MAT_METAL),
+];
+
+/// A double-tier brass-clamped field bento for a hearty mixed meal (bottom = -0.20).
+const MIXED_MEAL: [Part; 8] = [
+    part([0.0, -0.11, 0.0], [0.64, 0.18, 0.48], tex::TERRACOTTA),
+    part([0.0, 0.06, 0.0], [0.62, 0.16, 0.46], tex::PLANKS),
+    part([0.0, 0.16, 0.0], [0.66, 0.05, 0.50], tex::MAT_BRASS),
+    part([-0.33, 0.0, 0.0], [0.04, 0.34, 0.12], tex::MAT_BRASS),
+    part([0.33, 0.0, 0.0], [0.04, 0.34, 0.12], tex::MAT_BRASS),
+    part([0.0, 0.20, 0.0], [0.22, 0.04, 0.06], tex::MAT_GUNMETAL),
+    cylinder([-0.14, 0.19, 0.0], 0.06, 0.03, tex::MAT_BRASS),
+    cylinder([0.14, 0.19, 0.0], 0.06, 0.03, tex::MAT_BRASS),
+];
+
 pub(super) fn parts(item: ItemId) -> &'static [Part] {
     match item {
         item::CHEESE => &CHEESE,
@@ -145,6 +185,10 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         item::CHICKEN => &CHICKEN,
         item::ANIMAL_FAT => &ANIMAL_FAT,
         item::BONE_MEAL => &BONE_MEAL,
+        item::CHERRIES => &CHERRIES,
+        item::COCONUT => &COCONUT,
+        item::PACKED_MEAL => &PACKED_MEAL,
+        item::MIXED_MEAL => &MIXED_MEAL,
         _ => &[],
     }
 }

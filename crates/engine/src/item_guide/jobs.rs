@@ -14,11 +14,17 @@ const NAMED: f64 = 5.0;
 pub fn jobs(item: ItemId) -> Vec<String> {
     let mut out = Vec::new();
     let mut add = |text: &str| out.push(text.to_string());
+    if crate::stock::is_breeding_pair(item) {
+        add("Starter breeding pair for an empty enclosed Pasture Gate");
+    }
     if crate::stock::is_livestock_crate(item) {
-        add("A breeding pair for a Pasture Gate");
+        add("Relocate surplus pair to a Pasture Gate or process in an Abattoir");
     }
     if crop_of_item(item).is_some() {
         add("Seed");
+    }
+    if let Some(pf) = crate::food::player_food(item) {
+        add(&format!("Ready to eat · {}", pf.kind.label()));
     }
     if crate::food::food(item).is_some() {
         add("Town food");

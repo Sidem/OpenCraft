@@ -53,6 +53,12 @@ impl Game {
         let follow = far && !p.helpers.drone.idle();
         let (held, hand) = (p.inventory.selected_stack(), p.inventory.selected as u16);
         let last = std::mem::replace(&mut self.drone_hands.held, held);
+        if usize::from(hand) >= crate::inventory::HOTBAR_SLOTS {
+            if follow {
+                self.act(Action::Drone { order: DroneOrder::Follow, at });
+            }
+            return;
+        }
         let stack = item::stack_size(last.item);
         // Used up a little at a time; a whole stack moved away at once (into a box, say) is not restocked.
         let used = !last.is_empty()

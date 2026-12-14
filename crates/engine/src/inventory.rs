@@ -11,6 +11,8 @@ use crate::tools;
 use crate::wood;
 
 pub const HOTBAR_SLOTS: usize = 9;
+/// Sentinel value for `Inventory::selected` meaning no hotbar slot is selected (empty hands).
+pub const NO_SLOT: usize = HOTBAR_SLOTS;
 /// Slots without gear: 9 hotbar + 45 backpack (5 rows of 9). A hauler pack opens up to `MAX_SLOTS - INVENTORY_SLOTS` more.
 pub const INVENTORY_SLOTS: usize = 54;
 /// The base slots and the Mk5 pack's 225 (+45 per pack tier, 6 backpack pages of 45; a test checks the two agree).
@@ -166,7 +168,8 @@ impl Inventory {
         if r.version < 87 {
             inv.belt_from_tools();
         }
-        (inv.selected < HOTBAR_SLOTS && !inv.stranded()).then_some(inv)
+        let valid_sel = inv.selected < HOTBAR_SLOTS || (r.version >= 124 && inv.selected == NO_SLOT);
+        (valid_sel && !inv.stranded()).then_some(inv)
     }
 
     /// The slots in use.
@@ -254,7 +257,11 @@ impl Inventory {
     }
 
     pub fn selected_stack(&self) -> Stack {
-        self.slots[self.selected]
+        if self.selected < HOTBAR_SLOTS {
+            self.slots[self.selected]
+        } else {
+            Stack::default()
+        }
     }
 
     /// Removes up to `n` items from `slot`, returning the item id and amount taken.
@@ -297,14 +304,18 @@ impl Inventory {
     }
 
     pub fn select(&mut self, slot: usize) {
-        if slot < HOTBAR_SLOTS && slot != self.selected {
+        if slot <= HOTBAR_SLOTS && slot != self.selected {
             self.selected = slot;
             self.version += 1;
         }
     }
 
+    /// Cycles through the 9 hotbar slots and the empty-hands stop (`NO_SLOT`).
     pub fn scroll(&mut self, delta: i32) {
-        let n = HOTBAR_SLOTS as i32;
+        if delta == 0 {
+            return;
+        }
+        let n = (HOTBAR_SLOTS + 1) as i32;
         self.select((self.selected as i32 + delta).rem_euclid(n) as usize);
     }
 

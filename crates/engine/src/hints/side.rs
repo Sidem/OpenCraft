@@ -9,15 +9,24 @@ use crate::block::{CRUSHER, FARM_DEPOT, PASTURE_GATE, POD_LAUNCHER, SLAG};
 use crate::factory::{Factory, Kind};
 use crate::item::{OILY_FISH, WHITE_FISH};
 use crate::lessons::SIDE_BIT;
-use crate::settlements::Settlements;
+use crate::settlements::{Settlements, HARBOUR};
 
 use super::tech_done;
 
-/// A side tip: shown once the tech named `after` is researched, until `done`.
+/// A side tip: shown once the tech named `after` is researched and `ready`, until `done`.
 pub struct SideHint {
     pub after: &'static str,
     pub text: &'static str,
+    pub(super) ready: fn(&Factory, &Settlements) -> bool,
     pub(super) done: fn(&Factory, &Settlements) -> bool,
+}
+
+fn always(_: &Factory, _: &Settlements) -> bool {
+    true
+}
+
+fn harbour_ready(_: &Factory, s: &Settlements) -> bool {
+    s.towns.iter().any(|t| !t.dormant && t.kind == HARBOUR && t.built >= 1)
 }
 
 /// The host's number for `SIDE_HINTS[0]`.
@@ -30,6 +39,7 @@ pub const SIDE_HINTS: &[SideHint] = &[
                shades the places each kind fits. A *harbour* stands on a sea shore, a *river town* on a river or lake \
                bank, a *highland workshop* in the granite highlands and a *basalt forge* in the basalt fields, 300 \
                blocks apart and away from spawn. Each kind gives a perk once its camp stands.",
+        ready: always,
         done: |_, s| !s.towns.is_empty(),
     },
     SideHint {
@@ -37,12 +47,14 @@ pub const SIDE_HINTS: &[SideHint] = &[
         text: "Feed your town: belt goods into the depot's back and sides, or [Right-click] it to put them in. Its \
                panel shows the order that builds the next stage and, once the camp stands, the *upkeep* it uses every \
                minute. Without a minute's upkeep it *stalls*: it stops growing and its perk pauses until supplied.",
+        ready: always,
         done: |_, s| s.towns.iter().any(|t| t.built >= 1),
     },
     SideHint {
         after: "Settlements",
         text: "Supply it from far: towns stand far from your base, so carry their goods with *cargo drones* between \
                two drone ports, a *train* line or *drop pods*. The maps mark each town, ringed red while it stalls.",
+        ready: always,
         done: |f, s| {
             let far = f.count(Kind::Rail) > 0
                 || f.processors_of(POD_LAUNCHER) > 0
@@ -54,12 +66,14 @@ pub const SIDE_HINTS: &[SideHint] = &[
         after: "Ore Crushing",
         text: "Slag into sand: a *crusher* grinds the slag of your blast furnaces into *sand*, so steel feeds your \
                glass and concrete. Belt a furnace's slag hatch into a crusher.",
+        ready: always,
         done: |f, _| f.any_fed(CRUSHER, SLAG.into()),
     },
     SideHint {
         after: "Settlements",
         text:
             "Food: deliver it to a depot for an optional local discount. For seeds, pick the wild field of *potatoes* by the first ruin. With a potato selected, [Right-click] grass to till, then again to sow.",
+        ready: always,
         done: |_, _| false,
     },
     SideHint {
@@ -68,13 +82,15 @@ pub const SIDE_HINTS: &[SideHint] = &[
                potatoes or soybeans in as *seed* (a *harbour* trades some): its tractor tills, sows and harvests the \
                16×16 field behind it, and the crop comes out of the front, ready for a *Mill*. The depot keeps seed. \
                Store the surplus for cold weather.",
+        ready: always,
         done: |f, _| f.any_running(FARM_DEPOT),
     },
     SideHint {
         after: "Pastures",
         text: "Keep animals: close off some grass with *Wood Fence*, with a *Pasture Gate* in the line. A *harbour* \
-               trades stone and logs for a crate of *cattle*, *sheep*, *pigs* or *chickens*: pick it in the harbour's \
-               depot, then put the crate in the gate. Cattle and sheep graze; pigs and chickens need feed.",
+               trades stone and logs for a breeding pair of *cattle*, *sheep*, *pigs* or *chickens*: pick it in the \
+               harbour's depot, then put the pair in the gate. Cattle and sheep graze; pigs and chickens need feed.",
+        ready: harbour_ready,
         done: |f, _| f.any_running(PASTURE_GATE),
     },
     SideHint {
@@ -82,6 +98,7 @@ pub const SIDE_HINTS: &[SideHint] = &[
         text: "Go fishing: *sea birds* circle where fish live. Craft a *Fishing Rod* from sticks and rope, \
                [Right-click] the water under the birds, and again when the float *dips*. Your first catch opens \
                research for a *Fishing Platform*, which nets fish by itself.",
+        ready: always,
         done: |_, s| s.made.has(WHITE_FISH) || s.made.has(OILY_FISH),
     },
     SideHint {
@@ -89,6 +106,7 @@ pub const SIDE_HINTS: &[SideHint] = &[
         text: "Let machines decide: take *Copper Wire* in hand, [Right-click] a *Sensor*, then the machine it should \
                switch, or another sensor set to *AND*, *OR* or *NOT*. A *Logic Bench* has sixteen small puzzles to \
                try it on.",
+        ready: always,
         done: |f, _| f.has_signals(),
     },
 ];
@@ -110,7 +128,7 @@ pub const FOOD_NO_WILD: &str =
 /// `Sim::taught`, which keeps a done tip done (`Sim::step_tips`).
 pub fn side(f: &Factory, s: &Settlements, taught: u32) -> Vec<u32> {
     let open = |k: usize, h: &SideHint| {
-        taught & (1 << (SIDE_BIT as usize + k)) == 0 && tech_done(f, h.after) && !(h.done)(f, s)
+        taught & (1 << (SIDE_BIT as usize + k)) == 0 && tech_done(f, h.after) && (h.ready)(f, s) && !(h.done)(f, s)
     };
     SIDE_HINTS.iter().enumerate().filter(|&(k, h)| open(k, h)).map(|(k, _)| (SIDE_BASE + k) as u32).collect()
 }

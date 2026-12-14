@@ -73,6 +73,28 @@ impl Research {
         }
     }
 
+    /// The next missing prerequisite on the path to `tech` (or `tech` itself when all prerequisites are done), in
+    /// topological order. Returns `None` once `tech` is done.
+    pub fn next_missing_prereq(&self, tech: u8) -> Option<u8> {
+        if self.state(tech) == TechState::Done {
+            return None;
+        }
+        let mut missing = Vec::new();
+        self.collect_undone(tech, &mut missing);
+        missing.first().copied()
+    }
+
+    fn collect_undone(&self, tech: u8, out: &mut Vec<u8>) {
+        if self.state(tech) == TechState::Done || out.contains(&tech) {
+            return;
+        }
+        let Some(t) = TECHS.get(tech as usize) else { return };
+        for &n in t.needs {
+            self.collect_undone(n, out);
+        }
+        out.push(tech);
+    }
+
     fn collect_missing(&self, tech: u8, out: &mut Vec<u8>) {
         if self.state(tech) == TechState::Done || self.is_chosen(tech) || out.contains(&tech) {
             return;
