@@ -12,13 +12,23 @@ void main() {
 }
 `;
 
+const CLEAN_RGB = /* glsl */ `
+vec3 cleanRgb(vec3 c) {
+  vec3 z = vec3(0.0);
+  c = mix(c, z, isnan(c));
+  c = mix(c, z, isinf(c));
+  return max(c, z);
+}
+`;
+
 const HEAD = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D u_src;
 uniform vec2 u_texel; // one texel of the source
 in vec2 v_uv;
 out vec4 o_color;
-vec3 tap(vec2 o) { return texture(u_src, v_uv + o * u_texel).rgb; }
+${CLEAN_RGB}
+vec3 tap(vec2 o) { return cleanRgb(texture(u_src, v_uv + o * u_texel).rgb); }
 `;
 
 /** Halves the picture with 13 bilinear taps; the first pass keeps only light above `u_threshold`, with a soft knee. */
@@ -82,23 +92,30 @@ vec3 linToSrgb(vec3 c) {
   return mix(lo, hi, step(vec3(0.0031308), c));
 }
 
-float lumaOf(vec3 c) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return l / (1.0 + l); }
+${CLEAN_RGB}
 
 void main() {
-  vec3 c = texture(u_scene, v_uv).rgb;
+  vec3 c = cleanRgb(texture(u_scene, v_uv).rgb);
   if (u_sharpen > 0.0) {
-    // Contrast-adaptive sharpening (after AMD FidelityFX CAS): a negative-lobe cross filter, weaker where the cross
-    // already holds strong contrast, so edges sharpen without halos; contrast judged on tone-mapped luma (HDR input).
+    // Contrast-adaptive sharpening (after AMD FidelityFX CAS): per-channel contrast on tone-compressed RGB, using the
+    // gentlest channel weight across RGB and clamping to the cross's per-channel [min, max] so bright green grass
+    // edges can never overshoot complementary channels into purple/magenta or amplify single-pixel sparkles.
     ivec2 p = ivec2(gl_FragCoord.xy);
-    vec3 n = texelFetch(u_scene, p + ivec2(0, 1), 0).rgb, s = texelFetch(u_scene, p - ivec2(0, 1), 0).rgb;
-    vec3 e = texelFetch(u_scene, p + ivec2(1, 0), 0).rgb, w = texelFetch(u_scene, p - ivec2(1, 0), 0).rgb;
-    float l0 = lumaOf(c), ln = lumaOf(n), ls = lumaOf(s), le = lumaOf(e), lw = lumaOf(w);
-    float lo = min(l0, min(min(ln, ls), min(le, lw))), hi = max(l0, max(max(ln, ls), max(le, lw)));
-    float amp = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 1e-4), 0.0, 1.0));
-    float k = -amp / mix(8.0, 5.0, u_sharpen);
-    c = max((c + (n + s + e + w) * k) / (1.0 + 4.0 * k), 0.0);
+    ivec2 sz = textureSize(u_scene, 0) - ivec2(1);
+    vec3 c0 = cleanRgb(texelFetch(u_scene, clamp(p, ivec2(0), sz), 0).rgb);
+    vec3 n = cleanRgb(texelFetch(u_scene, clamp(p + ivec2(0, 1), ivec2(0), sz), 0).rgb);
+    vec3 s = cleanRgb(texelFetch(u_scene, clamp(p - ivec2(0, 1), ivec2(0), sz), 0).rgb);
+    vec3 e = cleanRgb(texelFetch(u_scene, clamp(p + ivec2(1, 0), ivec2(0), sz), 0).rgb);
+    vec3 w = cleanRgb(texelFetch(u_scene, clamp(p - ivec2(1, 0), ivec2(0), sz), 0).rgb);
+    vec3 mn = min(c0, min(min(n, s), min(e, w)));
+    vec3 mx = max(c0, max(max(n, s), max(e, w)));
+    vec3 mnT = mn / (1.0 + mn), mxT = mx / (1.0 + mx);
+    vec3 amp = sqrt(clamp(min(mnT, 1.0 - mxT) / max(mxT, vec3(1e-4)), 0.0, 1.0));
+    vec3 k = -amp / mix(8.0, 5.0, u_sharpen);
+    float kw = max(k.r, max(k.g, k.b));
+    c = clamp((c0 + (n + s + e + w) * kw) / (1.0 + 4.0 * kw), mn, mx);
   }
-  c += texture(u_bloom, v_uv).rgb * u_post.x;
+  c += cleanRgb(texture(u_bloom, v_uv).rgb) * u_post.x;
   c = max(c, 0.0);
   if (u_post.w > 1.5) {
     // Linear light (GFX-LINEAR): subtle cool-shadow/warm-light grade, Khronos PBR Neutral filmic curve, then sRGB encode.

@@ -28,10 +28,8 @@ uniform vec3 u_shadowTexel; // one texel of each cascade in blocks
 // cascade serves the square of its reach round the camera (half its width: texels × size / 2). The sample point moves
 // off the surface along its own (camera-facing) normal by a texel and a half of its cascade, so flat ground doesn't
 // shadow itself.
-float sunShadow(vec3 rel) {
+float sunShadowN(vec3 rel, vec3 n) {
   if (u_shadow.x < 0.5) return 1.0;
-  vec3 n = normalize(cross(dFdx(rel), dFdy(rel)));
-  if (dot(n, rel) > 0.0) n = -n;
   vec3 s = vec3(0.5, 0.5, 2.0);
   float layer = -1.0, dist = max(abs(rel.x), abs(rel.z));
   for (int i = 0; i < ${CASCADES}; i++) {
@@ -53,6 +51,14 @@ float sunShadow(vec3 rel) {
   vec2 e = abs(s.xy - 0.5) * 2.0;
   float fade = layer > ${CASCADES - 1.5} ? smoothstep(0.8, 0.97, max(e.x, e.y)) : 0.0;
   return layer < 0.0 ? 1.0 : mix(k * 0.25, 1.0, fade);
+}
+float sunShadow(vec3 rel) {
+  if (u_shadow.x < 0.5) return 1.0;
+  vec3 cr = cross(dFdx(rel), dFdy(rel));
+  float c2 = dot(cr, cr);
+  vec3 n = c2 > 1e-12 ? cr * inversesqrt(c2) : vec3(0.0, 1.0, 0.0);
+  if (dot(n, rel) > 0.0) n = -n;
+  return sunShadowN(rel, n);
 }
 `;
 

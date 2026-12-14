@@ -48,7 +48,11 @@ fn plants(m: &MeshOutput) -> PlantCells<'_> {
             sum[2] += p[2];
         }
         let cell = ((sum[0] * 0.25).floor() as i32, (sum[1] * 0.25).floor() as i32, (sum[2] * 0.25).floor() as i32);
-        let layer = q[2] >> 16;
+        let layer = (q[2] >> 16) & 0x7FF;
+        let hash = q[2] >> 27;
+        for i in 1..4 {
+            assert_eq!(q[i * 3 + 2] >> 27, hash, "every vertex of a plant quad must share one seasonal hash");
+        }
         let entry = by_cell.entry(cell).or_insert_with(|| (layer, Vec::new()));
         assert_eq!(entry.0, layer, "all quads of a cell share one plant layer");
         entry.1.push(q);
@@ -255,4 +259,42 @@ fn fallen_leaf_litter_appears_under_deciduous_canopies_only() {
     }
     assert!(litter_quads(STONE, LEAVES, &[]).is_empty(), "stone floors stay free of leaf litter");
     assert!(litter_quads(GRASS, LEAVES, &[u32::MAX; 32]).is_empty(), "cleared ground stays free of leaf litter");
+}
+
+#[test]
+fn sloped_wildflower_quads_share_one_seasonal_hash_per_plant() {
+    // Sloped grass hillside so flower bases dip below their integer cell Y while tops stay above it.
+    let (air, mut c) = (Chunk::uniform(AIR), Chunk::uniform(AIR));
+    for z in 0..32 {
+        for x in 0..32 {
+            let h = 3 + ((x / 2) % 3);
+            for y in 0..=h {
+                c.set(x, y, z, if y == h { GRASS } else { DIRT });
+            }
+        }
+    }
+    let mut refs = [&air; 27];
+    refs[neighbor_index(0, 0, 0)] = &c;
+    let biomes = vec![Biome::Plains; 1024];
+    let m = Mesher::new().mesh(&refs, &DAYLIGHT, Some(&Cover { x0: 0, z0: 0, biomes: &biomes, cleared: &[] }));
+    let start = m.shaped_opaque as usize * 12;
+    let cutout = &m.shaped[start..start + m.shaped_cutout as usize * 12];
+    let mut flower_quads = 0;
+    let mut seen_hashes = 0u32;
+    for q in cutout.chunks_exact(12) {
+        if (q[0] >> 24) & 7 != KIND_PLANT {
+            continue;
+        }
+        let layer = ((q[2] >> 16) & 0x7FF) as u16;
+        if matches!(layer, tex::DAISY | tex::POPPY | tex::BLUEBELL) {
+            flower_quads += 1;
+            let h = q[2] >> 27;
+            seen_hashes |= 1u32 << h;
+            for i in 1..4 {
+                assert_eq!(q[i * 3 + 2] >> 27, h, "all 4 vertices of a sloped flower quad must share one hash");
+            }
+        }
+    }
+    assert!(flower_quads > 0, "expected wildflowers on sloped plains");
+    assert!(seen_hashes.count_ones() > 4, "flower seasonal hashes should spread across the 5-bit range");
 }

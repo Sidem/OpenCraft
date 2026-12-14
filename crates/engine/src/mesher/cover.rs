@@ -107,7 +107,11 @@ impl Mesher {
                         break;
                     }
                     let shapes = self.has_shapes.then_some(self.pad_shapes.as_slice());
-                    let (top_off, sloped) = super::blob::top_corners(&self.pad, shapes, x, y, z);
+                    let (top_off, sloped) = if self.soft_blocks {
+                        super::blob::top_corners(&self.pad, shapes, x, y, z)
+                    } else {
+                        ([[0.0; 3]; 4], false)
+                    };
                     if has_litter && matches!(ground, Ground::Turf | Ground::Dirt) {
                         if let Some((leaf_b, direct)) = self.canopy_above(n, x as i32, y as i32, z as i32) {
                             push_litter(

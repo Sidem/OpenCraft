@@ -125,20 +125,31 @@ pub(super) fn corner_rgb(pad: &[BlockId], rgb: &[u16], q: usize, du: isize, dv: 
 }
 
 /// How far the quad at (bu, bv) of a slice's `n` × `n` mask of `(key, paint, rgb_corners)` entries merges along u, then v
-/// (only where its corners' AO, light and RGB stay the same that way), clearing the cells it covers. Returns (width, height).
-pub(super) fn grow(mask: &mut [(u64, u8, u64)], (bu, bv): (usize, usize), n: usize) -> (usize, usize) {
+/// (only where its corners' AO, light and RGB stay the same that way and neither cell is marked in `no_merge`), clearing
+/// the cells it covers. Returns (width, height).
+pub(super) fn grow(
+    mask: &mut [(u64, u8, u64)],
+    no_merge: &[u32],
+    (bu, bv): (usize, usize),
+    n: usize,
+) -> (usize, usize) {
+    let blocked = |u: usize, v: usize| !no_merge.is_empty() && (no_merge[v] >> u) & 1 != 0;
+    if blocked(bu, bv) {
+        mask[bu + bv * n] = (0, 0, 0);
+        return (1, 1);
+    }
     let entry = mask[bu + bv * n];
     let [c00, c10, c11, c01] = corners_of(entry.0);
     let [r00, r10, r11, r01] = [entry.2 as u16, (entry.2 >> 16) as u16, (entry.2 >> 32) as u16, (entry.2 >> 48) as u16];
     let mut w = 1;
     if c00 == c10 && c01 == c11 && r00 == r10 && r01 == r11 {
-        while bu + w < n && mask[bu + w + bv * n] == entry {
+        while bu + w < n && !blocked(bu + w, bv) && mask[bu + w + bv * n] == entry {
             w += 1;
         }
     }
     let mut h = 1;
     if c00 == c01 && c10 == c11 && r00 == r01 && r10 == r11 {
-        while bv + h < n && (0..w).all(|k| mask[bu + k + (bv + h) * n] == entry) {
+        while bv + h < n && (0..w).all(|k| !blocked(bu + k, bv + h) && mask[bu + k + (bv + h) * n] == entry) {
             h += 1;
         }
     }

@@ -57,6 +57,7 @@ out float v_light;
 out vec3 v_sun;
 out vec3 v_tint;
 out vec3 v_rel;
+out vec3 v_norm;
 out vec3 v_sub;
 out float v_h;
 out float v_open;
@@ -190,9 +191,11 @@ void main() {
   v_sun = sunLight(n, light) * ao;
   v_tint = lightTint(light, u_skyLight);
   float sky = pow(0.8, 15.0 - float(light & 15u));
-  float backLit = pow(max(dot(normalize(posRel), u_sunDir), 0.0), 3.0);
+  float relLen = length(posRel);
+  float backLit = relLen > 1e-4 ? pow(max(dot(posRel / relLen, u_sunDir), 0.0), 3.0) : 0.0;
   v_sub = u_direct * (backLit * h * sky * 0.42);
   v_rel = posRel;
+  v_norm = n;
   v_h = h;
   v_open = clamp(float(light & 15u) - 12.0, 0.0, 3.0) / 3.0;
   v_field = field;
@@ -212,6 +215,7 @@ in float v_light;
 in vec3 v_sun;
 in vec3 v_tint;
 in vec3 v_rel;
+in vec3 v_norm;
 in vec3 v_sub;
 in float v_h;
 in float v_open;
@@ -224,7 +228,7 @@ void main() {
   float snow = smoothstep(v_field * 0.7, v_field * 0.7 + 0.3, u_ground.y) * v_open;
   c = mix(c, vec3(0.9, 0.93, 0.98), snow * (0.45 + 0.50 * v_h));
   vec3 tint = max(v_tint, heldGlow(v_rel));
-  float shade = sunShadow(v_rel);
+  float shade = sunShadowN(v_rel, normalize(v_norm));
   vec3 lit = c * (v_light * tint + v_sun * shade) + c * v_sub * shade;
   o_color = vec4(applyFog(lit, v_rel), 1.0);
 }
@@ -273,6 +277,11 @@ export class GrassPass {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, 64, 64, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, this.texBuf);
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  /** Forces the next `poll()` to re-fetch grass cells (e.g. when soft-block slope rounding toggles). */
+  invalidate(): void {
+    this.polled = -1e9;
   }
 
   /** Polls nearby turf cells from the engine when due. Must run before zero-copy `wasm.memory.buffer` views are taken

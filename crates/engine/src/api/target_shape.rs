@@ -13,6 +13,9 @@ impl Game {
     /// The targeted block's 8 rendered corner offsets from its cube corners (`ix | iy << 1 | iz << 2`, x, y, z each:
     /// 24 floats), or empty when it renders as its plain cube.
     pub fn target_corners(&self) -> Vec<f32> {
+        if !self.sim.world.soft_blocks() {
+            return Vec::new();
+        }
         let Some(t) = self.target else { return Vec::new() };
         let world = &self.sim.world;
         blob::block_corners(|dx, dy, dz| {

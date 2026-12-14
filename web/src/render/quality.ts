@@ -36,6 +36,8 @@ export interface QualitySettings {
   radius: number;
   /** Lush 3D instanced grass blades: 0 Off, 1 Low, 2 Full (render/grass.ts). */
   grass: 0 | 1 | 2;
+  /** Smooth rounded edges on soft natural ground (dirt, grass, clay, sand); off draws classic crisp cubes. */
+  softBlocks: boolean;
   /** Wind sway on trees, plants, grass, water and rain (WIND-FX); off for reduced motion. */
   windMotion: boolean;
   /** Applies at the next page load: a WebGL context can't change it. */
@@ -65,7 +67,7 @@ export interface QualitySettings {
 }
 
 export const DEFAULTS: QualitySettings = {
-  scale: 100, radius: DEFAULT_RADIUS, grass: 2, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, sharpen: true, auto: true,
+  scale: 100, radius: DEFAULT_RADIUS, grass: 2, softBlocks: true, windMotion: true, antialias: true, glow: true, shadows: true, ssao: true, waterDetail: true, shafts: true, volClouds: true, linearLight: true, farTerrain: true, voxelTrace: false, sharpen: true, auto: true,
 };
 
 const STORAGE_KEY = 'opencraft.quality';
@@ -78,6 +80,7 @@ function load(): QualitySettings {
     if ((SCALES as readonly unknown[]).includes(rec.scale)) s.scale = rec.scale as number;
     if ((RADII as readonly unknown[]).includes(rec.radius)) s.radius = rec.radius as number;
     if (rec.grass === 0 || rec.grass === 1 || rec.grass === 2) s.grass = rec.grass;
+    if (typeof rec.softBlocks === 'boolean') s.softBlocks = rec.softBlocks;
     if (typeof rec.windMotion === 'boolean') s.windMotion = rec.windMotion;
     if (typeof rec.antialias === 'boolean') s.antialias = rec.antialias;
     if (typeof rec.glow === 'boolean') s.glow = rec.glow;

@@ -9,6 +9,10 @@ impl Game {
     pub fn set_view_radius(&mut self, chunks: u32) {
         self.sim.world.set_view_radius(chunks as i32);
     }
+    /// Rounds outer edges of soft natural ground (dirt, grass, clay, sand) when `true`, or draws crisp cubes when `false`.
+    pub fn set_soft_blocks(&mut self, on: bool) {
+        self.sim.world.set_soft_blocks(on);
+    }
     pub fn view_mode(&self) -> u32 {
         self.strategy.mode
     }

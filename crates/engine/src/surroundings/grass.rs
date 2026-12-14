@@ -141,7 +141,7 @@ pub fn grass_cells(world: &mut World, stock: &crate::stock::Stock, eye: Vec3) ->
             | (((wz - oz) as u32 & 127) << 14)
             | (u32::from(light) << 21)
             | (u32::from(tone & 7) << 29);
-        let [dx, dy, dz] = pack_top_offsets(world, wx, wy, wz);
+        let [dx, dy, dz] = if world.soft_blocks() { pack_top_offsets(world, wx, wy, wz) } else { [0; 3] };
         out.extend_from_slice(&[packed, dx, dy, dz]);
     }
     out

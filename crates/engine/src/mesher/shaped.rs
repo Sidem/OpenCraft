@@ -17,7 +17,8 @@
 //! word 2: bits  0..16  normal, octahedral (8 bits each)
 //!         bits 16..27  texture layer (11 bits, 0..=2047)
 //!         bits 27..32  surface paint palette index (5 bits, 0..=16); for `kind == 0` (leaf card), bits 27..31 are
-//!                      the species index (`mesher/foliage/season.rs`) and bit 31 marks fallen leaf litter on ground
+//!                      the species index (`mesher/foliage/season.rs`) and bit 31 marks fallen leaf litter on ground;
+//!                      for non-rigid `kind == 7` (ground cover), bits 27..32 hold the per-plant 5-bit seasonal hash
 //! ```
 //!
 //! Invariant: a vertex's position is its cell (an integer) plus an offset computed only from the blocks around it,

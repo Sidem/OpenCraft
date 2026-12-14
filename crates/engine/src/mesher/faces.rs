@@ -59,9 +59,12 @@ impl Mesher {
         let vis = &self.vis;
         let mask = &mut self.mask;
         let shaped_out = &mut self.shaped;
+        let soft_blocks = self.soft_blocks;
 
         for slice in 0..N {
             let mut any = false;
+            let mut blob_bits = [0u32; N];
+            let mut any_blob = false;
             let mut visit = |c: [usize; 3]| {
                 let p = pidx(c[0], c[1], c[2]);
                 let b = pad[p];
@@ -111,9 +114,11 @@ impl Mesher {
                 } else {
                     0
                 };
-                if !liquid && blob::SOFTNESS[b as usize] > 0.0 {
+                if soft_blocks && !liquid && blob::SOFTNESS[b as usize] > 0.0 {
                     let shapes = has_shapes.then_some(pad_shapes.as_slice());
                     if blob::try_emit_face(pad, shapes, c, face, layer as u16, paint, corner_vals, shaped_out) {
+                        blob_bits[c[v] - 1] |= 1u32 << (c[u] - 1);
+                        any_blob = true;
                         return;
                     }
                 }
@@ -148,6 +153,18 @@ impl Mesher {
             if !any {
                 continue;
             }
+            // Keep flat cells that border a 1x1 blob quad unmerged so flat↔sloped hinges never form T-junction pinholes.
+            let mut no_merge = [0u32; N];
+            if any_blob {
+                for r in 0..N {
+                    let b = blob_bits[r];
+                    no_merge[r] = (b << 1)
+                        | (b >> 1)
+                        | if r > 0 { blob_bits[r - 1] } else { 0 }
+                        | if r + 1 < N { blob_bits[r + 1] } else { 0 };
+                }
+            }
+            let blocked: &[u32] = if any_blob { &no_merge } else { &[] };
 
             let plane = (slice + plane_offset) as u32;
             for bv in 0..N {
@@ -159,7 +176,7 @@ impl Mesher {
                         bu += 1;
                         continue;
                     }
-                    let (w, h) = grow(mask, (bu, bv), N);
+                    let (w, h) = grow(mask, blocked, (bu, bv), N);
                     let out = if key & (1 << KEY_TRANSLUCENT) != 0 {
                         (&mut self.translucent, &mut self.translucent_light)
                     } else if key & (1 << KEY_LIQUID) != 0 {

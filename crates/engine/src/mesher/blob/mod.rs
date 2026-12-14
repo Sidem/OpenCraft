@@ -16,8 +16,8 @@
 //!   cannot peek out into dry air.
 //! - Corner positions depend only on the 8 cells around `(vx, vy, vz)` inside `pad`, so chunk borders match bit-for-bit.
 //!
-//! To tune softness per material: `crate::block::soft` (`SOFT_EARTH`, `SOFT_CLAY`, `SOFT_SAND`, `SOFTNESS`), `MAX_DISP` and
-//! `CORNER_SCALE` (outer corners only, sets how big a lone soft block stays).
+//! To tune softness per material: `crate::block::soft` (`SOFT_EARTH`, `SOFT_CLAY`, `SOFT_SAND`, `SOFTNESS`) and
+//! `MAX_DISP`.
 
 pub use crate::block::SOFTNESS;
 use crate::block::{BlockId, AIR, ICE, LIQUID};
@@ -26,10 +26,7 @@ use super::shaped::{pack, Shaped, Vert, HIDES, KIND_END};
 use super::{pidx, FACES};
 
 /// Hard cap on per-axis vertex displacement (strictly < 0.5 so 1-block features never self-intersect).
-const MAX_DISP: f32 = 0.28;
-/// Extra scale for outer corners touching a single solid cell (every corner of a lone block, hill tips), which
-/// otherwise pull in on all 3 axes and shrink a lone block into a small cube.
-const CORNER_SCALE: f32 = 0.5;
+const MAX_DISP: f32 = 0.38;
 /// Waterline kiss offset used only when clamping a thin dry-air dam corner.
 const WATERLINE_DROP: f32 = -0.06;
 
@@ -177,7 +174,7 @@ pub(crate) fn corner_info(mut cell: impl FnMut(usize, usize, usize) -> (BlockId,
         return VertexInfo { off: [0.0; 3], normal: [0.0; 3], solid_n: 0, displaced: false };
     }
 
-    let scale = soft_sum / f32::from(solid_n) * if solid_n == 1 { CORNER_SCALE } else { 1.0 };
+    let scale = soft_sum / f32::from(solid_n);
     let lap = LAPLACIAN[occ];
     let mut off = [
         (lap[0] * scale).clamp(-MAX_DISP, MAX_DISP),

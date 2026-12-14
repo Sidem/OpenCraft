@@ -50,6 +50,7 @@ out float v_light;
 out vec3 v_sun;
 out vec3 v_tint;
 out vec3 v_rel;
+out vec3 v_norm;
 out float v_h;
 out float v_open;
 ${LIGHT}
@@ -190,6 +191,7 @@ void main() {
   v_sun = sunLight(n, light) * ao;
   v_tint = lightTint(light, u_skyLight);
   v_rel = rel;
+  v_norm = n;
   v_h = h;
   v_open = clamp(float(light & 15u) - 12.0, 0.0, 3.0) / 3.0;
 }
@@ -207,6 +209,7 @@ in float v_light;
 in vec3 v_sun;
 in vec3 v_tint;
 in vec3 v_rel;
+in vec3 v_norm;
 in float v_h;
 in float v_open;
 out vec4 o_color;
@@ -217,7 +220,7 @@ void main() {
   float frost = u_ground.y * smoothstep(0.45, 1.0, v_h) * v_open * 0.55;
   c = mix(c, vec3(0.90, 0.93, 0.98), frost);
   vec3 tint = max(v_tint, heldGlow(v_rel));
-  float shade = sunShadow(v_rel);
+  float shade = sunShadowN(v_rel, normalize(v_norm));
   vec3 lit = c * (v_light * tint + v_sun * shade);
   o_color = vec4(applyFog(lit, v_rel), 1.0);
 }

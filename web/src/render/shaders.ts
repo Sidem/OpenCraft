@@ -444,8 +444,10 @@ ${WATER_FRAG}
     float bumpDot = max(dot(worldN, u_sunDir), 0.0) * faceLit;
     float spec = 0.0;
     if (snowMix > 0.01) {
-      vec3 halfV = normalize(u_sunDir - normalize(v_rel));
-      spec = pow(max(dot(worldN, halfV), 0.0), 18.0) * snowMix * faceLit * reliefFade * 0.16;
+      float rl = length(v_rel);
+      vec3 hv = rl > 1e-4 ? u_sunDir - v_rel / rl : u_sunDir;
+      float hl = length(hv);
+      if (hl > 1e-4) spec = pow(max(dot(worldN, hv / hl), 0.0), 18.0) * snowMix * faceLit * reliefFade * 0.16;
     }
     sun = mix(v_sun, v_sunBase * (bumpDot + spec), reliefFade);
     float cavity = mix(0.84, 1.12, relMap.b);

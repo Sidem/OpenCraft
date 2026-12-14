@@ -253,8 +253,9 @@ vec3 octahedral(uint bits) {
 }
 #endif
 
-const float SCALE = 100.0; // engine SHAPED_SCALE
-const float OFFSET = 2.0; // engine SHAPED_OFFSET
+const uint SCALE_U = 100u; // engine SHAPED_SCALE
+const float SCALE = 100.0;
+const int OFFSET = 2; // engine SHAPED_OFFSET
 // Distance fades: full fidelity <= 64 blocks (4096); cover fades by 74 blocks (5476), canopy wind by 80 blocks (6400).
 const float NEAR_D2 = 4096.0;
 const float COVER_FAR_D2 = 5476.0;
@@ -275,12 +276,17 @@ void main() {
   vec3 worldOrigin = u_worldOrigin;
 #endif
   uint w0 = a_vert.x, w1 = a_vert.y, w2 = a_vert.z;
-  vec3 p = vec3(float(w0 & 4095u), float((w0 >> 12u) & 4095u), float(w1 & 4095u)) / SCALE - OFFSET;
+  // Split integer cell and 1/100th offset in uint math so undisplaced corners match chunkVert bit-for-bit
+  // even when a driver optimizes / 100.0 to * 0.01f (closing flat-to-blob terrain seam pinholes).
+  uvec3 q = uvec3(w0 & 4095u, (w0 >> 12u) & 4095u, w1 & 4095u);
+  uvec3 qi = q / SCALE_U;
+  vec3 p = vec3(ivec3(qi) - OFFSET) + vec3(q - qi * SCALE_U) / SCALE;
   uint kind = (w0 >> 24u) & 7u;
   uint li = (w2 >> 16u) & 2047u;
+  bool rigid = (w0 & (1u << 30u)) != 0u;
   uint seasonRole = 0u;
 #ifndef DEPTH_ONLY
-  v_paintId = kind == 0u ? 0u : (w2 >> 27u);
+  v_paintId = (kind == 0u || (kind == 7u && !rigid)) ? 0u : (w2 >> 27u);
   v_leafMeta = 0u;
   v_leafHash = 0.0;
 #endif
@@ -345,15 +351,12 @@ void main() {
     uv = vec2(float(b & 63u), float((b >> 6u) & 63u)) / 60.0;
     uint sw = li >> 4u;
     seasonRole = li < 2048u ? ((u_seasonMask[sw >> 2u][sw & 3u] >> ((li & 15u) * 2u)) & 3u) : 0u;
-    bool rigid = (w0 & (1u << 30u)) != 0u;
     if (!rigid) {
       if (dist2 >= COVER_FAR_D2 || (u_hideTufts > 0.5 && seasonRole == 1u)) {
         hidden = true;
       } else if (seasonRole == 3u && u_seasonGround[2].y < 0.999) {
-        ivec3 fc = ivec3(floor(worldOrigin + p));
-        uint fh = uint(fc.x * 374761393 + fc.z * 668265263 + fc.y * 1274126177);
-        fh = (fh ^ (fh >> 13u)) * 1274126177u;
-        if (float((fh ^ (fh >> 16u)) & 1023u) / 1024.0 >= u_seasonGround[2].y) hidden = true;
+        float flowerHash = (float(w2 >> 27u) + 0.5) / 32.0;
+        if (flowerHash >= u_seasonGround[2].y) hidden = true;
       }
       if (!hidden) {
         float coverFade = clamp((COVER_FAR_D2 - dist2) * INV_COVER_D2, 0.0, 1.0);
@@ -406,10 +409,12 @@ void main() {
   v_tint = lightTint(light, u_skyLight);
   v_rel = rel;
   v_seasonRole = seasonRole;
-  if (kind == 7u && !hidden && (w0 & (1u << 30u)) == 0u) {
+  if (kind == 7u && !hidden && !rigid) {
     float sky = exp2((15.0 - float(light & 15u)) * -0.321928095);
-    float h = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
-    float backLit = pow(max(dot(normalize(rel), u_sunDir), 0.0), 3.0);
+    float rawH = clamp(p.y - floor(p.y + 0.002), 0.0, 1.0);
+    float h = min(rawH, (1.0 - uv.y) * 0.85);
+    float rl = length(rel);
+    float backLit = rl > 1e-4 ? pow(max(dot(rel / rl, u_sunDir), 0.0), 3.0) : 0.0;
     v_sun += u_direct * (backLit * smoothstep(0.04, 0.35, h) * sky * 0.28);
   }
   vec2 groundXZ = (worldOrigin + p).xz;

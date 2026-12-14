@@ -99,7 +99,8 @@ pub(super) fn push(
     top_off: [[f32; 3]; 4],
     sloped: bool,
 ) {
-    let mut b = Builder { out, cell, layer, light, rng: h | 1, top_off, sloped };
+    let plant_hash = (h.wrapping_mul(0x9E37_79B9) >> 27) & 31;
+    let mut b = Builder { out, cell, layer, plant_hash, light, rng: h | 1, top_off, sloped };
     match layer {
         tex::GRASS_TUFT => b.tuft(),
         tex::DAISY => b.blossom(&DAISY_SPEC),
@@ -121,6 +122,7 @@ struct Builder<'a> {
     out: &'a mut Shaped,
     cell: [i32; 3],
     layer: u16,
+    plant_hash: u32,
     light: u8,
     rng: u32,
     top_off: [[f32; 3]; 4],
@@ -168,7 +170,10 @@ impl Builder<'_> {
             self.vert(p[2], n, uv.u1, uv.v0, occ_t),
             self.vert(p[3], n, uv.u0, uv.v0, occ_t),
         ];
-        self.out.packed(true, q, self.layer);
+        // Pack the per-plant 5-bit seasonal hash into the unused paint bits (27..32 of w2) so every vertex of a
+        // flower agrees on seasonal culling even when sloped ground pushes vertices across cell boundaries.
+        let packed_layer = (self.layer & 0x7FF) | ((self.plant_hash as u16) << 11);
+        self.out.packed(true, q, packed_layer);
     }
 
     /// Standing or leaning card centred at `base`, width `w` along `dir`, height `h`, top shifted by `lean`.

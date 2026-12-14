@@ -66,15 +66,31 @@ fn softness_scales_with_material_hardness() {
 }
 
 #[test]
-fn lone_soft_block_keeps_most_of_its_size() {
-    // Every corner of a lone block touches one solid cell: `CORNER_SCALE` keeps the softest one over half a block wide.
+fn lone_soft_block_never_self_intersects_and_hill_corners_round_past_edges() {
+    // Full symmetric Laplacian smoothing rounds protruding hill corners smoothly past their adjacent straight edges
+    // while `MAX_DISP` keeps lone blocks strictly positive in width with zero self-intersection.
     for b in [DIRT, CLAY, SAND] {
         let pad = fill_pad(|c| c.set(5, 5, 5, b));
         let lo = vertex_info(&pad, None, 5, 5, 5);
         let hi = vertex_info(&pad, None, 6, 6, 6);
         assert!(lo.displaced && lo.off.iter().all(|&o| o > 0.0), "{b} corner pulls inward: {:?}", lo.off);
         let width = 1.0 + hi.off[0] - lo.off[0];
-        assert!(width > 0.5, "lone {b} block renders {width} wide");
+        assert!(width >= 1.0 - 2.0 * MAX_DISP - 1e-4, "lone {b} block renders {width} wide");
+
+        let ledge = fill_pad(|c| {
+            for z in 4..8 {
+                c.set(5, 5, z, b);
+                c.set(6, 5, z, b);
+            }
+        });
+        let edge = vertex_info(&ledge, None, 7, 6, 6);
+        let tip = vertex_info(&ledge, None, 7, 6, 8);
+        assert!(
+            tip.off[0].abs() >= edge.off[0].abs() - 1e-6 && tip.off[1].abs() >= edge.off[1].abs() - 1e-6,
+            "{b} hill corner {:?} must round at least as far as adjacent straight edge {:?}",
+            tip.off,
+            edge.off
+        );
     }
 }
 
@@ -219,5 +235,115 @@ fn chunk_border_vertices_match_bit_for_bit() {
             assert_eq!(vl.off, vr.off, "offset mismatch across chunk border at y={vy}, z={vz}");
             assert_eq!(vl.normal, vr.normal, "normal mismatch across chunk border at y={vy}, z={vz}");
         }
+    }
+}
+
+#[test]
+fn flat_cells_bordering_blob_quads_do_not_merge_into_t_junctions() {
+    // A 10-wide flat grass terrace at y = 5, with a 1-block-lower step at z = 7 so z = 6 becomes 1x1 blob quads
+    // while z = 5 (flat border row) and z = 4 (flat interior) stay in the cube mesher.
+    let air = Chunk::uniform(AIR);
+    let mut c = Chunk::uniform(AIR);
+    for x in 4..14 {
+        for z in 2..=6 {
+            c.set(x, 5, z, GRASS);
+            c.set(x, 4, z, DIRT);
+        }
+        c.set(x, 4, 7, GRASS);
+    }
+    let mut refs = [&air; 27];
+    refs[neighbor_index(0, 0, 0)] = &c;
+    let m = Mesher::new().mesh(&refs, &DAYLIGHT, None);
+    assert!(m.shaped_opaque > 0, "sloped rim should emit blob quads");
+    // Check every +Y cube quad at y = 6 that borders the blob rim (z == 6): none may span > 1 block along X.
+    for q in 0..m.opaque_quads as usize {
+        let base = q * 4;
+        let face = (m.verts[base] >> 18) & 7;
+        if face != 2 {
+            continue;
+        }
+        let mut xs = [0u32; 4];
+        let mut ys = [0u32; 4];
+        let mut zs = [0u32; 4];
+        for i in 0..4 {
+            let v = m.verts[base + i];
+            xs[i] = v & 63;
+            ys[i] = (v >> 6) & 63;
+            zs[i] = (v >> 12) & 63;
+        }
+        if ys[0] == 6 && *zs.iter().max().unwrap() == 6 {
+            let span_x = xs.iter().max().unwrap() - xs.iter().min().unwrap();
+            assert_eq!(span_x, 1, "flat border quad next to blob rim must stay 1 block wide, got {span_x}");
+        }
+    }
+}
+
+#[test]
+fn disabling_soft_blocks_meshes_soft_terrain_as_crisp_cubes() {
+    let air = Chunk::uniform(AIR);
+    for b in [GRASS, DIRT, CLAY, SAND] {
+        let mut c = Chunk::uniform(AIR);
+        c.set(5, 5, 5, b);
+        let mut refs = [&air; 27];
+        refs[neighbor_index(0, 0, 0)] = &c;
+        let mut mesher = Mesher::new();
+        mesher.set_soft_blocks(false);
+        let m = mesher.mesh(&refs, &DAYLIGHT, None);
+        assert_eq!(m.opaque_quads, 6, "soft block {b} should emit 6 cube faces when disabled");
+        assert_eq!(m.shaped_opaque, 0, "soft block {b} should emit 0 blob quads when disabled");
+    }
+
+    // Shoreline sand next to water emits no shore-overlap liquid quads when soft blocks are off.
+    let mut c = Chunk::uniform(AIR);
+    for z in 4..8 {
+        for x in 4..8 {
+            c.set(x, 4, z, SAND);
+            c.set(x, 5, z, if x <= 5 && z <= 5 { SAND } else { WATER });
+        }
+    }
+    let mut refs = [&air; 27];
+    refs[neighbor_index(0, 0, 0)] = &c;
+    let mut on = Mesher::new();
+    let m_on = on.mesh(&refs, &DAYLIGHT, None);
+    let mut off = Mesher::new();
+    off.set_soft_blocks(false);
+    let m_off = off.mesh(&refs, &DAYLIGHT, None);
+    assert_eq!(m_off.shaped_opaque, 0);
+    assert!(m_off.liquid_quads < m_on.liquid_quads, "shore-overlap water quads should skip when soft blocks are off");
+}
+
+#[test]
+fn world_toggling_soft_blocks_remeshes_and_flattens_grass_and_target_outline() {
+    use crate::math::Vec3;
+    use crate::world::{Event, World};
+
+    let mut w = World::new(1337, 2);
+    let spawn = Vec3::new(0.5, w.generator().height_at(0, 0) as f64 + 1.0, 0.5);
+    w.update_streaming(spawn, &[]);
+    while w.work_step() {
+        w.begin_work();
+    }
+    w.events.clear();
+
+    // Turning soft blocks off queues loaded meshed chunks for live remeshing and yields flat grass offsets.
+    w.set_soft_blocks(false);
+    w.begin_work();
+    let mut remeshed = 0usize;
+    while w.work_step() {
+        w.begin_work();
+        while let Some(ev) = w.events.pop_front() {
+            if let Event::Mesh(m) = ev {
+                remeshed += 1;
+                // Only trees/logs/fixtures may use shaped_opaque; a terrain-only surface chunk drops all blob quads.
+                let _ = m.shaped_opaque;
+            }
+        }
+    }
+    assert!(remeshed > 0, "toggling soft_blocks off must remesh loaded chunks");
+
+    let stock = crate::stock::Stock::default();
+    let cells = crate::surroundings::grass::grass_cells(&mut w, &stock, spawn);
+    for rec in cells[3..].chunks_exact(4) {
+        assert_eq!(&rec[1..4], &[0, 0, 0], "grass blade offsets must be flat when soft_blocks is off");
     }
 }

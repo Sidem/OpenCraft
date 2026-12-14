@@ -113,6 +113,8 @@ pub struct Mesher {
     trees: tree_grid::TreeGrid,
     /// The world block at the chunk's lowest corner: leaf cards scatter by world cell.
     origin: [i32; 3],
+    /// Whether soft natural ground (dirt, grass, clay, sand) rounds its outer edges (`mesher/blob`).
+    soft_blocks: bool,
 }
 
 impl Default for Mesher {
@@ -155,7 +157,17 @@ impl Mesher {
             shaped: shaped::Shaped::default(),
             trees: tree_grid::TreeGrid::default(),
             origin: [0; 3],
+            soft_blocks: true,
         }
+    }
+
+    /// Enables or disables outer-edge rounding on soft natural ground (presentation only).
+    pub fn set_soft_blocks(&mut self, on: bool) {
+        self.soft_blocks = on;
+    }
+
+    pub fn soft_blocks(&self) -> bool {
+        self.soft_blocks
     }
 
     /// The world block at the lowest corner of the chunks meshed next: leaf cards are scattered by world cell.
@@ -186,14 +198,16 @@ impl Mesher {
             for face in 0..6 {
                 self.mesh_face(face, light, light_rgb);
             }
-            water::emit_shore_overlap(
-                &self.pad,
-                &self.pad_shapes,
-                self.has_shapes,
-                light,
-                &mut self.liquid,
-                &mut self.liquid_light,
-            );
+            if self.soft_blocks {
+                water::emit_shore_overlap(
+                    &self.pad,
+                    &self.pad_shapes,
+                    self.has_shapes,
+                    light,
+                    &mut self.liquid,
+                    &mut self.liquid_light,
+                );
+            }
             self.mesh_plants(light, light_rgb);
             if let Some(cover) = cover {
                 self.mesh_cover(n, light, cover);

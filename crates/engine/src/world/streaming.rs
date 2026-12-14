@@ -38,6 +38,27 @@ impl World {
         }
     }
 
+    /// Enables or disables outer-edge rounding on soft natural ground (presentation only); marks already-meshed chunks
+    /// dirty so the streaming budget remeshes them live.
+    pub fn set_soft_blocks(&mut self, on: bool) {
+        if self.mesher.soft_blocks() == on {
+            return;
+        }
+        self.mesher.set_soft_blocks(on);
+        for (&p, e) in &self.chunks {
+            if e.has_mesh {
+                self.dirty.insert(p);
+            }
+        }
+        if !self.dirty.is_empty() {
+            self.mesh_queue_stale = true;
+        }
+    }
+
+    pub fn soft_blocks(&self) -> bool {
+        self.mesher.soft_blocks()
+    }
+
     pub fn player_sees_column(&self, cx: i32, cz: i32) -> bool {
         ring_dist2(cx - self.focus.x, cz - self.focus.z, 0) <= self.view_radius * self.view_radius
     }
