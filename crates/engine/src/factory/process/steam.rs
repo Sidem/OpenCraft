@@ -24,7 +24,7 @@ use rustc_hash::FxHashMap;
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::inventory::Stack;
 use crate::math::IVec3;
-use crate::recipes::{fuel_energy, water_use};
+use crate::recipes::{fuel_energy, water_use, MAX_FUEL_KJ};
 use crate::TICK_RATE;
 
 use super::super::footprint::Role;
@@ -36,12 +36,12 @@ use super::{Energy, Pick, Processor, Status};
 
 /// Steam a fuel item makes, as a multiple of the energy a generator gets from it.
 pub const FUEL_GAIN: u32 = 2;
-/// Steam a boiler holds at most: two coal's worth.
-pub const STEAM_CAP: u32 = 270 * FUEL_GAIN * 2 * TICK_RATE;
+/// Steam a boiler holds at most: two items' worth of the richest fuel (`MAX_FUEL_KJ`).
+pub const STEAM_CAP: u32 = MAX_FUEL_KJ * FUEL_GAIN * 2 * TICK_RATE;
 /// What a pumped unit of water is worth as steam: 2,000 kJ.
 pub const UNIT_ENERGY: u32 = 2_000 * TICK_RATE;
-/// A boiler asks for a unit of water when it holds less than one coal's worth.
-pub(super) const WATER_LOW: u32 = 270 * FUEL_GAIN * TICK_RATE;
+/// A boiler asks for a unit of water when it holds less than one item of the richest fuel (`MAX_FUEL_KJ`).
+pub(super) const WATER_LOW: u32 = MAX_FUEL_KJ * FUEL_GAIN * TICK_RATE;
 /// A water-using machine asks for a unit when its tank holds fewer: it keeps up to this many.
 pub(super) const MACHINE_WATER: u32 = 4;
 /// The most a steam turbine gives, in kW.

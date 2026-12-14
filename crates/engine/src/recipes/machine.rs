@@ -361,16 +361,31 @@ pub const FUELS: &[(ItemId, f64, u32)] = &[
     (b(COAL_ORE), 8.0, 270),
     (crate::item::CHARCOAL, 8.0, 270),
     (b(LOG), 4.0, 135),
-    (b(PLANKS), 1.0, 34),
+    (b(PLANKS), 1.0, 33),
+    (crate::item::STICK, 0.5, 16),
+    (b(LEAVES), 0.25, 8),
     (b(OIL_SAND), 2.5, 90),
     (b(GAS_SHALE), 2.5, 90),
     (crate::item::STRAW, 2.0, 68),
     (crate::item::BRAN, 1.5, 50),
-    (crate::item::VEG_OIL, 5.0, 170),
-    (crate::item::ANIMAL_FAT, 5.5, 190),
-    // A 5 kg can, half the oil of a crate.
-    (crate::item::FISH_OIL, 2.5, 85),
+    // Pure lipids (~37–38.5 MJ/kg vs coal ~27 MJ/kg): 10 kg crates give 1.37–1.43× coal; 5 kg fish oil is half a crate.
+    (crate::item::VEG_OIL, 11.0, 370),
+    (crate::item::ANIMAL_FAT, 11.5, 385),
+    (crate::item::FISH_OIL, 5.5, 185),
 ];
+
+/// Richest single-item fuel energy in [`FUELS`], in kJ (sized into boiler water/steam buffers so no fuel deadlocks).
+pub const MAX_FUEL_KJ: u32 = {
+    let mut max = 0;
+    let mut i = 0;
+    while i < FUELS.len() {
+        if FUELS[i].2 > max {
+            max = FUELS[i].2;
+        }
+        i += 1;
+    }
+    max
+};
 
 /// Seconds of work one `item` fuels, if it burns.
 pub fn burn_time(item: ItemId) -> Option<f64> {

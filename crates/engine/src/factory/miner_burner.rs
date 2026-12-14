@@ -7,7 +7,7 @@
 //! anything goes out. It takes no wire (`wiring.rs`).
 //! Its numbers are [`COAL_STATS`], one row beside `MINER_TIERS`; it has no kit and no upgrade. To tune it: that row.
 
-use crate::block::{tex, BlockId, COAL_MINER, MINER};
+use crate::block::{tex, BlockId, COAL_MINER, MINER, SMELTER};
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::item::ItemId;
 use crate::math::IVec3;
@@ -15,15 +15,17 @@ use crate::recipes::fuel_energy;
 use crate::TICK_RATE;
 
 use super::buffer::Buffer;
+use super::links::Slot;
 use super::miner::{Miner, MinerStatus, MinerTier, MINER_TIERS};
 use super::panel::{Panel, ROLE_FUEL, ROLE_OUTPUT};
+use super::FACES;
 
 /// The tier index a coal miner saves: one past the electric tiers.
 pub const COAL_TIER: u8 = MINER_TIERS.len() as u8;
 
-/// Slow and wasteful: it draws half a Mk1's units a second and keeps 40% of them (a third of a Mk1's ore, from a
-/// deposit that runs down half as fast again per ore), for 10 kW of fire. One coal lasts 27 s: about five coal dug.
-pub const COAL_STATS: MinerTier = MinerTier { rate: 0.5, recovery: 0.4, power: 10, side: tex::SMELTER_SIDE };
+/// Slower and less efficient than electric miners, but needs no wire: it draws 0.7 units a second and keeps 50% of
+/// them (0.35 ore/s, a little over half a Mk1's 0.60 ore/s), for 10 kW of fire. One coal lasts 27 s: ~9.5 ore dug.
+pub const COAL_STATS: MinerTier = MinerTier { rate: 0.7, recovery: 0.5, power: 10, side: tex::SMELTER_SIDE };
 
 /// Fuel a coal miner on fuel keeps back from its own digging, in items.
 const SELF_FUEL_RESERVE: u32 = 3;
@@ -114,6 +116,59 @@ impl super::Factory {
     /// How many electric miners there are.
     pub fn electric_miners(&self) -> usize {
         self.miners.iter().filter(|m| !m.is_coal()).count()
+    }
+
+    /// Whether any electric miner touches a belt, storage box or processor on a non-drill face (so its ore goes out).
+    pub fn electric_miner_feeds(&self) -> bool {
+        self.miners.iter().filter(|m| !m.is_coal()).any(|m| {
+            !m.outs.is_empty()
+                || FACES.iter().enumerate().any(|(i, &d)| {
+                    i as u8 != m.drill
+                        && matches!(
+                            self.at.get(&(m.pos + d)),
+                            Some(Slot::Belt(_) | Slot::Storage(_) | Slot::Process(_))
+                        )
+                })
+        })
+    }
+
+    /// Whether any smelter (other than an ignored opening furnace cell) stands beside a belt.
+    pub fn smelter_with_belt(&self, ignore: Option<IVec3>) -> bool {
+        self.processors.iter().any(|p| {
+            p.spec.block == SMELTER
+                && Some(p.pos) != ignore
+                && FACES.iter().any(|&d| matches!(self.at.get(&(p.pos + d)), Some(Slot::Belt(_))))
+        })
+    }
+
+    /// Whether any belt line starting beside an electric miner reaches a smelter (including a reused opening furnace).
+    pub fn electric_miner_reaches_smelter(&self) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        let mut queue = std::collections::VecDeque::new();
+        for m in self.miners.iter().filter(|m| !m.is_coal()) {
+            for (i, &d) in FACES.iter().enumerate() {
+                if i as u8 == m.drill {
+                    continue;
+                }
+                let p = m.pos + d;
+                match self.at.get(&p) {
+                    Some(&Slot::Process(idx)) if self.processors[idx as usize].spec.block == SMELTER => return true,
+                    Some(Slot::Belt(_) | Slot::Router(_) | Slot::Storage(_)) if seen.insert(p) => queue.push_back(p),
+                    _ => {}
+                }
+            }
+        }
+        while let Some(pos) = queue.pop_front() {
+            for &d in &FACES {
+                let n = pos + d;
+                match self.at.get(&n) {
+                    Some(&Slot::Process(idx)) if self.processors[idx as usize].spec.block == SMELTER => return true,
+                    Some(Slot::Belt(_) | Slot::Router(_) | Slot::Storage(_)) if seen.insert(n) => queue.push_back(n),
+                    _ => {}
+                }
+            }
+        }
+        false
     }
 }
 

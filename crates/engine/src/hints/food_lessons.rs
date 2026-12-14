@@ -69,8 +69,8 @@ impl FoodLessonId {
             }
             Self::PatchRoof => {
                 "Patch the roof: fill the open roof gap above the hut's *bunk* with planks ([Shift]+[R] shapes \
-                 blocks into slopes, or [V] copies a slope) to shelter it, unlock *Set home*, and refill your meal \
-                 slot from the hut's box."
+                 blocks into slopes, or [V] copies a slope) to shelter it, unlock *Set home*, rest through the night, \
+                 and refill your meal slot from the hut's box."
             }
             Self::FarmDepotReserve => {
                 "Inspect Farm Depot reserve: your *Farm Depot* holds back enough *seed* to replant its field and sends \
@@ -118,6 +118,17 @@ pub fn next_food_lesson(sim: &Sim, player: PlayerId, dismissed_mask: u32) -> Opt
     let hut = sim.opening.and_then(|o| o.hut);
 
     let active = |id: FoodLessonId| (dismissed_mask & (1u32 << (id as u8))) == 0;
+    let roof_open = active(FoodLessonId::PatchRoof)
+        && core.hunger.home.is_none()
+        && hut.is_some_and(|h| {
+            let st = check_shelter_loaded(sim, h.bunk);
+            !st.sheltered && !st.has_roof
+        });
+
+    // At night, prioritize sheltering the hut bunk so the player learns to patch the roof and rest through the dark.
+    if roof_open && crate::daytime::is_dark(sim.tick) {
+        return Some((FoodLessonId::PatchRoof, FoodLessonId::PatchRoof.guide_text()));
+    }
 
     // 1. Miners running -> pick ripe starter potatoes (only if ripe potatoes stand and player hasn't harvested yet).
     if active(FoodLessonId::PickPotatoes)
@@ -148,13 +159,8 @@ pub fn next_food_lesson(sim: &Sim, player: PlayerId, dismissed_mask: u32) -> Opt
     }
 
     // 4. Bunk in view -> patch the roof (needs an unsheltered hut bunk with open roof and no home set yet).
-    if active(FoodLessonId::PatchRoof) && core.hunger.home.is_none() {
-        if let Some(h) = hut {
-            let st = check_shelter_loaded(sim, h.bunk);
-            if !st.sheltered && !st.has_roof {
-                return Some((FoodLessonId::PatchRoof, FoodLessonId::PatchRoof.guide_text()));
-            }
-        }
+    if roof_open {
+        return Some((FoodLessonId::PatchRoof, FoodLessonId::PatchRoof.guide_text()));
     }
 
     // 5. First harvest at scale -> inspect Farm Depot reserve (needs a built Farm Depot).

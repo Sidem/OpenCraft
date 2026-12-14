@@ -20,6 +20,7 @@ use crate::factory::{Factory, Kind};
 use crate::inventory::Inventory;
 use crate::item::{CARGO_DRONE, HOVER_PACK, IRON_INGOT, JETPACK, PERSONAL_DRONE, PLANNER};
 use crate::lessons::SIDE_BIT;
+use crate::math::IVec3;
 use crate::research::{TechState, TECHS};
 use crate::satellites::{COMMS, POWER, SCIENCE};
 use crate::sim::Sim;
@@ -27,11 +28,11 @@ use crate::sim::Sim;
 mod food_lessons;
 mod side;
 pub use food_lessons::{next_food_lesson, FoodLessonId, FOOD_LESSON_COUNT};
-pub use side::{side, FISH_SIDE, FOOD_NO_WILD, FOOD_SIDE, SIDE_BASE, SIDE_HINTS, SLAG_SIDE};
+pub use side::{food_side_text, side, FISH_SIDE, FOOD_SIDE, SIDE_BASE, SIDE_HINTS, SLAG_SIDE};
 
 pub struct Hint {
     pub text: &'static str,
-    done: fn(&Inventory, &Factory) -> bool,
+    done: fn(&Inventory, &Factory, Option<IVec3>) -> bool,
 }
 
 pub const HINTS: &[Hint] = &[
@@ -40,19 +41,19 @@ pub const HINTS: &[Hint] = &[
                coal, iron and copper show a short walk from where you start; press [M] for the *map*, which marks \
                ore you have seen with a diamond and has a guide to every ore. Hold [Left mouse] to \
                mine it.",
-        done: |inv, _| [COAL_ORE, IRON_ORE, COPPER_ORE].iter().any(|&o| inv.count(o.into()) > 0),
+        done: |inv, _, _| [COAL_ORE, IRON_ORE, COPPER_ORE].iter().any(|&o| inv.count(o.into()) > 0),
     },
     Hint {
         text: "Make ingots: press [E] and craft a *Stone Furnace* from 16 stone, place it, and [Right-click] it to \
                give it coal ore or logs as fuel and iron or copper ore to melt. Ingots come out after a few \
                seconds; take them from its panel.",
-        done: |inv, f| f.processors_of(crate::block::SMELTER) > 0 || inv.count(IRON_INGOT) > 0,
+        done: |inv, f, _| f.processors_of(crate::block::SMELTER) > 0 || inv.count(IRON_INGOT) > 0,
     },
     Hint {
         text: "Build a miner: press [E] and craft a *Coal Miner* from iron ingots and stone (asking for it queues \
                its iron plates and rods by themselves). It burns coal instead of power, so it works the moment you \
                light it. Mining by hand wastes most of the ore, so build one early.",
-        done: |inv, _| inv.count(MINER.into()) > 0 || inv.count(COAL_MINER.into()) > 0,
+        done: |inv, _, _| inv.count(MINER.into()) > 0 || inv.count(COAL_MINER.into()) > 0,
     },
     Hint {
         text: "Place the miner on ore: rock speckled with colour (dark coal, rusty iron, orange and green copper) \
@@ -60,138 +61,141 @@ pub const HINTS: &[Hint] = &[
                [Right-click] an *ore block*: it drills the whole deposit for you. *Coal first*: [Right-click] the \
                miner and give it a coal, and on coal it keeps its own fire going. A second one on iron needs coal \
                from the first.",
-        done: |_, f| f.count(Kind::Miner) > 0,
+        done: |_, f, _| f.count(Kind::Miner) > 0,
     },
     Hint {
-        text: "Go electric: a *Miner Mk1* digs three times the ore of a coal miner, but it runs on power, and it, \
-               the *coal generator* and the *power pole* need copper wire. *Copper first:* craft another *coal \
-               miner* (smelt your iron miner's ore in the furnace for its parts), set it on the copper patch the \
-               marker shows (orange and green rock; [M] shows it on the map) and give it coal. Then put a pole within \
-               5 blocks of the generator and the miner and click both to wire them. Start the generator with coal. \
-               Out of stone? It lies under the grass and dirt: *dig straight down* a few blocks.",
-        done: |_, f| f.count(Kind::Generator) > 0 && f.count(Kind::Pole) > 0,
+        text: "Go electric: a *Miner Mk1* digs almost twice the ore of a coal miner, runs on power, and upgrades later. \
+               *Copper first:* craft another *coal miner* (smelt iron from your iron miner), set it on the copper patch \
+               (orange and green rock; [M] shows it) and give it coal. Chop a tree for *sticks* (for poles, a *Tool Belt* \
+               and *torches* for the night) and dig straight down for *stone*. Place a *coal generator*, a *Miner Mk1* \
+               and a *power pole* within 5 blocks, wire them, and fuel the generator.",
+        done: |_, f, _| f.electric_miners() > 0 && f.count(Kind::Generator) > 0 && f.count(Kind::Pole) > 0,
     },
     Hint {
         text: "Carry the ore away: hold [Right-click] on the ground next to the miner and *drag* to lay a \
                line of belts, and put a *storage box* at its end.",
-        done: |_, f| powered_miner(f) && f.count(Kind::Belt) > 0 && f.count(Kind::Storage) > 0,
+        done: |_, f, _| powered_miner(f) && f.electric_miner_feeds() && f.count(Kind::Belt) > 0 && f.count(Kind::Storage) > 0,
     },
     Hint {
         text: "Ingots by belt: put a *smelter* at the end of the ore line and fuel it (coal ore or logs) by belt \
                too; a belt leading away takes the ingots.",
-        done: |_, f| powered_miner(f) && f.processors_of(crate::block::SMELTER) > 0 && f.count(Kind::Belt) > 0,
+        done: |_, f, open_smelter| {
+            powered_miner(f)
+                && f.electric_miner_feeds()
+                && (f.smelter_with_belt(open_smelter) || f.electric_miner_reaches_smelter())
+        },
     },
     Hint {
         text: "Make parts: a *constructor* shapes ingots into plates, rods, screws and wire. It needs power \
                like the miner: [Right-click] a pole to select it, then click the constructor to wire it.",
-        done: |_, f| f.processors_of(crate::block::CONSTRUCTOR) > 0,
+        done: |_, f, _| f.processors_of(crate::block::CONSTRUCTOR) > 0,
     },
     Hint {
         text: "Stone by machine: furnaces, generators and constructors all use *stone*, which lies under the grass \
                and dirt. Rather than digging by hand, craft a *quarry* and wire it to a pole: it digs a pit in \
                front of it and fills a belt or box beside it with stone and dirt (or *sand* on a beach). Hold one to \
                see its box ([R] turns it); [Right-click] it to choose size and depth.",
-        done: |_, f| f.count(Kind::Quarry) > 0,
+        done: |_, f, _| f.count(Kind::Quarry) > 0,
     },
     Hint {
         text: "Research: build a *research lab*, wire it to a pole, give it *white science packs*, and press [T] to \
                pick a White tech (such as *Ore Scanning*, *Masonry* or *Underpasses*). Laying belts in the world also \
                completes White *deeds*.",
-        done: |_, f| (0..TECHS.len()).any(|t| !crate::research::is_deed(t as u8) && f.research.progress(t as u8) > 0),
-    },
-    Hint {
-        text: "Move water: research Fluid Handling, put a *pump* in a pond or a flooded pit and power it, and \
-               pipe it to an *outlet* facing where the water should go. Nothing lowers the sea.",
-        done: |_, f| f.count(Kind::Pipe) > 0,
+        done: |_, f, _| (0..TECHS.len()).any(|t| !crate::research::is_deed(t as u8) && f.research.progress(t as u8) > 0),
     },
     Hint {
         text: "Upgrade in place: finish 3 techs or deeds in the White ring and craft a *green science pack* to open \
                the Green ring, then research *Mechanics* for *green kits*. Hold kits and right-click a machine to \
                make it Mk2, twice as fast; drag along a belt line to upgrade the belts, or [Shift]-click a belt for \
                its whole line.",
-        done: |_, f| tech_done(f, "Mechanics"),
+        done: |_, f, _| tech_done(f, "Mechanics"),
     },
     Hint {
         text: "Assemble and plan: research Assembly and build an *assembler* (2×2×2) for motors, concrete, packs and \
                kits. Assembly also opens *ghost mode* ([B]): right-click to plant ghosts, [Z] and [Enter] to copy \
                machines as a *blueprint* ([L] lists them), and [X] to build a ghost from your pack.",
-        done: |_, f| f.processors_of(ASSEMBLER) > 0,
+        done: |_, f, _| f.processors_of(ASSEMBLER) > 0,
     },
     Hint {
         text: "Make steel: research Steelmaking and build a *blast furnace* (2×2×3). Iron ore, coal and quicklime \
                in, steel out of the front, slag out of the side: put a belt at each, or it stops. Blue science \
                needs steel.",
-        done: |_, f| f.processors_of(BLAST_FURNACE) > 0,
+        done: |_, f, _| f.processors_of(BLAST_FURNACE) > 0,
+    },
+    Hint {
+        text: "Move water: research Fluid Handling, put a *pump* in a pond or a flooded pit and power it, and \
+               pipe it to an *outlet* facing where the water should go. Nothing lowers the sea.",
+        done: |_, f, _| f.count(Kind::Pipe) > 0,
     },
     Hint {
         text: "Steam: research Steam Power. Pipe water from a pump to a *boiler*'s blue water inlet, belt coal into a \
                dark coal inlet, and pipe its two front steam outlets to the steam inlets of *turbines* (two to a \
                boiler, 240 kW each), wired to a pole. A generator on the same grid starts the pump. A pond runs \
                dry; the sea doesn't.",
-        done: |_, f| f.processors_of(TURBINE) > 0,
+        done: |_, f, _| f.processors_of(TURBINE) > 0,
     },
     Hint {
         text: "Electronics: research it, then *quartz* (25 to 50 blocks down; scan for pale soil) and coal make \
                *silicon* in an *arc furnace* (120 kW), and an assembler turns silicon, copper wire and iron plates \
                into *circuits*.",
-        done: |_, f| f.processors_of(ARC_FURNACE) > 0,
+        done: |_, f, _| f.processors_of(ARC_FURNACE) > 0,
     },
     Hint {
         text: "Purple science: finish 10 Blue techs and assemble *purple packs* from circuits, a steel beam \
                and a motor to open the purple ring. Labs take them in a fourth slot; purple kits make Mk4.",
-        done: |_, f| f.research.ring_open(crate::research::Ring::Violet),
+        done: |_, f, _| f.research.ring_open(crate::research::Ring::Violet),
     },
     Hint {
         text: "Solar power: research Solar Power. A *panel* gives up to 10 kW by day and nothing at night; wire it to a \
                pole. An *accumulator* stores 10 MJ of spare sun and gives it back after dark, before a generator \
                burns fuel. About six panels and one accumulator carry 15 kW round the clock.",
-        done: |_, f| f.processors_of(SOLAR_PANEL) > 0,
+        done: |_, f, _| f.processors_of(SOLAR_PANEL) > 0,
     },
     Hint {
         text: "Drones: a long road to *Construction Drones*. An assembler builds the drone from actuators, a drone \
                cell and a guidance module. Build a *drone port* (a 3×3 pad, 40 kW while drones fly) and put drones \
                in it.",
-        done: |_, f| f.processors_of(DRONE_PORT) > 0,
+        done: |_, f, _| f.processors_of(DRONE_PORT) > 0,
     },
     Hint {
         text: "Let the drones build: set storage boxes touching your *drone port* with the blocks and machines your \
                ghosts need. Drones fly out to build ghosts ([B]) and tear down marked blocks within 32 blocks of \
                their pad, putting what they clear into the boxes.",
-        done: |_, f| f.ports().iter().any(|p| p.home > 0),
+        done: |_, f, _| f.ports().iter().any(|p| p.home > 0),
     },
     Hint {
         text: "Fly and fetch: research *Jetpack*, wear it in the Jetpack slot ([Shift]-click it in the inventory) \
                and hold jump in the air: it burns a coal per 10 seconds from your pack. A *Personal Drone* in your pack fetches the item in your \
                hand from the nearest box within 32 blocks when you press [Y].",
-        done: |inv, _| inv.count(JETPACK) > 0 || inv.has_jetpack() || inv.count(PERSONAL_DRONE) > 0,
+        done: |inv, _, _| inv.count(JETPACK) > 0 || inv.has_jetpack() || inv.count(PERSONAL_DRONE) > 0,
     },
     Hint {
         text: "Move the ground: research Earthworks and craft the *Planner*. Right-click one corner block and then the \
                opposite one to mark an area to dig, fill or flatten (or a tunnel) and pick the level in its panel. \
                Drone ports within reach do the work, digging into the storage boxes touching their pad and filling \
                from them. Sites show on the map as hollow squares.",
-        done: |inv, f| inv.count(PLANNER) > 0 || !f.sites.list.is_empty(),
+        done: |inv, f, _| inv.count(PLANNER) > 0 || !f.sites.list.is_empty(),
     },
     Hint {
         text: "Far ground: *bauxite*, the ore of aluminium, lies only in deserts and basalt fields 600 or more blocks \
                from where you started. Research Advanced Scanning for the Scanner Mk2, press [R] to filter for \
                bauxite, and with none in range it gives a compass bearing and a distance band to head for. \
                Research Bauxite Processing for crushers and the electrolytic cell.",
-        done: |_, f| tech_done(f, "Bauxite Processing"),
+        done: |_, f, _| tech_done(f, "Bauxite Processing"),
     },
     Hint {
         text: "Trains: research Railways. Place *rail nodes* like power poles (a curve of track joins \
                each pair, up to 32 blocks apart), put a *locomotive* on a node, couple wagons behind it, and build a \
                loading dock at one end and an unloading dock at the other. Hold the locomotive and click docks to \
                set its schedule; rail signals keep trains apart.",
-        done: |_, f| f.count(Kind::Rail) > 0,
+        done: |_, f, _| f.count(Kind::Rail) > 0,
     },
     Hint {
         text: "Hover and cargo: the *Hover Pack* (research it, wear it in its equipment slot, charge it within 6 blocks of a \
                power pole) holds you in the air while you hold jump. *Cargo Drones* (research them, assemble them from a drone, aluminium \
                plates and batteries) live in a drone port: hold one, click a port and then another to set a \
                route, and keep batteries in the first port's boxes, one for every 150 blocks flown there and back.",
-        done: |inv, _| inv.count(HOVER_PACK) > 0 || inv.has_hover_pack() || inv.count(CARGO_DRONE) > 0,
+        done: |inv, _, _| inv.count(HOVER_PACK) > 0 || inv.has_hover_pack() || inv.count(CARGO_DRONE) > 0,
     },
     Hint {
         text:
@@ -199,56 +203,56 @@ pub const HINTS: &[Hint] = &[
                stand a *pumpjack* right above it. It fills empty barrels, pressed from steel plates, with crude oil; \
                the refinery splits that into naphtha, diesel, heavy oil and sulfur, and every stream must be used or \
                stored. Diesel generators burn the diesel; the chemical plant makes plastic.",
-        done: |_, f| f.processors_of(PUMPJACK) > 0,
+        done: |_, f, _| f.processors_of(PUMPJACK) > 0,
     },
     Hint {
         text: "Nuclear: research Nuclear Power, scan for uranium (400 or more blocks out, 45 to 85 down), and make \
                *fuel cells* in a *centrifuge*. A *reactor* gives up to 2 MW from them, but it must be cooled: pipe water \
                from a pump to its blue inlet, or it overheats and shuts down until it has cooled.",
-        done: |_, f| f.processors_of(REACTOR) > 0,
+        done: |_, f, _| f.processors_of(REACTOR) > 0,
     },
     Hint {
         text: "Gold science: finish 14 Purple techs and build a *research center*, which alone has slots for \
                gold packs. Assemble packs from a plastic, a battery and a processor to open the gold ring; Mk5 Kits \
                makes gold kits for Mk5.",
-        done: |_, f| f.research.ring_open(crate::research::Ring::Gold),
+        done: |_, f, _| f.research.ring_open(crate::research::Ring::Gold),
     },
     Hint {
         text: "Compute: research Data Network and Datacenters. Fibre nodes within 12 blocks join into a data grid, and \
                an *AI datacenter* (4×4×3, 3 MW) puts 100 TF on it while you pipe it cooling water (a cooling tower \
                saves water). AI labs research with that compute, and the optimizer node makes machines within 16 \
                blocks work 25% faster.",
-        done: |_, f| f.processors_of(DATACENTER) > 0,
+        done: |_, f, _| f.processors_of(DATACENTER) > 0,
     },
     Hint {
         text: "Lasers: research Photonics. A *laser emitter* aimed along a clear line (glass lets the beam through) \
                joins its power grid to a receiver up to 128 blocks away; *mirrors*, turned with [R], bend the beam round \
                corners, and a data receiver joins two data grids instead.",
-        done: |_, f| f.processors_of(LASER_EMITTER) > 0,
+        done: |_, f, _| f.processors_of(LASER_EMITTER) > 0,
     },
     Hint {
         text: "Smarter tools: AI Research opens more. A *swarm hub* gives every drone port within 12 blocks 50% more \
                drones; Auto-Routing makes a dragged belt line find its own way to a machine (as ghosts in ghost \
                mode, B); AI Survey rings likely ore on the maps from the stained soil you have seen.",
-        done: |_, f| ["Drone Swarms", "Auto-Routing", "AI Survey"].iter().any(|t| tech_done(f, t)),
+        done: |_, f, _| ["Drone Swarms", "Auto-Routing", "AI Survey"].iter().any(|t| tech_done(f, t)),
     },
     Hint {
         text: "Rockets: research Rocketry and build a *launch site* (7×7×6, 2 MW). Belt 4 light frames, 2 engines, 2 \
                fuel tanks, avionics, 8 *rocket fuel* barrels and a *satellite* into its back hatches: a minute later \
                the satellite is in orbit and the empty barrels come out of the front.",
-        done: |_, f| f.processors_of(LAUNCH_SITE) > 0,
+        done: |_, f, _| f.processors_of(LAUNCH_SITE) > 0,
     },
     Hint {
         text: "Satellites fly on: each covers the ground within 768 to 1024 blocks of the point under it, so \
                launch several. *Survey* puts the veins below it on the map, *comms* joins data grids and lets drone ports \
                reach 4× as far, *power* beams 200 kW to a *rectenna*, *science* gives a *ground station* 40 TF.",
-        done: |_, f| [COMMS, POWER, SCIENCE].iter().any(|&k| f.orbit.count(k) > 0),
+        done: |_, f, _| [COMMS, POWER, SCIENCE].iter().any(|&k| f.orbit.count(k) > 0),
     },
     Hint {
         text: "Drop pods: research Drop Pods. A *pod launcher* given cargo and a *drop pod* sends 6 stacks to the \
                nearest *landing pad* tuned to the same colour (right-click either to pick its channel), while a comms \
                satellite is over both. The pod lands 20 seconds later; belts empty the pad.",
-        done: |_, f| f.processors_of(POD_LAUNCHER) > 0,
+        done: |_, f, _| f.processors_of(POD_LAUNCHER) > 0,
     },
 ];
 
@@ -284,9 +288,9 @@ pub fn text(i: usize) -> &'static str {
     }
 }
 
-/// A miner and a generator: belts and boxes before that may be the opening scene's (`opening.rs`).
+/// An electric miner and a generator: coal miners and the opening scene's belts/furnace never skip electric tips.
 fn powered_miner(f: &Factory) -> bool {
-    f.count(Kind::Miner) > 0 && f.count(Kind::Generator) > 0
+    f.electric_miners() > 0 && f.count(Kind::Generator) > 0
 }
 
 fn tech_done(f: &Factory, name: &str) -> bool {
@@ -294,8 +298,15 @@ fn tech_done(f: &Factory, name: &str) -> bool {
 }
 
 /// How far the player got: the index after the last hint that is done (0 when none is).
+#[cfg(test)]
 pub fn progress(inv: &Inventory, f: &Factory) -> usize {
-    HINTS.iter().rposition(|h| (h.done)(inv, f)).map_or(0, |i| i + 1)
+    progress_in(inv, f, None)
+}
+
+/// Like [`progress`], ignoring the untouched opening scene's furnace cell so Tip 7 isn't auto-skipped in new worlds.
+pub fn progress_in(inv: &Inventory, f: &Factory, opening: Option<crate::opening::Opening>) -> usize {
+    let open_smelter = opening.map(|o| o.gap + crate::factory::DIRS[o.run() as usize] * 2);
+    HINTS.iter().rposition(|h| (h.done)(inv, f, open_smelter)).map_or(0, |i| i + 1)
 }
 
 impl Sim {
@@ -308,7 +319,8 @@ impl Sim {
             o.advance(&self.factory, invs.clone());
         }
         if self.tick.is_multiple_of(crate::TICK_RATE as u64) {
-            let reached = invs.map(|inv| progress(inv, &self.factory) as u8).fold(self.hints_reached, u8::max);
+            let reached =
+                invs.map(|inv| progress_in(inv, &self.factory, self.opening) as u8).fold(self.hints_reached, u8::max);
             self.hints_reached = reached;
             for (k, h) in SIDE_HINTS.iter().enumerate() {
                 if (h.done)(&self.factory, &self.settlements) {

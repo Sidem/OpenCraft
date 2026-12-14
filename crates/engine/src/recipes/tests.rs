@@ -273,11 +273,11 @@ fn the_lint_catches_a_planted_mistake_of_each_kind() {
     // (The constructor saws sticks too, so that row goes as well.)
     let no_saw: Vec<MachineRecipe> = MACHINE_RECIPES.iter().copied().filter(|r| r.main().0 != item::STICK).collect();
     assert!(has(lint_items(&no_sticks, &no_saw), "Stick has no source"));
-    let no_sticks_used: Vec<Recipe> =
-        RECIPES.iter().filter(|r| !r.inputs.iter().any(|i| i.0 == item::STICK)).map(copy).collect();
-    let no_pole_row: Vec<MachineRecipe> =
-        MACHINE_RECIPES.iter().copied().filter(|r| !r.inputs.iter().any(|i| i.0 == item::STICK)).collect();
-    assert!(has(lint_items(&no_sticks_used, &no_pole_row), "Stick has no use"));
+    let no_guidance_used: Vec<Recipe> =
+        RECIPES.iter().filter(|r| !r.inputs.iter().any(|i| i.0 == item::GUIDANCE_MODULE)).map(copy).collect();
+    let no_guidance_rows: Vec<MachineRecipe> =
+        MACHINE_RECIPES.iter().copied().filter(|r| !r.inputs.iter().any(|i| i.0 == item::GUIDANCE_MODULE)).collect();
+    assert!(has(lint_items(&no_guidance_used, &no_guidance_rows), "Guidance Module has no use"));
     // A category no machine takes, and a spec for a block that isn't a processor.
     assert!(has(lint_categories(&SPECS[..1]), "Pressing has no machine"));
     const STONY: [ProcessSpec; 1] = [ProcessSpec { block: STONE, ..SPECS[0] }];
@@ -405,4 +405,30 @@ fn upgrader_rows_are_locked_like_the_upgrade() {
     let tech = research.locked_by(Unlock::MachineRecipe(mk3_pole));
     assert!(tech.is_some());
     assert_eq!(tech, research.locked_by(Unlock::Upgrade(block::POLE, 2)));
+}
+
+#[test]
+fn wood_and_coal_fuel_hierarchy_is_ordered_and_energy_conserving() {
+    let (leaves, stick, planks, log, coal, charcoal) =
+        (b(block::LEAVES), item::STICK, b(block::PLANKS), b(block::LOG), b(block::COAL_ORE), item::CHARCOAL);
+    let e = |it| fuel_energy(it).unwrap_or_else(|| panic!("{} must burn as fuel", item::name(it)));
+    let t = |it| burn_time(it).unwrap_or_else(|| panic!("{} must have burn time", item::name(it)));
+
+    assert!(e(leaves) < e(stick) && e(stick) < e(planks) && e(planks) < e(log) && e(log) < e(coal));
+    assert!(e(charcoal) > e(log) && e(charcoal) == e(coal));
+    assert!(t(leaves) < t(stick) && t(stick) < t(planks) && t(planks) < t(log) && t(log) < t(coal));
+    assert!(t(charcoal) > t(log) && t(charcoal) == t(coal));
+
+    // Sawing logs into 4 planks or 2 planks into 4 sticks must never create free fuel energy or burn time.
+    assert!(4 * e(planks) <= e(log), "4 planks ({}) > 1 log ({})", 4 * e(planks), e(log));
+    assert!(2 * e(stick) <= e(planks), "2 sticks ({}) > 1 plank ({})", 2 * e(stick), e(planks));
+    assert!(4.0 * t(planks) <= t(log) + 1e-9);
+    assert!(2.0 * t(stick) <= t(planks) + 1e-9);
+
+    // Bio-oils match real-world LHV ratios vs coal (~37–38.5 MJ/kg vs ~27 MJ/kg; fish oil is a 5 kg half-crate).
+    let (veg, fat, fish) = (item::VEG_OIL, item::ANIMAL_FAT, item::FISH_OIL);
+    assert!(e(veg) > e(coal) && e(fat) > e(veg));
+    assert_eq!(e(fish) * 2, e(veg));
+    assert!((t(fish) * 2.0 - t(veg)).abs() < 1e-9);
+    assert!(MAX_FUEL_KJ >= e(fat));
 }

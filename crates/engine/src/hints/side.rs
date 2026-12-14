@@ -123,6 +123,20 @@ pub const FISH_SIDE: usize = 7;
 /// (`settlements/perks/harbour`).
 pub const FOOD_NO_WILD: &str =
     "A *harbour* trades stone and logs for starter crops. With a crop selected, [Right-click] grass to till, then again to sow. Deliver food to a town to reduce its upkeep.";
+/// The food tip in a new normal world with a starter workers' hut (`HOME-START`): mentions the hut garden first.
+pub const FOOD_HUT: &str =
+    "Food: deliver it to a depot for an optional local discount. Grow *potatoes* from the hut's garden (or the wild field of *potatoes* by the first ruin): with a potato selected, [Right-click] grass to till, then again to sow.";
+
+/// Returns the appropriate food side-tip text for this world's wild-field and starter-hut configuration.
+pub fn food_side_text(has_wild: bool, has_hut: bool) -> &'static str {
+    if !has_wild {
+        FOOD_NO_WILD
+    } else if has_hut {
+        FOOD_HUT
+    } else {
+        SIDE_HINTS[FOOD_SIDE].text
+    }
+}
 
 /// The side tips to show now, by the host's numbers (`SIDE_BASE` on): researched and not yet done. `taught` is
 /// `Sim::taught`, which keeps a done tip done (`Sim::step_tips`).

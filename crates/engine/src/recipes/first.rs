@@ -26,8 +26,9 @@ pub const COAL_MINER_RECIPE: Recipe = Recipe {
     count: 1,
     inputs: &[(IRON_PLATE, 4), (IRON_ROD, 3), (b(STONE), 8)],
     blurb: "Place it against an ore block. It burns coal ore or logs instead of power: right-click it to fuel it. \
-            Slow and wasteful (a third of a Mk1's ore, 40% recovery, no upgrades), but it needs no wire. A coal \
-            miner on coal keeps its own fire going. Made a Miner by mistake? Right-click its tile to take it apart.",
+            Slower and less efficient than electric (a little over half a Mk1's ore, 50% recovery, no upgrades), but \
+            it needs no wire. A coal miner on coal keeps its own fire going. Made a Miner by mistake? Right-click its \
+            tile to take it apart.",
 };
 
 pub const BELT_RECIPE: Recipe = Recipe {
@@ -326,7 +327,7 @@ pub const STICK_RECIPE: Recipe = Recipe {
     group: Group::Materials,
     count: 4,
     inputs: &[(b(PLANKS), 2)],
-    blurb: "Handles for tools, torches and ladders, and posts for power poles.",
+    blurb: "Handles for tools, torches and ladders, and posts for power poles. Burns briefly as kindling.",
 };
 
 pub const LADDER_RECIPE: Recipe = Recipe {

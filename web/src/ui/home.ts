@@ -69,12 +69,19 @@ export class HomePanel {
     }
     const lesson = g.lesson_now() !== 0;
     const progress = g.hint_progress();
-    const text = lesson ? g.lesson_text() : progress < g.hint_count() ? g.hint_text(progress) : '';
+    const food = !lesson && progress >= g.hint_count() && !g.is_creative() ? g.food_lesson_now(0) : -1;
+    const text = lesson
+      ? g.lesson_text()
+      : progress < g.hint_count()
+        ? g.hint_text(progress)
+        : food >= 0
+          ? g.food_lesson_text(food, 0)
+          : '';
     if (!text) return [h('p', 'home-body home-muted', 'You have seen every tip. The rest is up to you.')];
     const { title, body } = tipParts(text);
     const p = h('p', 'home-body');
     richText(p, body);
-    return [h('div', 'home-title', lesson ? g.lesson_head() : title || 'Next tip'), p];
+    return [h('div', 'home-title', lesson ? g.lesson_head() : title || (food >= 0 ? 'Home & food' : 'Next tip')), p];
   }
 
   private research(): HTMLElement {

@@ -167,8 +167,8 @@ impl Step {
                  on the map) and [Right-click] an iron ore block with your second coal miner."
             }
             Step::FuelIron => {
-                "*Fuel it:* [Right-click] it and give it coal. It digs iron, not coal, so keep it fed: the box beside \
-                 the miner on coal fills up with coal you can take."
+                "*Fuel it:* [Right-click] it and give it coal. It digs iron, not coal, so keep it fed from the box \
+                 beside your coal miner (set a box or belt beside this one too once you want more than one stack)."
             }
             Step::Misplaced => {
                 "*Missed the gap:* hold [Left mouse] on the belt you placed to pick it back up, then [Right-click] \

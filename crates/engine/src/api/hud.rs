@@ -370,8 +370,9 @@ impl Game {
     /// which way the copper patch lies while it sends the player there (`first_steps.rs`), and the food tip names the
     /// harbour where no wild field grows.
     pub fn hint_text(&self, i: u32) -> String {
-        if i as usize == hints::SIDE_BASE + hints::FOOD_SIDE && !self.sim.world.generator().has_wild_fields() {
-            return hints::FOOD_NO_WILD.to_string();
+        if i as usize == hints::SIDE_BASE + hints::FOOD_SIDE {
+            let has_wild = self.sim.world.generator().has_wild_fields();
+            return hints::food_side_text(has_wild, self.sim.opening.and_then(|o| o.hut).is_some()).to_string();
         }
         if i as usize == hints::DRONES {
             return hints::drones_text(&self.sim.factory.research);
@@ -399,7 +400,8 @@ impl Game {
     /// The first hint not done yet (`hint_count` when all are): the further of the local player's live
     /// progress and the world's (`Sim::hints_reached`), so a tip done once stays done.
     pub fn hint_progress(&self) -> u32 {
-        hints::progress(self.inventory(), &self.sim.factory).max(self.sim.hints_reached as usize) as u32
+        hints::progress_in(self.inventory(), &self.sim.factory, self.sim.opening).max(self.sim.hints_reached as usize)
+            as u32
     }
 
     pub fn chunks_loaded(&self) -> u32 {

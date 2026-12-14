@@ -50,11 +50,11 @@ fn coal_burns_only_while_it_digs_and_runs_out() {
     let mut g = game();
     let (m, _, key) = coal_miner_on(&mut g, IRON_ORE);
     assert_eq!(g.sim.factory.insert(m, COAL_ORE.into(), 2), 2);
-    // Two coal are 540 kJ: 54 s at 10 kW, and 0.5 units a second at 40% is 0.2 ore a second.
+    // Two coal are 540 kJ: 54 s at 10 kW, and 0.7 units a second at 50% is 0.35 ore a second (~18.9 ore).
     g.skip_time(100.0);
     let miner = g.sim.factory.miner_at(m);
     assert_eq!(miner.status, MinerStatus::NoFuel);
-    assert!((10..=11).contains(&miner.out.total()), "{} iron ore", miner.out.total());
+    assert!((18..=19).contains(&miner.out.total()), "{} iron ore", miner.out.total());
     assert_eq!(miner.burner.fuel.total(), 0);
     let left = g.sim.factory.deposits.get(&key).unwrap().remaining_units();
     g.skip_time(20.0);
@@ -85,12 +85,12 @@ fn a_coal_miner_on_coal_keeps_its_own_fire_going() {
     let mut g = game();
     let (m, _, _) = coal_miner_on(&mut g, COAL_ORE);
     g.sim.factory.insert(m, COAL_ORE.into(), 1);
-    // 120 s of digging burns 1,200 kJ, four and a half coal; it started with one and dug 24.
+    // 120 s of digging burns 1,200 kJ, four and a half coal; it started with one and dug 42.
     g.skip_time(120.0);
     let miner = g.sim.factory.miner_at(m);
     assert_eq!(miner.status, MinerStatus::Running);
     let kept = miner.out.total() + miner.burner.fuel.total();
-    assert!((16..=22).contains(&kept), "{kept} coal left over");
+    assert!((35..=40).contains(&kept), "{kept} coal left over");
     assert!(miner.burner.fuel.total() <= SELF_FUEL_RESERVE, "it keeps only a small reserve back");
 }
 

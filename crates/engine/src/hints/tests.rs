@@ -55,27 +55,29 @@ fn hints_follow_what_the_player_has_done() {
     place(&mut f, POLE, 8);
     assert_eq!(progress(&inv, &f), 5, "powered");
     assert!(HINTS[4].text.contains("dig straight down"), "where more stone is");
+    assert!(HINTS[4].text.contains("Tool Belt") && HINTS[4].text.contains("torches"), "wood, tools and night");
     place(&mut f, BELT, 1);
     assert_eq!(progress(&inv, &f), 5, "a belt but no box yet");
     place(&mut f, STORAGE, 2);
     assert_eq!(progress(&inv, &f), 6);
     place(&mut f, SMELTER, 3);
+    place(&mut f, BELT, 4);
     assert_eq!(progress(&inv, &f), 7);
-    place(&mut f, CONSTRUCTOR, 4);
+    place(&mut f, CONSTRUCTOR, 6);
     assert_eq!(progress(&inv, &f), 8);
     place(&mut f, QUARRY, 7);
     assert_eq!(progress(&inv, &f), 9, "stone by machine");
     f.research.add_unit(crate::research::ids::UNDERPASSES);
     assert_eq!(progress(&inv, &f), 10, "researching a lab tech");
-    place(&mut f, PUMP, 6);
-    assert_eq!(progress(&inv, &f), 11, "moved water");
     let mechanics = TECHS.iter().position(|t| t.name == "Mechanics").unwrap() as u8;
     (0..TECHS[mechanics as usize].units).for_each(|_| f.research.add_unit(mechanics));
-    assert_eq!(progress(&inv, &f), 12, "kits");
+    assert_eq!(progress(&inv, &f), 11, "kits");
     place(&mut f, ASSEMBLER, 20);
-    assert_eq!(progress(&inv, &f), 13);
+    assert_eq!(progress(&inv, &f), 12);
     place(&mut f, BLAST_FURNACE, 30);
-    assert_eq!(progress(&inv, &f), 14);
+    assert_eq!(progress(&inv, &f), 13);
+    place(&mut f, PUMP, 35);
+    assert_eq!(progress(&inv, &f), 14, "moved water before steam");
     place(&mut f, TURBINE, 40);
     assert_eq!(progress(&inv, &f), 15);
     place(&mut f, ARC_FURNACE, 50);
@@ -139,9 +141,45 @@ fn a_later_step_skips_the_earlier_hints() {
     place(&mut f, BELT, 1);
     place(&mut f, STORAGE, 2);
     assert_eq!(progress(&inv, &f), 2, "the opening's line (furnace, belts, boxes) leaves the miner tips");
-    place(&mut f, MINER, 3);
-    place(&mut f, GENERATOR, 4);
-    assert_eq!(progress(&inv, &f), 7, "a powered miner beside a belt line with a smelter");
+    place(&mut f, MINER, 10);
+    place(&mut f, GENERATOR, 14);
+    place(&mut f, POLE, 12);
+    assert_eq!(progress(&inv, &f), 5, "a powered miner without an adjacent belt/box still shows carry-ore");
+    place(&mut f, BELT, 11);
+    assert_eq!(progress(&inv, &f), 7, "a powered miner feeding a belt with a belt-fed smelter skips to constructor");
+}
+
+#[test]
+fn opening_scene_never_auto_skips_carry_ore_or_smelter_tips() {
+    let mut g = crate::Game::new_normal(2024, 2);
+    let o = g.sim.opening.unwrap();
+    let (coal, iron) = (o.coal.unwrap(), o.iron.unwrap());
+    let up = IVec3::new(0, 1, 0);
+    // Finish the opening with two coal miners.
+    place_at(&mut g.sim, COAL_MINER, coal + up);
+    place_at(&mut g.sim, COAL_MINER, iron + up);
+    g.sim.opening.as_mut().unwrap().progress = crate::opening::Progress::Over;
+    assert_eq!(g.hint_progress(), 4, "starts on Go electric");
+
+    // Placing only a generator + pole (still only coal miners) does NOT finish Go electric or skip Tips 6-7.
+    let gen = iron + IVec3::new(0, 1, 4);
+    place_at(&mut g.sim, GENERATOR, gen);
+    place_at(&mut g.sim, POLE, gen + IVec3::new(2, 0, 0));
+    assert_eq!(g.hint_progress(), 4, "still needs an electric Miner Mk1");
+
+    // Placing an electric Miner Mk1 finishes Go electric -> lands on Tip 6 (Carry the ore away), NOT Tip 8!
+    let mk1 = iron + IVec3::new(2, 1, 0);
+    place_at(&mut g.sim, MINER, mk1);
+    assert_eq!(g.hint_progress(), 5, "shows Carry the ore away despite opening belts and boxes");
+
+    // Adding a belt beside the Miner Mk1 finishes Tip 6 -> lands on Tip 7 (Ingots by belt), NOT Tip 8!
+    let belt = mk1 + IVec3::new(1, 0, 0);
+    place_at(&mut g.sim, BELT, belt);
+    assert_eq!(g.hint_progress(), 6, "shows Ingots by belt despite the opening scene's furnace");
+
+    // Adding a smelter beside that belt finishes Tip 7 -> moves on to Tip 8 (Constructor).
+    place_at(&mut g.sim, SMELTER, belt + IVec3::new(1, 0, 0));
+    assert_eq!(g.hint_progress(), 7, "now advances to Make parts (Constructor)");
 }
 
 #[test]
@@ -265,6 +303,8 @@ fn the_food_tip_only_names_a_wild_field_where_one_grows() {
     let game = |version| crate::Game::with_generator(WorldGen::with_version(1337, version), 2);
     let new = game(WORLDGEN_VERSION).hint_text(tip);
     assert!(new.contains("wild field of *potatoes*") && !new.contains("harbour"), "{new}");
+    let with_hut = crate::Game::new_normal(1337, 2).hint_text(tip);
+    assert!(with_hut.contains("hut's garden") && with_hut.contains("wild field"), "{with_hut}");
     // Worlds from the last release (version 15) have no wild fields: a harbour trades the first seed there.
     let old = game(15);
     assert!(old.sim.world.generator().wild_fields_around(0, 0).is_empty());
@@ -310,6 +350,14 @@ fn food_lessons_follow_available_inputs_yield_when_missing_and_protect_founders(
     g.sim.opening.as_mut().unwrap().progress = crate::opening::Progress::Over;
     let (id, _) = next_food_lesson(&g.sim, P0, 0).expect("ripe potatoes ready");
     assert_eq!(id, FoodLessonId::PickPotatoes);
+
+    // At night, an unsheltered hut bunk prioritizes PatchRoof ahead of PickPotatoes so the player can rest.
+    g.sim.tick = crate::daytime::DAY_TICKS * 3 / 4; // dark (~01:00)
+    assert!(crate::daytime::is_dark(g.sim.tick));
+    let (night_id, night_text) = next_food_lesson(&g.sim, P0, 0).expect("patch roof at night");
+    assert_eq!(night_id, FoodLessonId::PatchRoof);
+    assert!(night_text.contains("rest through the night"), "{night_text}");
+    g.sim.tick = 0;
 
     // Dismissing PickPotatoes yields cleanly to PatchRoof (since no potato held yet for CookPotato, no sown field yet!).
     let mask = 1u32 << (FoodLessonId::PickPotatoes as u8);

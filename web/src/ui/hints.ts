@@ -15,9 +15,9 @@
 // the player brings its lesson (`lesson_now`, `stall_lesson.rs`): the card names the cause and the fix, a prompt hangs over
 // the machine, the engine ends it when the machine works again, and H teaches it away for the world. A need lesson
 // (`need_lesson.rs`: a machine short of power) comes the same way, card only; so does the no-recipe lesson
-// (`recipe_lesson.rs`), with an Open prompt over the machine. Side tips
-// (`hint_side`: towns, once Settlements is researched) come next; they and the main tip take turns (`tip-turns.ts`).
-// A main tip can point somewhere too (`hint_marker`: Go electric's copper patch, `first_steps.rs`).
+// (`recipe_lesson.rs`), with an Open prompt over the machine. Side tips (`hint_side`: towns, once Settlements is
+// researched) and contextual food/hut lessons (`food_lesson_now`, `hints/food_lessons.rs`) come next; they and the
+// main tip take turns (`tip-turns.ts`). A main tip can point somewhere too (`hint_marker`: Go electric's copper patch).
 
 import './hints.css';
 import type { Game } from '../wasm/engine.js';
@@ -37,6 +37,8 @@ const WASTE = -3;
 const REPEAT = -4;
 /** `shown` for a machine-stopped lesson. */
 const LESSON = -5;
+/** `shown` / skipped-set base for contextual food & hut lessons (`food_lesson_now`, `FOOD_BASE + id`). */
+const FOOD_BASE = 2000;
 /** The hand-mining warning stays this long after the latest ore block broken by hand. */
 const WASTE_MS = 45_000;
 /** Skipping the warning hides it until this many more ore blocks are broken by hand. */
@@ -157,7 +159,7 @@ export class Hints {
       this.lesson = lesson;
       return;
     }
-    // The side tips (towns, once researched) and the main tip take turns.
+    // The side tips (towns, once researched), the main tip, and contextual food/hut lessons take turns.
     const open = [...g.hint_side()].filter((i) => !this.skipped.has(i));
     const count = g.hint_count();
     let tip = -1;
@@ -168,7 +170,17 @@ export class Hints {
       }
     }
     if (tip >= 0) open.push(tip);
+    const foodMask = this.foodMask();
+    const foodId = this.creative ? -1 : g.food_lesson_now(foodMask);
+    if (foodId >= 0) open.push(FOOD_BASE + foodId);
     const turn = this.turns.pick(open, performance.now());
+    if (turn >= FOOD_BASE) {
+      const ftext = g.food_lesson_text(turn - FOOD_BASE, foodMask);
+      if (turn !== this.shown) this.show(turn, 'Home & food', ftext);
+      else if (ftext !== this.tipText) this.draw(ftext);
+      this.tipText = ftext;
+      return;
+    }
     if (turn >= 0 && turn !== tip) {
       if (turn !== this.shown) this.show(turn, 'New to try', g.hint_text(turn));
       return;
@@ -177,6 +189,16 @@ export class Hints {
     if (tip !== this.shown) this.show(tip, `Tip ${tip + 1} of ${count}`, text);
     else if (text !== this.tipText) this.draw(text); // a walk to the copper patch counts down: no new animation
     this.tipText = text;
+  }
+
+  /** Bitmask of dismissed contextual food/hut lessons, derived from `this.skipped`. */
+  private foodMask(): number {
+    let mask = 0;
+    const count = this.game.food_lesson_count();
+    for (let i = 0; i < count; i++) {
+      if (this.skipped.has(FOOD_BASE + i)) mask |= 1 << i;
+    }
+    return mask;
   }
 
   /** Flashes the latest hand-mined block's loss, and returns the warning card's text while it should show. */
