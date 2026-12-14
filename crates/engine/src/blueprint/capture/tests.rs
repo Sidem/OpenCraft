@@ -91,7 +91,7 @@ fn workshop() -> Sim {
     sim.factory.set_box_label(chest, 5);
     sim.factory.keep_in_slot(chest, 3, Stack { item: IRON_PLATE, count: 40 });
     sim.factory.set_enabled(off, false);
-    sim.factory.set_quarry(quarry, MAX_WIDTH.min(7), 6, false);
+    sim.factory.set_quarry(quarry, MAX_WIDTH.min(7), 6, false, 0);
     sim.set_led(lamp, 1, 0x3366cc);
     // Only the wires named here: placing things wired some by itself.
     for a in [near, far] {

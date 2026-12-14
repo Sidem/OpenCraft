@@ -6,7 +6,7 @@ use super::super::panel::{Panel, ROLE_OUTPUT};
 use super::super::power::{FULL_SPEED, NOT_WIRED};
 use super::super::switch::SWITCHED_OFF;
 use super::super::Factory;
-use super::{Quarry, QuarryStatus};
+use super::{Quarry, QuarryMode, QuarryStatus};
 use crate::block::{self, QUARRY};
 use crate::deposits::DepositKey;
 use crate::item::ItemId;
@@ -80,11 +80,12 @@ impl Quarry {
             hud_status(tone, text),
             hud_bar("Layer", u64::from(layer), u64::from(layers.max(1)), &format!("{layer} / {layers}"), "accent"),
         ];
-        let chips = vec![
-            format!("{}×{} · to y {}", dig.width, dig.width, dig.bottom),
-            format!("{} kW", self.stats().power),
-            format!("{} dug", fmt_int(self.dug as u64)),
-        ];
+        let span = if self.mode == QuarryMode::Hillside {
+            format!("{} · {}×{} · to y {}", self.mode.label(), dig.width, dig.width, dig.top)
+        } else {
+            format!("{} · {}×{} · to y {}", self.mode.label(), dig.width, dig.width, dig.bottom)
+        };
+        let chips = vec![span, format!("{} kW", self.stats().power), format!("{} dug", fmt_int(self.dug as u64))];
         lines.extend(hud_stats(&chips));
         lines.extend(self.found_lines());
         let held: Vec<(ItemId, u32)> = self.out.contents().iter().map(|s| (s.item, s.count)).collect();

@@ -1,10 +1,8 @@
 // Quarry console: a two-column dark-glass modal (shared `.gr-` styles in grader-panel.css, its own in quarry.css) that
 // opens when the player right-clicks a quarry (`main.ts`, from `take_panel_request`). Left: the ground from above with
-// the square it digs (quarry-view.ts), following the width as it is chosen. Right: the pit's width (always square) and
-// depth, each a slider, −/+ steppers and a number to type; progress (layer bar, dug, left, rate, time left), the ore it
-// uncovered, and its output. Figures come from `quarry_panel` / `quarry_found` (layouts on those getters) at most
-// every `REFRESH_MS`, since counting what is left walks the box; every choice queues `set_quarry`, which starts the new
-// box over from its top. A new figure: append it to `quarry_panel` and read it in `draw`.
+// the profile it digs (quarry-view.ts), following mode, width and depth as chosen. Right: excavation mode switcher
+// (Shaft, Terraced open-pit benches, walkable Haul ramp, or upward Hillside bench cut), width and depth/height sliders,
+// progress (layer bar, dug, left, rate, time left), uncovered ore, and output. Every choice queues `set_quarry`.
 
 import './machine.css';
 import './grader-panel.css';
@@ -15,6 +13,13 @@ import { QuarryView } from './quarry-view';
 
 const REFRESH_MS = 250;
 const ICON_PX = 40;
+
+const MODES: readonly { id: number; label: string; tip: string }[] = [
+  { id: 0, label: 'Shaft', tip: 'Straight-down vertical square shaft' },
+  { id: 1, label: 'Terraced', tip: 'Open-pit benches stepping inward every 2 layers (min 3×3 floor)' },
+  { id: 2, label: 'Haul ramp', tip: 'Excavates the pit while leaving a walkable spiral haul road along the walls' },
+  { id: 3, label: 'Hillside', tip: 'Slices hills above the quarry top-down to a level floor with stepped highwall benches' },
+];
 
 type Pos = [number, number, number];
 
@@ -37,6 +42,9 @@ interface Figures {
   held: number;
   used: number;
   slots: number;
+  mode: number;
+  maxDown: number;
+  maxUp: number;
 }
 
 function figures(d: Uint32Array): Figures {
@@ -44,11 +52,13 @@ function figures(d: Uint32Array): Figures {
     width: d[0], depth: d[1], paused: d[2] === 1, layer: d[3], layers: d[4], dug: d[5], left: d[6],
     maxDepth: d[7], top: d[8], bottom: d[9],
     speed: d[10], perMinute: d[11], kw: d[12], tier: d[13], held: d[14], used: d[15], slots: d[16],
+    mode: d[17] ?? 0, maxDown: d[18] ?? d[7], maxUp: d[19] ?? d[7],
   };
 }
 
 interface DimInputs {
   row: HTMLElement;
+  label: HTMLElement;
   input: HTMLInputElement;
   num: HTMLInputElement;
 }
@@ -71,6 +81,7 @@ export class QuarryPanel {
   private readonly power: HTMLButtonElement;
   private readonly powerText = h('span', 'mp-switch-label', 'On');
   private readonly view: QuarryView;
+  private readonly modeBtns: HTMLButtonElement[] = [];
   private readonly widthIn: DimInputs;
   private readonly depthIn: DimInputs;
   private readonly pitMeta = h('span', 'gr-card-meta');
@@ -118,13 +129,21 @@ export class QuarryPanel {
     const mapCol = h('div', 'gr-map-col');
     mapCol.append(this.view.el);
 
-    // Pit: width (always square) and depth.
-    const pit = this.card('Pit', this.pitMeta);
+    // Pit: mode switcher, width (always square) and depth/height.
+    const pit = this.card('Excavation', this.pitMeta);
+    const modes = h('div', 'qy-modes');
+    for (const m of MODES) {
+      const b = button('qy-mode', m.label, () => this.apply({ mode: m.id }));
+      b.title = m.tip;
+      b.setAttribute('aria-pressed', 'false');
+      this.modeBtns.push(b);
+      modes.append(b);
+    }
     this.widthIn = this.dimRow('Width', minW, maxW, 2, 'width');
     this.depthIn = this.dimRow('Depth', 0, 255, 1, 'depth');
     this.widthIn.num.title = 'Blocks across, and as many ahead: always square and odd, so it centres on the quarry';
-    this.depthIn.num.title = 'Layers below the quarry\'s own level, down to bedrock';
-    pit.append(this.widthIn.row, this.depthIn.row);
+    this.depthIn.num.title = 'Layers below the quarry (or cut height above for Hillside)';
+    pit.append(modes, this.widthIn.row, this.depthIn.row);
 
     // Progress.
     const prog = this.card('Progress', this.layerMeta);
@@ -204,7 +223,7 @@ export class QuarryPanel {
       this.readAt = now;
     }
     const f = this.f;
-    this.view.update(this.pos, this.pending.width ?? f.width, this.pending.depth ?? f.depth, force);
+    this.view.update(this.pos, this.pending.width ?? f.width, this.pending.depth ?? f.depth, f.mode, force);
     const status = this.game.machine_status(...this.pos);
     const tone = this.game.quarry_tone(...this.pos);
     const key = `${Object.values(f).join(',')}|${status}|${tone}`;
@@ -213,17 +232,21 @@ export class QuarryPanel {
 
   private draw(f: Figures, status: string, tone: string, key: string): void {
     this.drawn = key;
+    const hillside = f.mode === 3;
+    const modeLabel = MODES[f.mode]?.label ?? 'Shaft';
     this.title.textContent = `Quarry Mk${f.tier + 1}`;
     this.pillText.textContent = status.split(' · ')[0] || status;
     this.pill.title = status;
     this.pill.dataset.tone = tone;
-    this.area.textContent = `${f.width}×${f.width} · ${f.depth} deep`;
+    this.area.textContent = `${modeLabel} · ${f.width}×${f.width} · ${f.depth} ${hillside ? 'high' : 'deep'}`;
     this.power.dataset.on = String(!f.paused);
     this.powerText.textContent = f.paused ? 'Off' : 'On';
+    this.modeBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(i === f.mode)));
+    this.depthIn.label.textContent = hillside ? 'Height' : 'Depth';
     this.depthIn.input.max = this.depthIn.num.max = String(f.maxDepth);
     this.show(this.widthIn, f.width);
     this.show(this.depthIn, f.depth);
-    this.pitMeta.textContent = `y ${f.top} → ${f.bottom}`;
+    this.pitMeta.textContent = hillside ? `y ${f.bottom} → ${f.top}` : `y ${f.top} → ${f.bottom}`;
     this.layerMeta.textContent = f.layers === 0 ? '—' : `Layer ${Math.min(f.layer, f.layers)} / ${f.layers}`;
     this.layerFill.style.width = `${f.layers ? (100 * Math.min(f.layer - 1, f.layers)) / f.layers : 0}%`;
     const rate = (f.perMinute * f.speed) / 1000;
@@ -255,18 +278,22 @@ export class QuarryPanel {
     this.ores.replaceChildren(...(rows.length ? rows : [h('span', 'qy-none', 'None uncovered yet')]));
   }
 
-  private apply(patch: Partial<{ width: number; depth: number; paused: boolean }>): void {
+  private apply(patch: Partial<{ width: number; depth: number; paused: boolean; mode: number }>): void {
     const f = this.f;
     if (!f) return;
     const [minW, maxW] = this.game.quarry_widths();
+    const mode = patch.mode ?? f.mode;
+    const maxDepth = mode === 3 ? f.maxUp : f.maxDown;
     let width = Math.round(patch.width ?? f.width);
     width = Math.max(minW, Math.min(maxW, width % 2 === 0 ? width + (width > f.width ? 1 : -1) : width));
-    const depth = Math.max(0, Math.min(f.maxDepth, Math.round(patch.depth ?? f.depth)));
+    const depth = Math.max(0, Math.min(maxDepth, Math.round(patch.depth ?? f.depth)));
     const paused = patch.paused ?? f.paused;
     this.pending = {};
-    this.game.set_quarry(...this.pos, width, depth, paused);
+    this.game.set_quarry(...this.pos, width, depth, paused, mode);
+    const qy = f.mode === 3 ? f.bottom : f.top;
+    const [top, bottom] = mode === 3 ? [qy + depth, qy] : [qy, Math.max(1, qy - depth)];
     // Show the choice at once; the next read confirms it.
-    this.f = { ...f, width, depth, paused, bottom: f.top - depth };
+    this.f = { ...f, width, depth, paused, mode, maxDepth, top, bottom };
     this.drawn = '';
     this.readAt = performance.now() - REFRESH_MS + 60;
     this.refresh(false);
@@ -294,9 +321,10 @@ export class QuarryPanel {
 
   /** A slider, −/+ steppers and a number box for `key`. The view follows a drag; the choice is made on release or
    * when a typed number is entered (each new box starts over from its top). */
-  private dimRow(label: string, min: number, max: number, step: number, key: 'width' | 'depth'): DimInputs {
+  private dimRow(labelText: string, min: number, max: number, step: number, key: 'width' | 'depth'): DimInputs {
     const set = (v: number) => this.apply({ [key]: v });
     const row = h('div', 'gr-dim-row');
+    const label = h('span', 'gr-dim-label', labelText);
     const input = document.createElement('input');
     Object.assign(input, { type: 'range', className: 'gr-range', min: String(min), max: String(max), step: String(step) });
     const num = document.createElement('input');
@@ -315,7 +343,7 @@ export class QuarryPanel {
     });
     const minus = button('gr-step', '−', () => set(Number(input.value) - step));
     const plus = button('gr-step', '+', () => set(Number(input.value) + step));
-    row.append(h('span', 'gr-dim-label', label), minus, input, plus, num);
-    return { row, input, num };
+    row.append(label, minus, input, plus, num);
+    return { row, label, input, num };
   }
 }

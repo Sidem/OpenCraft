@@ -2,19 +2,35 @@
 // A quiet presentation stage replaces terrain here; the game link opens the ordinary playable world.
 import init, { Game } from '../src/wasm/engine.js';
 import { Renderer } from '../src/render/renderer.ts';
+import { boxViews, waterConstants } from '../src/render/frame.ts';
+
+import { CLEAR } from '../src/render/sky/weather.ts';
 
 const status = document.querySelector('#status');
 try {
   const wasm = await init();
   const game = new Game(2024, 2);
   const stride = game.instance_floats();
+  // Static stage boxes use the same eight-word layout as the renderer (box_pack).
+  const half = new DataView(new ArrayBuffer(4));
+  const packSize = (x, y) => {
+    half.setFloat16(0, x, true);
+    half.setFloat16(2, y, true);
+    return half.getUint32(0, true);
+  };
   const renderer = new Renderer(document.querySelector('#scene'), 2, stride);
   renderer.setTextures(new Uint8Array(wasm.memory.buffer, game.texture_ptr(), game.texture_byte_len()),
     game.texture_size(), game.texture_layers());
   renderer.fovY = 48 * Math.PI / 180;
   game.set_third_person(4);
-  game.give(267, 600); // Iron pickaxe; selected in mining poses.
-  game.give(1, 64); // Stone; selected in placement poses.
+  game.set_view_cone(0, 1);
+  renderer.setWater(waterConstants(game));
+  const pick = game.find_item('Iron Pickaxe')[0];
+  const stone = game.find_item('Stone')[0];
+  game.give(pick, 1);
+  game.give(stone, 64);
+  const seasonFoliage = game.season_foliage(), seasonGround = game.season_ground();
+  const empty = new Float32Array(0);
   for (let i = 0; i < 3; i++) {
     game.update(1 / 60);
     game.begin_work();
@@ -58,7 +74,10 @@ try {
     pose = button.dataset.pose;
     clock = 0;
     game.teleport(...start);
-    game.select_slot(pose === 'place' ? 1 : 0);
+    const item = pose === 'place' ? stone : pose === 'mine' ? pick : 0;
+    for (let i = 0; i < game.hotbar_size(); i++) {
+      if (game.slot_item(i) === item) { game.select_slot(i); break; }
+    }
     document.querySelectorAll('[data-pose]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
   }));
   document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => {
@@ -84,23 +103,43 @@ try {
     for (let i = 0; i < 8 && game.work_step(); i++);
     const source = [game.eye_x(), game.eye_y(), game.eye_z()];
     const feet = [game.player_x(), game.player_y(), game.player_z()];
-    const yaw = view === 'front' ? Math.PI + 0.35 : view === 'back' ? -0.35 : game.yaw();
-    const pitch = view === 'shoulder' ? game.pitch() : -0.12;
-    const distance = 3.6;
+    const yaw = view === 'back' ? -0.35 : view === 'shoulder' ? game.camera_yaw() : Math.PI + 0.35;
+    const pitch = view === 'shoulder' ? game.camera_pitch() : -0.08;
+    const distance = view === 'portrait' ? .85 : 3.18;
     const eye = view === 'shoulder' ? source : [feet[0] - Math.sin(yaw) * distance,
-      feet[1] + 0.8 - Math.sin(pitch) * distance, feet[2] + Math.cos(yaw) * distance];
-    const count = game.instance_count();
+      feet[1] + (view === 'portrait' ? 1.54 : .795) - Math.sin(pitch) * distance, feet[2] + Math.cos(yaw) * distance];
+    const views = boxViews(game, wasm.memory, stride);
+    const count = views.boxCount;
     const boxes = new Float32Array((count + 2) * stride);
-    boxes.set(new Float32Array(wasm.memory.buffer, game.instance_ptr(), count * stride));
-    for (let i = 0; i < count * stride; i += stride) {
-      for (let a = 0; a < 3; a++) boxes[i + a] += source[a] - eye[a];
+    boxes.set(views.boxes);
+    // The engine emits camera-relative instance positions and 3x4 bone matrices.
+    // Copy before changing translation so the preview never modifies WASM storage.
+    const round = views.round.slice(), avatars = views.avatars.slice();
+    for (const data of [boxes, round]) {
+      for (let i = 0; i < data.length; i += stride) {
+        for (let a = 0; a < 3; a++) data[i + a] += source[a] - eye[a];
+      }
     }
-    const stage = (i, center, size, layer) => boxes.set([
-      ...center.map((v, a) => v - eye[a]), 0, ...size, 0, layer, layer, layer, 30, 0, 0, 1, 0,
-    ], i * stride);
-    stage(count, [feet[0], start[1] - 0.08, feet[2]], [7, 0.12, 7], 164);
-    stage(count + 1, [feet[0], start[1] - 0.013, feet[2]], [0.72, 0.007, 0.55], 162);
-    renderer.render({ eye, yaw, pitch, time: 0.5, boxes, boxCount: count + 2, target: null,
+    const size = game.avatar_floats();
+    for (let i = 0; i < avatars.length; i += size) {
+      for (let b = 0; b < size - 8; b += 12) {
+        for (let a = 0; a < 3; a++) avatars[i + b + a * 4 + 3] += source[a] - eye[a];
+      }
+    }
+    const words = new Uint32Array(boxes.buffer);
+    const platform = (i, offset, width, height, depth, layer) => {
+      boxes.set([feet[0] - eye[0], start[1] - offset - eye[1], feet[2] - eye[2]], i * stride);
+      words.set([packSize(width, height), packSize(depth, 0), 0, layer | layer << 10 | layer << 20,
+        15 | 2048 << 12], i * stride + 3);
+    };
+    platform(count, .08, 7, .12, 7, 164);
+    platform(count + 1, .013, .72, .007, .55, 162);
+    renderer.render({ ...views, eye, yaw, pitch, time: 0.39, days: 1.39, boxes, boxCount: count + 2, round, avatars,
+      weather: CLEAR, wind: [1, 0, 0], seasonFoliage, seasonGround, satellites: game.sky_satellites(), renderTime: game.render_time(),
+      target: null, targetFit: [], targetCorners: [], selectedItem: [], chopMark: new Int32Array(),
+      held: empty, halos: empty, haloCount: 0, haloFloats: game.halo_floats(),
+      fire: empty, fireCount: 0, fireFloats: game.fire_floats(),
+      smoke: new Uint32Array(), smokeCount: 0, smokeFloats: game.smoke_floats(), smokePhase: 0,
       mineProgress: 0, lineCells: new Int32Array(), quarryBoxes: new Int32Array(), cracks: new Int32Array(), underwater: false });
     status.textContent = `${document.querySelector('[data-pose][aria-pressed="true"]').textContent} · Live character animation · Your worlds are untouched`;
     requestAnimationFrame(frame);

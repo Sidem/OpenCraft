@@ -568,7 +568,6 @@ fn samples() -> Vec<Action> {
         Action::Join { key: u64::MAX - 5 },
         Action::Leave { pos: Vec3::new(-0.5, 1e9, f64::MIN_POSITIVE) },
         Action::Rotate { pos: IVec3::new(-7, 255, 1 << 20) },
-        Action::SetQuarry { pos, width: 3, depth: 2, paused: true },
         Action::MarkSite { a: (i32::MIN, 5), b: (-9, i32::MAX), level: 70, job: Job::Flatten },
         Action::RemoveSite { id: u32::MAX - 1 },
         Action::Upgrade { pos, tier: 2 },
@@ -689,6 +688,7 @@ fn samples() -> Vec<Action> {
         Action::RefillReserve { bed: pos, box_pos: pos + IVec3::new(1, 0, 0) },
         Action::SetWake { target: 1 },
         Action::Untill { pos: IVec3::new(3, 64, -2) },
+        Action::SetQuarry { pos, width: 3, depth: 2, paused: true, mode: 2 },
     ]
 }
 

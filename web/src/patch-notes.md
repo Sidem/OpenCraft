@@ -4,6 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-14 · v0.21.1 · Surface quarry modes, distinct metals & surveyor gear
+- **New real-world quarry excavation modes.** Open any Quarry console to switch between **Shaft** (straight down), **Terraced** (concentric open-pit benches stepping inward every 2 layers), **Haul ramp** (carves the pit while leaving a walkable clockwise spiral road along the walls), and **Hillside** (slices hills above the quarry top-down to a level floor with stepped highwall benches).
+- **Distinct Iron, Steel and Aluminium ingots & plates.** Rebuilt all six 3D models, textures and icons from scratch — warm matte cast Iron bars & riveted sheets, dark blued-steel strapped billet bundles & heavy bolted armor plates, and mirror-silver extruded Aluminium T-ingots & unrolling fluted coils — so every metal is immediately recognizable on belts, in inventories and in hand.
+- **Refitted surveyor character & wearable equipment.** Updated the human surveyor model and refitted all wearable gear to match; Hauler Packs and Hover Pack / Coal Jetpack now mount cleanly together on the upper back instead of overlapping.
+
 ## 2026-12-14 · v0.21.0 · Farming, animals and fishing
 - You play as a human surveyor with rolled sleeves and fingerless gloves. Hold F2 to see yourself and your equipment. Move the mouse to look around your character, scroll to zoom and release F2 to go back.
 - Cook ready-to-eat Packed Meals and Hearty Meals on a Camp Stove (works by hand or with belts, and stops cleanly when full). New normal worlds place a small workers' hut near spawn with a bed, a cold stove, a young cherry tree and a ripe patch of starter potatoes; older worlds give you a starter meal, plantable potatoes and a cherry sapling once per player. Bulk-loading a stove protects your last plantable crop seed by default.

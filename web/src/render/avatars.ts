@@ -26,7 +26,7 @@ export interface AvatarMeshData {
   indices: Uint16Array;
 }
 
-/** Builds the complete sculpted hero character mesh (body, tunic, boots, head, hair ribbons, and articulated hands). */
+/** Builds the complete sculpted hero character mesh (body, jacket, boots, head, hard hat, and articulated hands). */
 export function buildAvatarMesh(): AvatarMeshData {
   const b = makeSkinBuilder();
   buildAvatarBody(b);

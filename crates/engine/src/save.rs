@@ -67,7 +67,8 @@ use crate::Game;
 /// 123 = 2×1×1 bed shapes (`shape::BED_FOOT_BASE..=55`) and real-time `play_ticks` saved after loose items so recorded
 /// play time never speeds up during accelerated sleep (`api/save.rs`).
 /// 124 = `Inventory::selected` may be `NO_SLOT` (`HOTBAR_SLOTS`, empty hands / no hotbar slot selected).
-pub const SAVE_VERSION: u32 = 124;
+/// 125 = each quarry saves its excavation mode (`factory/quarry/dig_box.rs::QuarryMode`; older saves default to `Shaft`).
+pub const SAVE_VERSION: u32 = 125;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

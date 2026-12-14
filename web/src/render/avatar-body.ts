@@ -1,10 +1,8 @@
-// Heroic explorer body mesh (`avatars.ts`): continuous sculpted teal Champion-style tunic with flared hem & gold trim,
-// linen under-collar, diagonal leather baldric & hip satchel, draped burnt-orange scarf with dynamic flowing tail,
-// continuous seamless legs in fitted indigo trousers, cuffed leather adventurer boots, and continuous rolled sleeves.
+// Surveyor workwear. The jacket ends at the belt so the trouser legs can swing independently.
 
 import {
   addLoft, addRibbon, addTube, BIND, BONE, MAT, PART_BIT,
-  type BoneWeight, type LoftRing, type RibbonPoint, type SkinBuilder, type TubeFrame,
+  type LoftRing, type RibbonPoint, type SkinBuilder, type TubeFrame,
 } from './avatar-geo.ts';
 
 /** Builds torso, tunic, belt, baldric, scarf, legs, boots, and upper/lower sleeves into `b`. */
@@ -18,67 +16,39 @@ export function buildAvatarBody(b: SkinBuilder): void {
   }
 }
 
-/**
- * Continuous sculpted explorer tunic from flared lower hem (y = 0.67) up through fitted athletic waist (0.98),
- * sculpted chest & back (1.26), smooth sloping shoulders/trapezius (1.40) and V-cut neckline (1.44).
- */
+/** Short canvas work jacket with a contrasting inner collar. */
 function buildTunicAndTorso(b: SkinBuilder): void {
-  // Subtle front & side tunic hem curve (graceful split drape over thighs, like Link's Champion's Tunic).
-  const hemShape = (lift: number) => (a: number): readonly [number, number, number] => {
-    const front = Math.max(0, Math.sin(a)); // a = PI/2 is -Z front
-    const back = Math.max(0, -Math.sin(a));
-    const sideSplit = Math.pow(Math.abs(Math.cos(a)), 3);
-    const dy = lift * (0.045 * sideSplit + 0.025 * Math.pow(front, 4) - 0.02 * back);
-    return [1 + 0.04 * back, 1 + 0.06 * back, dy];
-  };
   // Athletic chest cross-section: gently flattened back with subtle shoulder-blade contour, full chest in front.
   const chestShape = (chestFull: number) => (a: number): readonly [number, number, number] => {
     const s = Math.sin(a);
     const front = s > 0 ? 1 + chestFull * Math.pow(s, 1.5) : 1 - 0.06 * Math.pow(-s, 2);
     return [1, front, 0];
   };
-  // Lower tunic hem weights blend pelvis + skirtBack on the back and slight thigh follow on left/right sides.
-  const hemWeights = (pelvisW: number, skirtW: number, legW: number) => (a: number): readonly BoneWeight[] => {
-    const ca = Math.cos(a), sa = Math.sin(a);
-    const back = Math.max(0, -sa);
-    const left = Math.max(0, -ca), right = Math.max(0, ca);
-    const bw: BoneWeight[] = [[BONE.pelvis, pelvisW]];
-    if (back > 0.05) bw.push([BONE.skirtBack, skirtW * back]);
-    if (left > 0.15 && legW > 0) bw.push([BONE.thighL, legW * left]);
-    if (right > 0.15 && legW > 0) bw.push([BONE.thighR, legW * right]);
-    return bw;
-  };
-
   const rings: LoftRing[] = [
-    // Flared tunic bottom hem (v = 0.0..0.10 gets subtle gold embroidery trim in shader!)
-    { cx: 0, cy: 0.675, cz: 0.014, rx: 0.232, rz: 0.168, v: 0.00, ao: 0.72, bw: [[BONE.pelvis, 1]], bwAt: hemWeights(0.45, 0.45, 0.28), shape: hemShape(1.0) },
-    { cx: 0, cy: 0.730, cz: 0.011, rx: 0.218, rz: 0.158, v: 0.09, ao: 0.84, bw: [[BONE.pelvis, 1]], bwAt: hemWeights(0.55, 0.35, 0.22), shape: hemShape(0.6) },
-    { cx: 0, cy: 0.815, cz: 0.008, rx: 0.200, rz: 0.144, v: 0.20, ao: 0.90, bw: [[BONE.pelvis, 1]], bwAt: hemWeights(0.75, 0.20, 0.10) },
-    { cx: 0, cy: 0.905, cz: 0.004, rx: 0.168, rz: 0.122, v: 0.32, ao: 0.82, bw: [[BONE.pelvis, 0.85], [BONE.spine, 0.15]] },
     // Fitted waist tucked cleanly under the leather belt (AO darkened right at the belt crease!)
     { cx: 0, cy: 0.975, cz: 0.002, rx: 0.144, rz: 0.108, v: 0.41, ao: 0.72, bw: [[BONE.pelvis, 0.45], [BONE.spine, 0.55]] },
-    { cx: 0, cy: 1.055, cz: 0.000, rx: 0.152, rz: 0.112, v: 0.51, ao: 0.90, bw: [[BONE.spine, 0.85], [BONE.chest, 0.15]] },
+    { cx: 0, cy: 1.055, cz: 0.000, rx: 0.164, rz: 0.116, v: 0.51, ao: 0.90, bw: [[BONE.spine, 0.85], [BONE.chest, 0.15]] },
     // Expanding athletic ribcage & V-tapered chest
-    { cx: 0, cy: 1.150, cz: -0.004, rx: 0.176, rz: 0.122, v: 0.63, ao: 0.96, bw: [[BONE.spine, 0.35], [BONE.chest, 0.65]], shape: chestShape(0.08) },
+    { cx: 0, cy: 1.150, cz: -0.004, rx: 0.185, rz: 0.122, v: 0.63, ao: 0.96, bw: [[BONE.spine, 0.35], [BONE.chest, 0.65]], shape: chestShape(0.08) },
     { cx: 0, cy: 1.255, cz: -0.006, rx: 0.202, rz: 0.130, v: 0.76, ao: 1.00, bw: [[BONE.chest, 1]], shape: chestShape(0.11) },
-    { cx: 0, cy: 1.345, cz: -0.002, rx: 0.208, rz: 0.122, v: 0.86, ao: 0.98, bw: [[BONE.chest, 0.92], [BONE.neck, 0.08]], shape: chestShape(0.06) },
+    { cx: 0, cy: 1.345, cz: -0.002, rx: 0.219, rz: 0.128, v: 0.86, ao: 0.98, bw: [[BONE.chest, 0.92], [BONE.neck, 0.08]], shape: chestShape(0.06) },
     // Smooth sloping shoulders & trapezius flowing organically into the neckline (NO square top!)
-    { cx: 0, cy: 1.412, cz: 0.004, rx: 0.168, rz: 0.102, v: 0.93, ao: 0.92, bw: [[BONE.chest, 0.72], [BONE.neck, 0.28]] },
+    { cx: 0, cy: 1.412, cz: 0.004, rx: 0.190, rz: 0.105, v: 0.93, ao: 0.92, bw: [[BONE.chest, 0.72], [BONE.neck, 0.28]] },
     { cx: 0, cy: 1.454, cz: 0.005, rx: 0.088, rz: 0.082, v: 1.00, ao: 0.80, bw: [[BONE.chest, 0.35], [BONE.neck, 0.65]] },
   ];
-  addLoft(b, rings, 18, MAT.tunic, PART_BIT.body, false, true);
+  addLoft(b, rings, 18, MAT.tunic, PART_BIT.body, true, true);
 
-  // Subtle cream linen undershirt collar peeking above the teal tunic neckline.
+  // Raised inner collar above the reflective yoke.
   addLoft(b, [
     { cx: 0, cy: 1.434, cz: 0.004, rx: 0.088, rz: 0.084, v: 0.0, ao: 0.82, bw: [[BONE.chest, 0.4], [BONE.neck, 0.6]] },
-    { cx: 0, cy: 1.468, cz: 0.003, rx: 0.076, rz: 0.076, v: 0.6, ao: 0.95, bw: [[BONE.chest, 0.2], [BONE.neck, 0.8]] },
-    { cx: 0, cy: 1.484, cz: 0.003, rx: 0.066, rz: 0.066, v: 1.0, ao: 0.85, bw: [[BONE.neck, 1]] },
+    { cx: 0, cy: 1.468, cz: 0.003, rx: 0.088, rz: 0.084, v: 0.6, ao: 0.95, bw: [[BONE.chest, 0.2], [BONE.neck, 0.8]] },
+    { cx: 0, cy: 1.491, cz: 0.004, rx: 0.078, rz: 0.074, v: 1.0, ao: 0.85, bw: [[BONE.neck, 1]] },
   ], 14, MAT.undershirt, PART_BIT.body, false, false);
 
-  // Inner hip/pelvis trousers core under the flared tunic skirt so looking up from below never sees hollow space.
+  // Bridge the legs to the waistband, including the underside of the belt.
   addLoft(b, [
-    { cx: 0, cy: 0.840, cz: 0.004, rx: 0.156, rz: 0.114, v: 0.0, ao: 0.65, bw: [[BONE.pelvis, 1]] },
-    { cx: 0, cy: 0.945, cz: 0.004, rx: 0.148, rz: 0.108, v: 1.0, ao: 0.70, bw: [[BONE.pelvis, 1]] },
+    { cx: 0, cy: 0.816, cz: 0.004, rx: 0.161, rz: 0.114, v: 0.0, ao: 0.65, bw: [[BONE.pelvis, 1]] },
+    { cx: 0, cy: 0.975, cz: 0.004, rx: 0.153, rz: 0.108, v: 1.0, ao: 0.70, bw: [[BONE.pelvis, 1]] },
   ], 12, MAT.trousers, PART_BIT.body, true, true);
 }
 
@@ -105,9 +75,11 @@ function buildBeltAndBaldric(b: SkinBuilder): void {
     { p: [-0.078, 1.065, -0.116], out: [-0.3, 0.0, -0.9], halfW: 0.024, thick: 0.010, v: 0.14, ao: 0.95, bw: [[BONE.spine, 0.8], [BONE.pelvis, 0.2]] },
     { p: [0.010, 1.180, -0.136], out: [0.0, 0.0, -1.0], halfW: 0.025, thick: 0.010, v: 0.28, ao: 1.00, bw: [[BONE.chest, 0.7], [BONE.spine, 0.3]] },
     { p: [0.090, 1.295, -0.136], out: [0.2, 0.1, -1.0], halfW: 0.025, thick: 0.010, v: 0.40, ao: 1.00, bw: [[BONE.chest, 1]] },
-    { p: [0.128, 1.385, -0.095], out: [0.2, 0.5, -0.8], halfW: 0.025, thick: 0.010, v: 0.48, ao: 0.98, bw: [[BONE.chest, 1]] },
-    { p: [0.132, 1.425,  0.002], out: [0.2, 1.0,  0.0], halfW: 0.025, thick: 0.010, v: 0.54, ao: 0.98, bw: [[BONE.chest, 1]] },
-    { p: [0.124, 1.385,  0.092], out: [0.2, 0.5,  0.8], halfW: 0.025, thick: 0.010, v: 0.62, ao: 0.96, bw: [[BONE.chest, 1]] },
+    { p: [0.136, 1.373, -0.126], out: [0.2, 0.5, -0.8], halfW: 0.025, thick: 0.010, v: 0.48, ao: 0.98, bw: [[BONE.chest, 1]] },
+    { p: [0.144, 1.427, -0.085], out: [0.2, 0.8, -0.5], halfW: 0.025, thick: 0.010, v: 0.51, ao: 0.98, bw: [[BONE.chest, 1]] },
+    { p: [0.145, 1.453,  0.002], out: [0.2, 1.0,  0.0], halfW: 0.025, thick: 0.010, v: 0.54, ao: 0.98, bw: [[BONE.chest, 1]] },
+    { p: [0.144, 1.427,  0.084], out: [0.2, 0.8,  0.5], halfW: 0.025, thick: 0.010, v: 0.58, ao: 0.98, bw: [[BONE.chest, 1]] },
+    { p: [0.136, 1.373,  0.117], out: [0.2, 0.5,  0.8], halfW: 0.025, thick: 0.010, v: 0.62, ao: 0.96, bw: [[BONE.chest, 1]] },
     { p: [0.092, 1.295,  0.118], out: [0.2, 0.1,  0.9], halfW: 0.025, thick: 0.010, v: 0.72, ao: 0.96, bw: [[BONE.chest, 1]] },
     { p: [0.014, 1.195,  0.122], out: [0.0, 0.0,  1.0], halfW: 0.025, thick: 0.010, v: 0.84, ao: 0.94, bw: [[BONE.chest, 0.8], [BONE.spine, 0.2]] },
     { p: [-0.078, 1.080, 0.110], out: [-0.3, 0.0, 0.9], halfW: 0.024, thick: 0.010, v: 0.93, ao: 0.92, bw: [[BONE.spine, 0.8], [BONE.chest, 0.2]] },
@@ -122,6 +94,20 @@ function buildBeltAndBaldric(b: SkinBuilder): void {
     { cx: 0.072, cy: 1.302, cz: -0.143, rx: 0.022, rz: 0.009, v: 1, ao: 0.95, bw: [[BONE.chest, 1]] },
   ], 8, MAT.brass, PART_BIT.body, true, true);
 
+  // Chest pocket and pencil sit on the side opposite the strap.
+  const patch = (x: number, y: number, z: number, w: number, h: number, mat: number) => {
+    const rows: LoftRing[] = [-1, 1].map(t => ({
+      cx: x, cy: y + t * h, cz: z, rx: w, rz: .009, v: (1 + t) / 2,
+      ao: .92, bw: [[BONE.chest, 1]],
+      shape: a => [1, 1, -.004 * Math.max(0, Math.sin(a))],
+    }));
+    addLoft(b, rows, 10, mat, PART_BIT.body, true, true);
+  };
+  patch(-.082, 1.269, -.141, .047, .049, MAT.undershirt);
+  patch(-.082, 1.305, -.148, .049, .013, MAT.leather);
+  patch(-.082, 1.299, -.157, .006, .006, MAT.brass);
+  patch(-.113, 1.333, -.136, .005, .020, MAT.helmet);
+
   // Sculpted leather explorer's hip satchel on the left hip.
   addLoft(b, [
     { cx: -0.184, cy: 0.840, cz: 0.012, rx: 0.024, rz: 0.052, v: 0.0, ao: 0.76, bw: [[BONE.pelvis, 0.85], [BONE.thighL, 0.15]] },
@@ -131,7 +117,7 @@ function buildBeltAndBaldric(b: SkinBuilder): void {
   ], 10, MAT.leatherDark, PART_BIT.body, true, true);
 }
 
-/** Draped burnt-orange explorer scarf wrapping the collar, plus a flowing ribbon tail driven by `BONE.scarfTail`. */
+/** Draped burnt-orange explorer scarf wrapping the collar, tucked inside the shoulder strap. */
 function buildScarf(b: SkinBuilder): void {
   const scarfShape = (a: number): readonly [number, number, number] => {
     const front = Math.max(0, Math.sin(a));
@@ -139,27 +125,15 @@ function buildScarf(b: SkinBuilder): void {
     return [1 + 0.06 * Math.abs(Math.cos(a)), 1 + 0.14 * front, -0.032 * Math.pow(front, 1.8)];
   };
   addLoft(b, [
-    { cx: 0, cy: 1.382, cz: 0.002, rx: 0.132, rz: 0.114, v: 0.0, ao: 0.78, bw: [[BONE.chest, 0.90], [BONE.neck, 0.10]], shape: scarfShape },
-    { cx: 0, cy: 1.422, cz: 0.002, rx: 0.135, rz: 0.120, v: 0.45, ao: 1.00, bw: [[BONE.chest, 0.75], [BONE.neck, 0.25]], shape: scarfShape },
+    { cx: 0, cy: 1.382, cz: 0.002, rx: 0.137, rz: 0.123, v: 0.0, ao: 0.78, bw: [[BONE.chest, 0.90], [BONE.neck, 0.10]], shape: scarfShape },
+    { cx: 0, cy: 1.422, cz: 0.002, rx: 0.130, rz: 0.119, v: 0.45, ao: 1.00, bw: [[BONE.chest, 0.75], [BONE.neck, 0.25]], shape: scarfShape },
     { cx: 0, cy: 1.458, cz: 0.004, rx: 0.110, rz: 0.104, v: 0.85, ao: 0.96, bw: [[BONE.chest, 0.50], [BONE.neck, 0.50]], shape: scarfShape },
     { cx: 0, cy: 1.468, cz: 0.004, rx: 0.086, rz: 0.084, v: 1.0, ao: 0.80, bw: [[BONE.chest, 0.35], [BONE.neck, 0.65]] },
   ], 16, MAT.scarf, PART_BIT.body, false, false);
 
-  // Flowing asymmetric scarf tail draping down the left-back shoulder, weighted smoothly onto `BONE.scarfTail`!
-  const tail: RibbonPoint[] = [
-    { p: [-0.045, 1.400, 0.105], out: [-0.15, 0.2, 0.95], halfW: 0.046, thick: 0.015, v: 0.00, ao: 0.85, bw: [[BONE.chest, 0.75], [BONE.scarfTail, 0.25]] },
-    { p: [-0.062, 1.310, 0.138], out: [-0.18, 0.1, 0.96], halfW: 0.052, thick: 0.013, v: 0.28, ao: 0.96, bw: [[BONE.chest, 0.25], [BONE.scarfTail, 0.75]] },
-    { p: [-0.075, 1.195, 0.156], out: [-0.15, 0.0, 0.98], halfW: 0.058, thick: 0.011, v: 0.62, ao: 1.00, bw: [[BONE.scarfTail, 1]] },
-    { p: [-0.086, 1.065, 0.168], out: [-0.10, -0.1, 0.98], halfW: 0.048, thick: 0.008, v: 0.88, ao: 0.98, bw: [[BONE.scarfTail, 1]] },
-    { p: [-0.092, 0.985, 0.174], out: [-0.08, -0.1, 0.98], halfW: 0.018, thick: 0.005, v: 1.00, ao: 0.94, bw: [[BONE.scarfTail, 1]] },
-  ];
-  addRibbon(b, tail, MAT.scarf, PART_BIT.body, false, true);
 }
 
-/**
- * Continuous sculpted leg (fitted indigo trousers from hip -> muscular thigh -> knee -> calf -> ankle) and
- * Hylian-inspired cuffed leather adventurer boot with sculpted sole, heel, arch and bending toe box.
- */
+/** Articulated work boots and trousers. */
 function buildLegAndBoot(b: SkinBuilder, side: -1 | 1): void {
   const thigh = side < 0 ? BONE.thighL : BONE.thighR;
   const shin = side < 0 ? BONE.shinL : BONE.shinR;
@@ -171,10 +145,10 @@ function buildLegAndBoot(b: SkinBuilder, side: -1 | 1): void {
   const legRings: LoftRing[] = [
     { cx: kx, cy: 0.340, cz: 0.004, rx: 0.055, rz: 0.060, v: 0.00, ao: 0.72, bw: [[shin, 1]] },
     { cx: kx, cy: 0.420, cz: 0.006, rx: 0.062, rz: 0.068, v: 0.15, ao: 0.92, bw: [[shin, 0.92], [thigh, 0.08]] },
-    { cx: kx, cy: 0.495, cz: -0.006, rx: 0.063, rz: 0.068, v: 0.30, ao: 0.96, bw: [[thigh, 0.50], [shin, 0.50]] },
+    { cx: kx, cy: 0.495, cz: -0.006, rx: 0.074, rz: 0.076, v: 0.30, ao: 0.96, bw: [[thigh, 0.50], [shin, 0.50]] },
     { cx: kx, cy: 0.575, cz: -0.004, rx: 0.072, rz: 0.078, v: 0.46, ao: 0.98, bw: [[thigh, 0.90], [shin, 0.10]] },
-    { cx: (hx + kx) * 0.5, cy: 0.700, cz: 0.004, rx: 0.076, rz: 0.082, v: 0.68, ao: 0.96, bw: [[thigh, 1]] },
-    { cx: hx * 0.94, cy: 0.835, cz: 0.006, rx: 0.078, rz: 0.082, v: 0.86, ao: 0.84, bw: [[thigh, 0.78], [BONE.pelvis, 0.22]] },
+    { cx: (hx + kx) * 0.5, cy: 0.700, cz: 0.004, rx: 0.088, rz: 0.095, v: 0.68, ao: 0.96, bw: [[thigh, 1]] },
+    { cx: hx * 0.94, cy: 0.835, cz: 0.006, rx: 0.09, rz: 0.099, v: 0.86, ao: 0.84, bw: [[thigh, 0.78], [BONE.pelvis, 0.22]] },
     { cx: hx * 0.84, cy: 0.930, cz: 0.006, rx: 0.076, rz: 0.080, v: 1.00, ao: 0.72, bw: [[BONE.pelvis, 0.72], [thigh, 0.28]] },
   ];
   addLoft(b, legRings, 14, MAT.trousers, PART_BIT.body, false, true);
@@ -229,10 +203,10 @@ function buildSleeveAndForearm(b: SkinBuilder, side: -1 | 1): void {
 
   // Upper tunic sleeve (shoulder deltoid -> elbow): tagged `PART_BIT.body` so 1st-person POV never draws shoulder caps!
   const upperSleeve: TubeFrame[] = [
-    { p: [sx - side * 0.016, sy + 0.026, sz], ru: 0.016, rw: 0.020, v: 0.16, ao: 0.92, bw: [[BONE.chest, 0.75], [ua, 0.25]] },
-    { p: [sx - side * 0.006, sy + 0.016, sz], ru: 0.044, rw: 0.048, v: 0.22, ao: 0.98, bw: [[BONE.chest, 0.50], [ua, 0.50]] },
-    { p: [sx + side * 0.004, sy - 0.006, sz + 0.002], ru: 0.058, rw: 0.062, v: 0.30, ao: 1.00, bw: [[BONE.chest, 0.22], [ua, 0.78]] },
-    { p: [sx + side * 0.010, sy - 0.062, sz + 0.004], ru: 0.056, rw: 0.060, v: 0.42, ao: 0.98, bw: [[ua, 1]] },
+    { p: [sx - side * 0.035, sy + 0.032, sz], ru: 0.016, rw: 0.020, v: 0.16, ao: 0.92, bw: [[BONE.chest, 0.75], [ua, 0.25]] },
+    { p: [sx - side * 0.006, sy + 0.016, sz], ru: 0.061, rw: 0.065, v: 0.22, ao: 0.98, bw: [[BONE.chest, 0.50], [ua, 0.50]] },
+    { p: [sx + side * 0.004, sy - 0.006, sz + 0.002], ru: 0.073, rw: 0.077, v: 0.30, ao: 1.00, bw: [[BONE.chest, 0.22], [ua, 0.78]] },
+    { p: [sx + side * 0.010, sy - 0.062, sz + 0.004], ru: 0.066, rw: 0.071, v: 0.42, ao: 0.98, bw: [[ua, 1]] },
     { p: [(sx + ex) * 0.5, (sy + ey) * 0.5, (sz + ez) * 0.5], ru: 0.052, rw: 0.055, v: 0.56, ao: 0.96, bw: [[ua, 0.95], [fa, 0.05]] },
     { p: [ex, ey, ez], ru: 0.049, rw: 0.052, v: 0.72, ao: 0.92, bw: [[ua, 0.45], [fa, 0.55]] },
   ];

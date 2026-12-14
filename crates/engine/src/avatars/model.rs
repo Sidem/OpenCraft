@@ -238,7 +238,7 @@ pub(super) fn push_avatar_muzzle(
     }
 
     // 6. Synchronized Arm Pendulum (opposite-leg cos phase, elbow lag, cross-body sprint pump) + Held Items!
-    let mut rig = Rig { out, at, yaw, head_yaw: head_world_yaw, muzzle: None, torch_flames: Vec::new() };
+    let mut rig = Rig { out, at, yaw, muzzle: None, torch_flames: Vec::new() };
     let upper_len = (BIND[FOREARM_R] - BIND[UPPER_ARM_R]).length();
     let fore_len = (BIND[HAND_R] - BIND[FOREARM_R]).length();
     let mut hand_poses = [HandPose { mode: GRIP_BARE, curl: 0.0 }; 2];
@@ -363,16 +363,11 @@ pub(super) fn push_avatar_muzzle(
         hand_poses[usize::from(side > 0.0)] = hp;
 
         rig.held_item(anchor, item_pitch, 0.0, held, 1.0, false, &item_pose);
-        worn::wrist(&mut rig, &outfit.worn, elbow_pos, wrist_pos);
     }
 
-    // 7. Worn equipment attached directly to the solved chest, pelvis, head and boot bones (omitted while asleep).
+    // 7. Worn equipment attached directly to the solved skeleton bones (omitted while asleep).
     if lay < 0.5 {
-        worn::back(&mut rig, &outfit.worn, sk.bones[CHEST].pos, sk.bones[PELVIS].pos, torso_pitch, torso_roll, m);
-        worn::waist(&mut rig, &outfit.worn, sk.bones[PELVIS].pos, torso_pitch);
-        worn::head(&mut rig, &outfit.worn, sk.bones[HEAD].pos + Vec3::new(0.0, 0.095, 0.0), head_target_pitch);
-        worn::ankle(&mut rig, &outfit.worn, sk.bones[FOOT_L].pos, -1.0);
-        worn::ankle(&mut rig, &outfit.worn, sk.bones[FOOT_R].pos, 1.0);
+        worn::dress(&mut rig, &outfit.worn, &sk, m);
     }
 
     // 7b. Supine resting transform: smoothly reclines the 22-bone rig onto its back on the mattress/pillow!
@@ -408,7 +403,6 @@ pub(super) struct Rig<'a> {
     pub out: &'a mut Vec<f32>,
     pub at: Vec3,
     pub yaw: f64,
-    pub head_yaw: f64,
     pub muzzle: Option<Muzzle>,
     pub torch_flames: Vec<TorchFlame>,
 }
@@ -427,18 +421,6 @@ impl Rig<'_> {
         self.out[i + 12] = pitch as f32;
         self.out[i + 13] = roll as f32;
         self.out[i + 14] = taper;
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn round_part(&mut self, center: Vec3, size: [f32; 3], pitch: f64, roll: f64, taper: f32, layer: u16) {
-        self.part(center, size, pitch, roll, taper, layer);
-        make_round(self.out, Axis::Up, taper);
-    }
-
-    pub(super) fn round_link(&mut self, from: Vec3, to: Vec3, mut size: [f32; 3], layer: u16) {
-        let delta = to - from;
-        size[1] = delta.length() as f32;
-        self.round_part((from + to) * 0.5, size, (-delta.z).atan2(-delta.y), 0.0, 0.92, layer);
     }
 
     /// `held` in the hand at `hand` turned by `pitch`, at `scale` times its size on an avatar.

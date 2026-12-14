@@ -1,10 +1,32 @@
 /* Quarry console (quarry.ts + quarry-view.ts): what it adds to the shared `.gr-` console styles of grader-panel.css:
-   the view's frame, the typed width and depth, and the list of uncovered ore. Prefix `.qy-`. */
+   the view's frame, mode switcher, typed width and depth, and the list of uncovered ore. Prefix `.qy-`. */
 
 .qy-dialog { width: min(920px, 95vw); }
 .qy-body { grid-template-columns: minmax(0, 1fr) 340px; }
 
 .qy-frame { border-color: rgba(251, 191, 36, 0.32); max-height: 70vh; margin: 0 auto; }
+
+.qy-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 8px; }
+
+.qy-mode {
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font: 600 11px var(--font);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.qy-mode:hover { border-color: rgba(251, 191, 36, 0.45); color: #f8fafc; }
+
+.qy-mode[aria-pressed='true'] {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.72);
+  color: #fde68a;
+}
 
 .qy-num { width: 52px; box-sizing: border-box; }
 .qy-num:focus { outline: none; border-color: rgba(251, 191, 36, 0.6); }

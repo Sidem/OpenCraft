@@ -196,13 +196,13 @@ pub enum Action {
     RemoveGhost {
         pos: IVec3,
     },
-    /// Sets the quarry at `pos`'s box (its width and its depth in layers, `factory/quarry/dig_box.rs`) and whether it
-    /// is paused.
+    /// Sets the quarry at `pos`'s box (`width`, `depth`, `mode`, `factory/quarry/dig_box.rs`) and pause.
     SetQuarry {
         pos: IVec3,
         width: u8,
         depth: u8,
         paused: bool,
+        mode: u8,
     },
     /// Marks a terraforming site between corners `a` and `b`: `job` to `level` (`Sites::mark` refuses misfits).
     MarkSite {

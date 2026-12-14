@@ -18,7 +18,8 @@ mod model;
 mod readout;
 
 pub use dig_box::{
-    max_depth, survey, valid_width, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, QUARRIABLE,
+    max_depth, max_depth_for, survey, valid_width, DigBox, QuarryMode, DEFAULT_DEPTH, DEFAULT_WIDTH, MAX_WIDTH,
+    MIN_WIDTH, QUARRIABLE,
 };
 
 use crate::block::{self, BlockId, AIR, LIQUID};
@@ -82,9 +83,10 @@ pub struct Quarry {
     pub tier: u8,
     /// Where the box lies, as a `DIRS` index (the placing player's facing, turned with R).
     pub facing: u8,
-    /// The box's width (odd, `valid_width`) and how many layers below the quarry's level it digs (`max_depth` at most).
+    /// The box's width (odd, `valid_width`), depth/cut height (`max_depth_for` at most), and excavation profile.
     pub width: u8,
     pub depth: u8,
+    pub mode: QuarryMode,
     pub paused: bool,
     /// The next cell of the box (`DigBox::cell`).
     pub next: u32,
@@ -112,6 +114,7 @@ impl Quarry {
             facing: facing % 4,
             width: DEFAULT_WIDTH,
             depth: DEFAULT_DEPTH.min(max_depth(pos.y)),
+            mode: QuarryMode::Shaft,
             paused: false,
             next: 0,
             progress: 0,
@@ -139,7 +142,7 @@ impl Quarry {
     }
 
     pub fn dig_box(&self) -> DigBox {
-        DigBox::new(self.pos, self.facing, self.width, self.depth)
+        DigBox::new(self.pos, self.facing, self.width, self.depth, self.mode)
     }
 
     /// Whether it would dig this tick if powered (its grid counts it as demand).
@@ -147,12 +150,12 @@ impl Quarry {
         matches!(self.status, QuarryStatus::Digging | QuarryStatus::NoPower)
     }
 
-    /// Takes the panel's choices (`width` already valid; `depth` kept above bedrock); a different box starts over from
-    /// its first cell.
-    pub fn set(&mut self, width: u8, depth: u8, paused: bool) {
-        let depth = depth.min(max_depth(self.pos.y));
-        if (width, depth) != (self.width, self.depth) {
-            (self.width, self.depth) = (width, depth);
+    /// Takes the panel's choices (`width` already valid; `depth` kept within world bounds for `mode`); a different
+    /// box or mode starts over from its first cell.
+    pub fn set(&mut self, width: u8, depth: u8, paused: bool, mode: QuarryMode) {
+        let depth = depth.min(max_depth_for(self.pos.y, mode));
+        if (width, depth, mode) != (self.width, self.depth, self.mode) {
+            (self.width, self.depth, self.mode) = (width, depth, mode);
             (self.next, self.progress) = (0, 0);
             self.park();
         }
@@ -211,6 +214,10 @@ impl Quarry {
             if self.next >= dig.cells() {
                 return None;
             }
+            if !dig.includes(self.next) {
+                (self.next, self.progress) = (self.next + 1, 0);
+                continue;
+            }
             let cell = dig.cell(self.next);
             let id = world.block_anywhere_or_generate(cell);
             if QUARRIABLE[id as usize] || LIQUID[id as usize] {
@@ -240,10 +247,12 @@ impl Quarry {
         }
     }
 
-    /// Puts the model's head over the next cell.
+    /// Puts the model's head over the next cell to be excavated.
     fn park(&mut self) {
         let dig = self.dig_box();
-        self.head = dig.cell(self.next.min(dig.cells().saturating_sub(1)));
+        let total = dig.cells();
+        let at = (self.next..total).find(|&i| dig.includes(i)).unwrap_or_else(|| total.saturating_sub(1));
+        self.head = dig.cell(at);
         self.from = self.head;
     }
 
@@ -288,6 +297,7 @@ impl Machine for Quarry {
             key.write_state(w);
             w.i32(*y);
         }
+        w.u8(self.mode as u8);
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Quarry> {
@@ -295,7 +305,7 @@ impl Machine for Quarry {
         // Before save 96 the width and depth bytes were indices into fixed lists.
         let (width, depth, empty) =
             if r.version < 96 { dig_box::legacy(pos.y, width, depth)? } else { (width, depth, false) };
-        if facing > 3 || !valid_width(width) || depth > max_depth(pos.y) {
+        if facing > 3 || !valid_width(width) {
             return None;
         }
         let mut q = Quarry::new(pos, facing);
@@ -315,6 +325,12 @@ impl Machine for Quarry {
         }
         for _ in 0..r.count()?.min(MAX_FOUND) {
             q.found.push((DepositKey::read_state(r)?, r.i32()?));
+        }
+        if r.version >= 125 {
+            q.mode = QuarryMode::from_u8(r.u8()?)?;
+        }
+        if q.depth > max_depth_for(pos.y, q.mode) {
+            return None;
         }
         q.park();
         Some(q)

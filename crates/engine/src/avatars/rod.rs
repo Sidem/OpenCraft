@@ -172,7 +172,7 @@ impl RodMotion {
 /// A caught fish on the line: `item`'s model `size` blocks long, its mouth (the model's -x end) up at `at`
 /// (camera-relative), turned by `yaw`.
 pub(crate) fn push_catch(out: &mut Vec<f32>, item: ItemId, at: Vec3, yaw: f64, size: f64) {
-    let mut rig = Rig { out, at, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
+    let mut rig = Rig { out, at, yaw, muzzle: None, torch_flames: Vec::new() };
     let hung = Vec3::new(0.0, -size * 0.5, 0.0);
     rig.model_parts(&grip::placed_parts(item, hung, grip::rz_m(-FRAC_PI_2), size));
 }

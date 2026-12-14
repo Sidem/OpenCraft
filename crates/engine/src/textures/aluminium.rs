@@ -68,21 +68,24 @@ fn crushed_bauxite(x: i32, y: i32) -> [u8; 4] {
     }
 }
 
-/// A light bar with a bright top edge: whiter and cooler than iron.
+/// Ultra-bright mirror-silver aluminium ingot with a crisp diagonal chrome sheen.
 fn ingot(x: i32, y: i32) -> [u8; 4] {
-    let k = 0.92 + 0.06 * n(403, x, y) + if y < 4 { 0.1 } else { 0.0 };
-    rgb([206.0, 214.0, 222.0], k)
+    let glint = if (x + y - 14).abs() <= 2 { 0.12 } else { 0.0 };
+    let k = 0.94 + 0.05 * n(403, x, y) + glint;
+    rgb([226.0, 240.0, 248.0], k)
 }
 
-/// A pale plate with a dark rivet at each corner.
+/// Bright aerospace mirror-silver aluminium sheet with fine parallel flute sheen.
 fn plate(x: i32, y: i32) -> [u8; 4] {
-    let rivet = (x == 2 || x == 13) && (y == 2 || y == 13);
-    let k = 0.94 + 0.06 * n(404, x, y);
-    if rivet {
-        rgb([120.0, 128.0, 140.0], 1.0)
+    let flute = if y % 4 == 1 {
+        0.08
+    } else if y % 4 == 3 {
+        -0.06
     } else {
-        rgb([218.0, 224.0, 232.0], k)
-    }
+        0.0
+    };
+    let k = 0.94 + 0.04 * n(404, x, y) + flute;
+    rgb([234.0, 246.0, 252.0], k)
 }
 
 /// A green cell body under a copper cap, with a dark plus sign.

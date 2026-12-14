@@ -176,16 +176,16 @@ pub(super) fn smelter(x: i32, y: i32, side: bool) -> [u8; 4] {
     }
 }
 
-/// Rolled steel: brushed streaks, a bevelled edge and a punched hole in each corner.
+/// Rolled warm cast iron: subtle horizontal mill streaks, a bevelled edge and four forged corner rivets.
 pub(super) fn plate(x: i32, y: i32) -> [u8; 4] {
     let hole = (x == 2 || x == 13) && (y == 2 || y == 13);
     let k = 0.9 + 0.1 * n(59, x / 6, y) + 0.04 * n(60, x, y);
     if hole {
-        rgb([52.0, 54.0, 60.0], 1.0)
+        rgb([58.0, 50.0, 46.0], 1.0)
     } else if x == 0 || y == 0 || x == 15 || y == 15 {
-        rgb([150.0, 156.0, 166.0], 0.8)
+        rgb([138.0, 126.0, 116.0], 0.85)
     } else {
-        rgb([168.0, 174.0, 184.0], k)
+        rgb([168.0, 156.0, 144.0], k)
     }
 }
 

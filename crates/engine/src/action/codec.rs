@@ -16,12 +16,13 @@ mod write_late;
 
 /// Number of tags in use; `read` refuses the rest.
 #[cfg(test)]
-pub const TAG_COUNT: u8 = 127;
-/// Tags only read, never written: 4, the filter's old one item straight on, now a `FilterPick` (tag 73); 38, the
-/// personal drone's old fetch, now an `Action::Drone` (tag 72); 53 and 84, the old pack and gloves upgrades, now an
-/// `UpgradeGear` (tag 85); 89, the single-floor `SetGrader`, now layered (tag 102).
+pub const TAG_COUNT: u8 = 128;
+/// Tags only read, never written: 4, the filter's old one item straight on, now a `FilterPick` (tag 73); 20, the
+/// shaft-only `SetQuarry`, now with mode (tag 127); 38, the personal drone's old fetch, now an `Action::Drone` (tag
+/// 72); 53 and 84, the old pack and gloves upgrades, now an `UpgradeGear` (tag 85); 89, the single-floor `SetGrader`,
+/// now layered (tag 102).
 #[cfg(test)]
-pub const READ_ONLY: [u8; 5] = [4, 38, 53, 84, 89];
+pub const READ_ONLY: [u8; 6] = [4, 20, 38, 53, 84, 89];
 
 impl Action {
     pub fn write(&self, w: &mut ByteWriter) {
@@ -134,12 +135,13 @@ impl Action {
                 w.u8(step);
                 w.u32(rgb);
             }
-            Action::SetQuarry { pos, width, depth, paused } => {
-                w.u8(20);
+            Action::SetQuarry { pos, width, depth, paused, mode } => {
+                w.u8(127);
                 w.ivec3(pos);
                 w.u8(width);
                 w.u8(depth);
                 w.bool(paused);
+                w.u8(mode);
             }
             Action::MarkSite { a, b, level, job } => {
                 w.u8(21);

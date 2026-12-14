@@ -218,13 +218,13 @@ ITEMS = [Entry(layer, name, make, **kw) for layer, name, make, kw in (
     (68, "scanner", lambda: items.scanner(kit.GREEN, 68), {}), (166, "scanner_mk2", lambda: items.scanner(kit.VIOLET, 166), {}),
     (165, "strategy_fog", items.fog, dict(tiles=True)),
     # metals
-    (23, "iron_ingot", lambda: items.ingot(icons.IRON_HEAD, 23), {}), (24, "copper_ingot", lambda: items.ingot(machines.COPPER, 24), {}),
-    (27, "iron_plate", lambda: items.plate_item(icons.IRON_HEAD, 27), {}), (28, "copper_wire", items.wire, {}),
+    (23, "iron_ingot", lambda: items.iron_ingot(23), {}), (24, "copper_ingot", lambda: items.ingot(machines.COPPER, 24), {}),
+    (27, "iron_plate", lambda: items.iron_plate(27), {}), (28, "copper_wire", items.wire, {}),
     (383, "copper_coil", lambda: items.wire(28, rings=True), {}),
     (70, "iron_rod", items.rod, {}), (71, "screw", items.screw, {}), (113, "gear", icons.gear_icon, {}),
-    (131, "steel_ingot", lambda: items.ingot(icons.STEEL_HEAD, 131), {}), (132, "steel_plate", lambda: items.plate_item(icons.STEEL_HEAD, 132), {}),
+    (131, "steel_ingot", lambda: items.steel_ingot(131), {}), (132, "steel_plate", lambda: items.steel_plate(132), {}),
     (133, "steel_beam", items.beam, {}), (137, "steel_head", items.forged, {}), (130, "slag", items.slag, {}),
-    (188, "aluminium_ingot", lambda: items.ingot(items.ALUMINIUM, 188), {}), (189, "aluminium_plate", lambda: items.plate_item(items.ALUMINIUM, 189), {}),
+    (188, "aluminium_ingot", lambda: items.aluminium_ingot(188), {}), (189, "aluminium_plate", lambda: items.aluminium_plate(189), {}),
     (153, "silicon", items.silicon, {}), (69, "core_drill", items.core_drill, {}),
     # ores and what is made of them
     (186, "bauxite_ore", ores.bauxite, dict(tiles=True, real=True)), (202, "oil_sand", ores.oil_sand, dict(tiles=True, real=True)),

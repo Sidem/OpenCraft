@@ -200,12 +200,13 @@ impl Factory {
         }
     }
 
-    /// Sets the quarry at `pos`'s box (its width, ignored unless `valid_width`, and depth in layers; a new box starts
-    /// over) and pause.
-    pub fn set_quarry(&mut self, pos: IVec3, width: u8, depth: u8, paused: bool) {
+    /// Sets the quarry at `pos`'s box (`width`, `depth`, excavation `mode`) and pause; invalid widths/modes are ignored.
+    pub fn set_quarry(&mut self, pos: IVec3, width: u8, depth: u8, paused: bool, mode: u8) {
         if let Some(&Slot::Quarry(i)) = self.at.get(&pos) {
-            if valid_width(width) {
-                self.quarries[i as usize].set(width, depth, paused);
+            if let Some(m) = super::QuarryMode::from_u8(mode) {
+                if valid_width(width) {
+                    self.quarries[i as usize].set(width, depth, paused, m);
+                }
             }
         }
     }

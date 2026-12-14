@@ -7,7 +7,7 @@
 //! lower it lies than the quarry's level, so the pit shows as it deepens. To show more round the box: `MARGIN`.
 
 use crate::block::{is_leaves, AIR};
-use crate::factory::{DigBox, MAX_WIDTH};
+use crate::factory::{DigBox, QuarryMode, MAX_WIDTH};
 use crate::math::IVec3;
 use crate::Game;
 
@@ -28,7 +28,7 @@ impl Game {
     /// `MARGIN` from the bottom, and its box starts on the row above. Empty if there is no quarry there.
     pub(crate) fn quarry_view_at(&self, pos: IVec3) -> Vec<u8> {
         let Some(q) = self.sim.factory.quarry(pos) else { return Vec::new() };
-        let frame = DigBox::new(pos, q.dig_box().facing, MAX_WIDTH, 0);
+        let frame = DigBox::new(pos, q.dig_box().facing, MAX_WIDTH, 0, QuarryMode::Shaft);
         let half = i32::from(MAX_WIDTH) / 2 + MARGIN;
         let (cols, rows) = (2 * half + 1, i32::from(MAX_WIDTH) + 2 * MARGIN + 1);
         let mut out = Vec::with_capacity(VIEW_HEADER + (cols * rows * 4) as usize);

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Kestrel · OpenCraft character preview</title>
+    <title>Surveyor · OpenCraft character preview</title>
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; background: #101f28; color: #e3eadf; font: 15px/1.5 system-ui, sans-serif; }
@@ -23,8 +23,8 @@
     </style>
   </head>
   <body>
-    <canvas id="scene" aria-label="Animated Kestrel survey robot"></canvas>
-    <header><span class="eyebrow">OpenCraft · Field survey unit</span><h1>Kestrel</h1><p>A small explorer built for a big frontier.<br />Ivory shell. Teal joints. Amber optics.</p></header>
+    <canvas id="scene" aria-label="Animated Surveyor player model"></canvas>
+    <header><span class="eyebrow">OpenCraft · Player model</span><h1>Surveyor</h1><p>Field engineer with a reinforced hard hat, canvas work jacket and tool belt.</p></header>
     <a class="link" href="/">Play the game ↗</a>
     <span id="crosshair" aria-hidden="true">+</span>
     <footer>
@@ -34,7 +34,7 @@
         <button data-pose="sneak">Crouch walk</button><button data-pose="mine">Mine</button>
         <button data-pose="place">Place</button><button data-pose="jump">Jump</button>
       </nav>
-      <nav aria-label="View"><button data-view="front" aria-pressed="true">Front</button><button data-view="back">Back</button><button data-view="shoulder">In-game shoulder view</button><select aria-label="Aim direction" id="aim"><option value="0">Look level</option><option value="0.55">Look up</option><option value="-0.55">Look down</option></select></nav>
+      <nav aria-label="View"><button data-view="front" aria-pressed="true">Front</button><button data-view="portrait">Portrait</button><button data-view="back">Back</button><button data-view="shoulder">In-game shoulder view</button><select aria-label="Aim direction" id="aim"><option value="0">Look level</option><option value="0.55">Look up</option><option value="-0.55">Look down</option></select></nav>
       <p id="status">Preparing character…</p>
     </footer>
     <script type="module" src="/art/character.js"></script>

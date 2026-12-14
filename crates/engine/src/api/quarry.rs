@@ -11,10 +11,11 @@ use crate::{Game, TICK_RATE};
 
 #[wasm_bindgen]
 impl Game {
-    /// The quarry console's figures, or empty if there is no quarry there: `[width, depth (layers below it), 1 if
-    /// paused, layer being dug, layers, blocks dug, blocks left (in loaded ground), deepest depth, its y, the box's
-    /// bottom y, speed in thousandths, blocks a minute at full power, kW, tier (0 = Mk1), items held, output slots used, output
-    /// slots]`.
+    /// The quarry console's figures, or empty if there is no quarry there: `[width, depth (layers below it, or above
+    /// for Hillside), 1 if paused, layer being dug, layers, blocks dug, blocks left (in loaded ground), deepest depth
+    /// for current mode, box top y, box bottom y, speed in thousandths, blocks a minute at full power, kW, tier (0 =
+    /// Mk1), items held, output slots used, output slots, mode (0 Shaft, 1 Terraced, 2 Ramp, 3 Hillside), max downward
+    /// depth, max hillside height]`.
     pub fn quarry_panel(&self, x: i32, y: i32, z: i32) -> Vec<u32> {
         let Some(q) = self.sim.factory.quarry(IVec3::new(x, y, z)) else { return Vec::new() };
         let dig = q.dig_box();
@@ -23,9 +24,16 @@ impl Game {
         let held = q.out.slots.iter().map(|s| s.count).sum::<u32>();
         let used = q.out.slots.iter().filter(|s| !s.is_empty()).count() as u32;
         let mut v = vec![u32::from(q.width), u32::from(q.depth), u32::from(q.paused), layer, layers, q.dug, left];
-        v.extend([u32::from(factory::max_depth(y)), y.max(0) as u32, dig.bottom.max(0) as u32]);
+        v.extend([u32::from(factory::max_depth_for(y, q.mode)), dig.top.max(0) as u32, dig.bottom.max(0) as u32]);
         v.extend([q.speed, TICK_RATE * 60 / q.stats().dig_ticks, q.stats().power, u32::from(q.tier)]);
-        v.extend([held, used, q.out.slots.len() as u32]);
+        v.extend([
+            held,
+            used,
+            q.out.slots.len() as u32,
+            u32::from(q.mode as u8),
+            u32::from(factory::max_depth_for(y, factory::QuarryMode::Shaft)),
+            u32::from(factory::max_depth_for(y, factory::QuarryMode::Hillside)),
+        ]);
         v
     }
 
@@ -59,9 +67,10 @@ impl Game {
         vec![u32::from(factory::MIN_WIDTH), u32::from(factory::MAX_WIDTH)]
     }
 
-    /// Sets the quarry's box (an odd width, a depth in layers below it) and pause (next tick; a new box starts over
-    /// from its top).
-    pub fn set_quarry(&mut self, x: i32, y: i32, z: i32, width: u8, depth: u8, paused: bool) {
-        self.act(Action::SetQuarry { pos: IVec3::new(x, y, z), width, depth, paused });
+    /// Sets the quarry's box (odd `width`, `depth` in layers, excavation `mode`: 0 Shaft, 1 Terraced, 2 Haul ramp,
+    /// 3 Hillside) and pause (next tick; a new box or mode starts over from its top).
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_quarry(&mut self, x: i32, y: i32, z: i32, width: u8, depth: u8, paused: bool, mode: u8) {
+        self.act(Action::SetQuarry { pos: IVec3::new(x, y, z), width, depth, paused, mode });
     }
 }

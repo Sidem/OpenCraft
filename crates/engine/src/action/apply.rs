@@ -165,7 +165,9 @@ impl Sim {
             Action::RemoveGhost { pos } => {
                 self.ghosts.remove_at(pos);
             }
-            Action::SetQuarry { pos, width, depth, paused } => self.factory.set_quarry(pos, width, depth, paused),
+            Action::SetQuarry { pos, width, depth, paused, mode } => {
+                self.factory.set_quarry(pos, width, depth, paused, mode)
+            }
             Action::SetGrader { pos, spare_ores, floors, width, depth, offset } => {
                 self.factory.set_grader(pos, spare_ores, floors, width, depth, offset)
             }

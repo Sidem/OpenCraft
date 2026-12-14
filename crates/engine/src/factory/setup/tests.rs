@@ -16,7 +16,7 @@ pub(crate) fn samples() -> Vec<Setup> {
         Setup::Keep { slot: 47, item: IRON_PLATE, count: 800 },
         Setup::Channel(6),
         Setup::Led { step: 2, rgb: 0x3366cc },
-        Setup::Quarry { width: 9, depth: 12 },
+        Setup::Quarry { width: 9, depth: 12, mode: 0 },
         Setup::Grader { spare: true, floor: crate::block::CONCRETE, width: 25, depth: 20, offset: -3 },
         Setup::Shape(crate::shape::SLAB_B2),
         Setup::Paint(crate::colour::set_face(0, 2, 5)),
@@ -26,6 +26,7 @@ pub(crate) fn samples() -> Vec<Setup> {
         Setup::Logic(SensorConfig { op: LogicOp::Delay, on_at: 3, in_b: 5, ..SensorConfig::from_legacy_rule(2) }),
         Setup::SignalTo(IVec3::new(5, 0, -9)),
         Setup::SignalFrom(IVec3::new(-1, 4, 0)),
+        Setup::Quarry { width: 9, depth: 12, mode: 2 },
     ]
 }
 

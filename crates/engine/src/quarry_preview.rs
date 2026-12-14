@@ -5,7 +5,7 @@
 //! (`interaction.rs`). Reads loaded chunks only; never touches the core.
 
 use crate::block::{self, BlockId, FORESTER, OUTLET, PIPE, PUMP, QUARRY};
-use crate::factory::{self, survey, DigBox, DEFAULT_DEPTH, DEFAULT_WIDTH, DIRS, FACES};
+use crate::factory::{self, survey, DigBox, QuarryMode, DEFAULT_DEPTH, DEFAULT_WIDTH, DIRS, FACES};
 use crate::item;
 use crate::math::IVec3;
 use crate::Game;
@@ -83,7 +83,7 @@ impl Game {
         let hit = self.target.filter(|h| h.normal != IVec3::ZERO && self.holds_quarry())?;
         let pos = hit.block + hit.normal;
         self.sim.world.get_block(pos).filter(|&b| factory::cell_free_for(block::QUARRY, b))?;
-        Some(DigBox::new(pos, self.placing_facing(), DEFAULT_WIDTH, DEFAULT_DEPTH))
+        Some(DigBox::new(pos, self.placing_facing(), DEFAULT_WIDTH, DEFAULT_DEPTH, QuarryMode::Shaft))
     }
 
     /// "Quarry" and "7×7, 16 deep · about 600 blocks: stone, dirt · R turns it" on two lines ("" when

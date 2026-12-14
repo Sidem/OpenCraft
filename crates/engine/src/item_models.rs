@@ -14,9 +14,9 @@ use std::f32::consts::{FRAC_PI_6, PI};
 use crate::block::{tex, COAL_MINER, MINER, MINER_MK2};
 pub use crate::factory::{Axis, Form};
 use crate::item::{
-    ItemId, BLUE_PACK, COPPER_INGOT, COPPER_WIRE, CORE_DRILL, GEAR, GOLD_PACK, GREEN_PACK, IRON_AXE, IRON_INGOT,
-    IRON_PICKAXE, IRON_PLATE, IRON_ROD, IRON_SHOVEL, RED_PACK, SCANNER, SCANNER_MK2, SCREW, STEEL_AXE, STEEL_BEAM,
-    STEEL_INGOT, STEEL_PICKAXE, STEEL_PLATE, STEEL_SHOVEL, STONE_AXE, STONE_PICKAXE, STONE_SHOVEL, VIOLET_PACK,
+    ItemId, BLUE_PACK, COPPER_WIRE, CORE_DRILL, GEAR, GOLD_PACK, GREEN_PACK, IRON_AXE, IRON_PICKAXE, IRON_ROD,
+    IRON_SHOVEL, RED_PACK, SCANNER, SCANNER_MK2, SCREW, STEEL_AXE, STEEL_BEAM, STEEL_PICKAXE, STEEL_SHOVEL, STONE_AXE,
+    STONE_PICKAXE, STONE_SHOVEL, VIOLET_PACK,
 };
 
 mod belts;
@@ -72,18 +72,6 @@ const fn turned(center: [f32; 3], size: [f32; 3], yaw: f32, layer: u16) -> Part 
     Part { center, size, yaw, tex: [layer; 3], form: Form::Box }
 }
 
-const IRON_BAR: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.88, 0.29, 0.53], tex::IRON_INGOT),
-    part([0.0, 0.105, 0.0], [0.69, 0.07, 0.4], tex::IRON_PLATE),
-];
-const COPPER_BAR: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.88, 0.29, 0.53], tex::COPPER_INGOT),
-    part([0.0, 0.105, 0.0], [0.69, 0.07, 0.4], tex::COPPER_INGOT),
-];
-const PLATE: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.84, 0.1, 0.84], tex::IRON_PLATE),
-    part([0.0, 0.005, 0.0], [0.66, 0.05, 0.66], tex::IRON_PLATE),
-];
 const ROD: [Part; 3] = [
     part([0.0, 0.0, 0.0], [0.9, 0.13, 0.13], tex::IRON_ROD),
     part([-0.39, 0.0, 0.0], [0.13, 0.19, 0.19], tex::IRON_PLATE),
@@ -295,15 +283,6 @@ const fn shovel(head: u16) -> [Part; 5] {
     ]
 }
 
-/// A bar over a plate, in steel.
-const STEEL_BAR: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.88, 0.29, 0.53], tex::STEEL_INGOT),
-    part([0.0, 0.105, 0.0], [0.69, 0.07, 0.4], tex::STEEL_PLATE),
-];
-const STEEL_SHEET: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.84, 0.1, 0.84], tex::STEEL_PLATE),
-    part([0.0, 0.005, 0.0], [0.66, 0.05, 0.66], tex::STEEL_PLATE),
-];
 /// An I-beam on its side: a web between two flanges.
 const STEEL_GIRDER: [Part; 3] = [
     part([0.0, 0.0, 0.0], [0.9, 0.12, 0.12], tex::STEEL_BEAM),
@@ -370,9 +349,6 @@ pub fn held_parts(item: ItemId) -> &'static [Part] {
 
 fn parts_uncached(item: ItemId) -> &'static [Part] {
     match item {
-        IRON_INGOT => &IRON_BAR,
-        COPPER_INGOT => &COPPER_BAR,
-        IRON_PLATE => &PLATE,
         IRON_ROD => &ROD,
         SCREW => &SCREWS,
         COPPER_WIRE => &WIRE,
@@ -394,8 +370,6 @@ fn parts_uncached(item: ItemId) -> &'static [Part] {
         IRON_AXE => &IRON_HATCHET,
         STONE_SHOVEL => &STONE_SPADE,
         IRON_SHOVEL => &IRON_SPADE,
-        STEEL_INGOT => &STEEL_BAR,
-        STEEL_PLATE => &STEEL_SHEET,
         STEEL_BEAM => &STEEL_GIRDER,
         STEEL_PICKAXE => &STEEL_PICK,
         STEEL_AXE => &STEEL_HATCHET,

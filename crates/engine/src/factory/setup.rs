@@ -56,6 +56,7 @@ pub enum Setup {
     Quarry {
         width: u8,
         depth: u8,
+        mode: u8,
     },
     Grader {
         spare: bool,
@@ -122,9 +123,15 @@ impl Setup {
                 two(w, 9, step);
                 w.u32(rgb);
             }
-            Setup::Quarry { width, depth } => {
-                two(w, 10, width);
-                w.u8(depth);
+            Setup::Quarry { width, depth, mode } => {
+                if mode == 0 {
+                    two(w, 10, width);
+                    w.u8(depth);
+                } else {
+                    two(w, 20, width);
+                    w.u8(depth);
+                    w.u8(mode);
+                }
             }
             Setup::Grader { spare, floor, width, depth, offset } => {
                 two(w, 11, u8::from(spare));
@@ -170,7 +177,7 @@ impl Setup {
             }
             8 => Setup::Channel(r.u8()?),
             9 => Setup::Led { step: r.u8()?, rgb: r.u32().filter(|&c| c <= 0xff_ffff)? },
-            10 => Setup::Quarry { width: r.u8()?, depth: r.u8()? },
+            10 => Setup::Quarry { width: r.u8()?, depth: r.u8()?, mode: 0 },
             11 => Setup::Grader {
                 spare: r.u8()? != 0,
                 floor: r.block()?,
@@ -190,6 +197,11 @@ impl Setup {
             17 => Setup::Logic(SensorConfig::read(r)?),
             18 => Setup::SignalTo(read_far(r)?),
             19 => Setup::SignalFrom(read_far(r)?),
+            20 => Setup::Quarry {
+                width: r.u8()?,
+                depth: r.u8()?,
+                mode: r.u8().filter(|&m| super::QuarryMode::from_u8(m).is_some())?,
+            },
             _ => return None,
         })
     }
@@ -239,7 +251,7 @@ impl Factory {
             }
             Some(&Slot::Quarry(i)) => {
                 let q = &self.quarries[i as usize];
-                out.push(Setup::Quarry { width: q.width, depth: q.depth });
+                out.push(Setup::Quarry { width: q.width, depth: q.depth, mode: q.mode as u8 });
             }
             Some(&Slot::Storage(_)) => {
                 out.extend(self.box_label(pos).filter(|&l| l != AUTO).map(Setup::Label));
@@ -279,7 +291,7 @@ impl Factory {
                 self.keep_in_slot(pos, slot as usize, Stack { item, count: u32::from(count) })
             }
             Setup::Channel(c) => self.set_channel(pos, c),
-            Setup::Quarry { width, depth } => self.set_quarry(pos, width, depth, false),
+            Setup::Quarry { width, depth, mode } => self.set_quarry(pos, width, depth, false, mode),
             Setup::Grader { spare, floor, width, depth, offset } => {
                 self.set_grader(pos, spare, FloorStack::single(floor, 1), width, depth, offset)
             }

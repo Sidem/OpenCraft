@@ -10,7 +10,7 @@ use crate::math::{anim_angle, anim_sin, Vec3};
 
 use super::super::render::{push_box, push_cone, push_round, Axis};
 use super::super::{tier_mark, DIRS};
-use super::{Quarry, QuarryStatus};
+use super::{Quarry, QuarryMode, QuarryStatus};
 
 /// How high the gantry runway sits above the quarry's top dig layer.
 const GANTRY: f64 = 3.0;
@@ -58,17 +58,22 @@ pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     push_round(out, loc(0.30, 0.36, -0.22), yaw, Axis::Up, [0.08, 0.32, 0.08], 1.0, steel, false);
     push_round(out, loc(0.30, 0.56, -0.22), yaw, Axis::Up, [0.16, 0.14, 0.16], 1.0, [lamp(q.status); 3], false);
 
-    // Full-depth pit shoring structure extending down to `dig.bottom` (the exact set depth).
+    // Pit framing & shoring structure: full-depth vertical stanchions for `Shaft`, rim footings for `Terraced`/`Ramp`,
+    // and base-to-crest stanchions for `Hillside` cuts.
     let dig = q.dig_box();
     let (lo, hi) = dig.bounds();
     let (x0, x1, z0, z1) = (lo.x as f64, hi.x as f64 + 1.0, lo.z as f64, hi.z as f64 + 1.0);
     let (pit_bottom, beam) = (dig.bottom as f64, dig.top as f64 + GANTRY);
+    let col_base = match q.mode {
+        QuarryMode::Shaft | QuarryMode::Hillside => pit_bottom,
+        QuarryMode::Terraced | QuarryMode::Ramp => dig.top as f64,
+    };
     let col_top = beam + 0.30;
-    let col_h = (col_top - pit_bottom).max(0.5) as f32;
-    let col_mid = (pit_bottom + col_top) * 0.5;
+    let col_h = (col_top - col_base).max(0.5) as f32;
+    let col_mid = (col_base + col_top) * 0.5;
     for (x, z) in [(x0, z0), (x1, z0), (x0, z1), (x1, z1)] {
         push_box(out, at(Vec3::new(x, col_mid, z)), 0.0, [0.24, col_h, 0.24], 0.0, truss, true);
-        push_box(out, at(Vec3::new(x, pit_bottom + 0.12, z)), 0.0, [0.42, 0.24, 0.42], 0.0, frame, false);
+        push_box(out, at(Vec3::new(x, col_base + 0.12, z)), 0.0, [0.42, 0.24, 0.42], 0.0, frame, false);
         push_box(out, at(Vec3::new(x, beam + 0.18, z)), 0.0, [0.36, 0.26, 0.36], 0.0, housing, false);
     }
 
@@ -76,15 +81,30 @@ pub(super) fn draw(q: &Quarry, out: &mut Vec<f32>, rel: Vec3, time: f64) {
     let (mx, mz) = ((x0 + x1) / 2.0, (z0 + z1) / 2.0);
     let (lx, lz) = ((x1 - x0) as f32, (z1 - z0) as f32);
 
-    // Horizontal perimeter shoring rings: bottom footing frame, surface collar, and intermediate depth collars.
-    let mut ring_ys = vec![pit_bottom + 0.14];
-    let mut y = dig.bottom + RING_STEP;
-    while y < dig.top {
-        ring_ys.push(y as f64 + 0.14);
-        y += RING_STEP;
-    }
-    if dig.top > dig.bottom {
-        ring_ys.push(dig.top as f64 + 0.14);
+    // Horizontal perimeter shoring rings: full-depth collars for `Shaft`, rim collar for `Terraced`/`Ramp`, and
+    // base+crest collars for `Hillside`.
+    let mut ring_ys = Vec::new();
+    match q.mode {
+        QuarryMode::Shaft => {
+            ring_ys.push(pit_bottom + 0.14);
+            let mut y = dig.bottom + RING_STEP;
+            while y < dig.top {
+                ring_ys.push(y as f64 + 0.14);
+                y += RING_STEP;
+            }
+            if dig.top > dig.bottom {
+                ring_ys.push(dig.top as f64 + 0.14);
+            }
+        }
+        QuarryMode::Terraced | QuarryMode::Ramp => {
+            ring_ys.push(dig.top as f64 + 0.14);
+        }
+        QuarryMode::Hillside => {
+            ring_ys.push(pit_bottom + 0.14);
+            if dig.top > dig.bottom {
+                ring_ys.push(dig.top as f64 + 0.14);
+            }
+        }
     }
     for ry in ring_ys {
         for z in [z0, z1] {

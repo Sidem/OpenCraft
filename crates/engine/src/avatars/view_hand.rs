@@ -89,7 +89,7 @@ fn solve_right_arm(
     m: &Motion,
     held: ItemId,
 ) -> (Option<Muzzle>, Option<TorchFlame>, HandPose) {
-    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
+    let mut rig = Rig { out, at: Vec3::ZERO, yaw, muzzle: None, torch_flames: Vec::new() };
     let tool = tool_hold::hold(held).map(|h| h.stroke);
     let stroke = tool.unwrap_or(Stroke::Punch);
     let sweeping = stroke == Stroke::Sweep && m.using > m.mining;
@@ -194,7 +194,7 @@ fn solve_left_arm(
     held: ItemId,
     raise: f64,
 ) -> (Option<TorchFlame>, HandPose) {
-    let mut rig = Rig { out, at: Vec3::ZERO, yaw, head_yaw: yaw, muzzle: None, torch_flames: Vec::new() };
+    let mut rig = Rig { out, at: Vec3::ZERO, yaw, muzzle: None, torch_flames: Vec::new() };
     let breath_y = m.breath.sin() * 0.006 * (1.0 - raise);
     let breath_x = (m.breath * 0.5).cos() * 0.003 * (1.0 - raise);
     let at = |p: Vec3| rotate(p, pitch);

@@ -18,12 +18,12 @@ const PLACES: [string, number, number][] = [
 ];
 
 const OUTLINE = [
-  // Hair, nape and folded neckerchief.
-  '<path d="M37 20V8l7-5 15 2 4 5v10h-3v5l-5 3v5H45v-5l-5-3v-5z"/>',
-  '<path d="M38 16l4 2v4h16v-4l4-2M39 31h22l3 5-14 3-14-3z"/>',
-  // Work jacket, braces and belt.
+  // Hard hat dome, brim, nape and folded neckerchief.
+  '<path d="M36 16c0-8 6-13 14-13s14 5 14 13M32 16h36l-1 4H33zM46 4h8v12h-8z"/>',
+  '<path d="M38 20v4l5 4v4h14v-4l5-4v-4M39 32h22l3 5-14 3-14-3z"/>',
+  // Short canvas work jacket, diagonal baldric and waist belt.
   '<path d="M36 35l-9 3 4 20 2 20h34l2-20 4-20-9-3-14 4z"/>',
-  '<path d="M35 36l8 42M65 36 57 78M32 78h36v9H32z"/>',
+  '<path d="M62 36 37 78M32 78h36v9H32z"/>',
   // Rolled sleeves, gloves and boots, mirrored about the spine.
   ...[1, -1].map(s => `<g transform="translate(50 0) scale(${s} 1)">
     <path d="M23 38l7 3 4 35-11 1-4-19zM24 77l1 14h10l-2-15M24 91l-2 7 3 6h9l2-9-1-4zM22 69l11-1"/>

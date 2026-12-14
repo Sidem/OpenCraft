@@ -11,7 +11,9 @@ from kit import BLUE, DARK, GOLD, GREEN, RED, VIOLET, XS, YS, TIERS, Face
 from lib import N, bayer, coords, fbm, hash2, paint, ramp, relief_light, rgba, roll, worley
 from machines import AETHER, AMBER, BRONZE, COPPER, EMBER, STEEL
 
-ALUMINIUM = ramp(["#2a3346", "#56657f", "#8ea0bc", "#c4d2e6", "#f2f8ff"])
+IRON_RAW = ramp(["#25201c", "#4d433c", "#7c7066", "#afa397", "#d9d0c6"])
+STEEL_DARK = ramp(["#090e1c", "#17253e", "#2b426a", "#4b6b99", "#83a6d2"])
+ALUMINIUM = ramp(["#647a88", "#9cb6c6", "#cfe5f0", "#ecf7fd", "#ffffff"])
 SMOKE_TONES = ramp(["#2a2e3a", "#555b6c", "#8a90a2", "#bcc0cc", "#e4e6ee"])
 
 
@@ -26,10 +28,84 @@ def ingot(tones, seed):
     return f.rgba()
 
 
-def plate_item(tones, seed):
-    f = Face(seed, tones, 5)
-    f.rect((12, 12, 116, 116), tones, 0.5, -1.0, 3, grain=0.25)
-    f.bolts(((20, 20), (108, 20), (20, 108), (108, 108)), 3, tones)
+def iron_ingot(seed=23):
+    """Warm sand-cast pig-iron surface: matte forge-scale grain, recessed pour trough, warm stamped marks."""
+    X, Y = coords()
+    f = Face(seed, IRON_RAW, 6)
+    f.rect((16, 18, 112, 110), IRON_RAW, 0.44, -1.0, 5, grain=0.32)
+    f.bar((10, 11), (118, 11), 3, IRON_RAW, 0.86)
+    # Recessed foundry channel and matte cast pitting across the warm iron surface.
+    trough = (XS >= 26) & (XS <= 102) & (YS >= 34) & (YS <= 94)
+    pitting = fbm(X, Y, 14, 3, seed + 5) * 0.24 - 0.12
+    f.fill(trough, IRON_RAW, 0.52 + pitting, grain=0.22)
+    f.lines((34, 48, 94, 82), 3, IRON_RAW, 0.22)
+    return f.rgba()
+
+
+def iron_plate(seed=27):
+    """Warm hot-rolled iron sheet: horizontal mill grain, bevelled border, four dark forged corner rivets."""
+    X, Y = coords()
+    f = Face(seed, IRON_RAW, 5)
+    f.rect((10, 10, 118, 118), IRON_RAW, 0.52, -1.0, 4, grain=0.24)
+    streak = (fbm(X * 0.35, Y * 2.2, 8, 2, seed + 7) - 0.5) * 0.16
+    inner = (XS >= 16) & (XS <= 112) & (YS >= 16) & (YS <= 112)
+    f.fill(inner, IRON_RAW, 0.56 + streak, grain=0.14)
+    f.bolts(((22, 22), (106, 22), (22, 106), (106, 106)), 4, IRON_RAW)
+    return f.rgba()
+
+
+def steel_ingot(seed=131):
+    """Deep blued carbon-steel billet: dark navy-slate directional brush, bright machined chamfers, temper band."""
+    X, Y = coords()
+    f = Face(seed, STEEL_DARK, 4)
+    f.rect((12, 14, 116, 114), STEEL_DARK, 0.34, 1.0, 4, grain=0.10)
+    inner = (XS >= 17) & (XS <= 111) & (YS >= 19) & (YS <= 109)
+    brush = (fbm(X * 0.25, Y * 3.0, 10, 2, seed + 3) - 0.5) * 0.16
+    temper = np.exp(-((YS - 64.0) / 18.0) ** 2) * 0.24
+    f.fill(inner, STEEL_DARK, np.clip(0.32 + brush + temper, 0.12, 0.78), grain=0.08)
+    f.bar((8, 10), (120, 10), 4, STEEL_DARK, 0.96)
+    f.bar((8, 118), (120, 118), 3, STEEL_DARK, 0.80)
+    return f.rgba()
+
+
+def steel_plate(seed=132):
+    """Heavy dark blued-steel diamond-tread armor plate with raised diagonal checker ribs and bright corner bolts."""
+    X, Y = coords()
+    f = Face(seed, STEEL_DARK, 5)
+    f.rect((10, 10, 118, 118), STEEL_DARK, 0.28, -1.0, 5, grain=0.14)
+    # Crisp industrial diagonal diamond-tread checker pattern across the recessed steel armor face.
+    inner = (XS >= 18) & (XS <= 110) & (YS >= 18) & (YS <= 110)
+    u = ((XS + YS) % 24) - 12
+    v = ((XS - YS + 256) % 24) - 12
+    tread = inner & (((np.abs(u) < 3) & (np.abs(v) < 7)) | ((np.abs(v) < 3) & (np.abs(u) < 7)))
+    f.fill(tread, STEEL_DARK, 0.68, grain=0.08)
+    f.bolts(((20, 20), (108, 20), (20, 108), (108, 108)), 4, ALUMINIUM)
+    return f.rgba()
+
+
+def aluminium_ingot(seed=188):
+    """Gleaming bright aerospace aluminium ingot: crisp metallic silver with vivid diagonal mirror-chrome sheen."""
+    X, Y = coords()
+    f = Face(seed, ALUMINIUM, 4)
+    f.rect((12, 14, 116, 114), ALUMINIUM, 0.48, 1.0, 4, grain=0.04)
+    inner = (XS >= 17) & (XS <= 111) & (YS >= 19) & (YS <= 109)
+    sheen = np.exp(-(((XS + YS - 114.0) / 18.0) ** 2)) * 0.44 + np.exp(-(((XS + YS - 166.0) / 9.0) ** 2)) * 0.30
+    extrude = (fbm(X * 0.2, Y * 3.5, 10, 2, seed + 9) - 0.5) * 0.08
+    f.fill(inner, ALUMINIUM, np.clip(0.46 + sheen + extrude, 0.24, 0.99), grain=0.03)
+    f.bar((10, 10), (118, 10), 4, ALUMINIUM, 1.0)
+    return f.rgba()
+
+
+def aluminium_plate(seed=189):
+    """Bright aerospace aluminium sheet: metallic silver with crisp parallel rolled flutes and mirror diagonal glint."""
+    X, Y = coords()
+    f = Face(seed, ALUMINIUM, 4)
+    f.rect((8, 8, 120, 120), ALUMINIUM, 0.50, 1.0, 3, grain=0.03)
+    inner = (XS >= 12) & (XS <= 116) & (YS >= 12) & (YS <= 116)
+    flute = np.sin(YS * (2.0 * np.pi / 16.0)) * 0.20
+    glint = np.exp(-(((XS + YS - 118.0) / 22.0) ** 2)) * 0.36
+    base = np.clip(0.50 + flute + glint + (fbm(X * 0.2, Y * 2.5, 8, 2, seed + 11) - 0.5) * 0.05, 0.24, 0.99)
+    f.fill(inner, ALUMINIUM, base, grain=0.03)
     return f.rgba()
 
 

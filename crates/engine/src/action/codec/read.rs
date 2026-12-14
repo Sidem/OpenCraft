@@ -37,7 +37,7 @@ impl Action {
             17 => Action::Join { key: r.u64()? },
             18 => Action::Leave { pos: r.vec3()? },
             19 => Action::Rotate { pos: r.ivec3()? },
-            20 => Action::SetQuarry { pos: r.ivec3()?, width: r.u8()?, depth: r.u8()?, paused: r.bool()? },
+            20 => Action::SetQuarry { pos: r.ivec3()?, width: r.u8()?, depth: r.u8()?, paused: r.bool()?, mode: 0 },
             21 => Action::MarkSite {
                 a: (r.i32()?, r.i32()?),
                 b: (r.i32()?, r.i32()?),
@@ -176,6 +176,9 @@ impl Action {
             124 => Action::RefillReserve { bed: r.ivec3()?, box_pos: r.ivec3()? },
             125 => Action::SetWake { target: r.u8()? },
             126 => Action::Untill { pos: r.ivec3()? },
+            127 => {
+                Action::SetQuarry { pos: r.ivec3()?, width: r.u8()?, depth: r.u8()?, paused: r.bool()?, mode: r.u8()? }
+            }
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

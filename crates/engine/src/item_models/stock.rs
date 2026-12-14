@@ -8,9 +8,10 @@ use super::shapes::{bar_x, cone_x, cylinder, pile, Build};
 use super::{part, turned, Part};
 use crate::block::{self, tex};
 use crate::item::{
-    ItemId, ALUMINIUM_INGOT, ALUMINIUM_PLATE, COIN, CRUSHED_BAUXITE, CRUSHED_COPPER, CRUSHED_IRON, FIRST_WOOD_LOG,
-    PIGMENT_BLACK, PIGMENT_BLUE, PIGMENT_GREEN, PIGMENT_RED, PIGMENT_WHITE, PIGMENT_YELLOW, PLASTIC, QUICKLIME,
-    SCRAP_METAL, SILICON, STICK, SULFUR, WAFER, WASHED_BAUXITE, WASHED_COPPER, WASHED_IRON,
+    ItemId, ALUMINIUM_INGOT, ALUMINIUM_PLATE, COIN, COPPER_INGOT, CRUSHED_BAUXITE, CRUSHED_COPPER, CRUSHED_IRON,
+    FIRST_WOOD_LOG, IRON_INGOT, IRON_PLATE, PIGMENT_BLACK, PIGMENT_BLUE, PIGMENT_GREEN, PIGMENT_RED, PIGMENT_WHITE,
+    PIGMENT_YELLOW, PLASTIC, QUICKLIME, SCRAP_METAL, SILICON, STEEL_INGOT, STEEL_PLATE, STICK, SULFUR, WAFER,
+    WASHED_BAUXITE, WASHED_COPPER, WASHED_IRON,
 };
 
 /// Whether `item` is a heap of loose stuff (crushed and washed ore, sulfur, quicklime): small lumps that ride a belt
@@ -60,6 +61,11 @@ pub(super) fn parts(item: ItemId) -> &'static [Part] {
         PIGMENT_BLACK => &BLACK_PIGMENT_HEAP,
         PIGMENT_WHITE => &WHITE_PIGMENT_HEAP,
         PIGMENT_YELLOW => &YELLOW_PIGMENT_HEAP,
+        IRON_INGOT => &IRON_BAR,
+        COPPER_INGOT => &COPPER_BAR,
+        IRON_PLATE => &IRON_SHEET,
+        STEEL_INGOT => &STEEL_BAR,
+        STEEL_PLATE => &STEEL_SHEET,
         SILICON => &BOULE,
         ALUMINIUM_INGOT => &ALUMINIUM_BAR,
         ALUMINIUM_PLATE => &ALUMINIUM_SHEET,
@@ -144,14 +150,81 @@ const BOULE: [Part; 4] = Build::new()
     .with(bar_x([0.435, 0.0, 0.0], 0.05, 0.07, tex::SILICON))
     .done();
 
-/// A bar over a plate, in aluminium (as the iron and steel bars).
-const ALUMINIUM_BAR: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.88, 0.29, 0.53], tex::ALUMINIUM_INGOT),
-    part([0.0, 0.105, 0.0], [0.69, 0.07, 0.4], tex::ALUMINIUM_PLATE),
+/// Warm sand-cast pig-iron ingot: wide base flange, tapered foundry body, recessed top pouring trough between raised
+/// end lips (`-x` then `+x` back-to-front). Floor at -0.225.
+const IRON_BAR: [Part; 5] = [
+    part([0.0, -0.175, 0.0], [0.88, 0.10, 0.50], tex::IRON_INGOT),
+    part([0.0, -0.065, 0.0], [0.78, 0.12, 0.42], tex::IRON_INGOT),
+    part([0.0, 0.040, 0.0], [0.66, 0.09, 0.34], tex::IRON_INGOT),
+    part([-0.25, 0.105, 0.0], [0.14, 0.04, 0.30], tex::IRON_PLATE),
+    part([0.25, 0.105, 0.0], [0.14, 0.04, 0.30], tex::IRON_PLATE),
 ];
-const ALUMINIUM_SHEET: [Part; 2] = [
-    part([0.0, -0.07, 0.0], [0.84, 0.1, 0.84], tex::ALUMINIUM_PLATE),
-    part([0.0, 0.005, 0.0], [0.66, 0.05, 0.66], tex::ALUMINIUM_PLATE),
+
+/// Warm orange cast copper bar: stepped trapezoidal bar with a bright stamped centre ridge. Floor at -0.225.
+const COPPER_BAR: [Part; 4] = [
+    part([0.0, -0.175, 0.0], [0.88, 0.10, 0.50], tex::COPPER_INGOT),
+    part([0.0, -0.060, 0.0], [0.78, 0.13, 0.42], tex::COPPER_INGOT),
+    part([0.0, 0.050, 0.0], [0.66, 0.09, 0.34], tex::COPPER_INGOT),
+    part([0.0, 0.110, 0.0], [0.42, 0.03, 0.16], tex::COPPER_INGOT),
+];
+
+/// Dark blued carbon-steel billets: a 2+1 pyramid bundle of three heavy squared mill billets bound with steel
+/// strapping bands. Floor at -0.225.
+const STEEL_BAR: [Part; 7] = [
+    part([0.0, -0.115, -0.145], [0.92, 0.22, 0.22], tex::STEEL_INGOT),
+    part([0.0, -0.115, 0.145], [0.92, 0.22, 0.22], tex::STEEL_INGOT),
+    part([-0.24, -0.110, 0.0], [0.06, 0.23, 0.53], tex::MAT_METAL),
+    part([0.24, -0.110, 0.0], [0.06, 0.23, 0.53], tex::MAT_METAL),
+    part([0.0, 0.095, 0.0], [0.92, 0.20, 0.22], tex::STEEL_INGOT),
+    part([-0.24, 0.095, 0.0], [0.06, 0.215, 0.24], tex::MAT_METAL),
+    part([0.24, 0.095, 0.0], [0.06, 0.215, 0.24], tex::MAT_METAL),
+];
+
+/// Bright mirror-silver extruded aluminium T-ingot: narrow cast keel under a wide overhanging flange deck topped with
+/// three transverse remelt cooling ribs. Floor at -0.225.
+const ALUMINIUM_BAR: [Part; 5] = [
+    part([0.0, -0.155, 0.0], [0.88, 0.14, 0.24], tex::ALUMINIUM_INGOT),
+    part([0.0, -0.025, 0.0], [0.92, 0.12, 0.52], tex::ALUMINIUM_INGOT),
+    part([-0.28, 0.070, 0.0], [0.16, 0.07, 0.48], tex::ALUMINIUM_PLATE),
+    part([0.0, 0.070, 0.0], [0.16, 0.07, 0.48], tex::ALUMINIUM_PLATE),
+    part([0.28, 0.070, 0.0], [0.16, 0.07, 0.48], tex::ALUMINIUM_PLATE),
+];
+
+/// Warm rolled iron plate: classic flat square sheet with a stamped recessed inner panel and four dark forged corner
+/// rivets. Floor at -0.070.
+const IRON_SHEET: [Part; 6] = [
+    part([0.0, -0.030, 0.0], [0.84, 0.08, 0.84], tex::IRON_PLATE),
+    part([0.0, 0.020, 0.0], [0.62, 0.025, 0.62], tex::IRON_INGOT),
+    part([-0.34, 0.022, -0.34], [0.07, 0.03, 0.07], tex::MAT_GUNMETAL),
+    part([0.34, 0.022, -0.34], [0.07, 0.03, 0.07], tex::MAT_GUNMETAL),
+    part([-0.34, 0.022, 0.34], [0.07, 0.03, 0.07], tex::MAT_GUNMETAL),
+    part([0.34, 0.022, 0.34], [0.07, 0.03, 0.07], tex::MAT_GUNMETAL),
+];
+
+/// Heavy dark blued-steel armor plate: thick notched-corner structural slab reinforced with bold raised H-frame
+/// stiffening ribs and four bright machined hex bolts. Floor at -0.070.
+const STEEL_SHEET: [Part; 10] = [
+    part([0.0, 0.005, 0.0], [0.90, 0.15, 0.58], tex::STEEL_PLATE),
+    part([0.0, 0.005, -0.37], [0.58, 0.15, 0.16], tex::STEEL_PLATE),
+    part([0.0, 0.005, 0.37], [0.58, 0.15, 0.16], tex::STEEL_PLATE),
+    part([0.0, 0.115, -0.24], [0.76, 0.08, 0.15], tex::STEEL_INGOT),
+    part([0.0, 0.115, 0.0], [0.22, 0.08, 0.44], tex::STEEL_BEAM),
+    part([0.0, 0.115, 0.24], [0.76, 0.08, 0.15], tex::STEEL_INGOT),
+    part([-0.28, 0.170, -0.24], [0.08, 0.04, 0.08], tex::MAT_METAL),
+    part([0.28, 0.170, -0.24], [0.08, 0.04, 0.08], tex::MAT_METAL),
+    part([-0.28, 0.170, 0.24], [0.08, 0.04, 0.08], tex::MAT_METAL),
+    part([0.28, 0.170, 0.24], [0.08, 0.04, 0.08], tex::MAT_METAL),
+];
+
+/// Ultra-bright mirror-silver aerospace aluminium sheet stock: a rolled cylindrical metal coil along the back edge
+/// unrolling into a wafer-thin flat silver sheet with three crisp parallel stiffening flutes. Floor at -0.070.
+const ALUMINIUM_SHEET: [Part; 6] = [
+    bar_x([0.0, 0.06, -0.28], 0.86, 0.26, tex::ALUMINIUM_PLATE),
+    bar_x([0.425, 0.06, -0.28], 0.02, 0.10, tex::MAT_GUNMETAL),
+    part([0.0, -0.048, 0.08], [0.86, 0.044, 0.68], tex::ALUMINIUM_PLATE),
+    part([0.0, -0.016, -0.08], [0.82, 0.024, 0.065], tex::ALUMINIUM_INGOT),
+    part([0.0, -0.016, 0.10], [0.82, 0.024, 0.065], tex::ALUMINIUM_INGOT),
+    part([0.0, -0.016, 0.28], [0.82, 0.024, 0.065], tex::ALUMINIUM_INGOT),
 ];
 
 /// A stack of three white plastic sheets, each turned a little off the one below.

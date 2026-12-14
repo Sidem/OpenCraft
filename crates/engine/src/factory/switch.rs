@@ -64,7 +64,7 @@ impl Factory {
         }
         if let Some(&Slot::Quarry(i)) = self.at.get(&pos) {
             let q = &mut self.quarries[i as usize];
-            q.set(q.width, q.depth, !on);
+            q.set(q.width, q.depth, !on, q.mode);
             return;
         }
         let Some(anchor) = self.anchor_of(pos) else { return };

@@ -1,6 +1,6 @@
 // Skinned character mesh primitives and 22-bone bind pose (`avatars.ts`, mirrors `crates/engine/src/avatars/skeleton.rs`).
 // Vertex layout (22 floats): pos(3), norm(3), joints(4), weights(4), uvMat(u, v, mat, 0), extra(ao, partBit, finger, aux).
-// All builders compute smooth area-weighted vertex normals across rings and support BotW-style normal softening.
+// All builders compute smooth area-weighted vertex normals across rings and support radial normal softening.
 
 export const BONE = {
   pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, hairTail: 5, scarfTail: 6,
@@ -40,7 +40,7 @@ export const PART_BIT = { body: 1, armL: 2, armR: 4 } as const;
 export const MAT = {
   skin: 0, face: 1, tunic: 2, tunicTrim: 3, undershirt: 4, trousers: 5,
   leather: 6, leatherDark: 7, brass: 8, scarf: 9, hair: 10,
-  eyeWhite: 11, eyeIris: 12, eyelid: 13, brow: 14, lip: 15, bootSole: 16, glove: 17,
+  eyeWhite: 11, eyeIris: 12, eyelid: 13, brow: 14, lip: 15, bootSole: 16, glove: 17, helmet: 18,
 } as const;
 
 export const VERT_FLOATS = 22;

@@ -2,7 +2,23 @@ use super::*;
 
 #[test]
 fn manufactured_parts_have_bounded_distinct_assemblies() {
-    for item in [IRON_INGOT, COPPER_INGOT, IRON_PLATE, IRON_ROD, SCREW, COPPER_WIRE, RED_PACK, GREEN_PACK] {
+    use crate::item::{
+        ALUMINIUM_INGOT, ALUMINIUM_PLATE, COPPER_INGOT, IRON_INGOT, IRON_PLATE, STEEL_INGOT, STEEL_PLATE,
+    };
+    for item in [
+        IRON_INGOT,
+        COPPER_INGOT,
+        IRON_PLATE,
+        STEEL_INGOT,
+        STEEL_PLATE,
+        ALUMINIUM_INGOT,
+        ALUMINIUM_PLATE,
+        IRON_ROD,
+        SCREW,
+        COPPER_WIRE,
+        RED_PACK,
+        GREEN_PACK,
+    ] {
         let model = parts(item);
         assert!(model.len() >= 2, "{item:?} needs a silhouette beyond one textured cube");
         for p in model {
@@ -321,4 +337,28 @@ fn industrial_icons_keep_their_machine_silhouette_across_tiers() {
             assert!(parts(item).len() > 1, "{item:?} needs a silhouette beyond a cube");
         }
     }
+}
+
+#[test]
+fn iron_steel_and_aluminium_ingots_and_plates_have_distinct_models_and_silhouettes() {
+    use crate::item::{ALUMINIUM_INGOT, ALUMINIUM_PLATE, IRON_INGOT, IRON_PLATE, STEEL_INGOT, STEEL_PLATE};
+    let iron_i = silhouette(IRON_INGOT);
+    let steel_i = silhouette(STEEL_INGOT);
+    let alu_i = silhouette(ALUMINIUM_INGOT);
+    for (pair, a, b) in [
+        ("iron vs steel ingot", &iron_i, &steel_i),
+        ("iron vs aluminium ingot", &iron_i, &alu_i),
+        ("steel vs aluminium ingot", &steel_i, &alu_i),
+    ] {
+        assert!(iou(a, b) < 0.88, "{pair} silhouettes are too similar: iou={:.2}", iou(a, b));
+    }
+    // Plates: Iron (flat riveted square), Steel (thick H-ribbed armor plate), Aluminium (unrolling sheet coil).
+    let iron_p = silhouette(IRON_PLATE);
+    let steel_p = silhouette(STEEL_PLATE);
+    assert!(iou(&iron_p, &steel_p) < 0.88, "iron vs steel plate silhouettes are too similar");
+    assert!(
+        parts(ALUMINIUM_PLATE).iter().any(|p| matches!(p.form, Form::Round(Axis::X, _))),
+        "aluminium plate has a cylindrical rolled sheet coil"
+    );
+    assert!(parts(STEEL_INGOT).len() >= 5 && parts(ALUMINIUM_INGOT).len() >= 5 && parts(IRON_INGOT).len() >= 5);
 }

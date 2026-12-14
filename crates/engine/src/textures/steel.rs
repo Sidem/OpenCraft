@@ -74,20 +74,23 @@ fn slag(x: i32, y: i32) -> [u8; 4] {
     }
 }
 
-/// A steel bar: cool blue-grey, lit along its top edge.
+/// A dark blued carbon-steel billet: deep slate-indigo with a bright machined edge.
 fn bar(x: i32, y: i32) -> [u8; 4] {
-    let k = 0.9 + 0.08 * n(368, x, y) + if y < 4 { 0.1 } else { 0.0 };
-    rgb([148.0, 164.0, 188.0], k)
+    let k = 0.88 + 0.08 * n(368, x, y) + if y < 3 { 0.18 } else { 0.0 };
+    rgb([68.0, 92.0, 130.0], k)
 }
 
-/// A plate with a rivet at each corner.
+/// Heavy dark blued-steel diamond-tread armor plate with bright corner hex bolts.
 fn plate(x: i32, y: i32) -> [u8; 4] {
-    let rivet = (x == 2 || x == 13) && (y == 2 || y == 13);
-    let k = 0.92 + 0.08 * n(369, x, y);
-    if rivet {
-        rgb([88.0, 100.0, 120.0], 1.0)
+    let bolt = (x == 2 || x == 13) && (y == 2 || y == 13);
+    let tread = (x + y) % 4 == 0 && (3..13).contains(&x) && (3..13).contains(&y);
+    let k = 0.90 + 0.08 * n(369, x, y);
+    if bolt {
+        rgb([156.0, 178.0, 208.0], 1.0)
+    } else if tread {
+        rgb([96.0, 124.0, 164.0], k)
     } else {
-        rgb([170.0, 182.0, 200.0], k)
+        rgb([56.0, 78.0, 112.0], k)
     }
 }
 

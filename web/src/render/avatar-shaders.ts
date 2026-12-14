@@ -1,7 +1,4 @@
-// Breath-of-the-Wild inspired GLSL for the 22-bone skinned player avatar (`avatars.ts`).
-// Vertex shader performs smooth 4-bone LBS skinning, anatomical per-phalanx finger curling (relaxed, item cup, tool
-// wrap, clenched fist) and smooth eyelid blinking. Fragment shader applies soft-stepped wrapped cel lighting, warm
-// subsurface skin terminator, Fresnel rim lighting, anisotropic hair sheen, procedural stylized eyes and tunic trim.
+// Skinned surveyor with articulated fingers, blinking eyes and procedural workwear materials.
 
 import { BIND, BONE, MAT } from './avatar-geo';
 import { FOG, HELD_LIGHT, LIGHT } from './shaders';
@@ -162,8 +159,7 @@ void main() {
 
   // Smooth upper-eyelid blink closure on eye & lash vertices.
   if ((mat == ${MAT.eyeIris} || mat == ${MAT.eyelid}) && blink > 0.001) {
-    float drop = blink * a_extra.w;
-    pos.y = mix(pos.y, 1.644, drop * 0.88);
+    pos.y = mix(pos.y, 1.639, blink * .97);
   }
 
   // 4-bone Linear Blend Skinning.
@@ -225,43 +221,37 @@ void main() {
   float ndl = dot(N, L);
   float ndv = max(dot(N, V), 0.0);
 
-  // Material albedo, specular/rim parameters, and procedural craft details (BotW stylized palette).
   vec3 col = vec3(0.8);
-  float specStr = 0.08, specPow = 20.0, rimStr = 0.24, sssStr = 0.0;
-  bool isHair = false;
+  float specStr = 0.08, specPow = 20.0, rimStr = 0.18, sssStr = 0.0;
 
   if (v_mat == ${MAT.skin} || v_mat == ${MAT.face}) {
-    col = vec3(0.93, 0.72, 0.57);
+    col = vec3(.83, .596, .429);
     if (v_mat == ${MAT.face}) {
-      // Subtle warm healthy cheek blush + crisp BotW anime mouth line & soft lower-lip shadow right on the face!
-      float cheek = smoothstep(0.42, 0.22, abs(v_uv.y - 0.42)) * smoothstep(0.06, 0.16, abs(v_uv.x - 0.25)) * smoothstep(0.28, 0.16, abs(v_uv.x - 0.25));
-      col = mix(col, vec3(0.95, 0.62, 0.52), cheek * 0.18);
-      // Clean subtle anime mouth line at front center (u = 0.25 is -Z front, v ≈ 0.225 is y ≈ 1.581).
-      float mx = (v_uv.x - 0.25) * 14.5;
-      float smileCurve = 0.008 * mx * mx;
-      float my = (v_uv.y - (0.222 + smileCurve)) * 42.0;
-      float mouthLine = smoothstep(0.55, 0.15, abs(my)) * smoothstep(0.85, 0.45, abs(mx));
-      float lowerLip = smoothstep(0.75, 0.25, abs((v_uv.y - 0.205) * 42.0)) * smoothstep(0.58, 0.20, abs(mx));
-      col = mix(col, vec3(0.56, 0.30, 0.25), mouthLine * 0.68);
-      col = mix(col, vec3(0.84, 0.56, 0.44), lowerLip * 0.32);
+      // U runs around the skull, V is height above the chin in metres.
+      float x = abs(v_uv.x - .25);
+      float y = v_uv.y;
+      float stubble = hash21(floor(v_uv * vec2(240., 360.))) * .033;
+      float border = .040 + .053 * smoothstep(.032, .17, x) + .061 * smoothstep(.164,.209,x);
+      float beard = (1. - smoothstep(border - .003, border + .002,y)) * (1. - smoothstep(.213,.247,x));
+      float moustache = (1. - smoothstep(.005,.009, abs(y - .065 + .013 * smoothstep(.032,.068,x)))) *
+                        (1. - smoothstep(.046,.070,x));
+      float lip = .052 + .003 * smoothstep(.02,.047,x);
+      float mouth = (1. - smoothstep(.0012,.0038,abs(y - lip))) * (1. - smoothstep(.036,.05,x));
+      float shadow = (1. - smoothstep(.007,.025,abs(y-.13))) * (1. - smoothstep(.025,.048,abs(x-.061)));
+      col *= 1. - shadow * .19;
+      col = mix(col, vec3(.20,.135,.105) + stubble, max(beard,moustache) * .88);
+      col = mix(col,vec3(.33,.145,.097),mouth);
     }
-    sssStr = 0.42; specStr = 0.05; rimStr = 0.26;
+    sssStr = .23; specStr = .025; rimStr = .12;
+  } else if (v_mat == ${MAT.helmet}) {
+    col = vec3(.98,.59,.085);
+    specStr = .25; specPow = 38.; rimStr = .19;
   } else if (v_mat == ${MAT.tunic}) {
-    // Vibrant Champion's explorer teal with subtle woven canvas texture and tailored pale-gold hem & collar trim!
-    float weave = (sin(v_uv.x * 160.0) * sin(v_uv.y * 120.0)) * 0.022;
-    col = vec3(0.11, 0.48, 0.53) + weave;
-    // Gold-cream embroidered border near tunic hem (v = 0.02..0.09) and neckline (v = 0.94..0.99)!
-    float hemBand = smoothstep(0.015, 0.03, v_uv.y) * smoothstep(0.095, 0.080, v_uv.y);
-    float diamond = smoothstep(0.45, 0.65, abs(fract(v_uv.x * 14.0) - 0.5) * 2.0 + abs((v_uv.y - 0.055) / 0.032));
-    float neckBand = smoothstep(0.93, 0.955, v_uv.y);
-    vec3 goldTrim = vec3(0.86, 0.74, 0.44);
-    col = mix(col, goldTrim, clamp(hemBand * (0.45 + 0.55 * (1.0 - diamond)) + neckBand * 0.75, 0.0, 1.0));
-    // Subtle vertical tunic front placket seam.
-    float frontPlacket = smoothstep(0.022, 0.008, abs(v_uv.x - 0.25)) * smoothstep(0.42, 0.55, v_uv.y);
-    col = mix(col, vec3(0.08, 0.34, 0.39), frontPlacket * 0.55);
-    specStr = 0.07; rimStr = 0.30;
+    float seam = 1. - smoothstep(.005,.01,abs(v_uv.x - .25));
+    col = mix(vec3(.105,.322,.365), vec3(.06,.18,.21), .56 * seam);
+    specStr = .03; rimStr = .16;
   } else if (v_mat == ${MAT.undershirt}) {
-    col = vec3(0.92, 0.89, 0.81);
+    col = vec3(.105, .17, .19);
     specStr = 0.05; rimStr = 0.20;
   } else if (v_mat == ${MAT.trousers}) {
     float twill = sin((v_uv.x * 80.0 + v_uv.y * 110.0)) * 0.018;
@@ -271,7 +261,7 @@ void main() {
     float grain = (hash21(floor(v_uv * 48.0)) - 0.5) * 0.035;
     col = (v_mat == ${MAT.glove} ? vec3(0.36, 0.21, 0.12) : vec3(0.45, 0.25, 0.14)) + grain;
     // Crisp stitched lighter edge along cuff/belt borders.
-    float edge = smoothstep(0.08, 0.02, v_uv.y) + smoothstep(0.92, 0.98, v_uv.y);
+    float edge = (1.0 - smoothstep(0.02, 0.08, v_uv.y)) + smoothstep(0.92, 0.98, v_uv.y);
     col = mix(col, vec3(0.58, 0.36, 0.21), clamp(edge, 0.0, 1.0) * 0.35);
     specStr = 0.20; specPow = 28.0; rimStr = 0.26;
   } else if (v_mat == ${MAT.leatherDark}) {
@@ -283,42 +273,23 @@ void main() {
   } else if (v_mat == ${MAT.scarf}) {
     float wool = sin(v_uv.x * 120.0) * 0.02;
     col = vec3(0.84, 0.36, 0.14) + wool;
-    float stripe = smoothstep(0.84, 0.88, v_uv.y) * smoothstep(0.96, 0.92, v_uv.y);
+    float stripe = smoothstep(0.84, 0.88, v_uv.y) * (1.0 - smoothstep(0.92, 0.96, v_uv.y));
     col = mix(col, vec3(0.94, 0.78, 0.42), stripe * 0.8);
     specStr = 0.06; rimStr = 0.34;
   } else if (v_mat == ${MAT.hair}) {
-    // Rich sunlit golden-chestnut adventurer hair with gentle organic strand tone variation!
-    float strand = sin(v_uv.x * 22.0) * 0.032;
-    col = mix(vec3(0.36, 0.21, 0.12), vec3(0.62, 0.39, 0.22), clamp(0.48 + 0.46 * (1.0 - v_uv.y) + strand, 0.0, 1.0));
-    isHair = true; specStr = 0.30; specPow = 20.0; rimStr = 0.38;
+    col = mix(vec3(.235,.159,.112), vec3(.105,.073,.062), v_uv.y);
+    specStr = .024; rimStr = .08;
   } else if (v_mat == ${MAT.eyeIris}) {
-    // Confident, focused BotW hero eye: clean sclera, slightly upper-lidded rich cerulean-teal iris, crisp dual glints!
-    if (v_blink > 0.68) {
-      col = mix(vec3(0.91, 0.70, 0.55), vec3(0.14, 0.09, 0.07), smoothstep(0.35, 0.10, v_uv.y));
-    } else {
-      vec2 p = vec2((v_uv.x - 0.47) * 1.65, (v_uv.y - 0.54) * 1.15);
-      float r = length(p);
-      // Clean warm off-white sclera with soft upper-lid cast shadow.
-      vec3 sclera = mix(vec3(0.97, 0.96, 0.93), vec3(0.76, 0.79, 0.86), smoothstep(0.60, 0.96, v_uv.y));
-      // Deep navy-teal outer limbal ring -> vibrant cerulean-teal iris -> luminous bright lower crescent -> crisp pupil!
-      vec3 irisBase = mix(vec3(0.08, 0.34, 0.48), vec3(0.28, 0.74, 0.78), smoothstep(0.22, -0.34, p.y));
-      irisBase = mix(irisBase, vec3(0.04, 0.14, 0.22), smoothstep(0.30, 0.45, r));
-      // Soft shadow cast by upper lash across top third of iris (classic calm heroic anime look!).
-      irisBase *= mix(1.0, 0.62, smoothstep(0.58, 0.90, v_uv.y));
-      vec3 eyeCol = mix(irisBase, sclera, smoothstep(0.42, 0.47, r));
-      // Crisp dark pupil
-      eyeCol = mix(vec3(0.04, 0.06, 0.10), eyeCol, smoothstep(0.18, 0.22, r));
-      // Two crisp white specular catchlights!
-      float glint1 = 1.0 - smoothstep(0.055, 0.090, length(p - vec2(-0.15, 0.12)));
-      float glint2 = 1.0 - smoothstep(0.028, 0.052, length(p - vec2(0.14, -0.16)));
-      eyeCol = mix(eyeCol, vec3(1.0, 0.99, 0.97), clamp(glint1 + glint2 * 0.65, 0.0, 1.0));
-      // Crisp dark upper lash line.
-      eyeCol = mix(eyeCol, vec3(0.10, 0.07, 0.06), smoothstep(0.82, 0.96, v_uv.y) * 0.92);
-      col = eyeCol;
-    }
-    specStr = 0.0; rimStr = 0.04;
+    vec2 p = (v_uv - vec2(.47,.55)) * vec2(2.5,1.);
+    float r = length(p);
+    vec3 iris = mix(vec3(.115,.073,.048),vec3(.39,.241,.124),smoothstep(.20,.35,r));
+    vec3 eye = mix(iris,vec3(.89,.84,.76),smoothstep(.42,.49,r));
+    eye = mix(eye,vec3(1.),1.-smoothstep(.035,.076,length(p-vec2(-.105,.105))));
+    float lid = smoothstep(.74,.97,v_uv.y);
+    col = mix(eye,vec3(.153,.092,.063),max(lid,smoothstep(.35,.8,v_blink)));
+    specStr = 0.; rimStr = .02;
   } else if (v_mat == ${MAT.eyelid} || v_mat == ${MAT.brow}) {
-    col = v_mat == ${MAT.eyelid} ? vec3(0.12, 0.08, 0.07) : vec3(0.26, 0.15, 0.10);
+    col = v_mat == ${MAT.eyelid} ? vec3(0.12, 0.08, 0.07) : vec3(0.147, 0.086, 0.057);
     specStr = 0.02; rimStr = 0.06;
   } else if (v_mat == ${MAT.lip}) {
     col = vec3(0.76, 0.44, 0.36);
@@ -336,11 +307,11 @@ void main() {
   float shadow = sunShadow(v_rel);
   float skyShare = v_sky;
 
-  // BotW soft-stepped wrapped cel shading: crisp warm sunlit band + cool atmospheric shadow band!
+  // Soft-stepped wrapped cel shading: crisp warm sunlit band + cool atmospheric shadow band!
   float faceWrap = v_mat == ${MAT.face} || v_mat == ${MAT.eyeIris} ? 0.25 : 0.0;
   float cel = smoothstep(-0.16 - faceWrap, 0.26 + faceWrap * 0.5, ndl) * shadow;
-  // Subtle warm subsurface glow right along the skin shadow terminator (signature anime/BotW skin warmth).
-  float term = exp(-pow((ndl + 0.04) * 3.8, 2.0)) * shadow * sssStr;
+  // Subtle warm subsurface glow right along the skin shadow terminator.
+  float term = exp(-pow(abs(ndl + 0.04) * 3.8, 2.0)) * shadow * sssStr;
   vec3 sssTint = vec3(0.95, 0.30, 0.16) * term * 0.22;
 
   // Hemisphere ambient with baked contact AO + dynamic held torch light!
@@ -352,17 +323,13 @@ void main() {
   vec3 sunCol = u_direct * DIRECT * skyShare * (cel * 0.96 + 0.10 * shadow * max(ndl, 0.0));
   vec3 lit = col * (amb + sunCol) + col * sssTint;
 
-  // Specular highlight: anisotropic-style hair crown sheen OR clean material specular.
   vec3 H = normalize(L + V);
-  if (isHair) {
-    float band = exp(-pow((dot(N, H) - 0.82) * 8.0, 2.0)) * smoothstep(0.15, 0.55, N.y + 0.35);
-    lit += vec3(0.95, 0.76, 0.55) * u_direct * DIRECT * skyShare * shadow * band * specStr;
-  } else if (specStr > 0.01) {
+  if (specStr > .01) {
     float sp = pow(max(dot(N, H), 0.0), specPow) * cel;
     lit += mix(vec3(1.0), col * 1.35, 0.35) * u_direct * DIRECT * skyShare * sp * specStr;
   }
 
-  // Crisp BotW Fresnel Rim Light along silhouettes (attenuated in occluded hollows so back-hair tips never glow grey).
+  // Fresnel rim attenuated in occluded hollows.
   float fresnel = pow(1.0 - ndv, 3.0);
   float sunRim = smoothstep(-0.2, 0.65, ndl) * shadow;
   vec3 rimCol = mix(u_skyLight * 0.28, u_direct * 0.92, sunRim) * skyShare;
