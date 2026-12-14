@@ -151,7 +151,9 @@ impl Fruit {
         if r.version < 122 {
             // Saves 120 and 121 kept wild berry bushes' regrowth (`food/forage.rs`, gone): read past it.
             for _ in 0..count {
-                (r.ivec3()?, r.u64()?, r.u64()?);
+                r.ivec3()?;
+                r.u64()?;
+                r.u64()?;
             }
             return Some(f);
         }

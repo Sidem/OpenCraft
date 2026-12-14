@@ -33,7 +33,7 @@ export const ENGINE_LAYERS = {
   presentation: [
     'mesher', 'entities', 'avatars', 'halos', 'fire_view', 'wire_props', 'held_light', 'drone_view',
     'companion_view', 'orbit_fx', 'sound', 'minimap', 'ore_guide', 'hand_waste', 'xray', 'static_boxes',
-    'view_cone', 'box_pack', 'tier_palette', 'item_guide', 'analytics', 'surroundings', 'animal_view', 'townsfolk',
+    'view_cone', 'box_pack', 'tier_palette', 'item_guide', 'analytics', 'surroundings', 'animal_view', 'fruit_view', 'townsfolk',
   ],
   coop: ['net'],
 };
@@ -52,7 +52,7 @@ export const VIEW = [
   'drone_view', 'surroundings', 'quarry_preview', 'footprint_preview', 'town_preview', 'ghost_mode', 'upgrade_aim',
   'belt_line', 'power_tools', 'rail_tools', 'train_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'hand_waste',
   'held_light', 'survey', 'prospect', 'seismic', 'shape_hands', 'colour_hands', 'pipette', 'events', 'entities',
-  'authority', 'lifter_hands', 'animal_view', 'townsfolk',
+  'authority', 'lifter_hands', 'animal_view', 'fruit_view', 'townsfolk',
 ];
 
 /** Core files explicitly allowed to reference specific VIEW modules, and why. */

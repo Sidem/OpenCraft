@@ -73,8 +73,8 @@ fn scroll_wraps() {
 #[test]
 fn unselect_holds_nothing_even_with_full_hotbar_and_roundtrips() {
     let mut inv = Inventory::default();
-    for i in 0..=HOTBAR_SLOTS {
-        inv.slots[i] = Stack { item: ItemId(1 + i as u16), count: 5 };
+    for (i, slot) in inv.slots.iter_mut().enumerate().take(HOTBAR_SLOTS + 1) {
+        *slot = Stack { item: ItemId(1 + i as u16), count: 5 };
     }
     inv.select(NO_SLOT);
     assert_eq!(inv.selected, NO_SLOT);

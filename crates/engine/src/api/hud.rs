@@ -233,10 +233,8 @@ impl Game {
             p
         } else if self.mine_block.is_some() {
             self.mine_progress
-        } else if let Some(p) = self.till_hold.progress() {
-            p
         } else {
-            0.0
+            self.till_hold.progress().unwrap_or(0.0)
         }
     }
 

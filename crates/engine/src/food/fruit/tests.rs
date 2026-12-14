@@ -90,8 +90,7 @@ fn a_full_record_refuses_new_trees_and_saves_read_back() {
     f.write_state(&mut w);
     assert_eq!(Fruit::read_state(&mut ByteReader::new(&w.bytes)), Some(f.clone()));
     // Out of order is a damaged save.
-    let mut bad = Fruit::default();
-    bad.records = vec![f.records[1], f.records[0]];
+    let bad = Fruit { records: vec![f.records[1], f.records[0]] };
     let mut w = ByteWriter::default();
     bad.write_state(&mut w);
     assert_eq!(Fruit::read_state(&mut ByteReader::new(&w.bytes)), None);
@@ -128,7 +127,7 @@ fn two_players_shaking_on_one_tick_take_one_fruit_each_and_peers_agree() {
     for g in [&mut a, &mut b] {
         let tick = g.sim.tick;
         let act = swing(g);
-        g.sim.queue(tick, PlayerId(0), act.clone());
+        g.sim.queue(tick, PlayerId(0), act);
         g.sim.queue(tick, PlayerId(1), act);
         g.sim.step();
         let drops = g.sim.events.iter().filter(|e| matches!(e, SimEvent::Dropped { item: CHERRIES, .. })).count();

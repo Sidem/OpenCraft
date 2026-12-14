@@ -147,7 +147,7 @@ fn solve_right_arm(
             let hand_basis = mul(item_rot, g.hand_local);
             let wrist_p = contact_p + grasp::wrist_from_contact(&g, hand_basis, VIEW_SCALE);
             let adj_elbow = elbow_p + (wrist_p - hand_p) * 0.45;
-            place_pov_arm(sk, UPPER_ARM_R, FOREARM_R, HAND_R, adj_elbow, wrist_p, hand_basis, 1.0);
+            place_pov_arm(sk, [UPPER_ARM_R, FOREARM_R, HAND_R], adj_elbow, wrist_p, hand_basis, 1.0);
             rig.held_item(hand_p, pitch, tip, held, VIEW_SCALE, true, &pose);
             hp = HandPose { mode: g.mode, curl: g.curl };
             return (rig.muzzle, rig.torch_flames.pop(), hp);
@@ -177,7 +177,7 @@ fn solve_right_arm(
         }
     };
     let hand_basis = mul(rx_m(pitch), hand_own);
-    place_pov_arm(sk, UPPER_ARM_R, FOREARM_R, HAND_R, elbow_p, hand_p, hand_basis, 1.0);
+    place_pov_arm(sk, [UPPER_ARM_R, FOREARM_R, HAND_R], elbow_p, hand_p, hand_basis, 1.0);
 
     let tip = VIEW_TIP_BACK + 0.18 * push;
     let item_anchor = if tool.is_some() { hand_p + apply(hand_basis, GRIP_POCKET * VIEW_SCALE) } else { hand_p };
@@ -207,7 +207,7 @@ fn solve_left_arm(
         let hand_own = mul(rx_m(left_lean), mul(rz_m(left_roll), mul(rz_m(FRAC_PI_2), rx_m(-0.42))));
         let basis = mul(rx_m(pitch), hand_own);
         let (elbow_p, hand_p) = (at(elbow), at(hand));
-        place_pov_arm(sk, UPPER_ARM_L, FOREARM_L, HAND_L, elbow_p, hand_p, basis, -1.0);
+        place_pov_arm(sk, [UPPER_ARM_L, FOREARM_L, HAND_L], elbow_p, hand_p, basis, -1.0);
         let anchor = hand_p + apply(basis, GRIP_POCKET * VIEW_SCALE);
         let pose = Pose { lean: left_lean, roll: left_roll, ..Pose::default() };
         let scale = VIEW_SCALE * LEFT_TORCH_SCALE * hold.size[1] / hold.size[0];
@@ -227,12 +227,12 @@ fn solve_left_arm(
         let hand_basis = mul(item_rot, g.hand_local);
         let wrist_p = contact_p + grasp::wrist_from_contact(&g, hand_basis, VIEW_SCALE);
         let adj_elbow = elbow_p + (wrist_p - hand_p) * 0.45;
-        place_pov_arm(sk, UPPER_ARM_L, FOREARM_L, HAND_L, adj_elbow, wrist_p, hand_basis, -1.0);
+        place_pov_arm(sk, [UPPER_ARM_L, FOREARM_L, HAND_L], adj_elbow, wrist_p, hand_basis, -1.0);
         rig.held_item(hand_p, pitch, tip, held, item_scale, false, &Pose::default());
         return (rig.torch_flames.pop(), HandPose { mode: g.mode, curl: g.curl });
     }
     let basis = mul(rx_m(pitch), mul(yaw_m(0.34), mul(rx_m(0.18 + 0.30 * raise), rz_m(1.92))));
-    place_pov_arm(sk, UPPER_ARM_L, FOREARM_L, HAND_L, elbow_p, hand_p, basis, -1.0);
+    place_pov_arm(sk, [UPPER_ARM_L, FOREARM_L, HAND_L], elbow_p, hand_p, basis, -1.0);
     rig.held_item(hand_p, pitch, VIEW_TIP_BACK * 0.6, held, item_scale, false, &Pose::default());
     (rig.torch_flames.pop(), HandPose { mode: GRIP_ITEM, curl: 0.65 })
 }
@@ -241,9 +241,7 @@ fn solve_left_arm(
 /// and the forearm runs smoothly back toward `elbow` with dorsal orientation matching the hand.
 fn place_pov_arm(
     sk: &mut Skeleton,
-    ua_i: usize,
-    fa_i: usize,
-    ha_i: usize,
+    [ua_i, fa_i, ha_i]: [usize; 3],
     elbow: Vec3,
     hand: Vec3,
     hand_basis: super::grip::M3,

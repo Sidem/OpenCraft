@@ -173,7 +173,7 @@ fn find_shaft(parts: &[ModelPart], k: f64, mid: Vec3, ext: Vec3, side: f64) -> O
             let balance = if axis.y.abs() > 0.7 { (0.12 - (t + 0.08).abs()).max(0.0) } else { 0.0 };
             let score =
                 upright_bonus + clear_score + center_score + side_score + len * 0.9 + comfort_diam * 0.25 + balance;
-            if best.map_or(true, |b| score > b.0) {
+            if best.is_none_or(|b| score > b.0) {
                 best = Some((score, sample, axis, diam));
             }
         }

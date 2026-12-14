@@ -4,7 +4,7 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
-## 2026-12-12 · v0.21.0 · Farming, animals and fishing
+## 2026-12-14 · v0.21.0 · Farming, animals and fishing
 - You play as a human surveyor with rolled sleeves and fingerless gloves. Hold F2 to see yourself and your equipment. Move the mouse to look around your character, scroll to zoom and release F2 to go back.
 - Cook ready-to-eat Packed Meals and Hearty Meals on a Camp Stove (works by hand or with belts, and stops cleanly when full). New normal worlds place a small workers' hut near spawn with a bed, a cold stove, a young cherry tree and a ripe patch of starter potatoes; older worlds give you a starter meal, plantable potatoes and a cherry sapling once per player. Bulk-loading a stove protects your last plantable crop seed by default.
 - You get hungry, about twice a game day. Put ready-to-eat food in the meal slot next to your hotbar (click it in, or Shift-click it from your backpack) and you eat from it by yourself whenever a whole portion fits, so nothing is wasted. Right-click the slot to eat one right away. A potato cooks into two meals, so a small garden is worth keeping. While you're fed, hand crafting and bare-hand mining are a bit faster. No death, thirst, spoilage or travel penalties, and Creative worlds have no hunger at all.
@@ -27,6 +27,10 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - If you load an older world: add iron plates to your green pack line, acid or lye to your battery line and aluminium plates to your drone cell line. Assemblers for kits, drone cells and batteries might still hold a part they don't use anymore, they tell you which one to take out.
 - Beds. Make one from planks and straw and right-click it to lie down, or right-click with an empty hand inside a town house. While every player lies down, the world runs 4 to 8 times as fast, as fast as the slowest computer keeps up with. Nothing is skipped, so fields, animals and machines keep working through the night. Move to get up.
 - Five new techs (with Fields & Crops and Fishing Grounds revealed when you harvest or fish), nine achievements (including Hearty Fare) and context-aware tips for all of this. Tips take turns now, before one you couldn't do yet would hide all the others.
+- About twenty machines got reworked 3D models with gauges and lamps, and the Research Center has new textures.
+- Hand tilling takes a short hold with a progress bar (instant in Creative), crouch-right-clicking empty farmland turns it back to dirt, and placing a block on farmland reverts it cleanly.
+- Coal miners dig faster and recover more ore, sticks and leaves burn as fuel alongside richer vegetable, animal and fish oils, and early-game tips flow more smoothly.
+- Terrain blocks have subtle depth relief that stays readable even under snow, hills smooth more cleanly without grass sparkles or flashes, and Settings → Picture adds a "Soft blocks" toggle.
 - Fixed water being invisible with "Water reflections" off.
 - Fixed queued research getting lost in some older saves.
 
