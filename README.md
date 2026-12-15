@@ -1,10 +1,10 @@
-# OpenCraft
+# TekBloom
 
 **Voxel sandbox with factory builder.** Mine and build in a fully editable block world,
 then automate it with miners, belts, smelters, power lines, trains and drones. Peaceful, open-ended, co-op for 1–4
 players.
 
-**Play: <https://sidem.github.io/OpenCraft/>**.
+**Play: <https://sidem.github.io/TekBloom/>**.
 
 ## Run, build, check
 
@@ -34,9 +34,9 @@ Open <http://localhost:5173>. `?seed=1234` starts a world with that seed; `?rd=1
   input, draws, and reads meshes, instances and sounds zero-copy from wasm memory. `signal/` is a Cloudflare Worker that
   introduces co-op peers; no game data passes through it.
 - **Tests without a browser:** headless scenario tests drive the full `Game`; the running game is scriptable through
-  `window.opencraft.game` (recipes in `docs/WORKFLOW.md`).
+  `window.tekbloom.game` (recipes in `docs/WORKFLOW.md`).
 
 Pushing to `main` runs `.github/workflows/pages.yml` (build, `npm run check`, publish): **a push deploys the live site.**
 
-Licensed under [MIT](LICENSE). OpenCraft is independent and not affiliated with Mojang, Microsoft or Coffee Stain;
+Licensed under [MIT](LICENSE). TekBloom is independent and not affiliated with Mojang, Microsoft or Coffee Stain;
 "Minecraft" and "Satisfactory" only describe the genre.

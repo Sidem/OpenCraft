@@ -8,6 +8,8 @@
 // blueprint library, which belongs to no world (blueprint-store.ts), under `[LIBRARY, blueprint id]`. To store more per
 // world: a field on `WorldMeta` if it is small, else another slot.
 
+// The game's old name, kept on purpose: renaming the database (or the `opencraft.*` settings keys) would orphan every
+// player's worlds and settings (D-077).
 const DB_NAME = 'opencraft';
 const DB_VERSION = 1;
 /** The `saves` slot holding a world's explored map. */

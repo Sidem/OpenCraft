@@ -137,7 +137,7 @@ pub const FORMS: &[ElementForm] = &[
     entry(92, FUEL_CELL, Form::Pure, "Enriched uranium fuel rod powering nuclear reactors"),
 ];
 
-/// Facts and in-game roles for every element reachable in this version of OpenCraft.
+/// Facts and in-game roles for every element reachable in this version of TekBloom.
 pub const ELEMENTS: &[ElementInfo] = &[
     ElementInfo {
         z: 1,

@@ -1,4 +1,4 @@
-//! Debug and testing helpers, used from the browser console (`window.opencraft.game`) and tests:
+//! Debug and testing helpers, used from the browser console (`window.tekbloom.game`) and tests:
 //! give items, teleport, add and remove players, the state hash, break a co-op core on purpose, run
 //! ticks and fast-forward time,
 //! find deposits, read blocks and the position.

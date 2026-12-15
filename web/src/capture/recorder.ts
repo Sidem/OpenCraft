@@ -223,14 +223,14 @@ export class GameRecorder {
     const filename = buildFilename(s.title, format.ext);
     const meta: Mp4Meta = {
       title: buildVideoTitle(s.title),
-      artist: 'OpenCraft',
-      album: 'OpenCraft',
+      artist: 'TekBloom',
+      album: 'TekBloom',
       genre: 'Video Games',
       date: new Date().toISOString().slice(0, 10),
-      comment: `Gameplay recorded in OpenCraft v${this.deps.version}. Play free in your browser: https://${WATERMARK_URL}`,
-      description: `OpenCraft voxel sandbox and factory automation gameplay. Play free at https://${WATERMARK_URL}`,
-      encoder: `OpenCraft v${this.deps.version} (https://${WATERMARK_URL})`,
-      keywords: 'OpenCraft, voxel, sandbox, factory, automation, browser game',
+      comment: `Gameplay recorded in TekBloom v${this.deps.version}. Play free in your browser: https://${WATERMARK_URL}`,
+      description: `TekBloom voxel sandbox and factory automation gameplay. Play free at https://${WATERMARK_URL}`,
+      encoder: `TekBloom v${this.deps.version} (https://${WATERMARK_URL})`,
+      keywords: 'TekBloom, voxel, sandbox, factory, automation, browser game',
     };
     let display: DisplayCapture | null = null;
     let writable: FileSystemWritableFileStream | null = null;

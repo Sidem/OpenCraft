@@ -12,7 +12,7 @@ export type AudioKbps = 96 | 128 | 192;
 export type LoadLevel = 'low' | 'medium' | 'high';
 
 export interface RecorderSettings {
-  /** Optional custom clip title written to MP4 metadata as `OpenCraft - <title>` and used in the filename. */
+  /** Optional custom clip title written to MP4 metadata as `TekBloom - <title>` and used in the filename. */
   title: string;
   /** 'world' captures only the 3D canvas (no prompt); 'screen' captures the tab with HUD/panels (asks permission). */
   source: CaptureSource;
@@ -62,7 +62,7 @@ export const FORMAT_OPTIONS: readonly { id: FormatPreference; label: string }[] 
 /** Soft RAM budget for buffered (non-streamed) recordings before warning or stopping. */
 export const MEMORY_WARN_BYTES = 512 * 1024 * 1024;
 export const MEMORY_MAX_BYTES = 900 * 1024 * 1024;
-export const WATERMARK_URL = 'hexlife.itch.io/opencraft';
+export const WATERMARK_URL = 'hexlife.itch.io/tekbloom';
 
 export const DEFAULTS: RecorderSettings = {
   title: '',
@@ -261,13 +261,13 @@ export function formatDuration(seconds: number): string {
   return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
 }
 
-/** Formats the full video title: `OpenCraft - <Title>` when provided, else `OpenCraft`. */
+/** Formats the full video title: `TekBloom - <Title>` when provided, else `TekBloom`. */
 export function buildVideoTitle(customTitle: string): string {
   const clean = customTitle.trim();
-  return clean ? `OpenCraft - ${clean}` : 'OpenCraft';
+  return clean ? `TekBloom - ${clean}` : 'TekBloom';
 }
 
-/** Builds a clean download filename like `opencraft-iron-factory-20261207-165500.mp4`. */
+/** Builds a clean download filename like `tekbloom-iron-factory-20261207-165500.mp4`. */
 export function buildFilename(customTitle: string, ext: 'mp4' | 'webm', now = new Date()): string {
   const slug = customTitle
     .toLowerCase()
@@ -276,7 +276,7 @@ export function buildFilename(customTitle: string, ext: 'mp4' | 'webm', now = ne
     .slice(0, 40);
   const pad = (n: number) => String(n).padStart(2, '0');
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  return `opencraft${slug ? `-${slug}` : ''}-${stamp}.${ext}`;
+  return `tekbloom${slug ? `-${slug}` : ''}-${stamp}.${ext}`;
 }
 
 function loadSettings(): RecorderSettings {

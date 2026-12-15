@@ -1,6 +1,6 @@
-# OpenCraft: notes for coding agents
+# TekBloom: notes for coding agents
 
-Browser voxel sandbox × factory builder: a deterministic 60 Hz Rust → wasm engine (`crates/engine`) with a thin TypeScript/WebGL2 host (`web/src`). Live at <https://sidem.github.io/OpenCraft/>.
+Browser voxel sandbox × factory builder: a deterministic 60 Hz Rust → wasm engine (`crates/engine`) with a thin TypeScript/WebGL2 host (`web/src`). Live at <https://sidem.github.io/TekBloom/>.
 
 ## Session start (minimal tokens — do NOT read whole docs upfront)
 
@@ -11,7 +11,7 @@ Browser voxel sandbox × factory builder: a deterministic 60 Hz Rust → wasm en
 
 ## Top priority: keep the codebase small and cheap to work on
 
-OpenCraft is written **entirely by AI coding agents**. Every cold start costs tokens — treat context cost like frame time:
+TekBloom is written **entirely by AI coding agents**. Every cold start costs tokens — treat context cost like frame time:
 
 - **Changes stay local.** One feature = one module/folder + at most one registration line per table. No god objects. Content (blocks, items, recipes, machines, techs) is data (`tier: u8`, `ProcessSpec` rows, append-only ids).
 - **Size budgets (`npm run check`):** source files warn at 400 / fail at 600 lines (tests excluded); CSS 300/500; `CLAUDE.md` 60/100 lines. Split a file before adding to one over its warn limit.
@@ -31,4 +31,4 @@ OpenCraft is written **entirely by AI coding agents**. Every cold start costs to
 - **Pushing to `main` deploys the live site** (GitHub Pages). Never push without asking. Commit only when asked.
 - **Every shipped build bumps the version** (`package.json`, `crates/engine/Cargo.toml`, and `web/src/patch-notes.md`; +0.0.1 fixes, +0.1.0 major) so co-op peers tell builds apart. Docs/test-only pushes don't.
 - **Windows:** PowerShell 5.1 (no `&&`) and file tools only. Write commit messages to a file and run `git commit -F <file>` (no UTF-8 BOM).
-- **Baseline:** `npm run build:wasm` (once), then `npm run check` before commits. Browser visual proof: `preview_start` name `opencraft`, drive `window.opencraft.game`.
+- **Baseline:** `npm run build:wasm` (once), then `npm run check` before commits. Browser visual proof: `preview_start` name `tekbloom`, drive `window.tekbloom.game`.

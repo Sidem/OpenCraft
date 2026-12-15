@@ -1,6 +1,6 @@
 // The icon check (GEAR-ICONS): renders every tiered item's icon at 32 px and fails a tier pair (Mk n and Mk n+1 of one
 // machine family or gear ladder, `tier_ladders`) whose outlines match while nothing on the icon tells them apart.
-// Run it in the game page: `await opencraft.iconCheck()` (main.ts imports this file only then); it runs once per tier
+// Run it in the game page: `await tekbloom.iconCheck()` (main.ts imports this file only then); it runs once per tier
 // palette through the real setting (icons are repainted for each), prints a table and returns every row.
 // `compareIcons` is pure (tested in web/test/icon-check.test.mjs).
 //

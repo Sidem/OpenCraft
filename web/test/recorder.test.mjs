@@ -84,19 +84,19 @@ test('pickRecorderFormat respects preference and falls back cleanly', () => {
 });
 
 test('formatting helpers, title builder, and watermark URL are clean', () => {
-  assert.equal(WATERMARK_URL, 'hexlife.itch.io/opencraft');
-  assert.equal(buildVideoTitle(''), 'OpenCraft');
-  assert.equal(buildVideoTitle('   '), 'OpenCraft');
-  assert.equal(buildVideoTitle('Iron Smelting Line'), 'OpenCraft - Iron Smelting Line');
+  assert.equal(WATERMARK_URL, 'hexlife.itch.io/tekbloom');
+  assert.equal(buildVideoTitle(''), 'TekBloom');
+  assert.equal(buildVideoTitle('   '), 'TekBloom');
+  assert.equal(buildVideoTitle('Iron Smelting Line'), 'TekBloom - Iron Smelting Line');
   assert.equal(formatDuration(0), '00:00');
   assert.equal(formatDuration(75), '01:15');
   assert.equal(formatDuration(3661), '1:01:01');
   assert.equal(formatBytes(5 * 1024 * 1024), '5.0 MB');
   assert.equal(formatBytes(1.5 * 1024 * 1024 * 1024), '1.50 GB');
   const named = buildFilename('Iron Smelting Line!', 'mp4', new Date(2026, 11, 7, 16, 5, 9));
-  assert.equal(named, 'opencraft-iron-smelting-line-20261207-160509.mp4');
+  assert.equal(named, 'tekbloom-iron-smelting-line-20261207-160509.mp4');
   const plain = buildFilename('', 'mp4', new Date(2026, 11, 7, 16, 5, 9));
-  assert.equal(plain, 'opencraft-20261207-160509.mp4');
+  assert.equal(plain, 'tekbloom-20261207-160509.mp4');
 });
 
 function box(type, payload) {
@@ -142,15 +142,15 @@ test('injectMp4Metadata inserts udta into moov and shifts stco and tfra offsets'
   const file = concat(ftyp, moov, moof, mfra);
 
   const meta = {
-    title: 'OpenCraft - Megabase Tour',
-    artist: 'OpenCraft',
-    album: 'OpenCraft',
+    title: 'TekBloom - Megabase Tour',
+    artist: 'TekBloom',
+    album: 'TekBloom',
     genre: 'Video Games',
     date: '2026-12-07',
-    comment: 'Recorded in OpenCraft',
+    comment: 'Recorded in TekBloom',
     description: 'Factory tour',
-    encoder: 'OpenCraft v0.20.2',
-    keywords: 'OpenCraft, factory',
+    encoder: 'TekBloom v0.20.2',
+    keywords: 'TekBloom, factory',
   };
   const udta = buildUdtaBox(meta);
   const patched = injectMp4Metadata(file, meta);
@@ -166,8 +166,8 @@ test('injectMp4Metadata inserts udta into moov and shifts stco and tfra offsets'
   assert.equal(patchedDv.getUint32(mfraPos + 8 + 8 + 20, false), moofOffset + udta.length);
   // Embedded UTF-8 metadata text is present inside the patched file
   const text = new TextDecoder().decode(patched);
-  assert.ok(text.includes('OpenCraft - Megabase Tour'));
-  assert.ok(text.includes('OpenCraft, factory'));
+  assert.ok(text.includes('TekBloom - Megabase Tour'));
+  assert.ok(text.includes('TekBloom, factory'));
 
   // Streaming patcher produces identical bytes when fed chunk-by-chunk
   const sp = new Mp4StreamPatcher(meta);

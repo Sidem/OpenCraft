@@ -6,7 +6,7 @@
 export type Greeting = 'first' | 'back' | 'fresh' | 'paused';
 
 export const GREETINGS: Record<Greeting, { title: string; leads: string[] }> = {
-  first: { title: 'Welcome to OpenCraft', leads: [''] },
+  first: { title: 'Welcome to TekBloom', leads: [''] },
   back: {
     title: 'Welcome back',
     leads: [

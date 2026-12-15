@@ -27,6 +27,6 @@ export function shareText(blueprints: { title: string; pieces: number; code: str
   const codes = blueprints.map((b) => b.code).join('\n');
   if (blueprints.length !== 1) return codes;
   const [{ title, pieces }] = blueprints;
-  const whole = `OpenCraft blueprint: ${title} (${pieces} ${pieces === 1 ? 'piece' : 'pieces'})\n${codes}`;
+  const whole = `TekBloom blueprint: ${title} (${pieces} ${pieces === 1 ? 'piece' : 'pieces'})\n${codes}`;
   return whole.length > MESSAGE ? codes : whole;
 }

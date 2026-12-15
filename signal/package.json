@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Co-op signalling Worker for OpenCraft (Cloudflare Workers + Durable Objects).",
+  "description": "Co-op signalling Worker for TekBloom (Cloudflare Workers + Durable Objects).",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",

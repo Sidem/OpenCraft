@@ -188,7 +188,7 @@ export function formatOverview() {
     byLayer.get(e.layer).push(e);
   }
   const lines = [
-    'OpenCraft live code map (from module headers; drill in with `node scripts/plan.mjs map <layer|keyword>`):',
+    'TekBloom live code map (from module headers; drill in with `node scripts/plan.mjs map <layer|keyword>`):',
     '',
     'ENGINE (crates/engine/src) — outer -> inner (core never imports hands/view/api):',
   ];

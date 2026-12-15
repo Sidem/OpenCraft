@@ -1,6 +1,6 @@
 //! Writes a creative showcase save with every building, machine, train, lighting fixture, decor/house/ceramic block,
 //! wood, ore, natural block and shape side by side on a flat sky plaza (ignored: a tool, not a check):
-//!   cargo test -q -p opencraft-engine building_gallery -- --ignored --nocapture
+//!   cargo test -q -p tekbloom-engine building_gallery -- --ignored --nocapture
 //! Output: `artifacts/building-gallery.raw.ocworld` (raw save bytes; gzip to `artifacts/building-gallery.ocworld`).
 //! Every building faces South (+Z) with its front edge aligned on the row line, separated by 2-block gaps and wide
 //! walkways with Note Signs labeling every row.

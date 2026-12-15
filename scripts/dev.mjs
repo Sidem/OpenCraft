@@ -32,11 +32,11 @@ async function rebuild() {
     return;
   }
   building = true;
-  console.log('\n[opencraft] Rust changed, rebuilding wasm...');
+  console.log('\n[tekbloom] Rust changed, rebuilding wasm...');
   const ok = await buildWasm({ dev });
   building = false;
   if (ok) {
-    console.log('[opencraft] wasm rebuilt, reloading page');
+    console.log('[tekbloom] wasm rebuilt, reloading page');
     server.ws.send({ type: 'full-reload' });
   }
   if (queued) {

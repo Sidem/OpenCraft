@@ -4,6 +4,10 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-15 · v0.22.0 · OpenCraft is now TekBloom
+- **New name, new logo.** Lots of other projects were already called OpenCraft, so the game is now TekBloom. The belt on the T moves and the second o opens into a flower.
+- **Your worlds and settings stay.** Nothing to export or import: saves, settings, co-op and `.ocworld` files work as before.
+
 ## 2026-12-15 · v0.21.2 · Early-game quests & smoother first electric grid
 - **Early-Game Quest Tracker & Quest Journal (`Shift+H`).** Follow one clear next action on a compact HUD card (with map destinations and your "Where you left off" card synced to your current or pinned quest), and open `Shift+H` anytime for full multi-stage resource pipelines (raw ore → smelted ingots → parts → built machines). Completing the broken-belt opening and your first two miners now credits the Opening chapter immediately.
 - **Smaller first electric grid.** Your first powered grid now targets **1 Coal Generator, 1 Miner Mk1, and 2 Power Poles** (22 iron, 8 copper, 12 stone, 2 sticks) so your first electric miner can pay for expanding to all three starter ores. Both the small-grid route and the full 3-miner kit earn immediate credit, even with fewer poles.
@@ -64,7 +68,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 ## 2026-12-07 · v0.20.2 · Built-in video recorder
 - **Record gameplay video and game audio right in your browser.** Open **Settings → Record** or press **F9** at any time to start and stop recording without leaving the game.
 - Choose **World only** for instant clean 3D footage or **Full game (HUD)** to include your hotbar, minimap and panels, with resolution, frame rate, quality/bitrate presets, audio bitrate, MP4/WebM format, direct-to-disk streaming for long recordings, and live file-size and performance estimates.
-- Recording controls never appear inside recorded videos (the browser tab shows the live timer and opening the pause menu pauses capture automatically). Saved MP4 files include customizable `OpenCraft - <Title>` metadata and a small bottom-right watermark.
+- Recording controls never appear inside recorded videos (the browser tab shows the live timer and opening the pause menu pauses capture automatically). Saved MP4 files include customizable `TekBloom - <Title>` metadata and a small bottom-right watermark.
 
 ## 2026-12-07 · v0.20.1 · Downward belt lift drag fixes
 - Dragging a belt line down a wall inside a tunnel now builds downward Belt Lifts facing the way the preview shows, instead of flipping around and lifting upward when no belt feeds the top yet.
@@ -404,7 +408,7 @@ version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/t
 - **The sound designer button is gone from the menu.** Press O in game to open the designer, as before.
 
 ## 2026-11-15 · v0.8.0 · A better research order, and square research tiles
-- **OpenCraft has version numbers now.** This is 0.8.0; you can see it at the bottom of the menu and next to each update here from now on. Small updates count up the last number, big additions the middle one, and 1.0 waits until the game has been played and balanced from start to finish.
+- **TekBloom has version numbers now.** This is 0.8.0; you can see it at the bottom of the menu and next to each update here from now on. Small updates count up the last number, big additions the middle one, and 1.0 waits until the game has been played and balanced from start to finish.
 - **Research tiles are square now,** each with an icon for its kind of research (logistics, power, fluids, electronics, drones, personal gear and so on) in a ring that fills as the research goes. Zoom out and the names get bigger; zoom further and you see only colours. The hover card shows the same icon.
 - **The tech tree follows when you need things.** Masonry (bricks, quicklime) and Fluid Handling now come right after Mechanics, and Hydropower no longer waits for Steam Power. Rails need Earthworks, Ore Washing comes with Ore Crushing, Jetpack needs Exosuit gear, and the Hauler packs (Mk2 in Hauler Gear, Mk3 to Mk5 each later) are spread along the game instead of bunched. Auto-Routing and AI Survey now use violet packs instead of gold. Forestry (the forester) moved up to the violet era, after Violet Science. Research you already finished stays finished, but a Forestry already in progress now needs violet packs.
 

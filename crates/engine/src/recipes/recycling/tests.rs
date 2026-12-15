@@ -90,7 +90,7 @@ fn values_keep_their_order() {
     assert!(pays(DRONE) > pays(b(BELT)), "a drone is worth more than a belt");
     assert!(pays(b(CONCRETE)) >= pays(b(DIRT)), "concrete is made");
 }
-/// `DUMP=table.tsv cargo test -p opencraft-engine dump_table -- --ignored` writes name and coins of every item.
+/// `DUMP=table.tsv cargo test -p tekbloom-engine dump_table -- --ignored` writes name and coins of every item.
 #[test]
 #[ignore]
 fn dump_table() {

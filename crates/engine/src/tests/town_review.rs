@@ -1,7 +1,7 @@
 //! Writes a creative review savegame showcasing the reworked towns (all 4 kinds across stages 1-5),
 //! pitched/stepped/sloped roofs, flat 1×2 doors (all 11 types closed & open), flat wall ladders on all
 //! 4 facings, plus a real live growing Harbour town on natural coastal terrain right beside the plaza:
-//!   cargo test -q -p opencraft-engine town_review -- --ignored --nocapture
+//!   cargo test -q -p tekbloom-engine town_review -- --ignored --nocapture
 //! Output: `artifacts/town-rework-review.raw.ocworld` (gzip to `artifacts/town-rework-review.ocworld`).
 
 use super::run_until_ready;

@@ -1,6 +1,6 @@
 // GLSL for the livestock renderer (animals.ts): the vertex shader poses each sculpted mesh (phenotype morphology,
 // eased pose weights, head pitch, the stance/swing leg cycle with knee bend, tail swish, body bob, growth scale)
-// and the fragment shader colours it (coat palettes and 3D piebald patterns by phenotype, OpenCraft lighting and
+// and the fragment shader colours it (coat palettes and 3D piebald patterns by phenotype, TekBloom lighting and
 // fog). Instance layout: animals.ts `STRIDE` floats from the engine's `animal_view.rs`.
 
 import { KNEE_FRAC } from './animal-meshes';

@@ -127,7 +127,7 @@ export class CoopHost implements Coop {
 
   private welcome(peer: HostPeer, hello: Extract<Message, { type: 'hello' }>): void {
     if (hello.build !== BUILD_ID) {
-      return this.refuse(peer, 'The host runs a different version of OpenCraft. Both of you: reload the page to update.');
+      return this.refuse(peer, 'The host runs a different version of TekBloom. Both of you: reload the page to update.');
     }
     // The same browser coming back while its old connection lingers (a crash or a dropped network):
     // that old connection is over, so free its place and give the returning player their things.

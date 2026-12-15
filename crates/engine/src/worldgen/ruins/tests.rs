@@ -197,7 +197,7 @@ fn about_one_far_ruin_in_five_has_a_vault_and_never_the_first() {
     }
 }
 
-/// Prints where the ruins of the nearest regions stand for a seed (`SEED=1337 cargo test -p opencraft-engine where_the_ruins_stand
+/// Prints where the ruins of the nearest regions stand for a seed (`SEED=1337 cargo test -p tekbloom-engine where_the_ruins_stand
 /// -- --ignored --nocapture`), for walking to one in the browser.
 #[test]
 #[ignore]

@@ -1,6 +1,6 @@
-# Contributing to OpenCraft
+# Contributing to TekBloom
 
-Thanks for helping. OpenCraft is written mostly by AI coding agents, so the rules below exist to keep the code
+Thanks for helping. TekBloom is written mostly by AI coding agents, so the rules below exist to keep the code
 small and cheap to read. They apply to people and agents alike.
 
 ## Before you start

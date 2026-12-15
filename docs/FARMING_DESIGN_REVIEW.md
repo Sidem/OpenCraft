@@ -1,4 +1,4 @@
-# OpenCraft | The first meal and the first food factory
+# TekBloom | The first meal and the first food factory
 
 Design review, 13 December 2026. Comparison of local `main` (8074b3d) and `feat/farming` (ef25bc5). Proposed tuning is for playtesting. This review changes no game rules or project decisions.
 

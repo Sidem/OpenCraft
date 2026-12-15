@@ -1,4 +1,4 @@
-# OpenCraft • Farm scaling and release tests
+# TekBloom • Farm scaling and release tests
 
 Continue from [the implementation plan](FARMING_IMPLEMENTATION.md) after FOOD-LESSONS. All values below are proposed targets. Record measured values and failed cases in the handoff. Retain the same seed, world age, settings, route and player count between comparisons.
 

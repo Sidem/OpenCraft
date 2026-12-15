@@ -37,16 +37,16 @@ TypeScript + WebGL2 + DOM + Web Audio: a thin platform layer. Module lookup: `no
 Prefer engine tests; use the browser for visual proof (`docs/WORKFLOW.md` section 2 has the details).
 Pure TS logic is tested in `web/test/*.test.mjs` (`node --test`, types stripped: no enums or parameter properties in what it imports).
 
-- `preview_start` name `opencraft`, then drive `window.opencraft.game` with `javascript_tool`.
-  `window.opencraft` also exposes `renderer`, `sound`, `soundLab`, `inventory`, `machine` (panel:
+- `preview_start` name `tekbloom`, then drive `window.tekbloom.game` with `javascript_tool`.
+  `window.tekbloom` also exposes `renderer`, `sound`, `soundLab`, `inventory`, `machine` (panel:
   `open(x, y, z)`), `research`, `hints` and `session`. The frame loop opens panels from
   `game.take_panel_request()`; while rAF is paused, do it by hand.
 - Pointer lock never engages in the automated pane, and `requestAnimationFrame` pauses while the pane is
   hidden: step the engine by calling `game.update(1/60)` yourself.
-- Hide the menu: `document.getElementById('menu').classList.add('hidden')`; `opencraft.menu.show('settings')`
+- Hide the menu: `document.getElementById('menu').classList.add('hidden')`; `tekbloom.menu.show('settings')`
   opens a page, `pause()` the pause screen. A screenshot forces a render.
 - Co-op: open `/?host=t1` and `/?join=t1` in two tabs (BroadcastChannel), or `/?host` (or the menu's
-  "Host this world") and `/?join=<code>` (WebRTC through the deployed Worker). `window.opencraft.coop`
+  "Host this world") and `/?join=<code>` (WebRTC through the deployed Worker). `window.tekbloom.coop`
   is the session (`players()`; a client's `checked` / `mismatches` / `resyncs`); `game.debug_desync()`
   on a client tests the resync. Tabs share localStorage, so they share a name and player key. Editing
   any file reloads every tab: host again after an edit. Co-op tabs keep ticking by themselves while their

@@ -9,7 +9,7 @@
 // - Real Mendelian diploid phenotype shader (coat base palette, 3D organic piebald/spotted markings from NEURAL_CREST,
 //   curved horn/comb scaling from HORN_CREST, fleece fluff displacement from COAT_DENSITY, ear droop from EAR_SHAPE,
 //   and body build scaling from GROWTH_IGF1)
-// - Native OpenCraft sun/sky/shadow/fog/held-light/linear lighting. Presentation only; zero core state.
+// - Native TekBloom sun/sky/shadow/fog/held-light/linear lighting. Presentation only; zero core state.
 // The GLSL lives in `animal-shaders.ts`; this file owns the GPU buffers, instance upload and draw calls. It also
 // owns the townsfolk (`townsfolk.ts`) and the sea birds over fishing grounds (`sea-birds.ts`), drawn right after.
 

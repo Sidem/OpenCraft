@@ -1,5 +1,5 @@
 /**
- * OpenCraft signalling Worker (co-op, DEV_PLAN section 2): introduces co-op peers so they can open WebRTC
+ * TekBloom signalling Worker (co-op, DEV_PLAN section 2): introduces co-op peers so they can open WebRTC
  * data channels to each other, then steps aside. No game logic or game data passes through here.
  *
  *   POST /room         → { code }: a fresh room code for a host

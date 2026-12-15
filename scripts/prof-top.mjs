@@ -16,7 +16,7 @@ const byFunction = new Map();
 const byKind = new Map();
 for (const [id, us] of self) {
   const { functionName: name, url, lineNumber } = nodes.get(id).callFrame;
-  const label = (name || '(anonymous)').replace(/\[[0-9a-f]{16}\]/g, '').replace(/opencraft_engine::/g, '');
+  const label = (name || '(anonymous)').replace(/\[[0-9a-f]{16}\]/g, '').replace(/tekbloom_engine::/g, '');
   const key = `${label} ${url.split('/').pop()}:${lineNumber + 1}`;
   byFunction.set(key, (byFunction.get(key) ?? 0) + us);
   const kind = name === '(idle)' ? 'idle' : name === '(program)' ? 'native / GPU wait' : name === '(garbage collector)' ? 'gc' : url.includes('wasm') ? 'wasm' : url ? 'js' : 'other';

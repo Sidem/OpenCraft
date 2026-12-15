@@ -1,4 +1,4 @@
-//! OpenCraft engine: the whole simulation (world streaming, terrain generation, meshing, physics,
+//! TekBloom engine: the whole simulation (world streaming, terrain generation, meshing, physics,
 //! interaction, inventory, ore deposits and factory machines) compiled to WebAssembly.
 //!
 //! The JavaScript host only owns the platform: WebGL2, input and DOM UI. Bulk data (chunk meshes,

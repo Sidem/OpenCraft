@@ -76,7 +76,7 @@ const OLDEST_VERSION: u32 = 1;
 const TEST_BUILDS: std::ops::RangeInclusive<u32> = 107..=113;
 const MAGIC: &[u8] = b"OCW1";
 const DAMAGED: &str = "This world file is damaged and can't be loaded.";
-const NEWER: &str = "This world was saved by a newer version of OpenCraft. Reload the page to update.";
+const NEWER: &str = "This world was saved by a newer version of TekBloom. Reload the page to update.";
 
 impl Game {
     /// The whole world as save bytes.
@@ -109,14 +109,14 @@ impl Game {
     pub(crate) fn from_save(bytes: &[u8], view_radius: u32) -> Result<Game, String> {
         let mut r = ByteReader::new(bytes);
         if r.bytes(MAGIC.len()) != Some(MAGIC) {
-            return Err("This is not an OpenCraft world file.".into());
+            return Err("This is not an TekBloom world file.".into());
         }
         let (Some(version), Some(worldgen)) = (r.u32(), r.u32()) else { return Err(DAMAGED.into()) };
         if version > SAVE_VERSION || worldgen > WORLDGEN_VERSION {
             return Err(NEWER.into());
         }
         if version < OLDEST_VERSION {
-            return Err("This world was saved by an older version of OpenCraft that can't be loaded any more.".into());
+            return Err("This world was saved by an older version of TekBloom that can't be loaded any more.".into());
         }
         if TEST_BUILDS.contains(&version) {
             return Err(

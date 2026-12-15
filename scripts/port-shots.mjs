@@ -53,12 +53,12 @@ const run = async (expression) => {
 // ---- the scene: a stone floor in the sky over spawn, the player standing south of the anchor looking north at it
 await send('Page.enable');
 await send('Page.navigate', { url: `${url}?preview&seed=1337&rd=4` });
-for (let i = 0; !(await run('!!window.opencraft?.game').catch(() => false)); i++) {
+for (let i = 0; !(await run('!!window.tekbloom?.game').catch(() => false)); i++) {
   if (i > 120) throw new Error('the game did not start');
   await wait(500);
 }
 const SETUP = `(() => {
-  const g = opencraft.game;
+  const g = tekbloom.game;
   document.getElementById('menu')?.classList.add('hidden');
   for (const el of document.body.children) if (el.id !== 'game') el.style.visibility = 'hidden';
   for (let i = 0, n = 0; i < 600 && !g.ready(); i++) { g.update(1 / 60); g.begin_work(); while (g.work_step() && n++ < 200); }
@@ -68,11 +68,11 @@ const SETUP = `(() => {
   return [x, y, z];
 })()`;
 const [X, Y, Z] = await run(SETUP);
-const blocks = await run('Array.from(opencraft.game.footprint_blocks())');
+const blocks = await run('Array.from(tekbloom.game.footprint_blocks())');
 
 // Puts `item` in hotbar slot 0 and selects it (or empties slot 0 for -1).
 const hold = (item) => `(() => {
-  const g = opencraft.game;
+  const g = tekbloom.game;
   const find = () => { for (let s = 0; s < g.inventory_size(); s++) if (g.slot_item(s) === ${item}) return s; return -1; };
   if (${item} >= 0 && find() < 0) { g.give(${item}, 1); g.run_ticks(1); }
   const s = ${item} >= 0 ? find() : -1;
@@ -80,20 +80,20 @@ const hold = (item) => `(() => {
   if (${item} < 0 && g.slot_item(0)) { g.click_slot(0); g.run_ticks(1); for (let k = 9; k < g.inventory_size(); k++) if (!g.slot_item(k)) { g.click_slot(k); break; } g.run_ticks(1); }
   g.select_slot(0); g.run_ticks(1);
 })()`;
-const BELT = await run(`opencraft.game.find_item('Conveyor Belt')[0] ?? opencraft.game.find_item('belt')[0]`);
+const BELT = await run(`tekbloom.game.find_item('Conveyor Belt')[0] ?? tekbloom.game.find_item('belt')[0]`);
 
 const truth = [];
 // R's turn stays with the player between shots (`place_turn`): count what this page has turned so far.
 let turned = 0;
-const name = (b) => run(`opencraft.game.item_name(${b})`);
+const name = (b) => run(`tekbloom.game.item_name(${b})`);
 for (const block of blocks) {
   for (let turn = 0; turn < 4; turn++) {
     // Clear the air above the floor, stand south of the anchor, aim at the floor cell under it.
-    await run(`opencraft.game.fill_blocks(${X - 12}, ${Y}, ${Z - 12}, ${X + 12}, ${Y + 8}, ${Z + 12}, 0)`);
-    if (mode !== 'ghost') await run(`opencraft.game.place_at(${X}, ${Y}, ${Z}, ${block}, ${turn})`);
+    await run(`tekbloom.game.fill_blocks(${X - 12}, ${Y}, ${Z - 12}, ${X + 12}, ${Y + 8}, ${Z + 12}, 0)`);
+    if (mode !== 'ghost') await run(`tekbloom.game.place_at(${X}, ${Y}, ${Z}, ${block}, ${turn})`);
     await run(hold(mode === 'ghost' ? block : mode === 'belt' ? BELT : -1));
     const ports = await run(`(() => {
-      const g = opencraft.game;
+      const g = tekbloom.game;
       g.teleport(${X + 0.5}, ${Y}, ${Z + BACK});
       const eye = [${X + 0.5}, ${Y} + 1.62, ${Z + BACK}], aim = [${X + 0.5}, ${Y}, ${Z + 0.5}];
       const d = aim.map((a, i) => a - eye[i]), len = Math.hypot(...d);

@@ -75,10 +75,10 @@ export class RecorderPanel {
       stat('Performance', this.estLoad, this.estLoadSub),
     );
 
-    // ---- Optional clip title (written to MP4 metadata as `OpenCraft - <title>` and filename)
+    // ---- Optional clip title (written to MP4 metadata as `TekBloom - <title>` and filename)
     const titleGroup = h('div', 'rec-field');
     const titleRow = h('div', 'rec-title-row');
-    const titlePrefix = h('span', 'rec-title-prefix', 'OpenCraft -');
+    const titlePrefix = h('span', 'rec-title-prefix', 'TekBloom -');
     const titleInput = h('input', 'rec-input');
     titleInput.type = 'text';
     titleInput.maxLength = 80;
@@ -88,7 +88,7 @@ export class RecorderPanel {
     titleGroup.append(
       h('span', 'rec-label', 'Video title'),
       titleRow,
-      h('span', 'rec-field-help', 'Saved into the MP4 title metadata and filename. Leave blank for "OpenCraft".'),
+      h('span', 'rec-field-help', 'Saved into the MP4 title metadata and filename. Leave blank for "TekBloom".'),
     );
     this.syncs.push(() => {
       if (document.activeElement !== titleInput) titleInput.value = store.settings.title;

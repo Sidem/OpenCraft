@@ -158,7 +158,7 @@ fn inventory_ice_decays_above_freezing_and_is_preserved_below_freezing() {
 
 /// Writes a ready-to-import savegame standing directly in front of a naturally generated high-elevation
 /// `block::SPRING` at a river headwater (zero terrain edits):
-///   cargo test -q -p opencraft-engine natural_river_spring_save -- --ignored --nocapture
+///   cargo test -q -p tekbloom-engine natural_river_spring_save -- --ignored --nocapture
 #[test]
 #[ignore]
 fn natural_river_spring_save() {

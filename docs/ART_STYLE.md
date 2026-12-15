@@ -1,6 +1,6 @@
 # Art style & texture pack pipeline
 
-OpenCraft ships a 128×128 WebP texture array (`web/src/art/pack_<n>.webp`, `pack_glow.png`, `pack.json`) built offline by `tools/art/` (Python + numpy + Pillow) and merged over the engine's procedural fallbacks by `web/src/render/art-pack.ts` (`?art=off` shows procedural fallbacks).
+TekBloom ships a 128×128 WebP texture array (`web/src/art/pack_<n>.webp`, `pack_glow.png`, `pack.json`) built offline by `tools/art/` (Python + numpy + Pillow) and merged over the engine's procedural fallbacks by `web/src/render/art-pack.ts` (`?art=off` shows procedural fallbacks).
 
 Check live painted vs. placeholder coverage anytime with `node scripts/plan.mjs art` (or `--missing`). Everything here is presentation only — it never touches core state, saves, or `GOLDEN_HASH`.
 
@@ -15,7 +15,7 @@ Check live painted vs. placeholder coverage anytime with `node scripts/plan.mjs 
    - **Glow (`pack_glow.png`, separate `R8` texture array):** only true light sources glow (furnace mouths, energy slits, status lenses, glowing crystals); never glow for decoration. Alpha stays coverage (0 or 255 for cutouts, keeping albedo under transparent texels).
 3. **Tier colours & accessibility:**
    - Rarity ladder (`factory::upgrades::TIER_COLOURS`): Mk1 white, Mk2 green, Mk3 blue, Mk4 purple, Mk5 orange-gold (red kept for Mk6). Art stays painted in `tier_palette::PAINTED` and the host recolours stripes/kits/packs at load for standard vs. colour-blind palettes (`render/tier-paint.ts`).
-   - Run `await opencraft.iconCheck()` in the game page (`ui/icon-check.ts`) after changing icons to verify tier pairs remain distinct at 32 px in both palettes.
+   - Run `await tekbloom.iconCheck()` in the game page (`ui/icon-check.ts`) after changing icons to verify tier pairs remain distinct at 32 px in both palettes.
    - Ores must differ by pattern and lightness as well as hue across normal, protan, deutan and tritan vision.
 
 ## 2. Pipeline commands (`tools/art/`)

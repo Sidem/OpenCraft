@@ -52,7 +52,7 @@ export function buildDate(notes: string): string {
 
 export function formatReport(f: ReportFacts): string {
   return [
-    'OpenCraft performance report',
+    'TekBloom performance report',
     `Build: ${buildDate(f.notes)}`,
     `Graphics: ${f.gpu || 'not named by the browser'}`,
     `Using the graphics card: ${KIND_WORDS[f.kind]}`,

@@ -1,7 +1,7 @@
 [package]
-name = "opencraft-engine"
-version = "0.21.2"
-description = "OpenCraft simulation core: world, terrain generation, meshing, physics"
+name = "tekbloom-engine"
+version = "0.22.0"
+description = "TekBloom simulation core: world, terrain generation, meshing, physics"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

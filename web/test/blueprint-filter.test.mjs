@@ -21,7 +21,7 @@ test('the newest used come first, by folder and by every word searched, also of 
 
 test('a blueprint is sent with a heading, unless the message would get too long for it', () => {
   const one = { title: 'Iron line', pieces: 12, code: 'OCBP1.abc' };
-  assert.equal(shareText([one]), 'OpenCraft blueprint: Iron line (12 pieces)\nOCBP1.abc');
+  assert.equal(shareText([one]), 'TekBloom blueprint: Iron line (12 pieces)\nOCBP1.abc');
   const long = { ...one, code: `OCBP1.${'x'.repeat(1980)}` };
   assert.equal(shareText([long]), long.code);
   assert.equal(shareText([one, one]), 'OCBP1.abc\nOCBP1.abc');

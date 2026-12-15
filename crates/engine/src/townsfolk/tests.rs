@@ -200,7 +200,7 @@ fn every_house_of_a_town_by_the_water_is_reached_on_foot() {
     }
 }
 
-/// `cargo test -p opencraft-engine sweep_doors -- --ignored --nocapture`: the same over many worlds and every kind.
+/// `cargo test -p tekbloom-engine sweep_doors -- --ignored --nocapture`: the same over many worlds and every kind.
 #[test]
 #[ignore]
 fn sweep_doors() {
@@ -245,7 +245,7 @@ fn co_op_players_see_the_same_people_and_the_core_never_knows() {
     assert!(a.pack(&mut g.sim, eye + Vec3::new(400.0, 0.0, 0.0), time(start)).is_empty());
 }
 
-/// `cargo test --release -p opencraft-engine bench_townsfolk -- --ignored --nocapture`: how many people each town
+/// `cargo test --release -p tekbloom-engine bench_townsfolk -- --ignored --nocapture`: how many people each town
 /// kind's houses hold and let out, and what a frame and a whole day of them cost.
 #[test]
 #[ignore]
@@ -287,7 +287,7 @@ fn bench_townsfolk() {
     }
 }
 
-/// `cargo test -p opencraft-engine townsfolk_world -- --ignored --nocapture` writes `artifacts/demo/Townsfolk.raw`, and
+/// `cargo test -p tekbloom-engine townsfolk_world -- --ignored --nocapture` writes `artifacts/demo/Townsfolk.raw`, and
 /// the same for a harbour and a river town: a city on a clear late morning with food in its depot and the player in the
 /// street.
 #[test]

@@ -161,11 +161,11 @@ async function load(query = '') {
   await page.nav(base + query);
   await wait(1500);
   // With the clock stopped (SHOTS) nothing streams until the loop below, which streams without ticking (update(0)).
-  await until(SHOTS ? `!!window.opencraft` : `!!(window.opencraft && opencraft.game.ready())`, 600, 'the world');
-  await run(`opencraft.menu.el.classList.add('hidden'); undefined`);
+  await until(SHOTS ? `!!window.tekbloom` : `!!(window.tekbloom && tekbloom.game.ready())`, 600, 'the world');
+  await run(`tekbloom.menu.el.classList.add('hidden'); undefined`);
   // Finished meshes reach the renderer a few a frame, too slowly at a software frame rate: hand them over here (as light-bench.js).
   await run(`(async () => {
-    const { game: g, renderer: r, wasm } = opencraft, end = Date.now() + 120000;
+    const { game: g, renderer: r, wasm } = tekbloom, end = Date.now() + 120000;
     let drained = 0;
     const drain = () => { for (let k; (k = g.next_event()) !== 0; drained++) {
       const [x, y, z] = [g.event_x(), g.event_y(), g.event_z()];
@@ -187,13 +187,13 @@ async function load(query = '') {
     drain();
   })()`);
   await wait(1000);
-  console.log(`settled: ${await run(`JSON.stringify({ pending: opencraft.game.chunks_pending(), dirty: opencraft.game.chunks_dirty(), meshes: opencraft.renderer.stats.meshes })`)}`);
+  console.log(`settled: ${await run(`JSON.stringify({ pending: tekbloom.game.chunks_pending(), dirty: tekbloom.game.chunks_dirty(), meshes: tekbloom.renderer.stats.meshes })`)}`);
 }
 
 async function importSave() {
   await page.nav(base + (SHOTS ? '?shots' : ''));
   await wait(1500);
-  await until(`!!(window.opencraft && document.querySelector('#worlds input[type=file]'))`, 120, 'the worlds panel');
+  await until(`!!(window.tekbloom && document.querySelector('#worlds input[type=file]'))`, 120, 'the worlds panel');
   const b64 = readFileSync(save).toString('base64');
   await run(`(() => {
     const dt = new DataTransfer();
@@ -204,14 +204,14 @@ async function importSave() {
   })()`);
   await until(`[...document.querySelectorAll('#worlds .world')].some((w) => w.textContent.includes('bench'))`, 60, 'the import');
   await run(`[...document.querySelectorAll('#worlds .world')].find((w) => w.textContent.includes('bench')).querySelector('button').click(); undefined`);
-  await until(`document.getElementById('world-name')?.textContent === 'bench' && !!window.opencraft`, 120, 'the imported world');
+  await until(`document.getElementById('world-name')?.textContent === 'bench' && !!window.tekbloom`, 120, 'the imported world');
 }
 
 async function measure(name, rows, traces, warm = WARM_MS) {
-  if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`);
+  if (GPU) await run(`tekbloom.renderer.gpu.enable(true); undefined`);
   if (CPU > 1 && page.send) await page.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await wait(warm);
-  if (GPU) await run(`opencraft.renderer.gpu.enable(true); undefined`); // time the row only, not the settling
+  if (GPU) await run(`tekbloom.renderer.gpu.enable(true); undefined`); // time the row only, not the settling
   const json = await run(`new Promise((done) => {
     const a = []; let last = null; const start = performance.now();
     const f = (t) => { if (last !== null) a.push(+(t - last).toFixed(2)); last = t; if (performance.now() - start < ${SECONDS * 1000}) requestAnimationFrame(f); else done(JSON.stringify(a)); };
@@ -226,27 +226,27 @@ async function measure(name, rows, traces, warm = WARM_MS) {
   traces[name] = a.slice(0, 600);
   console.log(`${browser} ${mode}  ${name.padEnd(24)} ${String(row.frames).padStart(6)} frames  p50 ${row.p50.toFixed(1).padStart(7)}  p95 ${row.p95.toFixed(1).padStart(7)}  p99 ${row.p99.toFixed(1).padStart(7)}  max ${row.max.toFixed(1).padStart(7)} ms  >25ms ${row.over25}  >50ms ${row.over50}`);
   if (GPU) {
-    row.gpu = JSON.parse(await run(`JSON.stringify(opencraft.renderer.gpu.report())`));
+    row.gpu = JSON.parse(await run(`JSON.stringify(tekbloom.renderer.gpu.report())`));
     console.log(`  gpu ms (mean per frame):${Object.entries(row.gpu).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ') || 'nothing timed (no timer queries, or no world drawn)'}`);
   }
 }
 
 const SCALE = (s) => `(() => {
-  const r = opencraft.renderer;
+  const r = tekbloom.renderer;
   r.resize = function () { const c = this.canvas, d = Math.min(devicePixelRatio, 2) * ${s}; const w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } };
 })(); undefined`;
-const MENU_ON = `opencraft.menu.el.classList.remove('hidden'); undefined`;
-const MENU_OFF = `opencraft.menu.el.classList.add('hidden'); undefined`;
+const MENU_ON = `tekbloom.menu.el.classList.remove('hidden'); undefined`;
+const MENU_OFF = `tekbloom.menu.el.classList.add('hidden'); undefined`;
 /** Each is measured after running its code, in this order, on one loaded page. */
 const SAME_PAGE = [
   ['playing', 'undefined'],
   ['launcher, blurred', MENU_ON],
-  ['launcher, no blur', `opencraft.menu.el.style.backdropFilter = 'none'; undefined`],
-  ['launcher, world not drawn', `opencraft.menu.el.style.backdropFilter = ''; opencraft.renderer.render = () => {}; undefined`],
-  ['inventory open', `delete opencraft.renderer.render; ${MENU_OFF.replace('undefined', '')} opencraft.inventory.open(); undefined`],
-  ['render scale 75%', `opencraft.inventory.close?.(); ${SCALE(0.75)}`],
+  ['launcher, no blur', `tekbloom.menu.el.style.backdropFilter = 'none'; undefined`],
+  ['launcher, world not drawn', `tekbloom.menu.el.style.backdropFilter = ''; tekbloom.renderer.render = () => {}; undefined`],
+  ['inventory open', `delete tekbloom.renderer.render; ${MENU_OFF.replace('undefined', '')} tekbloom.inventory.open(); undefined`],
+  ['render scale 75%', `tekbloom.inventory.close?.(); ${SCALE(0.75)}`],
   ['render scale 50%', SCALE(0.5)],
-  ['playing again', `delete opencraft.renderer.resize; undefined`],
+  ['playing again', `delete tekbloom.renderer.resize; undefined`],
 ];
 const RELOADED = [
   ['render distance 6', '?rd=6'],
@@ -259,8 +259,8 @@ let gpu = null, stats = null;
 try {
   await importSave();
   await load(SHOTS ? '?shots' : '');
-  gpu = JSON.parse(await run(`JSON.stringify(opencraft.perf.gpu)`));
-  stats = JSON.parse(await run(`JSON.stringify({ ...opencraft.renderer.stats, drawn: [document.getElementById('game').width, document.getElementById('game').height], chunks: opencraft.game.chunks_loaded(), belts: opencraft.game.belts(), heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), wasmMB: +(opencraft.wasm.memory.buffer.byteLength / 1048576).toFixed(1) })`));
+  gpu = JSON.parse(await run(`JSON.stringify(tekbloom.perf.gpu)`));
+  stats = JSON.parse(await run(`JSON.stringify({ ...tekbloom.renderer.stats, drawn: [document.getElementById('game').width, document.getElementById('game').height], chunks: tekbloom.game.chunks_loaded(), belts: tekbloom.game.belts(), heapMB: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), wasmMB: +(tekbloom.wasm.memory.buffer.byteLength / 1048576).toFixed(1) })`));
   console.log(browser, mode, JSON.stringify(gpu), JSON.stringify(stats));
   if (SHOTS) {
     // 8 views from where the save stands, four ways round, alternately down at the ground and out at the horizon; the
@@ -269,7 +269,7 @@ try {
     if (process.env.SETUP) await run(process.env.SETUP);
     for (let i = 0; i < 8; i++) {
       const shot = await run(`(() => {
-        const g = opencraft.game; g.set_look(${(i * Math.PI) / 4}, ${i % 2 ? 0.05 : -0.3});
+        const g = tekbloom.game; g.set_look(${(i * Math.PI) / 4}, ${i % 2 ? 0.05 : -0.3});
         __step(${i === 0 ? 120 : 30}); g.begin_work(); while (g.work_step()); __step(1);
         const c = document.getElementById('game'), gl = c.getContext('webgl2'), px = new Uint8Array(c.width * c.height * 4);
         gl.readPixels(0, 0, c.width, c.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -282,7 +282,7 @@ try {
       writeFileSync(path.join(SHOTS, `view${i}.rgba`), Buffer.concat([head, Buffer.from(data, 'base64')]));
     }
     console.log(`8 views in ${SHOTS}`);
-    // e.g. `PRINT='String(opencraft.game.state_hash())'`: the same in two builds unless one changed the simulation.
+    // e.g. `PRINT='String(tekbloom.game.state_hash())'`: the same in two builds unless one changed the simulation.
     if (process.env.PRINT) console.log(await run(process.env.PRINT));
   } else if (PROFILE) {
     // One profiled 'playing' row, then the engine's and the host's top functions: `node scripts/prof-top.mjs <file>`.

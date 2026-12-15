@@ -1,7 +1,7 @@
 // GPU milliseconds per render pass, from timer queries (EXT_disjoint_timer_query_webgl2: Chrome has it, Firefox and Safari
 // mostly not). Off until `enable`, and then each `mark(label)` closes the running query and opens one for `label`;
 // `endFrame` closes the last. Results arrive a few frames late, are summed per label per frame, and `report` gives each
-// label's mean or median over the frames kept. `scripts/frame-bench.mjs` (`GPU=1`) reads it as `opencraft.renderer.gpu`.
+// label's mean or median over the frames kept. `scripts/frame-bench.mjs` (`GPU=1`) reads it as `tekbloom.renderer.gpu`.
 // To time a new pass: a `mark` where it starts (renderer.ts).
 
 const KEEP = 600;

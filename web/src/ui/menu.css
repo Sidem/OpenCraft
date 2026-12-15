@@ -52,18 +52,21 @@
 
 .brand-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 8px;
+  gap: 4px 8px;
 }
 
+/* The animated wordmark (art/brand/logo-dark.svg); the brand guide's minimum width is 180 px. */
 .brand h1 {
   margin: 0;
-  font-size: 30px;
-  letter-spacing: 0.04em;
+  line-height: 0;
 }
 
-.brand h1::first-letter {
-  color: var(--accent);
+.brand h1 img {
+  display: block;
+  width: 180px;
+  height: auto;
 }
 
 .launch {

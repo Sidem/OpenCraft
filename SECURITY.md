@@ -8,7 +8,7 @@ only that you have a security report (no details) and the maintainer will arrang
 
 ## Scope
 
-OpenCraft runs entirely in the browser. What could be affected:
+TekBloom runs entirely in the browser. What could be affected:
 
 - **Imported worlds** (`.ocworld` files) and saves are parsed by the engine. Malformed files should be rejected,
   never crash the page or run code.

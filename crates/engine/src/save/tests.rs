@@ -65,7 +65,7 @@ fn foreign_old_and_damaged_files_are_refused() {
     let saved = small_save();
     assert!(Game::load(&saved, 2).is_ok());
     let refused = |bytes: &[u8]| Game::load(bytes, 2).err().expect("refused");
-    assert!(refused(b"PK\x03\x04 a zip file").contains("not an OpenCraft world"));
+    assert!(refused(b"PK\x03\x04 a zip file").contains("not an TekBloom world"));
     let with = |at: usize, v: u32| {
         let mut b = saved.clone();
         b[at..at + 4].copy_from_slice(&v.to_le_bytes());

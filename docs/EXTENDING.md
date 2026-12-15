@@ -1,4 +1,4 @@
-# Extending OpenCraft
+# Extending TekBloom
 
 Module locations and headers are queried live via `node scripts/plan.mjs map <area>` (and `map --knobs` for tuning constants). These recipes describe how to wire new content, machines, APIs, UI, saved state, and sounds.
 

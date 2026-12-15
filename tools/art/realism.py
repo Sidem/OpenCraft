@@ -125,7 +125,7 @@ def _file(pid, key):
 
 
 def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 opencraft-art"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 tekbloom-art"})
     return urllib.request.urlopen(req, timeout=120).read()
 
 

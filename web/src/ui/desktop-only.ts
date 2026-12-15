@@ -21,7 +21,7 @@ export function showDesktopOnly(): void {
   document.getElementById('game')?.remove();
   const box = h('div', 'desktop-only');
   box.append(
-    h('h1', '', 'OpenCraft'),
+    h('h1', '', 'TekBloom'),
     h('p', '', 'This game only works on a desktop or laptop computer, with a keyboard and a mouse.'),
     h('p', 'desktop-only-sub', 'Open this page on a computer to play.'),
   );

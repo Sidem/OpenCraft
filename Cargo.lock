@@ -25,15 +25,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "opencraft-engine"
-version = "0.21.2"
-dependencies = [
- "console_error_panic_hook",
- "rustc-hash",
- "wasm-bindgen",
-]
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -72,6 +63,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "tekbloom-engine"
+version = "0.22.0"
+dependencies = [
+ "console_error_panic_hook",
+ "rustc-hash",
+ "wasm-bindgen",
 ]
 
 [[package]]

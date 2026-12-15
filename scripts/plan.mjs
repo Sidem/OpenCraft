@@ -1,4 +1,4 @@
-// Zero-dependency CLI for OpenCraft's structured plan store (`plan/`), live code map, art coverage, and integrity lint.
+// Zero-dependency CLI for TekBloom's structured plan store (`plan/`), live code map, art coverage, and integrity lint.
 //   node scripts/plan.mjs status | next [n] | brief <ID|next> | decisions [--tag T] [--search Q] [--all]
 //   node scripts/plan.mjs questions [--all] | map [query|--knobs] | art [--missing] | done <ID> [--note "..."] | check
 import fs from 'node:fs';
@@ -63,7 +63,7 @@ function cmdStatus() {
   const activeDecs = p.decisions.filter((d) => d.status === 'active');
   const totalSess = open.reduce((s, t) => s + (t.sessions || 0), 0);
 
-  console.log(`OpenCraft Plan  v${pkgVersion()}  |  ${open.length} open (${totalSess} sess) · ${paused.length} paused · ${parked.length} parked · ${openQs.length} open Qs · ${activeDecs.length} active decisions`);
+  console.log(`TekBloom Plan  v${pkgVersion()}  |  ${open.length} open (${totalSess} sess) · ${paused.length} paused · ${parked.length} parked · ${openQs.length} open Qs · ${activeDecs.length} active decisions`);
   console.log('');
   const byTrack = new Map();
   for (const t of open) {

@@ -1,4 +1,4 @@
-# Working in the OpenCraft repo
+# Working in the TekBloom repo
 
 Operational reference: commands, verification, environment gotchas, deploying, working with the user, and
 composing music. Read the section you need; there's no need to read it all every session.
@@ -37,11 +37,11 @@ Line counts: use `(Get-Content <file>).Count`. `Measure-Object -Line` skips blan
 Driving the pane is the most expensive way to verify something. Prefer headless scenario tests (`CLAUDE.md`)
 and use the browser for final visual proof.
 
-- Start with `preview_start` name `opencraft`. `.claude/launch.json` has `autoPort: true`, and
+- Start with `preview_start` name `tekbloom`. `.claude/launch.json` has `autoPort: true`, and
   `scripts/dev.mjs` honours `PORT`, so several sessions can each run a server.
 - Pointer lock never engages in the automated pane, so real play can't be tested there.
   `requestAnimationFrame` is paused while the pane is hidden. Drive the engine directly through
-  `window.opencraft.game` and keep each `javascript_tool` script synchronous.
+  `window.tekbloom.game` and keep each `javascript_tool` script synchronous.
 - Streaming starts only after `update()` has run. Load the world with:
   `for (i…; !g.ready();) { g.update(1/60); g.begin_work(); while (g.work_step() && n++ < 200); }`
 - Hide the menu with `document.getElementById('menu').classList.add('hidden')`.
@@ -49,14 +49,14 @@ and use the browser for final visual proof.
   Then call `set_look(atan2(dx, -dz), asin(dy / len))`. Mine with `set_mining(true)` plus `update` steps;
   place with `set_using(true)`. Take a screenshot to force a render.
 - Useful: `block_at`, `find_deposit(tier)` (0 lode, 1 vein, 2 outcrop), `skip_time(s)` (silent),
-  `run_ticks(n)`, `give(id, n)`, `craft(r, n)`, `target_detail()`, and `opencraft.inventory.open()`.
+  `run_ticks(n)`, `give(id, n)`, `craft(r, n)`, `target_detail()`, and `tekbloom.inventory.open()`.
   `add_player()` / `remove_player(id)` add a second body at spawn. `state_hash()` (a BigInt) fingerprints the core state; it changes every tick.
 - `update(dt)` runs whole 60 Hz ticks, so a single `update(1/144)` may run none. `run_ticks(n)` steps the
   simulation exactly; follow it with `update(0)` to refresh the camera and box instances.
 - Mutating calls (`give`, `craft`, `click_slot`, `select_slot`, `drop_selected`, placing, breaking) are
   actions applied at the next tick: run `update(1/60)` or `run_ticks(1)` before reading the result.
 - Any edit reloads the page. The world is saved as the page closes and comes back, but keep scene setup
-  as one re-runnable script anyway. `?seed=N` starts a new saved world; `opencraft.session.save()`
+  as one re-runnable script anyway. `?seed=N` starts a new saved world; `tekbloom.session.save()`
   saves now. Test worlds pile up in the pane's IndexedDB: `indexedDB.deleteDatabase('opencraft')`.
 - A tested scene: the iron outcrop at (11, 62, 2), seed 1337. Dig (11, 64, z) for z = 2..6. Place a box
   at z = 6, belts facing +Z (yaw π) at z = 5, 4, 3, and the miner at z = 2 against the ore top face.
@@ -99,7 +99,7 @@ touches GitHub Pages. The Worker allows `https://*.itch.zone` (see below); setup
 ### The co-op signalling Worker (`signal/`, Cloudflare)
 
 Deployed at **<https://opencraft-signal.opencraft.workers.dev>** (the user's account, subdomain
-`opencraft`); `SIGNAL_URL` in `web/src/net/signal.ts` points there. Wrangler needs Node 22 or newer
+`tekbloom`); `SIGNAL_URL` in `web/src/net/signal.ts` points there. Wrangler needs Node 22 or newer
 (the machine has Node 24). Agents write code and run it locally (`cd signal; npm run dev`, then
 `npm run smoke -- http://127.0.0.1:8787`); the user deploys and holds the secrets:
 

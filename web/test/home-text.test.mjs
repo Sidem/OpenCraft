@@ -31,7 +31,7 @@ test('each greeting has a title and lead lines; the plain line comes first and a
     assert.ok(title, kind);
     assert.equal(new Set(leads).size, leads.length, `${kind}: no repeated line`);
   }
-  assert.deepEqual(greeting('first'), ['Welcome to OpenCraft', '']);
+  assert.deepEqual(greeting('first'), ['Welcome to TekBloom', '']);
   assert.equal(greeting('paused', 0)[1], 'Take your time. Press Esc or Resume when you are ready.');
   const last = GREETINGS.back.leads.at(-1);
   assert.equal(greeting('back', 0.999999)[1], last);

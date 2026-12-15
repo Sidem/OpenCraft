@@ -109,7 +109,7 @@ export class SpeedrunOverlay {
     this.el.classList.toggle('sr-compact', s.compact);
     this.el.dataset.pos = s.position;
     this.el.style.setProperty('--sr-alpha', String(s.opacity / 100));
-    this.titleEl.textContent = s.title || 'OpenCraft';
+    this.titleEl.textContent = s.title || 'TekBloom';
     this.subEl.textContent = s.subtitle;
     this.subEl.classList.toggle('hidden', !s.subtitle);
     this.runsEl.textContent = String(this.store.records.runs);

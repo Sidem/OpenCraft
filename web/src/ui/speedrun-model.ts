@@ -84,7 +84,7 @@ export const PRESET_CORE: readonly string[] = [
 
 export const DEFAULT_SETTINGS: SpeedrunSettings = {
   enabled: false,
-  title: 'OpenCraft',
+  title: 'TekBloom',
   subtitle: 'Any% · Science Splits',
   position: 'bottom-right',
   opacity: 88,

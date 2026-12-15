@@ -5,21 +5,25 @@
 
 import { WATERMARK_URL, formatDuration } from './settings';
 
-const REC_FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E" +
-  "%3Cpath fill='%2360a040' d='M8 1l7 3.5-7 3.5-7-3.5z'/%3E" +
-  "%3Cpath fill='%23806040' d='M1 4.5l7 3.5v7l-7-3.5z'/%3E" +
-  "%3Cpath fill='%23604830' d='M15 4.5l-7 3.5v7l7-3.5z'/%3E" +
-  "%3Ccircle cx='12.5' cy='12.5' r='3.2' fill='%23ef4444' stroke='%23161b18' stroke-width='0.9'/%3E%3C/svg%3E";
+// The open TekBloom flower (art/brand/icon.svg, a 192-unit box centred on 0): one petal and its fold, turned 5 times.
+const PETAL = 'M-37.618 -51.777C-31 -71 -20 -83 -3 -83C18 -83 31 -68 32.418 -53.077L33.975 -22.29L25.961 -10.489' +
+  'A28 28 0 0 0 3.412 -27.791L-6 -45Z';
+const FOLD = 'M32.418 -53.077L37.618 -51.777L40.943 -19.612L27.486 -5.343A28 28 0 0 0 25.961 -10.489L33.975 -22.29Z';
+const TURNS = [0, 72, 144, 216, 288];
 
-const PAUSED_FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E" +
-  "%3Cpath fill='%2360a040' d='M8 1l7 3.5-7 3.5-7-3.5z'/%3E" +
-  "%3Cpath fill='%23806040' d='M1 4.5l7 3.5v7l-7-3.5z'/%3E" +
-  "%3Cpath fill='%23604830' d='M15 4.5l-7 3.5v7l7-3.5z'/%3E" +
-  "%3Ccircle cx='12.5' cy='12.5' r='3.2' fill='%23f59e42' stroke='%23161b18' stroke-width='0.9'/%3E%3C/svg%3E";
+/** The tab icon with a status dot in the corner. */
+function statusFavicon(dot: string): string {
+  const ring = (d: string, fill: string) =>
+    TURNS.map((a) => `<path fill='${fill}' transform='rotate(${a})' d='${d}'/>`).join('');
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='-96 -96 192 192'>${ring(FOLD, '#FF7462')}` +
+    `${ring(PETAL, '#153239')}<circle cx='62' cy='62' r='32' fill='${dot}' stroke='#161b18' stroke-width='10'/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
 
-/** Draws a small, crisp bottom-right watermark with the OpenCraft cube mark and itch.io link. */
+const REC_FAVICON = statusFavicon('#ef4444');
+const PAUSED_FAVICON = statusFavicon('#f59e42');
+
+/** Draws a small, crisp bottom-right watermark with the TekBloom flower and itch.io link. */
 export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, height: number): void {
   const fontSize = Math.max(11, Math.min(22, Math.round(height * 0.017)));
   const margin = Math.max(10, Math.round(fontSize * 0.85));
@@ -49,8 +53,7 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, heig
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.stroke();
 
-  // Tiny isometric voxel cube matching the OpenCraft icon.
-  drawMiniCube(ctx, x + padX, y + (pillH - iconSize) / 2, iconSize);
+  drawFlower(ctx, x + padX, y + (pillH - iconSize) / 2, iconSize);
 
   ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
   ctx.shadowBlur = 3;
@@ -60,19 +63,23 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, heig
   ctx.restore();
 }
 
-function drawMiniCube(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
-  const s = size / 16;
-  const poly = (pts: [number, number][], fill: string) => {
-    ctx.beginPath();
-    ctx.moveTo(x + pts[0][0] * s, y + pts[0][1] * s);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(x + pts[i][0] * s, y + pts[i][1] * s);
-    ctx.closePath();
+/** The flower on the dark pill: ivory petals with petrol fold cutouts (the brand guide's dark-surface form). */
+function drawFlower(ctx: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const petal = new Path2D(PETAL);
+  const fold = new Path2D(FOLD);
+  ctx.save();
+  ctx.translate(x + size / 2, y + size / 2);
+  ctx.scale(size / 192, size / 192);
+  for (const [path, fill] of [[fold, '#153239'], [petal, '#FBF2DC']] as const) {
     ctx.fillStyle = fill;
-    ctx.fill();
-  };
-  poly([[8, 1], [15, 4.5], [8, 8], [1, 4.5]], '#60a040');
-  poly([[1, 4.5], [8, 8], [8, 15], [1, 11.5]], '#806040');
-  poly([[15, 4.5], [8, 8], [8, 15], [15, 11.5]], '#604830');
+    for (const a of TURNS) {
+      ctx.save();
+      ctx.rotate((a * Math.PI) / 180);
+      ctx.fill(path);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
 }
 
 function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {

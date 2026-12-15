@@ -1,4 +1,4 @@
-# OpenCraft • Human surveyor and farming implementation plan
+# TekBloom • Human surveyor and farming implementation plan
 
 **Goal** — Repair a line, make a meal, automate the kitchen, then feed a settlement. A factory player can ignore livestock, fishing and logic. Terrain, research and industrial production remain the main ways to progress.
 

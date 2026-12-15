@@ -4,7 +4,7 @@
 // before wasm-opt, so they only compare with each other (and with the same list from another commit).
 import { readFileSync } from 'node:fs';
 
-const file = 'target/wasm32-unknown-unknown/release/opencraft_engine.wasm';
+const file = 'target/wasm32-unknown-unknown/release/tekbloom_engine.wasm';
 const count = Number(process.argv[2] ?? 30);
 const filter = process.argv[3] ?? '';
 const b = readFileSync(file);

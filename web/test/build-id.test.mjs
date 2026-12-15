@@ -6,7 +6,7 @@ import test from 'node:test';
 import { buildIdOf } from '../src/net/build-id.ts';
 
 test('the same bundle on GitHub Pages and on itch.io has one build id', () => {
-  const pages = buildIdOf('https://sidem.github.io/OpenCraft/assets/index-B06nHxbm.js');
+  const pages = buildIdOf('https://sidem.github.io/TekBloom/assets/index-B06nHxbm.js');
   const itch = buildIdOf('https://html-classic.itch.zone/html/123456/assets/index-B06nHxbm.js');
   assert.equal(pages, 'index-B06nHxbm.js');
   assert.equal(itch, pages);
@@ -14,8 +14,8 @@ test('the same bundle on GitHub Pages and on itch.io has one build id', () => {
 
 test('a different bundle (another content hash) has a different build id', () => {
   assert.notEqual(
-    buildIdOf('https://sidem.github.io/OpenCraft/assets/index-B06nHxbm.js'),
-    buildIdOf('https://sidem.github.io/OpenCraft/assets/index-Zz9yXwVu.js'),
+    buildIdOf('https://sidem.github.io/TekBloom/assets/index-B06nHxbm.js'),
+    buildIdOf('https://sidem.github.io/TekBloom/assets/index-Zz9yXwVu.js'),
   );
 });
 

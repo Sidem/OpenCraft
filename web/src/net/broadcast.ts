@@ -46,7 +46,7 @@ export function connectBroadcast(room: string): Transport {
 }
 
 function channelName(room: string): string {
-  return `opencraft-coop-${room}`;
+  return `tekbloom-coop-${room}`;
 }
 
 class ChannelEnd implements Transport {

@@ -15,7 +15,7 @@ declare const __APP_VERSION__: string;
 export const VERSION = __APP_VERSION__;
 
 const STORAGE_KEY = 'opencraft.notes.seen';
-const REPO = 'https://github.com/Sidem/OpenCraft';
+const REPO = 'https://github.com/Sidem/TekBloom';
 
 export interface Update {
   date: string;

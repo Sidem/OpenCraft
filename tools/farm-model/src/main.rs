@@ -1,4 +1,4 @@
-//! OpenCraft farming model: crops on the game's calendar and climate, soil fitted to Broadbalk, herds as age groups,
+//! TekBloom farming model: crops on the game's calendar and climate, soil fitted to Broadbalk, herds as age groups,
 //! grazing, a ratio solver for town food, and the core cost of two designs. `cargo run --release`.
 
 mod bench;

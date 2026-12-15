@@ -1,5 +1,5 @@
 //! Writes a save with every tree species side by side on a flat platform near spawn (ignored: a tool, not a check):
-//!   cargo test -q -p opencraft-engine tree_gallery -- --ignored
+//!   cargo test -q -p tekbloom-engine tree_gallery -- --ignored
 //! Output: `artifacts/tree-gallery.raw.ocworld` (raw save bytes, git-ignored); gzip it for the Worlds panel's import
 //! (the panel also accepts raw bytes). Row one (z = spawn z): the 11 mature kinds 20 blocks apart along +x. Row two
 //! (12 blocks further along +z): the young form of each. The player stands a few blocks before the first tree, facing +x.

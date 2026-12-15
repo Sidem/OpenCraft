@@ -3,7 +3,7 @@
 // (no enums, no constructor parameter properties).
 //
 // Harmonic foundation: D major pentatonic {D, E, F#, A, B}. Every note is 100% diatonic in all three
-// OpenCraft factory soundtrack keys (Copper & Cogs: D major; Iron Cadence: E Dorian; Silicon Pulse:
+// TekBloom factory soundtrack keys (Copper & Cogs: D major; Iron Cadence: E Dorian; Silicon Pulse:
 // F# minor / A major), with zero semitone or tritone clashes across any combination of machines.
 // A slow 4-bar harmonic drift (Dadd9 -> F#m11 -> Em9 -> A9sus4, 16 seconds per cycle) keeps long
 // sessions warm and alive, while interlocking Euclidean/hocket patterns per machine family weave

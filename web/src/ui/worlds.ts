@@ -109,7 +109,7 @@ export class WorldsPanel {
   private async import(file: File): Promise<void> {
     const fail = (why: string) => new Error(`Couldn't import ${file.name}: ${why}`);
     const bytes = await unpack(new Uint8Array(await file.arrayBuffer())).catch(() => {
-      throw fail('This is not an OpenCraft world file.');
+      throw fail('This is not an TekBloom world file.');
     });
     let game: Game;
     try {
