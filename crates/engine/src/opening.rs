@@ -141,30 +141,30 @@ impl Step {
                  it and press *Take all*."
             }
             Step::Craft => {
-                "*Build a coal miner:* press [E], open the glowing *Production* tab and click the *Coal Miner* (its \
-                 iron parts queue up by themselves). You have enough for two. It burns coal instead of power."
+                "*Build a Burner Miner:* press [E], open the glowing *Production* tab and click *Burner Miner* \
+                 (runs on fuel · mines any ore; iron parts queue up automatically). You have enough for two."
             }
             Step::PlaceCoal => {
                 "*Coal first:* walk to the coal patch (dark speckled rock) where the marker floats ([M] shows it on \
-                 the map), select the coal miner and [Right-click] a coal block to set it against it."
+                 the map), select the Burner Miner and [Right-click] a coal block to set it against it."
             }
             Step::BoxCoal => {
-                "*Catch the coal:* a coal miner keeps what it digs until it is full, then stops. Give it a *storage \
+                "*Catch the coal:* a Burner Miner keeps what it digs until it is full, then stops. Give it a *storage \
                  box* to fill: take the box at the start of the line, its work done (hold [Left mouse] on it), then \
                  [Right-click] the ground right beside the miner, where the outline shows."
             }
             Step::CraftIron => {
-                "*Another coal miner, for iron:* press [E] and craft a second *Coal Miner* in the *Production* tab \
+                "*Another Burner Miner, for iron:* press [E] and craft a second *Burner Miner* in the *Production* tab \
                  (take the rest of the ingots from the furnace's box if you need more). Your first one digs coal; \
                  this one will dig iron."
             }
             Step::FuelCoal => {
-                "*Light it:* [Right-click] the coal miner and put coal ore in its fuel slot. On coal it keeps its \
-                 own fire going, so one is enough: keep the rest for your second miner."
+                "*Light it:* [Right-click] the Burner Miner and press *Start with 1 coal*. On coal it keeps its \
+                 own fire going, so keep the rest for your second miner."
             }
             Step::PlaceIron => {
                 "*Now iron:* walk to the iron patch (rock speckled rusty brown) where the marker floats ([M] shows it \
-                 on the map) and [Right-click] an iron ore block with your second coal miner."
+                 on the map) and [Right-click] an iron ore block with your second Burner Miner."
             }
             Step::FuelIron => {
                 "*Fuel it:* [Right-click] it and give it coal. It digs iron, not coal, so keep it fed from the box \
@@ -354,7 +354,21 @@ impl Sim {
                     }
                 }
                 let slab = (slab_r.0..=slab_r.1).contains(&r) && (LINE_D - 1..=LINE_D + 1).contains(&d);
-                self.world.set_block_anywhere(at(r, d, 0), if slab { STONE_BRICKS } else { GRASS });
+                let stone_outcrop = (PAD_R.0..=PAD_R.0 + 1).contains(&r) && (LINE_D - 1..=LINE_D + 1).contains(&d);
+                self.world.set_block_anywhere(
+                    at(r, d, 0),
+                    if slab {
+                        STONE_BRICKS
+                    } else if stone_outcrop {
+                        STONE
+                    } else {
+                        GRASS
+                    },
+                );
+                if stone_outcrop {
+                    self.world.set_block_anywhere(at(r, d, -1), STONE);
+                    self.world.set_block_anywhere(at(r, d, -2), STONE);
+                }
             }
         }
         let run = ((k + 1) % 4) as u8;

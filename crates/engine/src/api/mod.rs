@@ -39,6 +39,7 @@ mod opening;
 mod orbit;
 mod prospect;
 mod quarry;
+mod quests;
 mod render;
 mod research;
 mod ruins;

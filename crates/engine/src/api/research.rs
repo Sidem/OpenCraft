@@ -214,6 +214,30 @@ impl Game {
     pub fn unqueue_research(&mut self, t: u32) {
         self.act(Action::UnqueueResearch { tech: t.min(u8::MAX as u32) as u8 });
     }
+
+    /// Number of Research Labs currently placed in the world.
+    pub fn research_lab_count(&self) -> u32 {
+        self.sim.factory.count(crate::factory::Kind::Lab) as u32
+    }
+
+    /// Item id of the Research Lab (for linking directly to its crafting recipe).
+    pub fn research_lab_item(&self) -> u16 {
+        crate::block::LAB
+    }
+
+    /// Why the currently selected research tech is not advancing right now: `"no_lab"`, `"no_power"`,
+    /// `"no_packs:<pack name>"`, or `""` when actively researching (or no tech selected).
+    pub fn research_blocker(&self) -> String {
+        let Some(tech) = self.sim.factory.research.current else {
+            return String::new();
+        };
+        match self.sim.factory.lab_blocker(tech) {
+            crate::factory::LabBlocker::Running => String::new(),
+            crate::factory::LabBlocker::NoLab => "no_lab".to_string(),
+            crate::factory::LabBlocker::NoPower => "no_power".to_string(),
+            crate::factory::LabBlocker::MissingPack(pack) => format!("no_packs:{}", crate::item::name(pack)),
+        }
+    }
 }
 
 impl Game {

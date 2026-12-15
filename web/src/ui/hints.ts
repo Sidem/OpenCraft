@@ -37,10 +37,14 @@ const WASTE = -3;
 const REPEAT = -4;
 /** `shown` for a machine-stopped lesson. */
 const LESSON = -5;
+/** `shown` for the trapped-in-pit climbing rescue tip. */
+const RESCUE = -6;
 /** `shown` / skipped-set base for contextual food & hut lessons (`food_lesson_now`, `FOOD_BASE + id`). */
 const FOOD_BASE = 2000;
 /** The hand-mining warning stays this long after the latest ore block broken by hand. */
 const WASTE_MS = 45_000;
+/** How long the "+3 ore · 97 lost" crosshair notice stays before expiring cleanly. */
+const NOTICE_MS = 2800;
 /** Skipping the warning hides it until this many more ore blocks are broken by hand. */
 const SNOOZE_BLOCKS = 10;
 export class Hints {
@@ -63,7 +67,11 @@ export class Hints {
   private lesson = 0;
   /** Whether the opening's line ran last frame (null before the first, so loading a world never cheers). */
   private running: boolean | null = null;
-  private readonly notice = h('div', 'waste-notice');
+  /** True when the compact Quest HUD is showing an active quest, so main tips step back to avoid conflicting cards. */
+  isQuestActive: () => boolean = () => false;
+
+  private readonly notice = h('div', 'waste-notice hidden');
+  private noticeTimer = 0;
   private readonly creative: boolean;
   /** Ore blocks broken by hand as last seen, when the latest was, and the count the warning is snoozed until. */
   private mined = 0;
@@ -80,7 +88,7 @@ export class Hints {
     this.creative = game.is_creative();
     this.ghostPanel = new GhostPanel(game);
     document.getElementById('hud')!.append(this.notice);
-    this.notice.addEventListener('animationend', () => this.notice.classList.remove('waste-show'));
+    this.notice.addEventListener('animationend', () => this.hideNotice());
     const head = h('div', 'hint-head');
     const key = h('span', 'hint-key');
     richText(key, '[H] skip');
@@ -114,6 +122,11 @@ export class Hints {
       this.update();
       return;
     }
+    if (this.shown === RESCUE) {
+      this.skipped.add(RESCUE);
+      this.update();
+      return;
+    }
     this.skipped.add(this.shown);
     saveSkipped(this.skipped);
     this.update();
@@ -127,7 +140,13 @@ export class Hints {
     const step = this.skipped.has(OPENING) ? 0 : g.opening_step();
     const main = this.shown >= 0 && this.shown === g.hint_progress(); // the main tip, not a skipped one or a side tip
     const marker =
-      step > 0 ? g.opening_marker() : this.shown === LESSON ? g.lesson_marker() : main ? g.hint_marker() : [];
+      step > 0
+        ? g.opening_marker()
+        : this.shown === LESSON
+          ? g.lesson_marker()
+          : main || this.isQuestActive()
+            ? g.hint_marker()
+            : [];
     this.prompt.update(marker, this.renderer);
     const running = step > 0 && g.opening_runs();
     if (running && this.running === false) this.onLineRuns();
@@ -159,19 +178,30 @@ export class Hints {
       this.lesson = lesson;
       return;
     }
-    // The side tips (towns, once researched), the main tip, and contextual food/hut lessons take turns.
-    const open = [...g.hint_side()].filter((i) => !this.skipped.has(i));
+    // If the player dug into a narrow pit, show how to jump and place solid blocks underfoot to climb out.
+    const rescue = this.skipped.has(RESCUE) ? '' : g.shaft_rescue_tip();
+    if (rescue) {
+      if (this.shown !== RESCUE) this.show(RESCUE, 'Climbing out', rescue);
+      return;
+    }
+    // While the compact Quest HUD owns the primary next action, keep `#hud-left` clean: show optional Home & food
+    // lessons only when standing near the starter hut, and suppress conflicting main tips (e.g. Tip 5 of 34).
+    const questActive = this.isQuestActive();
+    const open = questActive ? [] : [...g.hint_side()].filter((i) => !this.skipped.has(i));
     const count = g.hint_count();
     let tip = -1;
-    for (let i = g.hint_progress(); i < count; i++) {
-      if (!this.skipped.has(i)) {
-        tip = i;
-        break;
+    if (!questActive) {
+      for (let i = g.hint_progress(); i < count; i++) {
+        if (!this.skipped.has(i)) {
+          tip = i;
+          break;
+        }
       }
+      if (tip >= 0) open.push(tip);
     }
-    if (tip >= 0) open.push(tip);
     const foodMask = this.foodMask();
-    const foodId = this.creative ? -1 : g.food_lesson_now(foodMask);
+    const allowFood = !this.creative && (!questActive || g.near_starter_hut());
+    const foodId = allowFood ? g.food_lesson_now(foodMask) : -1;
     if (foodId >= 0) open.push(FOOD_BASE + foodId);
     const turn = this.turns.pick(open, performance.now());
     if (turn >= FOOD_BASE) {
@@ -211,12 +241,21 @@ export class Hints {
       this.minedAt = performance.now();
       this.notice.replaceChildren();
       richText(this.notice, g.hand_waste_notice());
-      this.notice.classList.remove('waste-show');
+      this.notice.classList.remove('hidden', 'waste-show');
       void this.notice.offsetWidth; // restarts the animation
       this.notice.classList.add('waste-show');
+      window.clearTimeout(this.noticeTimer);
+      this.noticeTimer = window.setTimeout(() => this.hideNotice(), NOTICE_MS);
     }
     if (mined < this.snoozed || performance.now() - this.minedAt > WASTE_MS) return '';
     return g.hand_waste_tip();
+  }
+
+  private hideNotice(): void {
+    window.clearTimeout(this.noticeTimer);
+    this.notice.classList.remove('waste-show');
+    this.notice.classList.add('hidden');
+    this.notice.replaceChildren();
   }
 
   private show(tip: number, head: string, text: string): void {

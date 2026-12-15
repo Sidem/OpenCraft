@@ -12,4 +12,4 @@ pub const COAL_MINER_COUNT: usize = 1;
 
 /// The rows of `DEFS` from block 143 on, in id order.
 pub(super) const COAL_MINER_DEFS: [BlockDef; COAL_MINER_COUNT] =
-    [machine("Coal Miner", true, 0.8, pillar(tex::SMELTER_SIDE, tex::MINER_TOP, tex::FRAME), COAL_MINER)];
+    [machine("Burner Miner", true, 0.8, pillar(tex::SMELTER_SIDE, tex::MINER_TOP, tex::FRAME), COAL_MINER)];

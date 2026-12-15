@@ -4,7 +4,7 @@
 use wasm_bindgen::prelude::*;
 
 use crate::block::{self, BlockId, AIR, SPENT_ROCK};
-use crate::deposits::{owner_of, DepositState, HAND_YIELD};
+use crate::deposits::{owner_of, DepositState};
 use crate::factory::{self, Kind, MINER_TIERS};
 use crate::hints::{self, HINTS};
 use crate::math::IVec3;
@@ -351,13 +351,37 @@ impl Game {
             return with_keys(format!("{}\n{bar}", factory::hud_status("warn", "Worked-out rock")));
         }
         let grade = st.grade();
+        let hand_kept = crate::tool_belt::ore_yield(self.inventory().belt()).min(grade);
+        let burner_kept = ((grade as f64) * factory::COAL_STATS.recovery).round() as u32;
+        let mk1_kept = ((grade as f64) * MINER_TIERS[0].recovery).round() as u32;
+        let mk2_kept = ((grade as f64) * MINER_TIERS[1].recovery).round() as u32;
         let chips = vec![
             format!("{} / block", int(grade as u64)),
-            format!("Hand {HAND_YIELD}"),
-            format!("Mk1 {}%", (MINER_TIERS[0].recovery * 100.0).round() as u32),
-            format!("Mk2 {}%", (MINER_TIERS[1].recovery * 100.0).round() as u32),
+            format!("Hand {} / block", int(hand_kept as u64)),
+            format!("Burner {} / block", int(burner_kept as u64)),
+            format!("Mk1 {} / block", int(mk1_kept as u64)),
+            format!("Mk2 {} / block", int(mk2_kept as u64)),
         ];
-        with_keys(format!("{bar}\n{}", factory::hud_stats(&chips).unwrap_or_default()))
+        let holding_miner = matches!(
+            self.inventory().selected_stack().item.places(),
+            Some(block::MINER | block::COAL_MINER | block::MINER_MK2)
+        );
+        let has_miner_here = self.sim.factory.has_miner_on_deposit(&d.key);
+        let stats = factory::hud_stats(&chips).unwrap_or_default();
+        if !self.is_creative() && !holding_miner && !has_miner_here && grade > hand_kept {
+            let warn = factory::hud_status(
+                "warn",
+                &format!(
+                    "Hand mining keeps {} of {} / block (Burner keeps {}, Mk1 keeps {})",
+                    int(hand_kept as u64),
+                    int(grade as u64),
+                    int(burner_kept as u64),
+                    int(mk1_kept as u64)
+                ),
+            );
+            return with_keys(format!("{bar}\n{warn}\n{stats}"));
+        }
+        with_keys(format!("{bar}\n{stats}"))
     }
 
     pub fn hint_count(&self) -> u32 {

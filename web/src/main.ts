@@ -53,6 +53,8 @@ import { VaultPanel } from './ui/vault';
 import { ConsolePanel } from './ui/console';
 import { consoleHost } from './console/host';
 import { Hints } from './ui/hints';
+import { QuestHud } from './ui/quest-hud';
+import { QuestJournal } from './ui/quest-journal';
 import { wireHome } from './ui/home';
 import { PlanCard } from './ui/plan-card';
 import { ProspectPanel } from './ui/prospect';
@@ -193,8 +195,14 @@ async function main(): Promise<void> {
   research.onDone = () => sound.ui();
   const codex = new CodexPanel(game, (id) => hud.itemIcon(id), (kind) => sound.cue(kind));
   research.onCodex = () => (research.close(false), codex.open());
+  research.onOpenRecipe = (item) => (research.close(false), inventory.openRecipe(item));
   const analytics = new AnalyticsPanel(game, (id) => hud.itemIcon(id));
   const hints = new Hints(game, renderer, () => sound.preview('powerup', 0));
+  const questHud = new QuestHud(game, (id) => hud.itemIcon(id), meta.id);
+  hints.isQuestActive = () => questHud.isActive;
+  const questJournal = new QuestJournal(game, (id) => hud.itemIcon(id), questHud);
+  questHud.onComplete = () => sound.cue('achieve');
+  questHud.onOpenJournal = (id) => { questJournal.open(id); input.unlock(); };
   const blueprints = new BlueprintPanel(game, library, (id) => hud.itemIcon(id));
   const sites = new SitePanel(game), drone = new DronePanel(game, (id) => hud.itemIcon(id));
   const craftQueue = new CraftQueueView(game, (id) => hud.itemIcon(id));
@@ -231,12 +239,12 @@ async function main(): Promise<void> {
   });
   document.getElementById('coop')!.append(coopPanel.el);
   // Screens the keys open (the action's kind names them); each frees the mouse while open.
-  const screens = { blueprints, research, codex, analytics, drone, calendar, 'world-map': worldMap };
-  const panels = [inventory, research, codex, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
+  const screens = { blueprints, research, codex, analytics, drone, calendar, quests: questJournal, 'world-map': worldMap };
+  const panels = [inventory, research, codex, questJournal, worldMap, blueprints, sites, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone]; // a machine's panel is in the inventory
   const panelOpen = () => panels.some((p) => p.isOpen);
 
   // ---- menu / pointer lock (pause.ts)
-  const closers = [research, codex, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
+  const closers = [research, codex, questJournal, blueprints, sites, worldMap, analytics, logbook, calendar, vault, signEditor, ledPanel, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, drone];
   let recorder: GameRecorder | null = null;
   const pause = wirePause({ game, opened, viewRadius: () => quality.settings.radius, menu, canvas, input, sound, soundLab, session, inventory, closers, panelOpen, onMenuChange: (open) => recorder?.setMenuOpen(open) });
   wireHome(menu, game, sound, [
@@ -244,7 +252,7 @@ async function main(): Promise<void> {
     { code: 'KeyP', name: 'Power and production', screen: analytics },
     { code: 'KeyT', name: 'Research', screen: research },
     { code: 'KeyM', name: 'World map', screen: worldMap },
-  ], upgrade);
+  ], upgrade, () => questHud.trackedQuestId);
 
   // Handy for poking at the engine from the devtools console.
   let frameMs = 0, workMs = 0, stepMs = 0;
@@ -277,7 +285,7 @@ async function main(): Promise<void> {
   input.onRecord = () => { void recorder?.toggle(); };
 
   const handles = {
-    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
+    frames, perf, quality, qualityPanel, speedrun, speedrunOverlay, speedrunPanel, recorder, recorderPanel, game, menu, renderer, wasm, sound, soundLab, inventory, todo, machine, research, codex, analytics, blueprints, sites, drone, logbook, calendar, vault, signEditor, logicPanel, benchPanel, seismic, graderPanel, quarryPanel, adminConsole, hints, questHud, questJournal, prospect, minimap, worldMap, pins, session, coop, comfort, vignette, views, scope,
     iconCheck: async () => (await import('./ui/icon-check')).runIconCheck(game, (id) => hud.itemIcon(id), tierPalette),
   };
   Object.assign(window, { opencraft: handles });
@@ -512,6 +520,8 @@ async function main(): Promise<void> {
     codex.update();
     analytics.update(now);
     hints.update();
+    questHud.update();
+    questJournal.update();
     void library.sync();
     todo.update();
     planCard.update(now);

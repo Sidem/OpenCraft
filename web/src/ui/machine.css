@@ -3,7 +3,9 @@
    itself. Its root is `.mp-panel` (`.mp` is the dialog box in base.css). Slots reuse `.slot` from hud.css. */
 
 .mp-panel {
-  width: min(540px, 100%);
+  width: 440px;
+  min-width: min(440px, 100%);
+  max-width: 100%;
   min-height: 0;
   overflow-y: auto;
   padding-right: 8px;
@@ -33,6 +35,7 @@
 
 .mp-status {
   margin: 0 0 8px;
+  min-height: 20px;
   font-size: 14px;
 }
 
@@ -113,12 +116,16 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  min-height: 68px;
+  align-items: flex-start;
   margin: 8px 0 12px;
 }
 
 .mp-slot {
   display: grid;
   justify-items: center;
+  flex-shrink: 0;
+  width: 52px;
   gap: 3px;
 }
 
@@ -150,6 +157,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+}
+
+.mp-insert-one {
+  border-color: rgba(250, 149, 73, 0.7);
+  background: rgba(250, 149, 73, 0.16);
+  color: #fff;
+  font-weight: 700;
 }
 
 .mp-chip-icon {

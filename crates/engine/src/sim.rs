@@ -149,6 +149,8 @@ pub struct Sim {
     /// How far the main tips and the lessons got in this world (hints.rs, lessons.rs); neither ever goes back.
     pub hints_reached: u8,
     pub taught: u32,
+    /// Completed early-game quests bitmask (`quests/`, saved from `SAVE_VERSION` 126).
+    pub quests: crate::quests::Quests,
     /// Events from the ticks since the last drain.
     pub events: Vec<SimEvent>,
     /// Actions not yet applied, sorted by (tick, player, sequence).
@@ -205,6 +207,7 @@ impl Sim {
             fallen: Vec::new(),
             hints_reached: 0,
             taught: 0,
+            quests: crate::quests::Quests::default(),
             events: Vec::new(),
             pending: Vec::new(),
             next_seq: 0,
@@ -289,6 +292,7 @@ impl Sim {
         self.farms.step(&self.world, &self.atmosphere, self.tick);
         self.factory.note_research(&self.events[events_from..]);
         self.codex.note(&self.events[events_from..]);
+        self.quests.note_events(&self.events[events_from..]);
         self.note_towns();
         self.factory.research.note_finds(&self.codex);
         let elevator_done = self.elevator.as_ref().is_some_and(|e| e.done());

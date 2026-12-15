@@ -228,6 +228,7 @@ fn signs_are_saved_and_older_saves_have_none() {
         logic.bool(sim.codex.automatic);
         sim.fruit.write_state(&mut logic);
         sim.starter_grants.write_state(&mut logic);
+        sim.quests.write_state(&mut logic);
         let tail = [
             bytes.as_slice(),
             &felling.bytes,
@@ -266,6 +267,7 @@ fn signs_are_saved_and_older_saves_have_none() {
     let mut extra = ByteWriter::default();
     fresh.fruit.write_state(&mut extra);
     fresh.starter_grants.write_state(&mut extra);
+    fresh.quests.write_state(&mut extra);
     let old = &cut[..cut.len() - (133 + 1 + extra.bytes.len())];
     let (mut r, mut sim) = (ByteReader::new(old), crate::sim::Sim::new(2024, 2));
     r.version = 62;

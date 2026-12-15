@@ -166,6 +166,7 @@ export function renderTargetCard(
   badgesEl.classList.toggle('hidden', badges.length === 0);
   badgesEl.replaceChildren(...badges);
 
+  const runningOk = parsed.rows.some((r) => r.kind === 'status' && r.tone === 'ok');
   const nodes: HTMLElement[] = [];
   for (let i = 0; i < parsed.rows.length; i++) {
     const row = parsed.rows[i];
@@ -181,13 +182,13 @@ export function renderTargetCard(
       nodes.push(tray);
       continue;
     }
-    nodes.push(renderRow(row, hooks));
+    nodes.push(renderRow(row, hooks, runningOk));
   }
   bodyEl.classList.toggle('hidden', nodes.length === 0);
   bodyEl.replaceChildren(...nodes);
 }
 
-function renderRow(row: Exclude<CardRow, { kind: 'items' }>, hooks: CardRendererHooks): HTMLElement {
+function renderRow(row: Exclude<CardRow, { kind: 'items' }>, hooks: CardRendererHooks, runningOk: boolean): HTMLElement {
   switch (row.kind) {
     case 'status': {
       const wrap = el('div', 'tcard-status-wrap');
@@ -201,7 +202,7 @@ function renderRow(row: Exclude<CardRow, { kind: 'items' }>, hooks: CardRenderer
     case 'bar':
       return renderBar(row.label, row.value, row.max, row.right, row.tone);
     case 'eff':
-      return renderEfficiency(row);
+      return renderEfficiency(row, runningOk);
     case 'pips':
       return renderPips(row.label, row.used, row.total);
     case 'stats': {
@@ -259,7 +260,7 @@ function renderBar(label: string, value: number, max: number, right: string, ton
   return box;
 }
 
-function renderEfficiency(row: Extract<CardRow, { kind: 'eff' }>): HTMLElement {
+function renderEfficiency(row: Extract<CardRow, { kind: 'eff' }>, runningOk: boolean): HTMLElement {
   if (row.idle) {
     const box = el('div', 'tcard-eff-idle');
     box.append(el('span', 'tcard-bar-label', 'Efficiency'), el('span', 'tcard-chip', 'Idle'));
@@ -269,9 +270,11 @@ function renderEfficiency(row: Extract<CardRow, { kind: 'eff' }>): HTMLElement {
   const head = el('div', 'tcard-bar-head');
   const left = el('span', 'tcard-eff-left');
   const pctTone = row.pct >= 90 ? 'ok' : row.pct >= 40 ? 'warn' : 'err';
-  left.append(el('span', 'tcard-bar-label', 'Efficiency'), el('span', `tcard-eff-pct tcard-pct-${pctTone}`, `${row.pct}%`));
+  left.append(el('span', 'tcard-bar-label', 'Last 10 s'), el('span', `tcard-eff-pct tcard-pct-${pctTone}`, `${row.pct}%`));
   head.append(left);
-  if (row.cause) {
+  // Hide stale historical stop-causes (e.g. "no fuel" / "waiting for input") while actively running so the live
+  // running state stays visually dominant and never contradicts itself.
+  if (row.cause && !runningOk) {
     const cause = row.cause.charAt(0).toUpperCase() + row.cause.slice(1);
     head.append(el('span', 'tcard-eff-cause', cause));
   }

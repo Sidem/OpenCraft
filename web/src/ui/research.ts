@@ -25,6 +25,7 @@ export class ResearchPanel {
   onClose: (resume: boolean) => void = () => {};
   onDone: () => void = () => {};
   onCodex: () => void = () => {};
+  onOpenRecipe: (item: number) => void = () => {};
 
   private readonly backdrop = h('div', 'mp-backdrop hidden');
   private readonly dialog = h('div', 'mp rs');
@@ -68,13 +69,14 @@ export class ResearchPanel {
       onQueue: (t) => this.queueTech(t),
     });
     this.queue = new ResearchQueue(g);
-    this.now = new NowCard(g, icon, this.queue, (t) => this.select(t, true));
+    this.now = new NowCard(g, icon, this.queue, (t) => this.select(t, true), (item) => this.onOpenRecipe(item));
     this.detail = new TechDetail(g, icon, this.needs, {
       onSelect: (t) => this.select(t, true),
       onResearch: (t) => g.set_research(t),
       onQueue: (t) => this.queueTech(t),
       onUnqueue: (t) => g.unqueue_research(t),
       onStop: () => g.set_research(-1),
+      onOpenRecipe: (item) => this.onOpenRecipe(item),
     });
     this.search = new TechSearch(this.grid.chips.map((c) => c.words), (t) => this.seen[t] !== 'hidden');
     this.search.onChange = () => this.grid.search(this.search.matches);
@@ -141,7 +143,17 @@ export class ResearchPanel {
     if (!notice && current >= 0) {
       const [done, units] = [g.tech_progress(current), g.tech_units(current)];
       const endless = g.tech_endless(current);
-      this.trackerText.textContent = `Researching ${g.tech_name(current)} · ${endless ? `level ${done}` : `${done} of ${units}`}`;
+      const blocker = g.research_blocker();
+      const name = g.tech_name(current);
+      if (blocker === 'no_lab') {
+        this.trackerText.textContent = `Queued · ${name} · Build and power a Research Lab`;
+      } else if (blocker === 'no_power') {
+        this.trackerText.textContent = `Waiting · ${name} · Wire a Research Lab to power`;
+      } else if (blocker.startsWith('no_packs:')) {
+        this.trackerText.textContent = `Waiting · ${name} · Needs ${blocker.slice(9)} in a Lab`;
+      } else {
+        this.trackerText.textContent = `Researching ${name} · ${endless ? `level ${done}` : `${done} of ${units}`}`;
+      }
       this.trackerBar.style.transform = `scaleX(${endless ? 0 : done / units})`;
     }
     if (this.isOpen) this.draw(current);

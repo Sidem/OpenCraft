@@ -146,7 +146,7 @@ fn a_save_from_before_towns_loads_with_none_and_a_bad_kind_is_refused() {
     // end, and the cleared cover (save 55, an empty count) off the end of the world's edited chunks.
     let cleared_at = world_at + world.bytes.len() - 4;
     let mut old = w.bytes[..cleared_at].to_vec();
-    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 153]);
+    old.extend_from_slice(&w.bytes[cleared_at + 4..w.bytes.len() - empty.bytes.len() - 161]);
     let mut back = Sim::new(SEED, 2);
     let mut r = ByteReader::new(&old);
     r.version = 47;

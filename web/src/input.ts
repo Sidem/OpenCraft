@@ -30,6 +30,7 @@ export type Action =
   | { kind: 'blueprint-undo' }
   | { kind: 'blueprints' }
   | { kind: 'hint' }
+  | { kind: 'quests' }
   | { kind: 'flare' }
   | { kind: 'map' }
   | { kind: 'calendar' }
@@ -217,7 +218,7 @@ export class Input {
       else if (e.code === 'KeyL') this.actions.push({ kind: 'blueprints' });
       else if (e.code === 'KeyT') this.actions.push({ kind: e.shiftKey ? 'codex' : 'research' });
       else if (e.code === 'KeyP') this.actions.push({ kind: 'analytics' });
-      else if (e.code === 'KeyH') this.actions.push({ kind: 'hint' });
+      else if (e.code === 'KeyH') this.actions.push({ kind: e.shiftKey ? 'quests' : 'hint' });
       else if (e.code === 'Enter' || e.code === 'NumpadEnter') this.actions.push({ kind: 'console', typed: '' });
       else if (e.code === 'Slash' || e.code === 'Backquote') this.actions.push({ kind: 'console', typed: '/' });
       else if (e.code === 'KeyN') this.actions.push({ kind: e.shiftKey ? 'calendar' : 'map' });

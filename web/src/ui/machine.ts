@@ -218,9 +218,20 @@ export class MachinePanel implements Beside {
   /** One button per item in the inventory that the machine would take now. */
   private drawInserts(): void {
     const g = this.game;
+    const selfFuels = g.machine_self_fuels(...this.pos);
     const buttons: HTMLElement[] = [];
     for (const [item, n] of this.inventoryTotals()) {
       if (!g.machine_wants(...this.pos, item)) continue;
+      if (selfFuels && n > 1) {
+        const one = button('secondary-btn mp-insert mp-insert-one', '', () =>
+          g.insert_into_machine_count(...this.pos, item, 1),
+        );
+        one.dataset.item = String(item);
+        one.dataset.count = '1';
+        one.title = 'This miner fuels itself from the coal it digs — 1 is enough to start';
+        one.append(this.iconCanvas(item, 'mp-chip-icon'), `Start with 1 ${g.item_name(item)}`);
+        buttons.push(one);
+      }
       const b = button('secondary-btn mp-insert', '', () => g.insert_into_machine(...this.pos, item));
       b.dataset.item = String(item);
       b.dataset.count = String(n);

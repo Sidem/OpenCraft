@@ -54,8 +54,8 @@ fn hints_follow_what_the_player_has_done() {
     assert_eq!(progress(&inv, &f), 4, "a generator but no pole yet");
     place(&mut f, POLE, 8);
     assert_eq!(progress(&inv, &f), 5, "powered");
-    assert!(HINTS[4].text.contains("dig straight down"), "where more stone is");
-    assert!(HINTS[4].text.contains("Tool Belt") && HINTS[4].text.contains("torches"), "wood, tools and night");
+    assert!(HINTS[4].text.contains("stepped trench") && HINTS[4].text.contains("shallow stone"), "where more stone is");
+    assert!(HINTS[4].text.contains("22 iron") && HINTS[4].text.contains("8 copper"), "first small grid budget");
     place(&mut f, BELT, 1);
     assert_eq!(progress(&inv, &f), 5, "a belt but no box yet");
     place(&mut f, STORAGE, 2);

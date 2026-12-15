@@ -72,6 +72,9 @@ impl Codex {
                 | SimEvent::Launched { item, .. } => {
                     self.record(item);
                 }
+                SimEvent::HandMined { ore, .. } => {
+                    self.record(ore.into());
+                }
                 SimEvent::PuzzleSolved { puzzle, parts } => self.puzzles.solved_with(puzzle, parts),
                 SimEvent::SensorSwitched => self.automatic = true,
                 _ => {}

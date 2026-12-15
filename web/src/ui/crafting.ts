@@ -250,6 +250,11 @@ export class BuildMenu {
     this.info.show(t, this.groupNames[t.group], this.families.anchorOf(t));
   }
 
+  /** Opens the recipe / item guide directly for `item` (e.g. Research Lab link from the Research screen). */
+  openRecipe(item: number): void {
+    this.openGuide(item);
+  }
+
   private openGuide(item: number): void {
     this.families.close();
     this.hideInfo();

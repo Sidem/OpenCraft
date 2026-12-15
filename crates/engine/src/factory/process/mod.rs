@@ -352,6 +352,20 @@ impl Processor {
         self.spec.recipe(self.batch?)
     }
 
+    /// Contents excluding committed fuel slots (used for quest stock tracking so stove/furnace fuel never counts as
+    /// gatherable crafting stock).
+    pub(crate) fn non_fuel_contents(&self) -> Vec<Stack> {
+        let mut all = self.input.contents();
+        all.extend(self.out.contents());
+        all.extend(self.side.contents());
+        all.extend(self.batch_inputs());
+        all.extend(self.study_contents());
+        all.extend(self.owed_stacks());
+        all.extend(self.grader_contents());
+        all.extend(self.bulk_contents());
+        all
+    }
+
     fn batch_inputs(&self) -> Vec<Stack> {
         if !self.taken.is_empty() && self.batch.is_some() {
             return self.taken.clone();
@@ -386,15 +400,8 @@ impl Machine for Processor {
 
     /// Its buffers, plus the inputs of an unfinished batch (given back rather than lost).
     fn contents(&self) -> Vec<Stack> {
-        let mut all = self.input.contents();
+        let mut all = self.non_fuel_contents();
         all.extend(self.fuel.contents());
-        all.extend(self.out.contents());
-        all.extend(self.side.contents());
-        all.extend(self.batch_inputs());
-        all.extend(self.study_contents());
-        all.extend(self.owed_stacks());
-        all.extend(self.grader_contents());
-        all.extend(self.bulk_contents());
         all
     }
 

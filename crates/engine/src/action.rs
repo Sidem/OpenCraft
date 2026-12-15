@@ -276,33 +276,34 @@ pub enum Action {
         pos: IVec3,
         tier: u8,
     },
-    /// Chooses what every lab in the world researches (`u8::MAX` to stop); only an available tech.
+    /// Chooses, queues, or unqueues lab research (`SetResearch`: `u8::MAX` stops; `research/queue.rs`).
     SetResearch {
         tech: u8,
     },
-    /// Adds a tech to the end of the research queue, with the prerequisites it is missing (`research/queue.rs`).
     QueueResearch {
         tech: u8,
     },
-    /// Takes a tech, and the queued techs that need it, out of the research queue.
     UnqueueResearch {
         tech: u8,
     },
-    /// Puts as many of `item` from the inventory into the machine at `pos` as it takes.
+    /// Puts `item` from inventory into the machine at `pos` (`Insert`: all that fits; `InsertCount`: up to `count`).
     Insert {
         pos: IVec3,
         item: ItemId,
     },
-    /// Queues `times` crafts of hand recipe `recipe` plus missing parts (`crafting.rs`).
+    InsertCount {
+        pos: IVec3,
+        item: ItemId,
+        count: u32,
+    },
+    /// Hand crafting (`crafting.rs`, `take_apart.rs`): queue, cancel order, or disassemble.
     Craft {
         recipe: u16,
         times: u32,
     },
-    /// Cancels the player's `order`th queued craft, giving back what it took.
     CancelCraft {
         order: u16,
     },
-    /// Disassembles `times` batches of hand recipe `recipe` (`take_apart.rs`).
     TakeApart {
         recipe: u16,
         times: u16,
@@ -556,31 +557,27 @@ pub enum Action {
     },
     /// Claims any pending first-entry food supplies that overflowed a full inventory (`food/starter.rs`).
     ClaimStarter,
-    /// Eats one food from `slot` (`u16::MAX` = reserve); refuses waste unless `allow_waste` (`HUNGER`).
+    /// Hunger & meal reserve (`HUNGER`): eat (`u16::MAX` = reserve), pack/unpack, or toggle auto-eat.
     Eat {
         slot: u16,
         allow_waste: bool,
     },
-    /// Packs `count` edible items from `slot` into reserve, or unpacks when `slot == u16::MAX` (`HUNGER`).
     PackMeal {
         slot: u16,
         count: u32,
     },
-    /// Toggles safe automatic eating from the meal reserve (`HUNGER`).
     ToggleAutoEat {
         on: bool,
     },
-    /// Binds a sheltered bed as home and optionally designates one adjacent meal box (`HOME-REST`).
+    /// Home & rest (`HOME-REST`): bind sheltered bed + optional meal box, refill reserve, or pick wake target.
     SetHome {
         bed: IVec3,
         meal_box: Option<IVec3>,
     },
-    /// Refills this player's meal reserve from one designated box beside a sheltered bed (`HOME-REST`).
     RefillReserve {
         bed: IVec3,
         box_pos: IVec3,
     },
-    /// Selects an optional wake target (`WakeTarget` byte) for resting (`HOME-REST`).
     SetWake {
         target: u8,
     },

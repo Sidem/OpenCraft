@@ -85,6 +85,7 @@ impl Sim {
         w.bool(self.codex.automatic);
         self.fruit.write_state(w);
         self.starter_grants.write_state(w);
+        self.quests.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -211,6 +212,7 @@ impl Sim {
             }
             grants
         };
+        self.quests = if r.version >= 126 { crate::quests::Quests::read_state(r)? } else { Default::default() };
         self.note_towns();
         Some(())
     }

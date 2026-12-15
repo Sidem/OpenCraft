@@ -90,6 +90,7 @@ export const BINDINGS: readonly Binding[] = [
   key('plan', [...SHIFTS, 'KeyX'], '{ShiftLeft} + {KeyX}', 'X-ray goggles on or off (worn in the Head slot): your belts, pipes and machines show through the ground'),
 
   key('other', ['KeyH'], '{KeyH}', 'Skip the tip on screen'),
+  key('screens', [...SHIFTS, 'KeyH'], '{ShiftLeft} + {KeyH}', 'Open the Early-Game Quests journal'),
   key('other', ['KeyK'], '{KeyK}', 'Mute or unmute all sound'),
   key('other', ['KeyO'], '{KeyO}', 'Sound designer'),
   key('other', ['F3'], '{F3}', 'Debug stats'),

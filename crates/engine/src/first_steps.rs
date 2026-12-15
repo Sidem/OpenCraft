@@ -1,40 +1,66 @@
-//! The first-steps guide around the tips: where the maps' goal mark stands (the starter patch the opening, or the Go
-//! electric tip, sends the player to), which recipe the build menu makes glow, and the copper patch while the Go
-//! electric tip shows (a floating "Copper" prompt and its distance on the card). Presentation: lives on `Game`, reads
-//! the core, never saved.
+//! The first-steps guide around the tips and tracked quest: where the maps' goal mark stands (the starter patch the
+//! opening or active/pinned quest sends the player to), which recipe the build menu makes glow, and the copper patch
+//! while the Go electric tip shows. Presentation: lives on `Game`, reads the core, never saved.
 //!
-//! Invariants: the copper guide shows only in a normal world, after the opening, while Go electric is the next tip, and
-//! until a coal miner stands on copper or an electric miner does. To send the player somewhere new: a case in
-//! `guide_goal`, and what to craft for it in `guide_craft_item`.
+//! Invariants: the opening takes priority until `Step::Done`; after the opening, the active or pinned quest drives
+//! `guide_goal` and `guide_craft_item` so HUD, map destination, and build menu always agree.
 
 use crate::block::{BlockId, COAL_MINER, COAL_ORE, COPPER_ORE, IRON_ORE};
 use crate::hints::GO_ELECTRIC;
 use crate::item::ItemId;
 use crate::math::IVec3;
 use crate::opening::{miners_on, Step};
+use crate::quests::{evaluate_quest, guide_craft_for_quest, quest_goal_for};
 use crate::worldgen::compass;
 use crate::Game;
 
 impl Game {
-    /// The patch the guide sends the player to now: its top block and its ore.
+    /// The destination the guide sends the player to now: its cell and marker block/ore.
     pub(crate) fn guide_goal(&self) -> Option<(IVec3, BlockId)> {
         let o = self.sim.opening;
         match self.opening_now() {
             Step::PlaceCoal => o.and_then(|o| o.coal).map(|p| (p, COAL_ORE)),
             Step::PlaceIron => o.and_then(|o| o.iron).map(|p| (p, IRON_ORE)),
-            Step::Done => self.copper_goal().map(|p| (p, COPPER_ORE)),
+            Step::Done => {
+                if !self.is_creative() {
+                    if let Some(qid) = self.active_quest_id() {
+                        let ctx = self.quest_ctx();
+                        if let Some(snap) = evaluate_quest(qid, &ctx) {
+                            if !snap.done {
+                                if let Some(goal) = quest_goal_for(qid, &ctx, &snap.pipelines) {
+                                    return Some(goal);
+                                }
+                            }
+                        }
+                    }
+                }
+                self.copper_goal().map(|p| (p, COPPER_ORE))
+            }
             _ => None,
         }
     }
 
-    /// The item the build menu points at: a coal miner while the guide asks for one and none is held.
+    /// The item the build menu makes glow (its tab and tile): Burner Miner during opening, then the next craftable
+    /// item for the active/pinned quest (Coal Generator, Power Pole, Miner Mk1, Lab, Scanner, Quarry, Torch).
     pub(crate) fn guide_craft_item(&self) -> Option<ItemId> {
-        let wanted = match self.opening_now() {
-            Step::Craft | Step::CraftIron => true,
-            Step::Done => self.copper_goal().is_some(),
-            _ => false,
-        };
-        (wanted && self.inventory().count(COAL_MINER.into()) == 0).then_some(COAL_MINER.into())
+        match self.opening_now() {
+            Step::Craft | Step::CraftIron => {
+                (self.inventory().count(COAL_MINER.into()) == 0).then_some(COAL_MINER.into())
+            }
+            Step::Done => {
+                if !self.is_creative() {
+                    if let Some(qid) = self.active_quest_id() {
+                        let ctx = self.quest_ctx();
+                        if let Some(item) = guide_craft_for_quest(qid, &ctx) {
+                            return Some(item);
+                        }
+                    }
+                }
+                (self.copper_goal().is_some() && self.inventory().count(COAL_MINER.into()) == 0)
+                    .then_some(COAL_MINER.into())
+            }
+            _ => None,
+        }
     }
 
     /// The copper patch for the Go electric tip, while it is the next tip and no miner digs copper yet.
@@ -48,7 +74,16 @@ impl Game {
         if !wanted {
             return None;
         }
-        *self.copper_patch.get_or_init(|| self.sim.world.generator().starter_patch(COPPER_ORE))
+        self.starter_copper_patch()
+    }
+
+    /// Active quest id: explicit HUD pin/track if set, else the recommended main quest.
+    pub(crate) fn active_quest_id(&self) -> Option<usize> {
+        if let Some(id) = self.tracked_quest {
+            return Some(id);
+        }
+        let rec = self.quest_recommended();
+        (rec >= 0).then_some(rec as usize)
     }
 
     /// " It lies about 40 blocks north-east of you." for a cell to walk to.

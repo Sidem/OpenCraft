@@ -227,6 +227,12 @@ export class InventoryPanel {
     return !this.backdrop.classList.contains('hidden');
   }
 
+  /** Opens the Inventory & Build screen directly to `item`'s recipe guide. */
+  openRecipe(item: number): void {
+    this.open(null, null);
+    this.menu.openRecipe(item);
+  }
+
   /** Opens the screen, on the box at `box` if given, or with `beside` in place of the build menu. */
   open(box: [number, number, number] | null = null, beside: Beside | null = null): void {
     if (this.beside !== beside) {

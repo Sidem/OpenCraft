@@ -43,10 +43,28 @@ impl Game {
         STEPS.iter().position(|&s| s == step).map_or(0, |i| i as u32)
     }
 
-    /// The tip for an `opening_step`; a patch to walk to also says which way it lies from the player now.
+    /// The tip for an `opening_step`; adapts `Step::Craft` to live inventory/craft-queue stock and appends live
+    /// distance/bearing when walking to a starter patch.
     pub fn opening_text(&self, step: u32) -> String {
         let Some(&s) = STEPS.get(step as usize) else { return String::new() };
-        let mut text = s.text().to_string();
+        let mut text = match s {
+            Step::Craft => self.craft_opening_text(),
+            Step::CraftIron => {
+                if self.miner_craft_queued() {
+                    "*Crafting your second Burner Miner…* Head toward the iron patch once it finishes.".to_string()
+                } else {
+                    s.text().to_string()
+                }
+            }
+            Step::PlaceCoal => {
+                let mut t = s.text().to_string();
+                if self.starter_source_empty() {
+                    t += " Take the empty starter box (hold [Left mouse]) before you leave to save a trip back.";
+                }
+                t
+            }
+            _ => s.text().to_string(),
+        };
         let patch = self.sim.opening.and_then(|o| o.marker(s, &self.sim.factory)).filter(|m| is_patch(m.1));
         if let Some((cell, _)) = patch {
             text += &self.bearing(cell);
@@ -66,9 +84,17 @@ impl Game {
         self.opening_prompt().map_or_else(Vec::new, |(cell, kind)| self.float_prompt(cell, kind))
     }
 
-    /// The floating prompt for the main tip, as `opening_marker`: over the copper patch while Go electric sends the
-    /// player there.
+    /// The floating prompt for the active quest or main tip, as `opening_marker`.
     pub fn hint_marker(&self) -> Vec<f32> {
+        if let Some((cell, block)) = self.guide_goal() {
+            let kind = match block {
+                crate::block::COAL_ORE => PROMPT_COAL,
+                crate::block::IRON_ORE => PROMPT_IRON,
+                crate::block::COPPER_ORE => PROMPT_COPPER,
+                _ => crate::opening::PROMPT_OPEN,
+            };
+            return self.float_prompt(cell, kind);
+        }
         self.copper_goal().map_or_else(Vec::new, |cell| self.float_prompt(cell, PROMPT_COPPER))
     }
 
@@ -79,6 +105,53 @@ impl Game {
 }
 
 impl Game {
+    /// True if the local player currently has a Burner Miner queued in their hand-craft queue.
+    fn miner_craft_queued(&self) -> bool {
+        self.sim
+            .player(self.local)
+            .is_some_and(|p| p.crafts.orders.iter().any(|o| o.output() == crate::block::COAL_MINER.into()))
+    }
+
+    /// True if the opening line's source box still stands and has emptied its ore down the belt.
+    fn starter_source_empty(&self) -> bool {
+        let Some(o) = self.sim.opening else { return false };
+        self.sim.factory.box_slots(o.source).is_some_and(|slots| slots.iter().all(|s| s.is_empty()))
+    }
+
+    /// Live wording for `Step::Craft`: updates immediately once queued, and distinguishes enough for 1 vs. 2 miners.
+    fn craft_opening_text(&self) -> String {
+        if self.miner_craft_queued() {
+            return if self.starter_source_empty() {
+                "*Crafting Burner Miner…* Grab the empty starter box (hold [Left mouse]) while it finishes, then \
+                 head to the coal patch."
+                    .to_string()
+            } else {
+                "*Crafting Burner Miner…* Once it finishes, walk to the coal patch and set it on a coal block."
+                    .to_string()
+            };
+        }
+        let recipe = crate::recipes::RECIPES.iter().position(|r| r.output == crate::block::COAL_MINER.into());
+        let times = recipe.map_or(0, |r| {
+            crate::crafting::max_times(
+                self.inventory(),
+                &self.sim.factory.research,
+                self.sim.settlements.gear_works(),
+                r as u16,
+            )
+        });
+        if times >= 2 {
+            Step::Craft.text().to_string()
+        } else if times == 1 {
+            "*Build a Burner Miner:* press [E], open the glowing *Production* tab and click *Burner Miner* (runs on \
+             fuel · mines any ore). Build one now. The line is making iron for the second."
+                .to_string()
+        } else {
+            "*Build a Burner Miner:* take the iron ingots and stone from the furnace's box, then press [E] and craft \
+             a *Burner Miner* in the glowing *Production* tab."
+                .to_string()
+        }
+    }
+
     /// The gap's outline while the belt is still to be put back, the patch's top block while a coal miner is to
     /// be set on it, and the cell beside the coal miner its box goes in (`placement_box`).
     pub(crate) fn opening_boxes(&self) -> Vec<i32> {

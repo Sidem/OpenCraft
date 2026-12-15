@@ -223,7 +223,7 @@ fn the_guide_takes_the_miners_in_any_order() {
     g.run_ticks(1);
     box_beside_the_coal_miner(&mut g, 2024);
     assert_eq!(step(&g), Step::CraftIron, "the one on iron was taken back and lies on the ground");
-    assert!(Step::CraftIron.text().contains("Another coal miner"), "not the first craft's words again");
+    assert!(Step::CraftIron.text().contains("Another Burner Miner"), "not the first craft's words again");
     assert_eq!(g.guide_craft(), block::COAL_MINER as i32);
     g.give(block::COAL_MINER, 1);
     g.run_ticks(1);

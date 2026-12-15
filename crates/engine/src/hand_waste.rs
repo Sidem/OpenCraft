@@ -7,7 +7,7 @@
 //! most of it (`deposits.rs`). To change the wording: `notice` and `tip`.
 
 use crate::block::{self, BlockId};
-use crate::factory::{fmt_int, MINER_TIERS};
+use crate::factory::{fmt_int, COAL_STATS, MINER_TIERS};
 
 /// Ore blocks broken by hand this session before the warning tip shows.
 pub const WARN_FROM: u32 = 3;
@@ -44,14 +44,20 @@ impl HandWaste {
         if self.blocks < WARN_FROM {
             return String::new();
         }
+        let per_block = (self.kept + self.lost) / u64::from(self.blocks.max(1));
+        let hand_per = self.kept / u64::from(self.blocks.max(1));
+        let burner_per = ((per_block as f64) * COAL_STATS.recovery).round() as u64;
+        let mk1_per = ((per_block as f64) * MINER_TIERS[0].recovery).round() as u64;
         format!(
-            "Ore going to waste: by hand you kept *{} ore* from {} blocks and *{} more was lost* for good. A *miner* \
-             on the deposit keeps {}% of it, and it never tires. Hand-mine only what your first miner needs, then \
-             build one ([E]).",
+            "Ore going to waste: by hand you kept *{} ore* from {} blocks and *{} more was lost* for good \
+             (hand: {} / block vs Burner Miner: {} / block, Miner Mk1: {} / block). Place a *miner* on the \
+             deposit instead ([E]).",
             fmt_int(self.kept),
             self.blocks,
             fmt_int(self.lost),
-            (MINER_TIERS[0].recovery * 100.0).round() as u32
+            fmt_int(hand_per),
+            fmt_int(burner_per),
+            fmt_int(mk1_per),
         )
     }
 }

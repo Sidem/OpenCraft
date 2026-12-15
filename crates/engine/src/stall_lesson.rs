@@ -143,6 +143,10 @@ impl Game {
                 seen = Some(sample);
             }
             let Some(Sample { work: 0, short: Some(cause) }) = sample else { return };
+            // Manual camp stoves sit idle between meals by design and have their own food lessons (`hints/food_lessons.rs`).
+            if block == block::STOVE {
+                return;
+            }
             let in_scene = scene.is_some_and(|g| (pos.x - g.x).abs().max((pos.z - g.z).abs()) <= SCENE_RADIUS);
             let d = near(pos, me);
             if taught & mask(stall_bit(cause)) != 0

@@ -193,10 +193,10 @@ fn an_untouched_ground_saves_nothing_and_old_saves_load_with_none_fished() {
         let hat = w.bytes.windows(lead.bytes.len()).position(|b| b == lead.bytes.as_slice()).expect("player bytes");
         w.bytes.drain(hat + lead.bytes.len()..hat + lead.bytes.len() + hw.bytes.len());
     }
-    // Strip the 1-byte `starter_bed` flag appended to empty Farms in save 120 (immediately before empty stock + fish + signals + puzzles + automatic + forage + starter_grants).
-    let end_after_farms = 8 + 8 + 25 + 14;
+    // Strip the 1-byte `starter_bed` flag appended to empty Farms in save 120 (immediately before empty stock + fish + signals + puzzles + automatic + forage + starter_grants + quests).
+    let end_after_farms = 8 + 8 + 25 + 14 + 8;
     w.bytes.remove(w.bytes.len() - end_after_farms - 1);
-    let old = &w.bytes[..w.bytes.len() - 8 - 25 - 14];
+    let old = &w.bytes[..w.bytes.len() - 8 - 25 - 14 - 8];
     let mut old_sim = Sim::new(1337, 1);
     let mut r = ByteReader::new(old);
     r.version = 112;

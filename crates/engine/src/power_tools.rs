@@ -339,6 +339,15 @@ impl Game {
         if let Some(g) = self.pole_ghost() {
             let name = if g.tier == 0 { "Power pole".to_string() } else { format!("Power pole Mk{}", g.tier + 1) };
             if !g.free {
+                if let Some(sel) = self.selected_pole() {
+                    if let Some((_, what)) = self.sim.factory.unwired_power_machine_near(sel) {
+                        let used = self.sim.factory.slots_used(sel);
+                        let cap = self.sim.factory.pole_slots(sel).unwrap_or(4);
+                        return format!(
+                            "Power pole selected ({used} / {cap} connections)\nAim at the {what} and right-click to connect"
+                        );
+                    }
+                }
                 return format!("{name}\nBlocked");
             }
             if !g.held_up {
@@ -380,6 +389,17 @@ impl Game {
             let lower = format!("Lower {n}");
             let keys = factory::hud_keys(&[("RMB", &lower), ("Ctrl+RMB", "Place 1")]);
             return format!("Power cable\n{n} cables hanging · {joined}\n{keys}");
+        }
+        if self.wiring_hand() {
+            if let Some(sel) = self.selected_pole() {
+                if let Some((_, what)) = self.sim.factory.unwired_power_machine_near(sel) {
+                    let used = self.sim.factory.slots_used(sel);
+                    let cap = self.sim.factory.pole_slots(sel).unwrap_or(4);
+                    return format!(
+                        "Power pole selected ({used} / {cap} connections)\nAim at the {what} and right-click to connect"
+                    );
+                }
+            }
         }
         String::new()
     }

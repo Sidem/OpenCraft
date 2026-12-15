@@ -15,6 +15,7 @@ export interface DetailHooks {
   onQueue: (t: number) => void;
   onUnqueue: (t: number) => void;
   onStop: () => void;
+  onOpenRecipe?: (item: number) => void;
 }
 
 export class TechDetail {
@@ -42,7 +43,7 @@ export class TechDetail {
   update(seen: Seen[], queued: number[], queueable: (t: number) => boolean): void {
     const g = this.game;
     const t = this.tech;
-    const key = t < 0 ? '-' : `${t}|${g.current_research()}|${queued.join()}|${g.tech_progress(t)}|${g.tech_deed_progress(t)}|${seen.join('')}`;
+    const key = t < 0 ? '-' : `${t}|${g.current_research()}|${g.research_blocker()}|${queued.join()}|${g.tech_progress(t)}|${g.tech_deed_progress(t)}|${seen.join('')}`;
     if (key === this.drawn) return;
     this.drawn = key;
     if (t < 0) this.el.replaceChildren(...this.intro());
@@ -70,7 +71,22 @@ export class TechDetail {
     const chosen = g.current_research() === t;
     const place = queued.indexOf(t) + 1;
     const deed = g.tech_deed(t);
-    const state = done ? 'Done' : chosen ? 'Researching' : place > 0 ? `Queued #${place}` : deed ? 'Do it in the world' : g.tech_available(t) ? 'Ready' : 'Locked';
+    const blocker = chosen ? g.research_blocker() : '';
+    const state = done
+      ? 'Done'
+      : chosen
+        ? blocker === 'no_lab'
+          ? 'Queued · No lab'
+          : blocker
+            ? 'Waiting'
+            : 'Researching'
+        : place > 0
+          ? `Queued #${place}`
+          : deed
+            ? 'Do it in the world'
+            : g.tech_available(t)
+              ? 'Ready'
+              : 'Locked';
     const head = h('div', 'rd-head');
     const title = h('div', 'rd-name');
     title.append(h('h3', 'rd-title', g.tech_name(t)), h('span', `rd-state ${state.split(' ')[0].toLowerCase()}`, state));
@@ -116,6 +132,16 @@ export class TechDetail {
       el.append(job, bar);
     } else if (s.chosen) {
       el.append(button('secondary-btn', 'Stop', () => this.hooks.onStop()));
+      const blocker = g.research_blocker();
+      if (blocker === 'no_lab' && this.hooks.onOpenRecipe) {
+        el.append(
+          button('secondary-btn rd-go', 'Research Lab recipe', () => this.hooks.onOpenRecipe!(g.research_lab_item())),
+        );
+      } else if (blocker === 'no_power') {
+        el.append(h('span', 'rd-dim', 'Wire a Research Lab to power.'));
+      } else if (blocker.startsWith('no_packs:')) {
+        el.append(h('span', 'rd-dim', `Load ${blocker.slice(9)} into a Research Lab.`));
+      }
     } else if (s.place > 0) {
       el.append(button('secondary-btn', 'Take out of queue', () => this.hooks.onUnqueue(t)));
     } else if (g.tech_available(t)) {

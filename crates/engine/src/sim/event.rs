@@ -30,8 +30,15 @@ pub enum SimEvent {
         pos: IVec3,
         block: BlockId,
     },
-    /// Items entered a player's inventory from the world (a pickup or a machine's contents).
+    /// Items entered a player's inventory from the world (a pickup, harvest, catch, or machine output).
     Gained {
+        player: PlayerId,
+        item: ItemId,
+        count: u32,
+    },
+    /// Items moved from a storage box into a player's inventory (toasts & sounds without awarding production codex
+    /// achievements from preloaded starter stock).
+    Taken {
         player: PlayerId,
         item: ItemId,
         count: u32,

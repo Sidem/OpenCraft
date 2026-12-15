@@ -689,6 +689,7 @@ fn samples() -> Vec<Action> {
         Action::SetWake { target: 1 },
         Action::Untill { pos: IVec3::new(3, 64, -2) },
         Action::SetQuarry { pos, width: 3, depth: 2, paused: true, mode: 2 },
+        Action::InsertCount { pos, item: crate::block::COAL_ORE.into(), count: 1 },
     ]
 }
 

@@ -10,6 +10,7 @@ import { button, h } from './dom';
 import { playTimeText, researchProgress, waitingText } from './home-text';
 import { keyLabels } from './keyboard-layout';
 import type { Menu } from './menu';
+import { parseQuestSnapshot } from './quest-model';
 import { richText, tipParts } from './tip-text';
 
 export interface HomeParts {
@@ -18,6 +19,8 @@ export interface HomeParts {
   shortcuts: { code: string; name: string; open: () => void }[];
   /** False while the world is still loading: the shortcuts wait. */
   ready: () => boolean;
+  /** Currently active or pinned quest id on the HUD (`-1` when none), so resume agrees with HUD & map. */
+  trackedQuest?: () => number;
   /** Optional one-time deposits upgrade notice (`ui/world-upgrade.ts`). */
   upgrade?: { notice: HTMLElement; refresh(): void };
 }
@@ -57,7 +60,7 @@ export class HomePanel {
     this.stat.replaceChildren(...this.stats().map(([value, label]) => stat(value, label)));
   }
 
-  /** The opening step when active, else the lesson on show, else the first tip not done yet. */
+  /** The opening step when active, else the active/pinned quest, else the lesson or next tip. */
   private where(): HTMLElement[] {
     const g = this.parts.game;
     const step = g.opening_step();
@@ -66,6 +69,17 @@ export class HomePanel {
       const p = h('p', 'home-body');
       richText(p, body);
       return [h('div', 'home-title', title || 'Getting started'), p];
+    }
+    const qid = this.parts.trackedQuest ? this.parts.trackedQuest() : g.quest_recommended();
+    if (!g.is_creative() && qid >= 0) {
+      const snap = parseQuestSnapshot(g.quest_snapshot(qid));
+      if (snap && !snap.done) {
+        const p = h('p', 'home-body');
+        richText(p, snap.nextAction || snap.subtitle);
+        const out: HTMLElement[] = [h('div', 'home-title', snap.title), p];
+        if (snap.bearing) out.push(h('div', 'home-muted', snap.bearing));
+        return out;
+      }
     }
     const lesson = g.lesson_now() !== 0;
     const progress = g.hint_progress();
@@ -89,17 +103,30 @@ export class HomePanel {
     const box = h('div', 'home-research');
     const t = g.current_research();
     if (t < 0) {
-      box.append(h('span', 'home-muted', 'Nothing is being researched. Press T to choose.'));
+      const msg =
+        g.research_lab_count() === 0
+          ? 'Research unlocks once you build a Research Lab.'
+          : 'Nothing is being researched. Press T to choose.';
+      box.append(h('span', 'home-muted', msg));
       return box;
     }
     const done = g.tech_progress(t);
     const units = g.tech_units(t);
     const endless = g.tech_endless(t);
+    const blocker = g.research_blocker();
+    const head =
+      blocker === 'no_lab'
+        ? 'Queued · Build and power a Research Lab'
+        : blocker === 'no_power'
+          ? 'Waiting · Wire a Research Lab to power'
+          : blocker.startsWith('no_packs:')
+            ? `Waiting · Needs ${blocker.slice(9)} in a Lab`
+            : 'Researching';
     const line = h('div');
     line.append(h('b', '', g.tech_name(t)), h('span', 'home-muted', ` · ${researchProgress(done, units, endless)}`));
     const waiting = waitingText(g.research_queue_len());
     if (waiting) line.append(h('span', 'home-muted', ` · ${waiting}`));
-    box.append(h('div', 'home-muted', 'Researching'), line);
+    box.append(h('div', 'home-muted', head), line);
     if (!endless && units > 0) {
       const fill = h('i');
       fill.style.width = `${Math.round((100 * Math.min(done, units)) / units)}%`;
@@ -139,10 +166,12 @@ export function wireHome(
   sound: { unlock(): void },
   screens: { code: string; name: string; screen: Screen }[],
   upgrade?: { notice: HTMLElement; refresh(): void },
+  trackedQuest?: () => number,
 ): void {
   const home = new HomePanel({
     game,
     ready: () => !menu.play.disabled,
+    trackedQuest,
     upgrade,
     shortcuts: screens.map((s) => ({
       code: s.code,

@@ -1,0 +1,268 @@
+/* Visual Resource Processing Pipeline (`ui/quest-pipeline.ts`): 4-stage segmented bar (Built -> Parts -> Smelted -> Raw)
+   with isometric item-flow chips underneath. Prefixed `.qp-*` to stay isolated from all other stylesheets. */
+
+.qp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.qp-card.qp-compact {
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 8px;
+}
+
+.qp-card.qp-done {
+  background: rgba(74, 222, 128, 0.08);
+  border-color: rgba(74, 222, 128, 0.32);
+}
+
+.qp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.qp-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #f3f5f8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qp-compact .qp-label {
+  font-size: 11.5px;
+}
+
+.qp-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.qp-count {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.qp-count-ok {
+  color: #4ade80;
+}
+
+.qp-hint {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #fde68a;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  white-space: nowrap;
+}
+
+.qp-hint-ready {
+  color: #bae6fd;
+  background: rgba(56, 189, 248, 0.15);
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.qp-hint-ok {
+  color: #bbf7d0;
+  background: rgba(74, 222, 128, 0.18);
+  border-color: rgba(74, 222, 128, 0.42);
+}
+
+.qp-hint .hint-cap {
+  font-size: 0.9em;
+  padding: 0 4px;
+}
+
+/* Segmented 4-stage processing bar */
+.qp-track {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.qp-compact .qp-track {
+  height: 8px;
+}
+
+.qp-seg {
+  height: 100%;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+}
+
+.qp-seg + .qp-seg {
+  box-shadow: inset 1px 0 0 rgba(14, 17, 24, 0.65);
+}
+
+.qp-seg-built {
+  background: linear-gradient(90deg, #16a34a, #4ade80);
+}
+
+.qp-seg-parts {
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+}
+
+.qp-seg-ingots {
+  background: linear-gradient(90deg, #d97706, #fbbf24);
+}
+
+.qp-seg-raw {
+  background: linear-gradient(90deg, #c2410c, #fb923c);
+}
+
+/* Isometric item-flow strip */
+.qp-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.qp-arrow {
+  color: rgba(255, 255, 255, 0.32);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.qp-stage {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  opacity: 0.52;
+  transition: opacity 0.2s, border-color 0.2s, background 0.2s;
+}
+
+.qp-stage.qp-stage-on {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.065);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.qp-stage-built.qp-stage-on {
+  border-color: rgba(74, 222, 128, 0.42);
+  background: rgba(74, 222, 128, 0.1);
+}
+
+.qp-stage-parts.qp-stage-on {
+  border-color: rgba(56, 189, 248, 0.36);
+}
+
+.qp-stage-ingots.qp-stage-on {
+  border-color: rgba(251, 191, 36, 0.36);
+}
+
+.qp-stage-raw.qp-stage-on {
+  border-color: rgba(251, 146, 60, 0.36);
+}
+
+.qp-stage-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.qp-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.qp-ico {
+  width: 19px;
+  height: 19px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.qp-compact .qp-ico {
+  width: 16px;
+  height: 16px;
+}
+
+.qp-val {
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f3f5f8;
+}
+
+.qp-compact .qp-val {
+  font-size: 10.5px;
+}
+
+.qp-cap {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1;
+}
+
+/* Color dots shared by stages and legend */
+.qp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.qp-dot-built { background: #4ade80; box-shadow: 0 0 6px rgba(74, 222, 128, 0.7); }
+.qp-dot-parts { background: #38bdf8; box-shadow: 0 0 6px rgba(56, 189, 248, 0.7); }
+.qp-dot-ingots { background: #fbbf24; box-shadow: 0 0 6px rgba(251, 191, 36, 0.65); }
+.qp-dot-raw { background: #fb923c; box-shadow: 0 0 6px rgba(251, 146, 60, 0.65); }
+
+.qp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.qp-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.6;
+}
+
+.qp-leg-item.qp-leg-on {
+  opacity: 1;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.qp-leg-rem {
+  color: var(--muted);
+  font-weight: 600;
+}

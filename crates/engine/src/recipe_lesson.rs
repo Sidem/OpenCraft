@@ -59,6 +59,9 @@ impl Game {
         let mut still_bare = false;
         let mut nearest: Option<(f64, Watch)> = None;
         self.sim.factory.unchosen(|block, pos| {
+            if block == block::STOVE {
+                return;
+            }
             still_bare |= watched.is_some_and(|w| w.pos == pos);
             let d = near(pos);
             if d > RANGE || nearest.is_some_and(|(best, _)| best <= d) {

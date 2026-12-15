@@ -22,7 +22,7 @@ fn go_electric_sends_the_player_to_the_copper_patch_until_a_miner_digs_it() {
     assert_eq!(g.sim.world.block_anywhere_or_generate(patch), COPPER_ORE, "the patch's top block is copper");
 
     let text = g.hint_text(GO_ELECTRIC as u32);
-    assert!(text.contains("coal miner") && text.contains("It lies about"), "names the miner and the way: {text}");
+    assert!(text.contains("Burner Miner") && text.contains("It lies about"), "names the miner and the way: {text}");
     assert_eq!(g.hint_marker().get(3), Some(&(PROMPT_COPPER as f32)), "the Copper prompt floats over it");
     assert_eq!(g.guide_craft(), COAL_MINER as i32, "none held: the build menu points at one");
 

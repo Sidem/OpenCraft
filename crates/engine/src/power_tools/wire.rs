@@ -43,7 +43,7 @@ impl Game {
     }
 
     /// The selected pole while it stands (or has just been placed) near the player.
-    pub(super) fn selected_pole(&self) -> Option<IVec3> {
+    pub(crate) fn selected_pole(&self) -> Option<IVec3> {
         let sel = self.tools.selected?;
         let placed = self.tools.last.is_some_and(|l| l.0 == sel && l.2 < PENDING_TICKS);
         let near = (sel.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - self.body().eye()).length() <= SELECT_KEEP;
@@ -123,6 +123,16 @@ impl Game {
         let mut boxed = |lo: IVec3, hi: IVec3, colour: i32| out.extend([lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, colour]);
         if let Some(s) = self.selected_pole() {
             boxed(s, s, ANCHOR_BLUE);
+            // Highlight an unwired generator or electric miner in reach when not already aiming at it.
+            let aimed_anchor = self.wire_aim().map(|a| a.anchor);
+            if let Some((target_pos, _)) = self.sim.factory.unwired_power_machine_near(s) {
+                if aimed_anchor != Some(target_pos) {
+                    let cells = self.sim.factory.machine_cells(target_pos);
+                    let lo = cells.iter().fold(cells[0], |m, c| IVec3::new(m.x.min(c.x), m.y.min(c.y), m.z.min(c.z)));
+                    let hi = cells.iter().fold(cells[0], |m, c| IVec3::new(m.x.max(c.x), m.y.max(c.y), m.z.max(c.z)));
+                    boxed(lo, hi, GHOST_GREEN);
+                }
+            }
         }
         if let (Some(aim), Some(hit)) = (self.wire_aim(), self.target) {
             let colour = match aim.hookup {
@@ -172,7 +182,14 @@ impl Game {
                 } else {
                     hud_keys(&[("RMB", "Deselect")])
                 };
-                format!("Power pole (selected)\n{}\n{keys}", slots(aim.anchor))
+                if let Some((_, what)) = f.unwired_power_machine_near(aim.anchor) {
+                    format!(
+                        "Power pole (selected · {})\nAim at the {what} and right-click to connect\n{keys}",
+                        slots(aim.anchor)
+                    )
+                } else {
+                    format!("Power pole (selected)\n{}\n{keys}", slots(aim.anchor))
+                }
             }
             (true, Hookup::Connect) => {
                 format!("Power pole\n{}\n{}", slots(aim.anchor), hud_keys(&[("RMB", "Select"), ("Ctrl+RMB/R", "Link")]))

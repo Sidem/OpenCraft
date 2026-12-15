@@ -91,7 +91,8 @@ const B: PlayerId = PlayerId(1);
 // Updated for saves 119–121 (town food credit, starter bed/forage/starter grants, PlayerCore::hunger, and FARM-PACE research unlocks).
 // FOOD-RETUNE: a full stomach is 72,000 ticks, not 108,000 (previous: 16_028_729_023_735_455_569, which setting every
 // player's satiety back to 108,000 still gives).
-const GOLDEN_HASH: u64 = 3_717_737_285_366_058_129;
+// Save 126: early-game quests bitmask (`Sim::quests`, 8 bytes; updated for playtest quest progression: opening Q0–Q1 + small-grid Q2–Q3).
+const GOLDEN_HASH: u64 = 10_173_364_153_492_105_621;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

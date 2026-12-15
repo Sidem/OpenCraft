@@ -230,6 +230,16 @@ impl Game {
         self.act(Action::Insert { pos: IVec3::new(x, y, z), item: ItemId(item) });
     }
 
+    /// Puts up to `count` of `item` from the inventory into the machine (next tick; e.g. "Start with 1 coal").
+    pub fn insert_into_machine_count(&mut self, x: i32, y: i32, z: i32, item: u16, count: u32) {
+        self.act(Action::InsertCount { pos: IVec3::new(x, y, z), item: ItemId(item), count });
+    }
+
+    /// True if the machine at `(x, y, z)` is a self-fueling Burner Miner sitting on a fuel ore deposit.
+    pub fn machine_self_fuels(&self, x: i32, y: i32, z: i32) -> bool {
+        self.sim.factory.machine_self_fuels(IVec3::new(x, y, z))
+    }
+
     /// Site Grader settings and live counters:
     /// `[spare_ores, top_floor_block, hopper, hopper_cap, cut, filled, paved, trees, width, depth, offset_biased_128,
     ///   layer_count, block0, depth0, …]`, or empty if the machine at `(x, y, z)` is not a Site Grader.

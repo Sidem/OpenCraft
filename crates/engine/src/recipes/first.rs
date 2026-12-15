@@ -25,10 +25,9 @@ pub const COAL_MINER_RECIPE: Recipe = Recipe {
     group: Group::Production,
     count: 1,
     inputs: &[(IRON_PLATE, 4), (IRON_ROD, 3), (b(STONE), 8)],
-    blurb: "Place it against an ore block. It burns coal ore or logs instead of power: right-click it to fuel it. \
-            Slower and less efficient than electric (a little over half a Mk1's ore, 50% recovery, no upgrades), but \
-            it needs no wire. A coal miner on coal keeps its own fire going. Made a Miner by mistake? Right-click its \
-            tile to take it apart.",
+    blurb: "Runs on fuel · mines any ore. Place it against any ore block and right-click to fuel it with coal or \
+            logs instead of power. Keeps 50% of the ore (no upgrades). On coal it keeps its own fire going. Made one \
+            by mistake? Right-click its tile to take it apart.",
 };
 
 pub const BELT_RECIPE: Recipe = Recipe {

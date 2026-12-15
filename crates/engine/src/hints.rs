@@ -50,8 +50,8 @@ pub const HINTS: &[Hint] = &[
         done: |inv, f, _| f.processors_of(crate::block::SMELTER) > 0 || inv.count(IRON_INGOT) > 0,
     },
     Hint {
-        text: "Build a miner: press [E] and craft a *Coal Miner* from iron ingots and stone (asking for it queues \
-               its iron plates and rods by themselves). It burns coal instead of power, so it works the moment you \
+        text: "Build a miner: press [E] and craft a *Burner Miner* from iron ingots and stone (asking for it queues \
+               its iron plates and rods by themselves). It runs on fuel and mines any ore, so it works the moment you \
                light it. Mining by hand wastes most of the ore, so build one early.",
         done: |inv, _, _| inv.count(MINER.into()) > 0 || inv.count(COAL_MINER.into()) > 0,
     },
@@ -59,16 +59,15 @@ pub const HINTS: &[Hint] = &[
         text: "Place the miner on ore: rock speckled with colour (dark coal, rusty iron, orange and green copper) \
                shows a short walk from where you start, and [M] opens the map. Select the miner on the hotbar and \
                [Right-click] an *ore block*: it drills the whole deposit for you. *Coal first*: [Right-click] the \
-               miner and give it a coal, and on coal it keeps its own fire going. A second one on iron needs coal \
+               miner and give it 1 coal, and on coal it keeps its own fire going. A second one on iron needs coal \
                from the first.",
         done: |_, f, _| f.count(Kind::Miner) > 0,
     },
     Hint {
-        text: "Go electric: a *Miner Mk1* digs almost twice the ore of a coal miner, runs on power, and upgrades later. \
-               *Copper first:* craft another *coal miner* (smelt iron from your iron miner), set it on the copper patch \
-               (orange and green rock; [M] shows it) and give it coal. Chop a tree for *sticks* (for poles, a *Tool Belt* \
-               and *torches* for the night) and dig straight down for *stone*. Place a *coal generator*, a *Miner Mk1* \
-               and a *power pole* within 5 blocks, wire them, and fuel the generator.",
+        text: "Go electric: build your first small grid (*1 Coal Generator*, *1 Miner Mk1*, *2 Power Poles* — 22 iron, \
+               8 copper, 12 stone, 2 sticks). Move a *Burner Miner* to copper (or craft a third), mine shallow stone \
+               nearby or dig a stepped trench, place a pole within 5 blocks of the generator and miner, wire them, \
+               and fuel the generator.",
         done: |_, f, _| f.electric_miners() > 0 && f.count(Kind::Generator) > 0 && f.count(Kind::Pole) > 0,
     },
     Hint {
@@ -327,6 +326,7 @@ impl Sim {
                     self.taught |= 1 << (SIDE_BIT as usize + k);
                 }
             }
+            self.step_quests();
         }
     }
 }

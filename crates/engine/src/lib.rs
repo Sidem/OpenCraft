@@ -119,6 +119,7 @@ mod power_tools;
 mod prospect;
 mod quarry_preview;
 mod quarry_view;
+mod quests;
 mod rail_snap;
 mod rail_tools;
 mod raycast;
@@ -345,6 +346,8 @@ pub struct Game {
     need: need_lesson::NeedWatch,
     /// The copper starter patch the Go electric tip points at, worked out once (`first_steps.rs`); never saved.
     copper_patch: std::cell::OnceCell<Option<IVec3>>,
+    /// Currently tracked or pinned quest on the HUD (`api/quests.rs`), so map & build-menu highlights match; never saved.
+    tracked_quest: Option<usize>,
     /// Launch and landing effects, and launches the HUD has yet to toast (`orbit_fx.rs`).
     orbit_fx: orbit_fx::OrbitFx,
     cur_pickup: (ItemId, u32),
@@ -480,6 +483,7 @@ impl Game {
             stall: stall_lesson::StallWatch::default(),
             need: need_lesson::NeedWatch::default(),
             copper_patch: Default::default(),
+            tracked_quest: None,
             orbit_fx: orbit_fx::OrbitFx::default(),
             cur_pickup: (ItemId::NONE, 0),
             cur_mesh: None,

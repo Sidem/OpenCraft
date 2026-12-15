@@ -272,6 +272,12 @@ impl Action {
                 w.u8(126);
                 w.ivec3(pos);
             }
+            Action::InsertCount { pos, item, count } => {
+                w.u8(128);
+                w.ivec3(pos);
+                w.item(item);
+                w.u32(count);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

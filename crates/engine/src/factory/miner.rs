@@ -248,7 +248,11 @@ impl Miner {
 
     /// The panel's notes under the rate table: how much of the draw it keeps, the deposit and how long it lasts.
     pub(super) fn notes(&self, f: &Factory) -> String {
-        let mut lines = vec![format!("Keeps {}% of what it draws", (self.recovery() * 100.0).round() as u32)];
+        let mut lines = Vec::new();
+        if self.is_coal() {
+            lines.push("Runs on fuel · mines any ore".to_string());
+        }
+        lines.push(format!("Keeps {}% of what it draws", (self.recovery() * 100.0).round() as u32));
         lines.extend(self.deposit_head(f));
         lines.extend(self.deposit_tail(f));
         lines.join("\n")

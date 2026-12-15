@@ -68,7 +68,8 @@ use crate::Game;
 /// play time never speeds up during accelerated sleep (`api/save.rs`).
 /// 124 = `Inventory::selected` may be `NO_SLOT` (`HOTBAR_SLOTS`, empty hands / no hotbar slot selected).
 /// 125 = each quarry saves its excavation mode (`factory/quarry/dig_box.rs::QuarryMode`; older saves default to `Shaft`).
-pub const SAVE_VERSION: u32 = 125;
+/// 126 = completed early-game quest bitmask (`quests/`, `Sim::quests`; older saves start at 0 and auto-sync).
+pub const SAVE_VERSION: u32 = 126;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

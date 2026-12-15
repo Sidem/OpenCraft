@@ -22,6 +22,7 @@ export class NowCard {
     private readonly icon: (item: number) => HTMLCanvasElement,
     queue: ResearchQueue,
     private readonly onSelect: (t: number) => void,
+    private readonly onOpenRecipe: (item: number) => void = () => {},
   ) {
     this.el.append(this.doing, queue.el, this.ready);
   }
@@ -36,7 +37,7 @@ export class NowCard {
     const g = this.game;
     const cur = g.current_research();
     const rings = Array.from({ length: g.ring_count() }, (_, r) => `${g.ring_open(r)}${g.ring_pack_unlocked(r)}${g.ring_done(r)}${g.ring_parts_left(r).join()}`);
-    const key = `${cur}|${cur >= 0 ? g.tech_progress(cur) : ''}|${ready.join()}|${ready.map((t) => g.tech_deed_progress(t)).join()}|${rings.join()}|${seenKey}`;
+    const key = `${cur}|${cur >= 0 ? g.tech_progress(cur) : ''}|${g.research_blocker()}|${ready.join()}|${ready.map((t) => g.tech_deed_progress(t)).join()}|${rings.join()}|${seenKey}`;
     if (key === this.drawn) return;
     this.drawn = key;
     this.paintDoing(cur, ready.some((t) => !g.tech_deed(t)));
@@ -54,16 +55,32 @@ export class NowCard {
     }
     const endless = g.tech_endless(cur);
     const [done, units] = [g.tech_progress(cur), Math.max(1, g.tech_units(cur))];
+    const blocker = g.research_blocker();
+    const labelText =
+      blocker === 'no_lab'
+        ? 'Queued · Build and power a Research Lab'
+        : blocker === 'no_power'
+          ? 'Waiting · Wire a Research Lab to power'
+          : blocker.startsWith('no_packs:')
+            ? `Waiting · Needs ${blocker.slice(9)}`
+            : 'Researching';
     const row = button('rn-doing-row', '', () => this.onSelect(cur));
     const text = h('span', 'rn-doing-text');
-    text.append(h('span', 'rn-label', 'Researching'), h('span', 'rn-name', g.tech_name(cur)));
+    text.append(h('span', 'rn-label', labelText), h('span', 'rn-name', g.tech_name(cur)));
     row.append(medal(g.tech_name(cur), 'rn-medal'), text, h('span', 'rn-count', endless ? `Lv ${done}` : `${done}/${units}`));
     const bar = h('div', 'mp-bar');
     const fill = h('div', 'mp-bar-fill');
     fill.style.transform = `scaleX(${endless ? 0 : done / units})`;
     bar.append(fill);
     this.doing.className = 'rn-doing';
-    this.doing.replaceChildren(row, bar);
+    if (blocker === 'no_lab') {
+      const labBtn = button('rn-step-link', 'Open Research Lab recipe [E]', () =>
+        this.onOpenRecipe(g.research_lab_item()),
+      );
+      this.doing.replaceChildren(row, bar, labBtn);
+    } else {
+      this.doing.replaceChildren(row, bar);
+    }
   }
 
   private paintReady(ready: number[]): void {

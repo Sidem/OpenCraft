@@ -65,7 +65,9 @@ impl Game {
                         self.play(sound::PLACE, block::sound::LEAVES, at, 0.6);
                     }
                 }
-                SimEvent::Gained { player, item, count } if player == local => {
+                SimEvent::Gained { player, item, count } | SimEvent::Taken { player, item, count }
+                    if player == local =>
+                {
                     self.toast(item, count);
                     picked_up = true;
                 }
@@ -73,7 +75,10 @@ impl Game {
                 SimEvent::HandMined { player, ore, kept, lost } if player == local => {
                     self.waste.record(ore, kept, lost)
                 }
-                SimEvent::Gained { .. } | SimEvent::Crafted { .. } | SimEvent::HandMined { .. } => {}
+                SimEvent::Gained { .. }
+                | SimEvent::Taken { .. }
+                | SimEvent::Crafted { .. }
+                | SimEvent::HandMined { .. } => {}
                 SimEvent::Dropped { pos, vel, item, count } => {
                     self.spawn_item(pos, vel, item, count, DROP_PICKUP_DELAY)
                 }

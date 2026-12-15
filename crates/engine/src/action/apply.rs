@@ -78,11 +78,16 @@ impl Sim {
             Action::PlaceBlock { pos, slot, facing, against } => self.place_block(player, pos, slot, facing, against),
             Action::PlaceShaped { pos, slot, shape } => self.place_shaped(player, pos, slot, shape),
             Action::TakeContents { pos } => {
+                let from_box = self.factory.box_slots(pos).is_some();
                 let events = &mut self.events;
                 self.factory.take_contents(pos, |item, n| {
                     let taken = n - inv.add(item, n);
                     if taken > 0 {
-                        events.push(SimEvent::Gained { player, item, count: taken });
+                        if from_box {
+                            events.push(SimEvent::Taken { player, item, count: taken });
+                        } else {
+                            events.push(SimEvent::Gained { player, item, count: taken });
+                        }
                     }
                     taken
                 });
@@ -258,6 +263,13 @@ impl Sim {
                 } else {
                     held
                 };
+                let put = self.factory.insert(pos, item, avail);
+                if put > 0 {
+                    inv.remove(item, put);
+                }
+            }
+            Action::InsertCount { pos, item, count } => {
+                let avail = inv.count(item).min(count);
                 let put = self.factory.insert(pos, item, avail);
                 if put > 0 {
                     inv.remove(item, put);
