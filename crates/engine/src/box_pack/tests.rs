@@ -142,7 +142,7 @@ fn a_runaway_angle_still_lands_in_its_turn() {
 #[test]
 fn authored_mesh_id_does_not_change_transform_or_light() {
     let mut out = Vec::new();
-    crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, -0.5, [1.0, 2.0, 3.0], 4, 17);
+    crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, -0.5, [1.0, 2.0, 3.0], 4, 17, 0b11_100);
     crate::factory::light_boxes(&mut out, Vec3::ZERO, |_| 123);
     let w = pack_one(rec(&out));
     let d = decode(w);
@@ -150,7 +150,7 @@ fn authored_mesh_id_does_not_change_transform_or_light() {
     assert_eq!((w[6] >> 20) & 1023, 4);
     assert_eq!(d.pos, [1.0, 2.0, 3.0]);
     assert_eq!(d.size, [1.0, 2.0, 3.0]);
-    assert_eq!(d.tex[..2], [17, 17]);
+    assert_eq!(d.tex[..2], [17, 0b11_100], "grain layer, then the tint (tier 4, status 3)");
     assert_eq!(d.round, 0);
     assert!(same_angle(d.pitch, -0.5, TAU / 8192.0));
     assert_eq!(d.payload, 123);
@@ -160,7 +160,7 @@ fn authored_mesh_id_does_not_change_transform_or_light() {
 fn the_highest_mesh_id_keeps_its_bits_through_light_and_packing() {
     for id in [1, 511, 512, 1023] {
         let mut out = Vec::new();
-        crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, 0.0, [1.0, 2.0, 3.0], id, 17);
+        crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, 0.0, [1.0, 2.0, 3.0], id, 17, 31);
         crate::factory::light_boxes(&mut out, Vec3::ZERO, |_| 255);
         let w = pack_one(rec(&out));
         assert_eq!(w[6] & 0x4000_0000, 0x4000_0000);

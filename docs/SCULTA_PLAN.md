@@ -17,7 +17,7 @@ five tiers plus three animated parts. It is a good proof, and it does not scale 
 | Ghost previews skip meshes | `drawGhost` (`render/boxes.ts`) has no mesh pass, but `process::model::draw` emits mesh records | Planned pilots draw only their leftover box parts (by code; confirm in SCULTA-DRAW) |
 | Mesh data is JSON text in the JS bundle | 2.14 MB for 27,680 vertices (77.5 bytes each), +210 KB gzipped, parsed at startup | At ~450 meshes it would be tens of MB (fixed by SCULTA-BIN: 559 KB binary pack, bundle 3.37 to 1.23 MB) |
 | Mesh ids stop at 511 | `push_mesh` asserts `id < 512`; the packer kept 22 bits of the mode word | Tiers, animated parts and items need roughly 450 ids (fixed by SCULTA-BIN: 1..1023) |
-| Colours are baked into vertices | 20 distinct RGB values across the 30 meshes; the shader forces glow to 0 on meshes | Tier colours ignore the player's palette setting; status lamps and furnace glow can't be authored |
+| Colours are baked into vertices | 20 distinct RGB values across the 30 meshes; the shader forces glow to 0 on meshes | Tier colours ignore the player's palette setting; status lamps and furnace glow can't be authored (fixed by SCULTA-MAT: material names, runtime palette, tier and status materials, glow) |
 | Triangles grow a lot | Old Smelter about 10 boxes (~120 triangles), Sculta Smelter 552 (Mk1) to 2,064 (Mk5) | Fine for rare machines, not for belts |
 | Belts set the budget | Bench save `artifacts/bench/factory.ocworld`: about 4,600 belt cells, 31,876 static and 24,457 dynamic box instances near the player | Belts and items on belts need strict budgets and a far LOD |
 | Animation is hand-written per machine | `factory/process/hybrid.rs` matches block ids and moves each part in code; the generated table assumed five tiers (fixed by SCULTA-REG) | Every new machine would need Rust code, against "content is data" |
@@ -33,7 +33,7 @@ Each step is one task, one session or two, finished green with `npm run check` a
 2. **SCULTA-BIN, binary mesh pack.** Positions as int16 in the mesh's bounds, octahedral normals, a material byte,
    uint16 indices; one file loaded beside the texture pack, not imported into the bundle. Raise mesh ids to 1023.
    Done when the 30 pilot meshes load from the binary with identical pixels and the bundle loses the 2.1 MB.
-3. **SCULTA-MAT, material slots.** Recipes name materials from one palette file (`tools/sculta/palette.json`, the
+3. **SCULTA-MAT, material slots.** Recipes name materials from one palette file (`web/src/art/mesh-palette.json`, the
    brand guide colours per D-080: petrol and ivory bodies, poppy only on moving parts, heat orange, power cyan); the
    vertex keeps a material index; the shader reads colour, roughness grain and glow from a small runtime table. Tier
    colour slots follow `item_tier_colour` and the player's palette; glow slots light status lamps and hot parts.

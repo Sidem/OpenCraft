@@ -4,21 +4,25 @@ import {readFileSync} from 'node:fs';
 export const read = name => readFileSync(new URL('./families/'+name+'.sculta', import.meta.url), 'utf8');
 /** Join recipe statements, skipping empty and false parts. */
 export const join = (...parts) => parts.flat(Infinity).filter(Boolean).join('\n');
-export const palette = {
-  enamel: [0.95, 0.90, 0.81], petrol: [0.10, 0.24, 0.26],
-  copper: [0.71, 0.47, 0.26], steel: [0.43, 0.50, 0.49],
-  graphite: [0.16, 0.20, 0.20], marigold: [1, 0.72, 0.24],
-  turquoise: [0.18, 0.73, 0.72], porcelain: [0.84, 0.93, 0.89],
+/** Material names from web/src/art/mesh-palette.json, the game's runtime colours (D-080). */
+export const palette = JSON.parse(readFileSync(new URL('../../web/src/art/mesh-palette.json', import.meta.url), 'utf8')).materials;
+const hex = h => [1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+/** sRGB 0..1 colour Sculta previews a material with; tier and status materials preview as Mk1 white and working green. */
+export const preview = key => {
+  const m = palette[key];
+  if(!m) throw new Error('Unknown material "'+key+'": add it to web/src/art/mesh-palette.json');
+  return hex(m.colour ?? (m.tier ? '#F2F2F2' : '#5CE65C'));
 };
+// Static accents take the machine's tier colour; metals are finishes (D-080).
 export const mk = [
-  {name:'Foundry', metal:'copper', signal:'marigold', ribs:2, segments:12},
-  {name:'Reinforced', metal:'steel', signal:'marigold', ribs:3, segments:12},
-  {name:'Electrified', metal:'steel', signal:'turquoise', ribs:4, segments:12},
-  {name:'Precision', metal:'petrol', signal:'turquoise', ribs:5, segments:16},
-  {name:'Bloom', metal:'porcelain', signal:'turquoise', ribs:6, segments:16},
+  {name:'Foundry', metal:'copper', signal:'tier', ribs:2, segments:12},
+  {name:'Reinforced', metal:'steel', signal:'tier', ribs:3, segments:12},
+  {name:'Electrified', metal:'steel', signal:'tier', ribs:4, segments:12},
+  {name:'Precision', metal:'petrol', signal:'tier', ribs:5, segments:16},
+  {name:'Bloom', metal:'ivory', signal:'tier', ribs:6, segments:16},
 ];
 const tuple = a => '('+a.map(v=>+v.toFixed(5)).join(',')+')';
-const material = key => ' | mat("'+key+'",color='+tuple(palette[key])+')';
+const material = key => ' | mat("'+key+'",color='+tuple(preview(key))+')';
 export function box(name, size, at, mat, bevel=0) {
   return name+' = box'+tuple(size)+(bevel?' | bevel(vertical,'+bevel+')':'')+' | move'+tuple(at)+material(mat);
 }

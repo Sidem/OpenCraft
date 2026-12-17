@@ -16,8 +16,8 @@ export function body(t) {
       repeat(2,i=>join(cyl('coil'+i,.105,.23,[(i*2-1)*.23,.20,.55],'graphite',p.segments),
         repeat(t+1,j=>pipe('coilBand'+i+'x'+j,.113,.085,.025,[(i*2-1)*.23,.20,.45+j*.06],p.signal,p.segments)))),
       box('bus',[.63,.15,.09],[0,.20,.68],p.metal,.025)),
-    t>=3?box('precisionCrown',[.81,.42,.12],[0,.17,.75],t===4?'porcelain':'petrol',.05):'',
-    t===4?join(pipe('bloomCrown',.22,.16,.07,[0,.15,.84],'turquoise',16),
+    t>=3?box('precisionCrown',[.81,.42,.12],[0,.17,.75],t===4?'ivory':'petrol',.05):'',
+    t===4?join(pipe('bloomCrown',.22,.16,.07,[0,.15,.84],'tier_lamp',16),
       cyl('bloomCore',.14,.095,[0,.15,.87],'graphite',16)):'');
 }
 
@@ -26,7 +26,7 @@ export const parts = {
   dial(t) {
     const p=mk[t], r=.068+t*.007;
     return join(cyl('hub',r,.035,[0,0,0],p.metal,12),
-      box('needle',[.022,r*1.6,.035],[0,0,.023],p.signal,.003),
+      box('needle',[.022,r*1.6,.035],[0,0,.023],'poppy',.003),
       t>=2?pipe('rim',r+.014,r,.027,[0,0,.015],p.signal,12):'');
   },
 };

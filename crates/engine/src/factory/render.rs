@@ -80,11 +80,14 @@ pub fn push_box(out: &mut Vec<f32>, c: Vec3, yaw: f32, s: [f32; 3], scroll: f32,
     out.extend_from_slice(&rec);
 }
 
-/// A rigid authored mesh using the same instance transform and lighting as a box.
+/// A rigid authored mesh using the same instance transform and lighting as a box. `texture` gives its surface grain;
+/// `tint` picks the colour of its tier and status-lamp materials (tier in bits 0..=2, lamp state in bits 3..=4: 0 off,
+/// 1 working, 2 output full, 3 a problem; `render/box-glsl.ts`), carried in the side texture layer a mesh doesn't use.
 #[allow(clippy::too_many_arguments)]
-pub fn push_mesh(out: &mut Vec<f32>, c: Vec3, yaw: f32, pitch: f32, size: [f32; 3], id: u32, texture: u16) {
+pub fn push_mesh(out: &mut Vec<f32>, c: Vec3, yaw: f32, pitch: f32, size: [f32; 3], id: u32, texture: u16, tint: u16) {
     debug_assert!((1..MESH_IDS).contains(&id));
-    push_box(out, c, yaw, size, 0.0, [texture; 3], false);
+    debug_assert!(tint < 32, "mesh tint is 5 bits");
+    push_box(out, c, yaw, size, 0.0, [texture, tint, texture], false);
     let rec = out.len() - INSTANCE_FLOATS;
     out[rec + MODE_LIGHT] = (out[rec + MODE_LIGHT] as u32 | id << MESH_SHIFT) as f32;
     out[rec + PITCH] = pitch;

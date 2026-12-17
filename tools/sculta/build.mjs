@@ -8,6 +8,9 @@ process.chdir(root);
 import {recipes, assignIds} from './registry.mjs';
 import {loadAuthoringTool} from './runtime.mjs';
 import {packMeshes} from './pack.mjs';
+import {palette} from './components.mjs';
+// Vertices carry a material index into this list; the pack stores the names, the game colours them (mesh-palette.json).
+const materials=Object.keys(palette);
 const {loadSculta} = await loadAuthoringTool();
 const check = process.argv.includes('--check');
 assignIds(!check);
@@ -42,29 +45,30 @@ function compile(bytes) {
     for (const p of j.meshes[node.mesh].primitives) {
       assert.equal(p.mode??4,4);
       const pos=accessor(p.attributes.POSITION), normal=accessor(p.attributes.NORMAL), index=accessor(p.indices);
-      const rgba=j.materials[p.material].pbrMetallicRoughness.baseColorFactor;
-      assert.equal(rgba[3],1);
+      const material=materials.indexOf(j.materials[p.material].name);
+      assert(material>=0,'Material '+j.materials[p.material].name+' is not in web/src/art/mesh-palette.json');
+      assert.equal(j.materials[p.material].pbrMetallicRoughness.baseColorFactor[3],1);
       const count=j.accessors[p.indices].count;
       assert.equal(count%3,0);
       for(let k=0;k<count;k++){
         const [i]=index(k), xyz=pos(i).map((v,a)=>v*(node.scale?.[a]??1)+(node.translation?.[a]??0)), norm=normal(i).map((v,a)=>v/(node.scale?.[a]??1));
         xyz.forEach((v,a)=>{lo[a]=Math.min(lo[a],v);hi[a]=Math.max(hi[a],v)});
-        vertices.push([xyz,norm,rgba.slice(0,3)]);
+        vertices.push([xyz,norm,material]);
       }
     }
   }
   assert(vertices.length>0 && vertices.length<=9000,'Prototype mesh triangle budget: 3000');
   const size=hi.map((v,i)=>v-lo[i]), center=hi.map((v,i)=>(v+lo[i])/2);
   assert(size.every(v=>Number.isFinite(v)&&v>0));
-  const data=vertices.flatMap(([p,n,c])=>[...p.map((v,i)=>(v-center[i])/size[i]),0,...n.map((v,i)=>v*size[i]),...c]).map(rounded);
+  const data=vertices.flatMap(([p,n,c])=>[...p.map((v,i)=>(v-center[i])/size[i]),0,...n.map((v,i)=>v*size[i]),c]).map(rounded);
   assert(data.every(Number.isFinite));
   const unique=[], indices=[], keys=new Map();
-  for(let i=0;i<data.length;i+=10){
-    const v=data.slice(i,i+10), key=v.join(',');
-    if(!keys.has(key)){keys.set(key,unique.length/10);unique.push(...v);}
+  for(let i=0;i<data.length;i+=8){
+    const v=data.slice(i,i+8), key=v.join(',');
+    if(!keys.has(key)){keys.set(key,unique.length/8);unique.push(...v);}
     indices.push(keys.get(key));
   }
-  assert(unique.length/10<65536);
+  assert(unique.length/8<65536);
   return {center,size,data:unique,indices};
 }
 const assets=[];
@@ -85,7 +89,7 @@ function output(file,data) {
   if(check) assert(Buffer.isBuffer(data)?fs.readFileSync(file).equals(data):fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')===data,'Stale generated asset: '+file);
   else fs.writeFileSync(file,data);
 }
-output('web/src/art/hybrid-meshes.bin',packMeshes(assets));
+output('web/src/art/hybrid-meshes.bin',packMeshes(assets,materials));
 // One match arm per (block, part) with its tiers in order; the engine looks meshes up by block, part and tier.
 const pascal = s=>s.split('_').map(w=>w[0].toUpperCase()+w.slice(1)).join('');
 const parts = ['body',...new Set(assets.map(a=>a.part).filter(p=>p!=='body'))];

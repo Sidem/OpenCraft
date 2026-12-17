@@ -43,10 +43,14 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
   Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
 - `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
   never reused. Commit it with the family.
-- `components.mjs`: common palette and component functions; tier parameters.
+- `components.mjs`: component functions and tier parameters; materials come from the palette below.
+- `web/src/art/mesh-palette.json`: the material names a recipe may use and their colours (D-080). The game reads
+  it at runtime, so a colour or glow change needs no `art:build`; a new name does. `tier` materials take the
+  machine's tier colour from the player's tier-colour setting, `status` materials the status lamp colour (on
+  animated parts only: static bodies are cached, so theirs stay off), and `glow` lights a material by itself.
 - `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertices, written by
   `pack.mjs` into the binary pack `web/src/art/hybrid-meshes.bin` (16-bit positions
-  and normals, a colour palette; the layout is in its header comment), plus the
+  and normals, a material index per vertex and the material names; the layout is in its header comment), plus the
   generated Rust lookup `factory/process/sculta/meshes.rs` (block, part, tier -> mesh
   id and bounds). The game fetches the pack beside its other art
   (`render/mesh-pack.ts`); it is not part of the JS bundle. Mesh ids run 1..1023.
@@ -61,16 +65,16 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 
 | Mk | Silhouette and motion language |
 |---|---|
-| 1 | Original enamel and brass mechanical shell; simple mechanisms |
+| 1 | Ivory and petrol mechanical shell with copper fittings; simple mechanisms |
 | 2 | Braced structures, collars, heavier vents; faster actuation |
 | 3 | Induction electrodes/cooling, servos, luminous instrumentation |
 | 4 | Precision rails, shields and datarings; shorter/quicker motion cycles |
-| 5 | Porcelain crown modules; broader research petals |
+| 5 | Ivory crown modules; broader research petals |
 
 Colours follow the brand guide (D-080, `docs/ART_STYLE.md`): petrol and ivory bodies,
 poppy only on moving parts and petal folds, heat orange, power cyan and tier colours
-unchanged. The pilots' marigold and turquoise accents predate this and move to the
-brand palette in SCULTA-MAT.
+unchanged. Accents that mark the tier use `tier` or `tier_lamp`, so they follow the
+tier-colour setting.
 
 Use existing material textures and lighting rather than unique texture atlases.
 No per-building shader, PBR runtime, animation-state serialization or arbitrary

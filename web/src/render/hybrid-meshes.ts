@@ -1,10 +1,32 @@
 // Rigid authored instance batches: cached static chunks and a small dynamic mesh ring. The geometry comes from the
 // binary mesh pack (mesh-pack.ts), fetched once beside the other art instead of riding in the JS bundle; a chunk that
-// arrives before it keeps its records and gets its batches on the first draw after the pack has loaded.
+// arrives before it keeps its records and gets its batches on the first draw after the pack has loaded. Vertices name a
+// material; colours, glow, tier colours and status lamps come from art/mesh-palette.json and the tier-colour setting
+// (`setMeshTierColours`) through a small uniform table (box-glsl.ts), uploaded to each program that draws meshes.
 import { boxInFrustum } from './mat4';
-import { GPU_VERTEX, readMeshPack } from './mesh-pack';
+import {
+  GPU_VERTEX, linearColour, MESH_MATERIALS, meshMaterials, readMeshPack, STATUS_STATES, type MeshMaterial,
+} from './mesh-pack';
+import palette from '../art/mesh-palette.json';
 
 const PACK_URL = new URL('../art/hybrid-meshes.bin', import.meta.url).href;
+
+// Status lamp colours (rgb, then 1 lit or 0 off) and the current tier colours, shared by every HybridMeshes.
+const statusTable = new Float32Array(
+  STATUS_STATES.flatMap((s) => [...linearColour(palette.status[s]), s === 'off' ? 0 : 1]),
+);
+let tierTable: Float32Array = new Float32Array(8 * 3);
+let tierVersion = 0;
+
+/** The machines' tier colours (0xRRGGBB, Mk1 first) as the tier-colour setting shows them (`render/tier-wire.ts`). */
+export function setMeshTierColours(colours: readonly number[]): void {
+  tierTable = new Float32Array(8 * 3);
+  colours.slice(0, 8).forEach((c, i) => tierTable.set(linearColour('#' + c.toString(16).padStart(6, '0')), i * 3));
+  tierVersion++;
+}
+
+type Location = WebGLUniformLocation | null;
+interface MaterialUniforms { mat: Location; tier: Location; status: Location; sent: string }
 
 // Authored geometry shares the engine's packed box transform, light and chunk lifetime.
 // Word 6 bit 30 marks a mesh, bits 20..29 its ID (box_pack/mod.rs).
@@ -18,6 +40,8 @@ export class HybridMeshes {
   private readonly models = new Map<number, Geometry>();
   private readonly chunks = new Map<number, Chunk>();
   private loaded = false;
+  private materials: Float32Array = new Float32Array(0);
+  private readonly programs = new Map<WebGLProgram, MaterialUniforms>();
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly stride: number) {
     fetch(PACK_URL)
@@ -31,7 +55,13 @@ export class HybridMeshes {
 
   private load(buffer: ArrayBuffer): void {
     const gl = this.gl;
-    for (const mesh of readMeshPack(buffer)) {
+    const pack = readMeshPack(buffer);
+    if (pack.materials.length > MESH_MATERIALS) {
+      console.error(`mesh pack: ${pack.materials.length} materials, the shader holds ${MESH_MATERIALS}`);
+    }
+    const named = palette.materials as Record<string, MeshMaterial>;
+    this.materials = meshMaterials(pack.materials.slice(0, MESH_MATERIALS), named);
+    for (const mesh of pack.meshes) {
       const vertices = gl.createBuffer()!;
       gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
       gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
@@ -41,6 +71,24 @@ export class HybridMeshes {
       this.models.set(mesh.id, { buffer: vertices, index, verts: mesh.indices.length, slots: [], next: 0 });
     }
     this.loaded = true;
+  }
+
+  /** Sends the material, tier and status tables to the program in use when it lacks the current ones. */
+  private bindMaterials(): void {
+    const gl = this.gl, prog = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+    if (!prog) return;
+    let u = this.programs.get(prog);
+    if (!u) {
+      const at = (name: string) => gl.getUniformLocation(prog, name);
+      u = { mat: at('u_meshMat'), tier: at('u_meshTier'), status: at('u_meshStatus'), sent: '' };
+      this.programs.set(prog, u);
+    }
+    const now = this.materials.length + ':' + tierVersion;
+    if (u.sent === now || !this.materials.length) return;
+    gl.uniform4fv(u.mat, this.materials);
+    gl.uniform3fv(u.tier, tierTable);
+    gl.uniform4fv(u.status, statusTable);
+    u.sent = now;
   }
 
   /** Builds a chunk's batches once the pack is in; records of ids the pack lacks are dropped. */
@@ -63,7 +111,7 @@ export class HybridMeshes {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
     for (const [loc, count, type, normalized, offset] of [
-      [0, 4, gl.SHORT, true, 0], [4, 3, gl.SHORT, true, 8], [5, 3, gl.FLOAT, false, 16],
+      [0, 4, gl.SHORT, true, 0], [4, 3, gl.SHORT, true, 8], [5, 1, gl.UNSIGNED_BYTE, false, 14],
     ] as const) {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, count, type, normalized, GPU_VERTEX, offset);
@@ -137,6 +185,7 @@ export class HybridMeshes {
     const gl = this.gl;
     gl.uniform1i(u.u_mesh, 1);
     gl.uniform1i(u.u_round, 0);
+    this.bindMaterials();
     let calls = 0;
     for (const chunk of this.chunks.values()) {
       if (chunk.pending) this.adopt(chunk);
@@ -157,6 +206,7 @@ export class HybridMeshes {
     if (!groups.size) return 0;
     gl.uniform1i(u.u_mesh, 1);
     gl.uniform1i(u.u_round, 0);
+    this.bindMaterials();
     gl.uniform3f(u.u_offset, 0, 0, 0);
     for (const [id, words] of groups) {
       const mesh = this.models.get(id);

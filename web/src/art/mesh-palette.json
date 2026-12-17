@@ -1,0 +1,18 @@
+{
+  "about": "Sculta mesh materials (D-080 brand palette). Recipes name a material; the game colours it from here at runtime, so a change needs no art:build. colour is sRGB hex; glow 0..1 lights it by itself; tier takes the machine's tier colour from the tier-colour setting; status takes the status lamp colour below (dynamic parts only, a static body is always off). See tools/sculta/README.md.",
+  "materials": {
+    "ivory": { "colour": "#FBF2DC" },
+    "petrol": { "colour": "#153239" },
+    "poppy": { "colour": "#FF7462" },
+    "copper": { "colour": "#B57842" },
+    "steel": { "colour": "#6E807D" },
+    "graphite": { "colour": "#293333" },
+    "rubber": { "colour": "#242E2E" },
+    "firebrick": { "colour": "#A64D30" },
+    "glass": { "colour": "#295E69" },
+    "tier": { "tier": true },
+    "tier_lamp": { "tier": true, "glow": 0.6 },
+    "status_lamp": { "status": true, "glow": 1 }
+  },
+  "status": { "off": "#2E3838", "working": "#5CE65C", "full": "#FFD23F", "problem": "#FF4D3D" }
+}

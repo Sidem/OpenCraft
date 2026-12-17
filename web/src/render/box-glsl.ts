@@ -1,6 +1,7 @@
 // The instanced boxes' vertex shader (boxes.ts draws them with `litFrag` and BOXES). Moved out of shaders.ts, whose
 // light functions it shares (`LIGHT`).
 
+import { MESH_MATERIALS } from './mesh-pack';
 import { LIGHT } from './shaders';
 
 // Instanced boxes: dropped items, items on belts and machine parts, in two draw calls: every box from the unit cube,
@@ -17,9 +18,15 @@ layout(location = 2) in uvec4 a_w;     // words 3..6: size (halves) and yaw; pit
 layout(location = 3) in uint a_w7;     // light (or a beacon's tint), taper, uv scroll's fraction
 
 layout(location = 4) in vec3 a_meshNormal;
-layout(location = 5) in vec3 a_meshColor;
+layout(location = 5) in float a_meshMaterial; // index into u_meshMat (render/mesh-pack.ts)
 uniform bool u_mesh;
+// Mesh materials (art/mesh-palette.json): linear rgb, w = glow + 2 * kind (0 own colour, 1 tier colour, 2 status lamp).
+// A mesh instance's tint is its side texture layer: tier in bits 0..2, status lamp in bits 3..4 (factory/render.rs).
+uniform vec4 u_meshMat[${MESH_MATERIALS}];
+uniform vec3 u_meshTier[8];
+uniform vec4 u_meshStatus[4]; // rgb, 1 lit or 0 off
 out vec3 v_meshColor;
+out float v_meshGlow;
 uniform mat4 u_viewProj;
 uniform vec3 u_offset;
 uniform vec4 u_beltScroll;
@@ -42,7 +49,7 @@ void main() {
   if (custom != u_mesh || (((flags >> 31u) != 0u) != u_round)) {
     // The other pass's instance: every vertex at one point outside the view, so nothing is drawn.
     v_uvl = vec3(0.0); v_light = 0.0; v_sun = vec3(0.0); v_tint = vec3(0.0); v_rel = vec3(0.0); v_haze = 0.0;
-    v_beacon = vec4(0.0); v_meshColor = vec3(0.0);
+    v_beacon = vec4(0.0); v_meshColor = vec3(0.0); v_meshGlow = 0.0;
     gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
     return;
   }
@@ -82,7 +89,17 @@ void main() {
   float layer = float(face == 2 ? layers & 1023u : (face == 3 ? layers >> 20u : (layers >> 10u) & 1023u));
 
   if (u_mesh) layer = float(layers & 1023u);
-  v_meshColor = a_meshColor;
+  vec4 mat = u_meshMat[min(int(a_meshMaterial + 0.5), ${MESH_MATERIALS - 1})];
+  float matKind = floor(mat.w * 0.5);
+  uint tint = (layers >> 10u) & 1023u;
+  v_meshGlow = mat.w - 2.0 * matKind;
+  v_meshColor = mat.rgb;
+  if (matKind == 1.0) v_meshColor = u_meshTier[tint & 7u];
+  else if (matKind == 2.0) {
+    vec4 lamp = u_meshStatus[(tint >> 3u) & 3u];
+    v_meshColor = lamp.rgb;
+    v_meshGlow *= lamp.a;
+  }
 
   // Yaw turns local -Z towards (sin, 0, -cos), matching the player's look direction. Most boxes have zero pitch/roll.
   mat3 rot;
