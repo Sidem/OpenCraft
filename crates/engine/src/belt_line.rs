@@ -102,6 +102,7 @@ struct Build {
     dir: u8,
     item: ItemId,
     slot: u8,
+    pass: Option<(IVec3, u8)>,
 }
 
 /// What auto-routing (`route.rs`) made of the dragged line.
@@ -120,6 +121,7 @@ pub enum Route {
 pub struct BeltLine {
     /// The cell the drag started in, and the direction a single click lays a belt.
     start: Option<(IVec3, u8)>,
+    pass_mark: Option<(IVec3, u8)>,
     /// Horizontal wall direction clicked to start the drag (if any), to mount vertical lift columns flush against it.
     start_wall: Option<u8>,
     /// Ticks held since `start` was set, initial `(yaw, pitch)`, and whether the click has become a drag.
@@ -261,17 +263,32 @@ impl Game {
             let (slot, have, budget) =
                 (self.inventory().selected as u8, self.inventory().count(item), self.line_budget());
             let mut spent = 0;
-            let paid = cells.iter().take(budget).take_while(|c| {
+            let mut seen = Vec::new();
+            for c in cells.iter().take(budget) {
+                let key = self.sim.factory.upgrade_key(c.pos);
+                if seen.contains(&key) {
+                    continue;
+                }
+                seen.push(key);
                 spent += self.sim.factory.upgrade_kits([c.pos]);
-                spent <= have
-            });
-            queue.extend(paid.map(|c| Build { pos: c.pos, dir: c.dir, item, slot }));
+                if spent > have {
+                    break;
+                }
+                queue.push(Build { pos: c.pos, dir: c.dir, item, slot, pass: None });
+            }
         } else {
             let mut sim_inv = self.inventory().clone();
-            for (c, _) in cells.iter().zip(pass::affordable(cells, self.line_budget())).filter(|p| p.1) {
+            for (i, (c, paid)) in cells.iter().zip(pass::affordable(cells, self.line_budget())).enumerate() {
+                if !paid || c.piece == Piece::Exit {
+                    continue;
+                }
+                let pass = pass::exit_for(cells, i);
+                if matches!(c.piece, Piece::Entry(_)) && pass.is_none() {
+                    continue;
+                }
                 let it = c.item(item);
                 if let Some(slot) = take_simulated_slot(&mut sim_inv, it) {
-                    queue.push(Build { pos: c.pos, dir: c.build_facing(), item: it, slot });
+                    queue.push(Build { pos: c.pos, dir: c.build_facing(), item: it, slot, pass });
                 }
             }
         }
@@ -286,6 +303,7 @@ impl Game {
     pub(crate) fn cancel_belt_line(&mut self) {
         self.held_bend = factory::BEND_STRAIGHT;
         self.line.start = None;
+        self.line.pass_mark = None;
         self.line.start_wall = None;
         self.line.dragging = false;
         self.line.hold_ticks = 0;
@@ -389,7 +407,7 @@ impl Game {
         // boundary mid-tick never sends two placements to a slot that empties on the first one.
         let mut sim_inv = self.inventory().clone();
         for _ in 0..BUILD_PER_TICK {
-            let Some(Build { pos, dir, item, slot }) = self.line.building.last().copied() else { break };
+            let Some(Build { pos, dir, item, slot, pass }) = self.line.building.last().copied() else { break };
             let live_slot = if self.line.upgrading {
                 (sim_inv.count(item) > 0).then_some(slot)
             } else if self.line.ghosting {
@@ -412,6 +430,13 @@ impl Game {
             if self.line.upgrading {
                 let Some(tier) = upgrades::kit_tier(item) else { continue };
                 self.act(Action::Upgrade { pos, tier });
+            } else if let Some((exit, exit_facing)) = pass {
+                let plan = factory::PassPlan { entry: pos, exit, slot, facing: dir, exit_facing };
+                if self.line.ghosting {
+                    self.queue_pass_ghosts(plan);
+                } else {
+                    self.act(Action::PlacePass(plan));
+                }
             } else if self.line.ghosting {
                 self.act(Action::PlaceGhost { pos, slot, facing: dir });
             } else {
@@ -442,6 +467,7 @@ fn take_simulated_slot_prefer(inv: &mut crate::inventory::Inventory, item: ItemI
     Some(slot as u8)
 }
 
+mod pair;
 mod pass;
 mod path;
 mod preview;

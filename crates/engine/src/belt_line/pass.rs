@@ -7,8 +7,7 @@
 //! Too wide to go under, or no free cell before the path ends: the line stops there, with the obstacle
 //! marked red (`BeltLine::blocked`).
 //!
-//! Invariants: the factory pairs placed underpasses by itself (`factory/underpass.rs`), so a pair is just
-//! two same-tier pieces in a line facing the same way, no further apart than the entry's reach.
+//! Invariants: a pair is sent as one atomic placement, with explicitly linked endpoints.
 //! To change which underpass is picked: `assign`; what the HUD says: `belt_line_label`.
 
 use crate::block::{LIFT, UNDERPASS_IN};
@@ -74,10 +73,10 @@ pub(super) fn assign(cells: &mut [LineCell], belt_tier: u8, mut have: [u32; UNDE
             Piece::Entry(under) => {
                 let range = belt_tier as usize..UNDERPASS_SPAN.len();
                 let covers = |t: &usize| UNDERPASS_SPAN[*t] >= i32::from(under);
-                let stocked = range.clone().filter(covers).find(|&t| have[t] >= 2);
+                let stocked = range.clone().filter(covers).find(|&t| have[t] >= 1);
                 let tier = stocked.or_else(|| range.clone().find(covers)).unwrap_or(UNDERPASS_SPAN.len() - 1);
                 if stocked.is_some() {
-                    have[tier] -= 2;
+                    have[tier] -= 1;
                 }
                 cells[i].tier = tier as u8;
                 cells[i].short = stocked.is_none();
@@ -91,6 +90,15 @@ pub(super) fn assign(cells: &mut [LineCell], belt_tier: u8, mut have: [u32; UNDE
             Piece::Belt | Piece::Lift => {}
         }
     }
+}
+
+/// The exit of the entry at index i (a planned pair occupies consecutive entries in the path).
+pub(super) fn exit_for(cells: &[LineCell], i: usize) -> Option<(IVec3, u8)> {
+    if !matches!(cells[i].piece, Piece::Entry(_)) {
+        return None;
+    }
+    let exit = cells.get(i + 1).filter(|c| c.piece == Piece::Exit && !c.short)?;
+    Some((exit.pos, exit.build_facing()))
 }
 
 /// Which cells the inventory builds: belts while the `belts` it holds last (the line ends where they run
@@ -168,7 +176,7 @@ impl Game {
         let cells = &self.line.cells;
         let plural = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         let belts = cells.iter().filter(|c| c.piece == Piece::Belt).count();
-        let is_pass = |c: &&LineCell| matches!(c.piece, Piece::Entry(_) | Piece::Exit);
+        let is_pass = |c: &&LineCell| matches!(c.piece, Piece::Entry(_));
         let passes = cells.iter().filter(is_pass).count();
         let short = cells.iter().filter(is_pass).filter(|c| c.short).count();
         let lifts = cells.iter().filter(|c| c.piece == Piece::Lift).count();

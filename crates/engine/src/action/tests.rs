@@ -692,6 +692,13 @@ fn samples() -> Vec<Action> {
         Action::InsertCount { pos, item: crate::block::COAL_ORE.into(), count: 1 },
         Action::Dispatch(crate::factory::dispatch::DispatchChange::Priority { pos, level: 2 }),
         Action::Pickup(crate::pickup::PickupChange::Skip { item: IRON_PLATE, skip: true }),
+        Action::PlacePass(crate::factory::PassPlan {
+            entry: pos,
+            exit: pos + IVec3::new(0, 0, 1),
+            slot: 1,
+            facing: 0,
+            exit_facing: 0,
+        }),
     ]
 }
 
@@ -812,4 +819,59 @@ fn breaking_upgraded_belt_lifts_and_legacy_tiered_blocks_drops_their_true_tier()
     sim.factory.place(&mut sim.world, MINER_MK2, mm, 0, mm - IVec3::new(0, 1, 0), 1);
     assert!(sim.factory.upgrade(mm)); // Mk3
     assert_eq!(dropped_item(&mut sim, mm), Some(MINER_MK3));
+}
+
+#[test]
+fn underpass_action_is_atomic_and_breaks_both_ends_for_one_item() {
+    use crate::block::UNDERPASS_IN;
+    use crate::factory::PassPlan;
+    let mut sim = Sim::new(7, 2);
+    let entry = IVec3::new(20, 200, 20);
+    let exit = entry + IVec3::new(4, 0, 0);
+    let plan = PassPlan { entry, exit, slot: 0, facing: 1, exit_facing: 1 };
+    sim.apply(P, Action::Give { item: UNDERPASS_IN.into(), count: 2 });
+    sim.apply(P, Action::PlaceBlock { pos: entry, slot: 0, facing: 1, against: entry });
+    assert_eq!(sim.block(entry), AIR);
+    sim.world.set_block_anywhere(exit, STONE);
+    sim.apply(P, Action::PlacePass(plan));
+    assert_eq!(sim.block(entry), AIR);
+    assert_eq!(inv(&sim).count(UNDERPASS_IN.into()), 2);
+    sim.world.set_block_anywhere(exit, WATER);
+    sim.apply(P, Action::PlacePass(plan));
+    assert_eq!(sim.factory.pass_partner(entry), Some(exit));
+    assert_eq!(sim.factory.pass_partner(exit), Some(entry));
+    assert_eq!(inv(&sim).count(UNDERPASS_IN.into()), 1);
+    sim.events.clear();
+    sim.apply(P, Action::BreakBlock { pos: exit });
+    assert_eq!(sim.block(entry), AIR);
+    assert_eq!(sim.block(exit), WATER);
+    assert!(sim.factory.pass_partner(entry).is_none());
+    assert_eq!(
+        sim.events
+            .iter()
+            .filter_map(|e| match e {
+                SimEvent::Dropped { item, count, .. } if *item == UNDERPASS_IN.into() => Some(*count),
+                _ => None,
+            })
+            .sum::<u32>(),
+        1
+    );
+}
+
+#[test]
+fn underpass_ghost_builds_from_either_end_with_one_item() {
+    use crate::block::UNDERPASS_IN;
+    use crate::factory::Setup;
+    let mut sim = Sim::new(7, 2);
+    let entry = IVec3::new(20, 200, 20);
+    let exit = entry + IVec3::new(4, 0, 0);
+    for pos in [entry, exit] {
+        sim.plant_ghost(pos, UNDERPASS_IN, 1, 0);
+    }
+    sim.ghosts.add_setup(entry, Setup::PassTo(exit - entry));
+    sim.apply(P, Action::Give { item: UNDERPASS_IN.into(), count: 1 });
+    sim.apply(P, Action::BuildGhost { pos: exit });
+    assert_eq!(sim.factory.pass_partner(entry), Some(exit));
+    assert_eq!(sim.ghosts.len(), 0);
+    assert_eq!(inv(&sim).count(UNDERPASS_IN.into()), 0);
 }

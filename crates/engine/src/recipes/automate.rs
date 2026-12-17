@@ -54,7 +54,7 @@ pub const AUTOMATE: &[MachineRecipe] = &[
         outputs: &[(b(STORAGE), 1)],
         seconds: 4.0,
     },
-    MachineRecipe { category: Assembly, inputs: &[(b(BELT), 4)], outputs: &[(b(UNDERPASS_IN), 2)], seconds: 4.0 },
+    MachineRecipe { category: Assembly, inputs: &[(b(BELT), 4)], outputs: &[(b(UNDERPASS_IN), 1)], seconds: 4.0 },
     MachineRecipe {
         category: Assembly,
         inputs: &[(STEEL_BEAM, 1), (b(CONCRETE), 1)],

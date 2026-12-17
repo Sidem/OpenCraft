@@ -71,7 +71,8 @@ use crate::Game;
 /// 126 = completed early-game quest bitmask (`quests/`, `Sim::quests`; older saves start at 0 and auto-sync).
 /// 127 = the generator dispatch order and priorities (`factory/dispatch.rs`), then each player's pickup filter
 /// (`pickup.rs`), end the core (older saves draw in the old fixed order and pick up everything).
-pub const SAVE_VERSION: u32 = 127;
+/// 128 = underpass partner coordinates; old positional pairs are linked and old stock converted to pairs.
+pub const SAVE_VERSION: u32 = 128;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

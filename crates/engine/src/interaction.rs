@@ -303,6 +303,10 @@ impl Game {
 
     pub(crate) fn update_placing(&mut self, dt: f32) {
         self.refuse_cooldown = (self.refuse_cooldown - dt).max(0.0);
+        if self.update_pass_pair() {
+            self.till_hold.clear();
+            return;
+        }
         if self.ghost_mode {
             self.till_hold.clear();
             // With Auto-Routing a held belt drags lines of ghosts (belt_line.rs); anything else plants one ghost.

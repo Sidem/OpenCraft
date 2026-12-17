@@ -1,7 +1,7 @@
 use crate::action::Action;
 use crate::block::{
     AIR, BELT, COAL_ORE, CONSTRUCTOR, FILTER, GENERATOR, IRON_ORE, LIFT, MERGER, POLE, POWER_BELT, SPLITTER, STONE,
-    STORAGE, UNDERPASS_IN,
+    STORAGE,
 };
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::factory::tests::face_fight::face_fight;
@@ -79,8 +79,16 @@ fn power_conducts_through_lifts_underpasses_and_routers_but_not_parallel_belts_o
     let tap_a = IVec3::new(0, 10, 0);
     let tap_b = IVec3::new(13, 12, 0);
     place(&mut f, &mut world, POWER_BELT, tap_a, EAST, 0);
-    place(&mut f, &mut world, UNDERPASS_IN, IVec3::new(1, 10, 0), EAST, 0);
-    place(&mut f, &mut world, UNDERPASS_IN, IVec3::new(4, 10, 0), EAST, 0);
+    f.add_pass(
+        &crate::factory::PassPlan {
+            entry: IVec3::new(1, 10, 0),
+            exit: IVec3::new(4, 10, 0),
+            slot: 0,
+            facing: EAST,
+            exit_facing: EAST,
+        },
+        0,
+    );
     place(&mut f, &mut world, SPLITTER, IVec3::new(5, 10, 0), EAST, 0);
     place(&mut f, &mut world, BELT, IVec3::new(6, 10, 0), EAST, 0);
     place(&mut f, &mut world, FILTER, IVec3::new(7, 10, 0), EAST, 0);

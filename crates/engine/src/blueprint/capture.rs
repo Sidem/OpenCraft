@@ -35,6 +35,7 @@ impl Blueprint {
     pub fn copy(sim: &Sim, a: IVec3, b: IVec3, name: String) -> Result<Blueprint, &'static str> {
         let (lo, hi) = bounds([a, b].into_iter()).unwrap_or((a, b));
         let mut pieces = sim.pieces_in(lo, hi);
+        sim.copy_pass_partners(&mut pieces);
         sim.copy_wires(&mut pieces);
         Blueprint::of(pieces, name)
     }
@@ -42,6 +43,7 @@ impl Blueprint {
     /// Copies the pieces anchored at `anchors`.
     pub fn copy_of(sim: &Sim, anchors: &[IVec3]) -> Result<Blueprint, &'static str> {
         let mut pieces = anchors.iter().filter_map(|&a| sim.piece_at(a)).collect::<Vec<_>>();
+        sim.copy_pass_partners(&mut pieces);
         sim.copy_wires(&mut pieces);
         Blueprint::of(pieces, String::new())
     }
@@ -131,6 +133,16 @@ impl Sim {
             setup.push(Setup::Paint(paint));
         }
         piece(id, 0, setup)
+    }
+
+    /// Like multi-cell machines, a copied underpass includes its complete pair.
+    fn copy_pass_partners(&self, pieces: &mut Vec<Entry>) {
+        let partners: Vec<_> = pieces.iter().filter_map(|e| self.factory.pass_partner(e.off)).collect();
+        for p in partners {
+            if !pieces.iter().any(|e| e.off == p) {
+                pieces.extend(self.piece_at(p));
+            }
+        }
     }
 
     /// Adds the wires between `pieces` (their `off` still the world's cells) and marks each way power came in.

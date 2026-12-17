@@ -27,7 +27,16 @@ fn every_tiered_machine_shows_its_mk_near_and_none_far() {
             let pos = IVec3::new(BELT_EVERY * 3, 100, 0);
             f.place(&mut world, family.block, pos, 0, pos - IVec3::new(0, 1, 0), tier);
             if family.block == UNDERPASS_IN {
-                f.place(&mut world, UNDERPASS_IN, pos + IVec3::new(0, 0, -3), 0, pos, tier);
+                f.add_pass(
+                    &crate::factory::PassPlan {
+                        entry: pos,
+                        exit: pos + IVec3::new(0, 0, -3),
+                        slot: 0,
+                        facing: 0,
+                        exit_facing: 0,
+                    },
+                    tier,
+                );
             }
             f.update(&mut world, 0, &mut Vec::new());
             let studs = |eye: Vec3| {

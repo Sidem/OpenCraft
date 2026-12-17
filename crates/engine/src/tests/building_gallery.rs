@@ -22,6 +22,13 @@ const SIGN_BG: u32 = 0x1e2430;
 const SIGN_INK: u32 = 0xf5f0e1;
 
 pub(super) fn place_direct_machine(g: &mut Game, pos: IVec3, block: BlockId, facing: u8, tier: u8) {
+    if matches!(block, UNDERPASS_IN | UNDERPASS_OUT) {
+        let exit = pos + factory::DIRS[(facing % 4) as usize];
+        g.sim.world.set_block_anywhere_later(pos, UNDERPASS_IN);
+        g.sim.world.set_block_anywhere_later(exit, UNDERPASS_IN);
+        g.sim.factory.add_pass(&factory::PassPlan { entry: pos, exit, slot: 0, facing, exit_facing: facing }, tier);
+        return;
+    }
     if let Some(fp) = footprint::of(block) {
         let cells = fp.cells(pos, footprint::layout_dir(block, facing));
         for (i, &c) in cells.iter().enumerate() {

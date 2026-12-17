@@ -93,7 +93,8 @@ impl Factory {
     /// Whether the placed machine occupying `pos` can be turned with R.
     pub fn can_rotate_machine(&self, pos: IVec3) -> bool {
         match self.at.get(&pos) {
-            Some(Slot::Belt(_) | Slot::Router(_) | Slot::Sensor(_) | Slot::Quarry(_)) => true,
+            Some(&Slot::Belt(i)) => !self.belts[i as usize].shape.is_pass(),
+            Some(Slot::Router(_) | Slot::Sensor(_) | Slot::Quarry(_)) => true,
             Some(&Slot::Pipe(i)) => self.pipework[i as usize].part == Part::Outlet,
             Some(&Slot::Process(i)) => processor_rotatable(&self.processors[i as usize]),
             _ => false,

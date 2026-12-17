@@ -16,6 +16,35 @@ use crate::sim::{PlayerId, Sim};
 use super::{Ghost, Ghosts};
 
 impl Ghosts {
+    /// The explicit pair this plan belongs to; never infer a link from proximity.
+    pub(crate) fn pass_plan(&self, g: &Ghost) -> Option<factory::PassPlan> {
+        let is_pass = |g: &Ghost| matches!(g.block, block::UNDERPASS_IN | block::UNDERPASS_OUT);
+        if !is_pass(g) {
+            return None;
+        }
+        let target = |g: &Ghost| {
+            self.setups_of(g.pos).find_map(|s| match s {
+                Setup::PassTo(to) => Some(g.pos + to),
+                _ => None,
+            })
+        };
+        let (entry, exit) = if let Some(to) = target(g) {
+            (*g, *self.covering(to).filter(|e| e.pos == to && is_pass(e))?)
+        } else {
+            (*self.iter().filter(|e| is_pass(e)).find(|e| target(e) == Some(g.pos))?, *g)
+        };
+        if target(&exit).is_some() || entry.tier != exit.tier {
+            return None;
+        }
+        Some(factory::PassPlan {
+            entry: entry.pos,
+            exit: exit.pos,
+            slot: 0,
+            facing: entry.facing,
+            exit_facing: exit.facing,
+        })
+    }
+
     /// The items that build `g`, best first: its own, and unless plans are exact its whole family, the closest Mk first
     /// (the higher of two as close).
     pub fn items_for(&self, g: &Ghost) -> Vec<ItemId> {
@@ -56,6 +85,10 @@ impl Sim {
     /// Puts `item` up on the ghost `g`, set up as planned, and clears the ghost. The caller pays; false when it can't
     /// stand there.
     pub(crate) fn raise_ghost(&mut self, player: PlayerId, g: &Ghost, item: ItemId) -> bool {
+        if matches!(g.block, block::UNDERPASS_IN | block::UNDERPASS_OUT) {
+            let Some(plan) = self.ghosts.pass_plan(g) else { return false };
+            return self.put_pass(player, plan, item);
+        }
         let (_, against) = self.ghosts.plan_for(g.pos, g.block).unwrap_or((g.facing, None));
         // A torch, ladder or pole waits for the planned wall it hangs on (a miner's side is only where it drills).
         if g.block != MINER && against.is_some_and(|c| self.ghosts.covering(c).is_some_and(|w| w.block != block::AIR)) {
@@ -111,6 +144,10 @@ impl Sim {
 
     /// Whether every cell `g` covers takes its block now.
     pub(crate) fn ghost_fits(&mut self, g: &Ghost) -> bool {
+        if matches!(g.block, block::UNDERPASS_IN | block::UNDERPASS_OUT) {
+            // Planting the first ghost cannot require its partner yet.
+            return factory::cell_free_for(g.block, self.world.block_anywhere_or_generate(g.pos));
+        }
         if factory::is_dock(g.block) {
             return self.factory.dock_fit(g.pos) == factory::DockFit::Ok;
         }

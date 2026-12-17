@@ -433,15 +433,13 @@ pub enum Action {
         origin: Vec3,
         dir: Vec3,
     },
-    /// Places a shapeable building block from `slot` at `pos` with shape modifier `shape` (`shape/mod.rs`),
-    /// or grows an existing same-material slab in place (¼ -> ½ -> ¾ -> Full).
+    /// Places a shapeable block from `slot` at `pos` with `shape` (`shape/mod.rs`), or grows a slab of it in place.
     PlaceShaped {
         pos: IVec3,
         slot: u8,
         shape: u8,
     },
-    /// Sprays surface paint `colour` (`0` = strip, `1..=16` = pigment hue) onto face `face` (`0..6`) of `pos`
-    /// (`colour/mod.rs`, `colour_hands.rs`).
+    /// Sprays paint `colour` (`0` strips, `1..=16` a hue) onto face `face` of `pos` (`colour/mod.rs`, `colour_hands.rs`).
     PaintFace {
         pos: IVec3,
         face: u8,
@@ -585,6 +583,8 @@ pub enum Action {
     Dispatch(crate::factory::dispatch::DispatchChange),
     /// This player's pickup filter, or a loose item picked up by hand (`pickup.rs`).
     Pickup(crate::pickup::PickupChange),
+    /// An underpass pair, both ends at once, from one item (`action/passes.rs`).
+    PlacePass(crate::factory::PassPlan),
 }
 
 mod apply;
@@ -593,6 +593,7 @@ mod clicks;
 mod codec;
 mod docks;
 mod multiblock;
+mod passes;
 mod rope;
 pub use rope::PER_COIL;
 #[cfg(test)]

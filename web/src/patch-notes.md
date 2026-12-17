@@ -4,11 +4,11 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
-## 2026-12-17 · v0.24.0 · Playtester wishes: power order, pickup list, curved underpasses
+## 2026-12-17 · v0.23.1 · Playtester wishes: power order, pickup list, curved underpasses
 - These all came from a playtester's list, thanks a lot for it.
 - You can choose which generators burn fuel first. The Power tab has a row with the fuel kinds in order (reactors, fuel generators, steam turbines, gas, diesel), move them with the arrows, e.g. nuclear first, then diesel, then coal. Each generator's panel also has First, Normal and Last, which beats the kind order. Sun, wind, water, batteries and beamed power still come before any fuel.
 - Items you don't want can stay on the ground. Hold a stack in the inventory and click the ⊘ button next to Backpack, after that you don't pull that item in by walking past it. Aim at one and press I to take it anyway, like an item on a belt. Click ⊘ with an empty hand to see the list and take items off it.
-- Underpasses can turn at both ends. Shift+R on an exit makes items come up turned left or right, and on an entry it takes items in from its left or right side, so a belt or machine beside it can feed it.
+- Underpasses now come as permanently linked pairs: one item, two clicks (mark the entry, then aim ahead and place the exit). Breaking or upgrading either end affects both. Old worlds keep their existing pairs and recover unpaired pieces; stock is converted to pairs. Underpasses can turn at both ends. Shift+R on an exit makes items come up turned left or right, and on an entry it takes items in from its left or right side, so a belt or machine beside it can feed it.
 - Belt lifts and drops connect straight to splitters, mergers and filters, also at the same height, not only one level up.
 - Fibre nodes are placed like power poles: the ghost goes as far as the link reaches, Shift snaps it to the full 12 blocks and holding the button with Shift lays a line as you walk. Ctrl places it where you aim.
 - The map and minimap show power lines and poles in their grid's color. The "Power lines" chip next to the map hides them.

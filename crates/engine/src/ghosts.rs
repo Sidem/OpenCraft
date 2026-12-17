@@ -114,8 +114,11 @@ impl Ghosts {
 
     /// Removes the ghost covering `cell`; false when there is none.
     pub fn remove_at(&mut self, cell: IVec3) -> bool {
-        let Some(anchor) = self.covering(cell).map(|g| g.pos) else { return false };
-        self.drop_at(anchor);
+        let Some(g) = self.covering(cell).copied() else { return false };
+        if let Some(p) = self.pass_plan(&g).filter(|_| matches!(g.block, block::UNDERPASS_IN | block::UNDERPASS_OUT)) {
+            self.drop_at(if g.pos == p.entry { p.exit } else { p.entry });
+        }
+        self.drop_at(g.pos);
         true
     }
 
@@ -200,6 +203,11 @@ pub fn needs_of(ghosts: &[Ghost], exact: bool) -> Vec<(ItemId, u32)> {
         match out.iter_mut().find(|r| r.0 == g.item()) {
             Some(row) => row.1 += 1,
             None => out.push((g.item(), 1)),
+        }
+    }
+    for (item, n) in &mut out {
+        if matches!(item.places(), Some(block::UNDERPASS_IN | block::UNDERPASS_OUT)) {
+            *n = n.div_ceil(2);
         }
     }
     let by_need = |&(item, n): &(ItemId, u32)| (u32::MAX - n, item.0);

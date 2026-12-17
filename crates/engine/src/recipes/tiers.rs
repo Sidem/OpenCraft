@@ -6,13 +6,13 @@ use crate::block::*;
 use crate::item::*;
 
 use super::{b, Group, Recipe};
-// Underpasses are made in pairs (an entry and an exit) and cost belts of their own Mk, half their reach per
-// piece (`factory/underpass.rs`; a test checks it): a craft of two reaching 6 blocks takes 6 belts. The lint
+// One underpass item places a linked pair and costs belts of its own Mk equal to its reach
+// (`factory/underpass.rs`; a test checks it): a pair reaching 6 blocks takes 6 belts. The lint
 // doesn't ask for "the tier below plus kits" for this family.
 pub const UNDERPASS_MK2_RECIPE: Recipe = Recipe {
     output: UNDERPASS_MK2,
     group: Group::Logistics,
-    count: 2,
+    count: 1,
     inputs: &[(b(FAST_BELT), 6)],
     blurb: "A pair of underpasses at belt Mk2 speed that pass under up to 6 blocks.",
 };
@@ -20,7 +20,7 @@ pub const UNDERPASS_MK2_RECIPE: Recipe = Recipe {
 pub const UNDERPASS_MK3_RECIPE: Recipe = Recipe {
     output: UNDERPASS_MK3,
     group: Group::Logistics,
-    count: 2,
+    count: 1,
     inputs: &[(BELT_MK3, 8)],
     blurb: "A pair of underpasses at belt Mk3 speed that pass under up to 8 blocks.",
 };
@@ -28,7 +28,7 @@ pub const UNDERPASS_MK3_RECIPE: Recipe = Recipe {
 pub const UNDERPASS_MK4_RECIPE: Recipe = Recipe {
     output: UNDERPASS_MK4,
     group: Group::Logistics,
-    count: 2,
+    count: 1,
     inputs: &[(BELT_MK4, 10)],
     blurb: "A pair of underpasses at belt Mk4 speed that pass under up to 10 blocks.",
 };

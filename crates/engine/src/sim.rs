@@ -254,6 +254,7 @@ impl Sim {
     /// factory (its block changes start new ones), then towns, drones, cargo and the tips.
     pub fn step(&mut self) {
         let events_from = self.events.len();
+        self.return_refunds();
         self.sync_depots();
         self.sync_elevator();
         let due = self.pending.iter().take_while(|q| q.tick <= self.tick).count();

@@ -82,7 +82,8 @@ pub const FAMILIES: &[Family] = &[
         &[ItemId::block(BLAST_FURNACE), BLAST_FURNACE_MK2, BLAST_FURNACE_MK3, BLAST_FURNACE_MK4, BLAST_FURNACE_MK5],
         8,
     ),
-    Family::new(UNDERPASS_IN, &[ItemId::block(UNDERPASS_IN), UNDERPASS_MK2, UNDERPASS_MK3, UNDERPASS_MK4], 2),
+    // Kits for the whole pair, upgraded together (`upgrades.rs`).
+    Family::new(UNDERPASS_IN, &[ItemId::block(UNDERPASS_IN), UNDERPASS_MK2, UNDERPASS_MK3, UNDERPASS_MK4], 4),
     Family::new(LIFT, &[ItemId::block(LIFT), LIFT_MK2, LIFT_MK3, LIFT_MK4], 1),
     Family::new(POWER_BELT, &[POWER_BELT_ITEM, POWER_BELT_MK2, POWER_BELT_MK3, POWER_BELT_MK4], 1),
     Family::new(POLE, &[ItemId::block(POLE), POLE_MK2, POLE_MK3, POLE_MK4], 1),

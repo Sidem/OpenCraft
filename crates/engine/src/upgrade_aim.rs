@@ -68,7 +68,13 @@ impl Game {
             };
         }
         let whole_line = self.body().input.sprint;
-        let belts = if whole_line { f.belt_chain(hit.block, MAX_CHAIN) } else { vec![hit.block] };
+        let belts = if whole_line {
+            f.belt_chain(hit.block, MAX_CHAIN)
+        } else {
+            let mut cells = vec![hit.block];
+            cells.extend(f.pass_partner(hit.block));
+            cells
+        };
         let passes = belts.iter().filter(|&&p| f.tiered_at(p).is_some_and(|t| t.0 == block::UNDERPASS_IN)).count();
         let lifts = belts.iter().filter(|&&p| f.tiered_at(p).is_some_and(|t| t.0 == block::LIFT)).count();
         let keys = if whole_line {
@@ -79,7 +85,10 @@ impl Game {
         let title = if whole_line { format!("{title} (whole line)") } else { title };
         let (_, cost) = cost(f.upgrade_kits(belts.iter().copied()));
         Aim {
-            label: format!("{title}\n{} · {cost}\n{keys}", pieces(belts.len() - passes - lifts, lifts, passes)),
+            label: format!(
+                "{title}\n{} · {cost}\n{keys}",
+                pieces(belts.len() - passes - lifts, lifts, passes.div_ceil(2))
+            ),
             belts,
             ..Aim::default()
         }

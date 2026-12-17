@@ -190,6 +190,13 @@ impl Action {
                 1 => crate::pickup::PickupChange::Grab { id: r.u32()? },
                 _ => return None,
             }),
+            131 => Action::PlacePass(crate::factory::PassPlan {
+                entry: r.ivec3()?,
+                exit: r.ivec3()?,
+                slot: r.u8()?,
+                facing: r.u8()?,
+                exit_facing: r.u8()?,
+            }),
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

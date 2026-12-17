@@ -106,6 +106,8 @@ pub struct Belt {
     pub pulse: bool,
     pub recent: [u16; FLOW_WINDOWS],
     pub windows: u8,
+    /// An underpass piece's other end, which it was placed with and only ever works with (`underpass.rs`; core state).
+    pub partner: Option<IVec3>,
 }
 
 /// Seconds a belt counts the items it hands on before its readout's flow changes.
@@ -176,6 +178,7 @@ impl Belt {
             pulse: false,
             recent,
             windows,
+            partner: None,
         }
     }
 
@@ -310,6 +313,7 @@ impl Machine for Belt {
     /// Core state: position, direction, shape, speed and items (`out`, `curve_from` and the lift flags
     /// are rebuilt by `relink`). Saves before version 6 have only flat belts, before 9 only Mk1 ones (the
     /// tier byte was a `fast` bool then, so tiers 0 and 1 are byte-identical to it), before 62 only straight ones.
+    /// From 128 an underpass piece names its other end (before, pieces were paired by position: `underpass/legacy.rs`).
     fn write_state(&self, w: &mut ByteWriter) {
         w.ivec3(self.pos);
         w.u8(self.dir);
@@ -324,6 +328,9 @@ impl Machine for Belt {
             it.tag.write_state(w);
         }
         w.bool(self.pulse);
+        if self.shape.is_pass() {
+            w.ivec3(self.partner.unwrap_or(self.pos));
+        }
     }
 
     fn read_state(r: &mut ByteReader) -> Option<Belt> {
@@ -341,6 +348,9 @@ impl Machine for Belt {
         }
         if r.version >= 116 {
             belt.pulse = r.bool()?;
+        }
+        if r.version >= 128 && shape.is_pass() {
+            belt.partner = Some(r.ivec3()?).filter(|&p| p != pos);
         }
         let bend_ok = belt.bend == BEND_STRAIGHT || (belt.bend < BENDS && shape.bends());
         (dir < 4 && (tier as usize) < BELT_TIERS.len() && bend_ok).then_some(belt)
@@ -382,9 +392,8 @@ impl Machine for Belt {
         let mut note = String::new();
         if !f.dirty {
             match self.out {
-                Link::None if self.shape == Shape::Entry => {
-                    let blocks = super::underpass::span(self.tier);
-                    note = format!("Needs exit underpass within {blocks} blocks");
+                Link::None if self.shape == Shape::Entry && self.partner.is_none() => {
+                    note = "Not joined to an exit: break it to get it back".to_string();
                 }
                 Link::None => chips.push("End of line".to_string()),
                 Link::Belt { mid: true, .. } => chips.push("Side join".to_string()),

@@ -154,7 +154,7 @@ fn the_cheapest_stocked_underpass_that_covers_the_width_is_chosen() {
     assert_eq!(pick(0, [9, 2, 2, 2]), (1, false), "a Mk1 is too short for five blocks");
     assert_eq!(pick(0, [9, 0, 0, 2]), (3, false), "any longer one will do");
     assert_eq!(pick(2, [9, 9, 0, 2]), (3, false), "and never one slower than the belt");
-    assert_eq!(pick(0, [9, 1, 1, 1]), (1, true), "one of a pair is none: red, showing the cheapest that would do");
+    assert_eq!(pick(0, [9, 1, 1, 1]), (1, false), "one item is a pair");
     assert_eq!(pick(0, [2, 0, 0, 0]), (1, true), "a Mk1 pair doesn't reach");
 }
 
@@ -263,7 +263,7 @@ fn a_line_over_a_box_builds_an_underpass_pair_from_the_inventory() {
     let at = |x| IVec3::new(x, 201, 0);
     assert_eq!((f.belt_at(at(0)).shape, f.belt_at(at(2)).shape), (Shape::Entry, Shape::Exit));
     assert!(!f.describe(at(0)).unwrap().contains("needs another underpass"), "the entry found its exit");
-    assert_eq!((g.item_total(BELT), g.item_total(pass.0)), (6, 1), "belts for belts, underpasses for the pair");
+    assert_eq!((g.item_total(BELT), g.item_total(pass.0)), (6, 2), "belts for belts, one underpass for the pair");
 }
 
 #[test]
@@ -282,7 +282,7 @@ fn without_underpasses_the_line_is_built_but_the_tunnel_is_left_out() {
     g.assign_passes();
     let flags: Vec<i32> = g.planned_cells().chunks(4).map(|c| c[3]).collect();
     assert_eq!(flags, [1, 1, 0, 0, 1, 1]);
-    assert!(g.belt_line_label().contains("2 underpasses") && g.belt_line_label().contains("2 underpasses missing"));
+    assert!(g.belt_line_label().contains("1 underpass") && g.belt_line_label().contains("1 underpass missing"));
 }
 
 /// Belts `0..n` along x at y 70, a lone Mk2 at the far end, all registered in the factory.
@@ -316,10 +316,16 @@ fn shift_clicking_a_belt_upgrades_its_whole_line_with_kits_from_every_stack() {
 /// `kit_line` with an underpass pair after it (x 6 and 9) and two more belts (x 10, 11): 10 pieces at y 70.
 fn kit_line_with_underpass(g: &mut Game) -> Vec<IVec3> {
     kit_line(g, 6);
-    for x in [6, 9] {
-        let pos = IVec3::new(x, 70, 0);
-        g.sim.factory.place(&mut g.sim.world, UNDERPASS_IN, pos, 1, pos - UP, 0);
-    }
+    g.sim.factory.add_pass(
+        &factory::PassPlan {
+            entry: IVec3::new(6, 70, 0),
+            exit: IVec3::new(9, 70, 0),
+            slot: 0,
+            facing: 1,
+            exit_facing: 1,
+        },
+        0,
+    );
     for x in [10, 11] {
         g.sim.factory.add_belt(IVec3::new(x, 70, 0), 1);
     }
@@ -349,7 +355,7 @@ fn shift_clicking_upgrades_the_underpasses_in_the_line_to_the_kits_tier_only() {
     g.target = Some(hit);
     g.body_mut().input.sprint = true;
     g.update_belt_line();
-    assert!(g.line.aim.label.contains("8 belts + 2 underpasses"), "{}", g.line.aim.label);
+    assert!(g.line.aim.label.contains("8 belts + 1 underpass"), "{}", g.line.aim.label);
     assert!(g.line.aim.label.contains("12 × "), "an underpass takes two kits: {}", g.line.aim.label);
     hold(&mut g, hit);
     let tiers: Vec<u8> = pieces.iter().map(|&p| g.sim.factory.tiered_at(p).unwrap().1).collect();

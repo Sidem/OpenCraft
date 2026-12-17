@@ -128,15 +128,38 @@ impl Factory {
         Some((anchor, self.next_upgrade(anchor)?))
     }
 
-    /// The kits the next upgrade of every machine at `cells` takes together (an underpass takes more than a belt).
+    /// The kits the next upgrade of every machine at `cells` takes together (an underpass pair, upgraded whole, takes
+    /// more than a belt and counts once).
     pub fn upgrade_kits(&self, cells: impl IntoIterator<Item = IVec3>) -> u32 {
-        cells.into_iter().filter_map(|p| self.next_upgrade(p)).map(|s| s.kits).sum()
+        let mut seen = Vec::new();
+        let mut first = |p: &IVec3| {
+            let key = self.upgrade_key(*p);
+            !seen.contains(&key) && {
+                seen.push(key);
+                true
+            }
+        };
+        cells.into_iter().filter(|p| first(p)).filter_map(|p| self.next_upgrade(p)).map(|s| s.kits).sum()
     }
 
-    /// Raises the machine at `pos` one tier (the caller has taken the kits). False if it can't go higher.
+    /// The cell an upgrade of the machine at `pos` is counted at: an underpass exit's entry (the pair goes up whole).
+    pub fn upgrade_key(&self, pos: IVec3) -> IVec3 {
+        match self.at.get(&pos) {
+            Some(&Slot::Belt(i)) if self.belts[i as usize].shape == super::Shape::Exit => {
+                self.belts[i as usize].partner.unwrap_or(pos)
+            }
+            _ => pos,
+        }
+    }
+
+    /// Raises the machine at `pos` one tier, and an underpass's other end with it (the caller has taken the kits).
+    /// False if it can't go higher.
     pub fn upgrade(&mut self, pos: IVec3) -> bool {
         let Some((_, tier)) = self.tiered_at(pos).filter(|_| self.next_upgrade(pos).is_some()) else { return false };
         self.set_tier(pos, tier + 1);
+        if let Some(other) = self.pass_partner(pos).filter(|p| self.at.contains_key(p)) {
+            self.set_tier(other, tier + 1);
+        }
         true
     }
 

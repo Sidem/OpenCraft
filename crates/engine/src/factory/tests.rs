@@ -664,18 +664,26 @@ fn a_stack_of_lifts_carries_items_up_and_hands_them_on_ahead() {
 
 #[test]
 fn an_underpass_carries_items_under_a_crossing_belt() {
-    use crate::block::{COAL_ORE, UNDERPASS_IN, UNDERPASS_OUT};
+    use crate::block::COAL_ORE;
     let mut f = Factory::default();
     stocked_box(&mut f, IVec3::new(0, 0, 0), IRON_ORE.into(), 6);
     f.add_belt(IVec3::new(1, 0, 0), EAST);
-    shaped(&mut f, UNDERPASS_IN, IVec3::new(2, 0, 0), EAST);
+    f.add_pass(
+        &crate::factory::PassPlan {
+            entry: IVec3::new(2, 0, 0),
+            exit: IVec3::new(5, 0, 0),
+            slot: 0,
+            facing: EAST,
+            exit_facing: EAST,
+        },
+        0,
+    );
     // A coal line running south crosses at x = 3.
     stocked_box(&mut f, IVec3::new(3, 0, -3), COAL_ORE.into(), 6);
     for z in -2..=2 {
         f.add_belt(IVec3::new(3, 0, z), SOUTH);
     }
     f.add_storage(IVec3::new(3, 0, 3));
-    shaped(&mut f, UNDERPASS_OUT, IVec3::new(5, 0, 0), EAST);
     f.add_storage(IVec3::new(6, 0, 0));
     // A machine doesn't feed an exit, and the exit's back doesn't take from the line beside it.
     stocked_box(&mut f, IVec3::new(4, 0, 0), COAL_ORE.into(), 3);

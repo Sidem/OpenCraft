@@ -130,11 +130,10 @@ pub const LIFT_MK4_RECIPE: Recipe = Recipe {
 pub const UNDERPASS_RECIPE: Recipe = Recipe {
     output: b(UNDERPASS_IN),
     group: Group::Logistics,
-    count: 2,
+    count: 1,
     inputs: &[(b(BELT), 4)],
-    blurb: "Carries items under up to 4 blocks of anything. Made in pairs: place two facing the same way, the \
-            first takes items in, the next one ahead brings them out. Drag a belt line over an obstacle and \
-            it places them for you. It moves items at belt speed.",
+    blurb: "Carries items under up to 4 blocks. Click to mark the entry, then click ahead to place both linked ends. \
+            Drag a belt line over an obstacle to place a pair automatically. Moves items at belt speed.",
 };
 
 pub const BELT_EJECTOR_RECIPE: Recipe = Recipe {

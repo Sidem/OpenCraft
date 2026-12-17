@@ -21,7 +21,7 @@ use super::process::{self, Processor};
 use super::provenance::Tag;
 use super::router::Router;
 use super::storage::Storage;
-use super::underpass::derive_passes;
+use super::underpass::exits;
 use super::{opposite, Factory, Kind, DIRS, FACES};
 
 const UP: IVec3 = IVec3::new(0, 1, 0);
@@ -170,7 +170,7 @@ impl Factory {
     /// Recomputes belt links, curves, machine outputs and the belt update order.
     pub(crate) fn relink(&mut self) {
         self.dirty = false;
-        let exit_of = derive_passes(&mut self.belts);
+        let exit_of = exits(&self.belts, &self.at);
         derive_lift_ways(&mut self.belts, &self.at, &self.routers);
         derive_slopes(&mut self.belts, &self.at);
         let at = &self.at;

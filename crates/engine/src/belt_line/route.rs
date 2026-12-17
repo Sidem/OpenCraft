@@ -206,10 +206,16 @@ impl Game {
                 .or_else(|| (0..inv.capacity()).find(|&s| inv.slots[s].item == it && !inv.slots[s].is_empty()))
         };
         let mut queue = Vec::with_capacity(cells.len());
-        for c in cells.iter().filter(|c| c.piece == Piece::Belt || !c.short) {
+        for (i, c) in
+            cells.iter().enumerate().filter(|(_, c)| c.piece != Piece::Exit && (c.piece == Piece::Belt || !c.short))
+        {
+            let pass = super::pass::exit_for(cells, i);
+            if matches!(c.piece, Piece::Entry(_)) && pass.is_none() {
+                continue;
+            }
             let it = c.item(item);
             if let Some(slot) = slot_of(it) {
-                queue.push(super::Build { pos: c.pos, dir: c.build_facing(), item: it, slot: slot as u8 });
+                queue.push(super::Build { pos: c.pos, dir: c.build_facing(), item: it, slot: slot as u8, pass });
             }
         }
         queue.reverse();

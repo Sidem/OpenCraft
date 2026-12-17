@@ -79,6 +79,8 @@ pub enum Setup {
     /// A signal wire that leads to the piece this far away, and one that comes from there (each end carries it).
     SignalTo(IVec3),
     SignalFrom(IVec3),
+    /// A paired underpass entry points to its exit.
+    PassTo(IVec3),
 }
 
 impl Setup {
@@ -92,6 +94,7 @@ impl Setup {
                 Setup::Paint((0..6).fold(0, |out, f| colour::set_face(out, turn_face(f as u8) as usize, face(f))))
             }
             Setup::Wire(to) => Setup::Wire(turn(to)),
+            Setup::PassTo(to) => Setup::PassTo(turn(to)),
             Setup::SignalTo(to) => Setup::SignalTo(turn(to)),
             Setup::SignalFrom(from) => Setup::SignalFrom(turn(from)),
             other => other,
@@ -155,6 +158,7 @@ impl Setup {
             }
             Setup::SignalTo(to) => far(w, 18, to),
             Setup::SignalFrom(from) => far(w, 19, from),
+            Setup::PassTo(to) => far(w, 21, to),
         }
     }
 
@@ -197,6 +201,7 @@ impl Setup {
             17 => Setup::Logic(SensorConfig::read(r)?),
             18 => Setup::SignalTo(read_far(r)?),
             19 => Setup::SignalFrom(read_far(r)?),
+            21 => Setup::PassTo(read_far(r)?),
             20 => Setup::Quarry {
                 width: r.u8()?,
                 depth: r.u8()?,
@@ -212,6 +217,12 @@ impl Factory {
     pub fn setup_of(&self, pos: IVec3) -> Vec<Setup> {
         let mut out = Vec::new();
         match self.at.get(&pos) {
+            Some(&Slot::Belt(i)) => {
+                let b = &self.belts[i as usize];
+                if b.shape == super::Shape::Entry {
+                    out.extend(b.partner.map(|p| Setup::PassTo(p - pos)));
+                }
+            }
             Some(&Slot::Miner(i)) => out.push(Setup::Against(self.miners[i as usize].drill)),
             Some(&Slot::Pole(i)) => {
                 let wall = self.poles[i as usize].wall;

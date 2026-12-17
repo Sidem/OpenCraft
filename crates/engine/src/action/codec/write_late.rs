@@ -308,6 +308,14 @@ impl Action {
                     }
                 }
             }
+            Action::PlacePass(p) => {
+                w.u8(131);
+                w.ivec3(p.entry);
+                w.ivec3(p.exit);
+                w.u8(p.slot);
+                w.u8(p.facing);
+                w.u8(p.exit_facing);
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

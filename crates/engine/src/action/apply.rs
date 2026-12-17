@@ -75,6 +75,7 @@ impl Sim {
             Action::CheckIceMelt { pos } => self.check_ice(pos),
             Action::MeltInventoryIce { pos } => self.melt_inventory_ice(player, pos),
             Action::ChopTree { pos, at, from } => self.chop_tree(player, pos, at, from),
+            Action::PlacePass(plan) => self.place_pass(player, plan),
             Action::PlaceBlock { pos, slot, facing, against } => self.place_block(player, pos, slot, facing, against),
             Action::PlaceShaped { pos, slot, shape } => self.place_shaped(player, pos, slot, shape),
             Action::TakeContents { pos } => {

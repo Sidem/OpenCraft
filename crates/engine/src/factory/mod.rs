@@ -187,6 +187,7 @@ pub use signal::{push_signal, SignalHookup, MAX_INPUTS as SIGNAL_INPUTS, SIGNAL_
 pub use sites::{cut_takes, survey_site, survey_tunnel, touches_water, Job, Site, SiteSurvey, Sites, Tunnel, SECTIONS};
 pub(crate) use static_view::{bin_boxes, ChunkIndex, ChunkMembers};
 pub use trains::{car_at, car_box, CarAim, Spot, DROP_ALL, MAX_CARS};
+pub use underpass::{pass_fits, span as pass_span, PassPlan};
 pub use wiring::Hookup;
 pub use {belt::belt_preview, belt::lift_preview, belt_shape::Shape, cable::preview_cable, pipe_model::preview_outlet};
 
@@ -244,6 +245,8 @@ pub struct Factory {
     manual_off: Vec<IVec3>,
     /// The order fuelled sources are drawn on, and per-machine priorities (`dispatch.rs`, saved from version 127).
     pub dispatch: Dispatch,
+    /// Underpass pieces an old save left unpaired, taken out to be given back (`underpass/legacy.rs`; not saved).
+    pub(crate) refunds: Vec<(IVec3, Stack)>,
     /// Tests only: leave wires to `connect` (else every relink wires by range, `hook_by_reach`).
     #[cfg(test)]
     pub(crate) by_hand: bool,

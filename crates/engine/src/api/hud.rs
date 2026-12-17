@@ -104,6 +104,9 @@ impl Game {
     /// What the HUD says while a belt line is dragged out or a quarry or multi-block machine is about to
     /// be placed: a title line, then the details ("" otherwise).
     pub fn line_label(&self) -> String {
+        if let Some(label) = self.pass_label() {
+            return label;
+        }
         let n = self.line.cells.len();
         if n == 0 {
             if self.line.route == crate::belt_line::Route::Blocked {

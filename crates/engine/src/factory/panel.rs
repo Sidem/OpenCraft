@@ -125,10 +125,10 @@ impl Factory {
     }
 
     /// Turns the belt, router, sensor, outlet, laser emitter or mirror at `pos` a quarter turn clockwise, carrying its
-    /// items along. False when nothing there turns.
+    /// items along. False when nothing there turns (an underpass end turns with Shift+R, keeping its pair's line).
     pub fn rotate(&mut self, pos: IVec3) -> bool {
         let dir = match self.at.get(&pos) {
-            Some(&Slot::Belt(i)) => &mut self.belts[i as usize].dir,
+            Some(&Slot::Belt(i)) if !self.belts[i as usize].shape.is_pass() => &mut self.belts[i as usize].dir,
             Some(&Slot::Router(i)) => &mut self.routers[i as usize].dir,
             Some(&Slot::Sensor(i)) => &mut self.sensors[i as usize].dir,
             Some(&Slot::Pipe(i)) if self.pipework[i as usize].part == super::pipes::Part::Outlet => {

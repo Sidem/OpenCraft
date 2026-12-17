@@ -219,6 +219,9 @@ impl Sim {
             self.factory.dispatch = crate::factory::dispatch::Dispatch::read_state(r)?;
             self.pickup = crate::pickup::PickupFilter::read_state(r)?;
         }
+        if r.version < 128 {
+            self.factory.pair_old_passes(&mut self.world);
+        }
         self.note_towns();
         Some(())
     }

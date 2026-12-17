@@ -376,3 +376,49 @@ fn bench_save_upgrades_deposits_without_moving_factory_state() {
     assert_eq!(back.sim.state_hash(), g.sim.state_hash());
     back.run_ticks(60);
 }
+
+#[test]
+fn version_127_underpass_pieces_migrate_to_pairs_and_refunds() {
+    use crate::block::{AIR, UNDERPASS_IN};
+    use crate::factory::Shape;
+    use crate::inventory::Stack;
+    let mut g = Game::new(7, 2);
+    let entry = IVec3::new(123, 200, 456);
+    let exit = entry + IVec3::new(4, 0, 0);
+    let lone = entry + IVec3::new(20, 0, 0);
+    for pos in [entry, exit, lone] {
+        g.sim.world.set_block_anywhere(pos, UNDERPASS_IN);
+        g.sim.factory.place(&mut g.sim.world, UNDERPASS_IN, pos, 1, pos, 0);
+    }
+    g.sim.players[0].as_mut().unwrap().inventory.slots[0] = Stack { item: UNDERPASS_IN.into(), count: 3 };
+    // Construct an exact v127 fixture by stripping each empty belt's appended partner coordinate.
+    let mut bytes = g.save_bytes();
+    bytes[4..8].copy_from_slice(&127u32.to_le_bytes());
+    for pos in [entry, exit, lone] {
+        let mut record = ByteWriter::default();
+        record.ivec3(pos);
+        record.u8(1);
+        record.u8(Shape::Entry as u8);
+        record.u8(0);
+        record.u8(0);
+        record.count(0);
+        record.bool(false);
+        record.ivec3(pos);
+        let matches: Vec<_> =
+            bytes.windows(record.bytes.len()).enumerate().filter(|(_, b)| *b == record.bytes).map(|(i, _)| i).collect();
+        assert_eq!(matches.len(), 1);
+        let end = matches[0] + record.bytes.len();
+        bytes.drain(end - 12..end);
+    }
+    let mut migrated = Game::from_save(&bytes, 2).expect("v127 loads");
+    assert_eq!(migrated.sim.factory.pass_partner(entry), Some(exit));
+    assert_eq!(migrated.sim.factory.pass_partner(exit), Some(entry));
+    assert_eq!(migrated.sim.block(lone), AIR);
+    assert_eq!(migrated.item_total(UNDERPASS_IN), 2);
+    migrated.sim.step();
+    assert!(migrated
+        .sim
+        .events
+        .iter()
+        .any(|e| matches!(e, crate::sim::SimEvent::Dropped { item, count: 1, .. } if *item == UNDERPASS_IN.into())));
+}

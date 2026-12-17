@@ -27,6 +27,7 @@ pub(crate) fn samples() -> Vec<Setup> {
         Setup::SignalTo(IVec3::new(5, 0, -9)),
         Setup::SignalFrom(IVec3::new(-1, 4, 0)),
         Setup::Quarry { width: 9, depth: 12, mode: 2 },
+        Setup::PassTo(IVec3::new(4, 0, 0)),
     ]
 }
 

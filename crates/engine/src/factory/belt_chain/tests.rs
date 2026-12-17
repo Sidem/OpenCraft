@@ -36,12 +36,12 @@ fn a_chain_follows_belts_of_one_tier_both_ways_and_through_side_joins() {
 
 #[test]
 fn a_chain_runs_through_an_underpass_pair_and_takes_both_ends() {
-    use crate::block::UNDERPASS_IN;
     let mut f = Factory::default();
-    let world = &mut crate::world::World::new(1, 2);
     f.add_belt(at(0, 0), EAST);
-    f.place(world, UNDERPASS_IN, at(1, 0), EAST, at(1, 0), 0);
-    f.place(world, UNDERPASS_IN, at(4, 0), EAST, at(4, 0), 0);
+    f.add_pass(
+        &crate::factory::PassPlan { entry: at(1, 0), exit: at(4, 0), slot: 0, facing: EAST, exit_facing: EAST },
+        0,
+    );
     f.add_belt(at(5, 0), EAST);
     run(&mut f, 0.05, |_| {});
     let mut chain = f.belt_chain(at(0, 0), 99);

@@ -122,7 +122,16 @@ impl Sim {
         // A tiered machine drops its tier's item (`factory/tiers.rs`), using its family block so legacy blocks
         // (`FAST_BELT`, `MINER_MK2`) and lifts keep their upgraded tier on break.
         let tiered = self.factory.tiered_at(pos).and_then(|(family, tier)| factory::tiers::item_of(family, tier));
+        let twin = self.factory.pass_partner(pos);
         let mut drops = if factory::is_dock(id) { self.take_dock(pos) } else { self.factory.remove(pos) };
+        if let Some(twin) = twin {
+            let other = self.world.block_anywhere_or_generate(twin);
+            let wet = self.world.wet_anywhere(twin);
+            self.world.set_block_anywhere(twin, block::block_of_wet(wet));
+            self.events.push(SimEvent::BlockBroken { player, pos: twin, block: other });
+            self.block_changed(twin, other);
+            drops.extend(self.factory.remove(twin));
+        }
         // Breaking a port calls its drones home as items.
         drops.extend(self.recall_drones(pos));
         drops.extend(self.recall_cargo(pos));
@@ -177,6 +186,9 @@ impl Sim {
     /// caller pays. False when nothing was placed.
     pub(crate) fn put_block(&mut self, player: PlayerId, pos: IVec3, item: ItemId, facing: u8, against: IVec3) -> bool {
         let Some(placed) = item.places() else { return false };
+        if matches!(placed, block::UNDERPASS_IN | block::UNDERPASS_OUT) {
+            return false;
+        }
         if factory::is_dock(placed) {
             return self.put_dock(player, pos, placed, facing, against);
         }

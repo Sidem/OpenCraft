@@ -42,6 +42,13 @@ impl Stack {
 
     pub fn read_state(r: &mut ByteReader) -> Option<Stack> {
         let (item, count) = (r.item()?, r.u32()?);
+        let count = if r.version < 128
+            && matches!(item.places(), Some(crate::block::UNDERPASS_IN | crate::block::UNDERPASS_OUT))
+        {
+            count.div_ceil(2)
+        } else {
+            count
+        };
         match count {
             0 => Some(Stack::default()),
             n if item != ItemId::NONE && n <= stack_size(item) => Some(Stack { item, count }),
