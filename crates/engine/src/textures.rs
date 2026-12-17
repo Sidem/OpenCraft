@@ -271,6 +271,7 @@ fn pixel(layer: u16, x: i32, y: i32) -> [u8; 4] {
         tex::COIN..=tex::RECYCLER_TOP => recycling::pixel(layer, x, y),
         tex::PURE_WATER_BARREL..=tex::FAB_TOP => compute::pixel(layer, x, y),
         tex::GRID_FIRST..=tex::GRID_LAST => grid::pixel(layer, x, y),
+        l if l >= tex::CABLE_FIRST => grid::cable(layer, x, y),
         tex::NODE_SIDE..=tex::OPT_TOP | tex::CENTER_SIDE..=tex::CENTER_TOP | tex::CENTER_DOME => {
             compute::pixel(layer, x, y)
         }

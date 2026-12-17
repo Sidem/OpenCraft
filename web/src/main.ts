@@ -159,7 +159,7 @@ async function main(): Promise<void> {
   const texPixels = art ? art.pixels : engineTex;
   const texSize = art ? art.size : game.texture_size();
   renderer.setTextures(texPixels, texSize, game.texture_layers(), art?.glow ?? null);
-  renderer.setTurns(new Uint32Array(game.texture_turns()));
+  renderer.setTurns(new Uint32Array(game.texture_turns()), new Uint16Array(game.texture_looks()));
   renderer.setColourPalette(new Float32Array(game.colour_palette()));
   renderer.setSeasonLayers(new Uint32Array(game.season_layers()));
   renderer.setWater(waterConstants(game));

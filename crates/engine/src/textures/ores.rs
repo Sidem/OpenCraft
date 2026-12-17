@@ -1,5 +1,5 @@
-//! Ores and ore-bearing rock, each in four looks (`alt` 0..=3: the layer and its three alternates,
-//! which the mesher picks per block), so a seam never shows the same tile twice in a row.
+//! Ores and ore-bearing rock, each in six looks (`alt` 0..=5, `block/looks.rs`: the terrain shader picks one per block
+//! face), so a seam never shows the same tile twice in a row. These are the fallbacks when the art pack is off.
 //!
 //! Inclusions are drawn shapes (`paint::blob`) set in the slate host (`nature::stone`) and kept inside
 //! the tile, so faces still tile. Ores read by value as well as hue: coal near black and angular,

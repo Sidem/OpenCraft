@@ -1,7 +1,7 @@
 //! Flat lookup tables over `DEFS`, indexed by raw block id, so hot loops (mesher, light, physics)
 //! never bounds-check or branch on the registry. Derived at compile time; to add one, copy a table.
 
-use super::{tex, Render, BLOCK_COUNT, DEFS, TABLE_LEN};
+use super::{Render, BLOCK_COUNT, DEFS, TABLE_LEN};
 /// Flat lookup tables indexed by raw block id, so hot loops never bounds-check or branch on the registry.
 pub const OPAQUE: [bool; TABLE_LEN] = {
     let mut t = [false; TABLE_LEN];
@@ -98,14 +98,14 @@ pub const FACE_TEX: [[u16; 6]; TABLE_LEN] = {
     t
 };
 
-/// Per block and face, the first of the layer's alternates (`tex::alternates`), or 0.
+/// Per block and face, the first of the alternates the mesher picks per block (`looks::picked_per_block`), or 0.
 pub const ALT_TEX: [[u16; 6]; TABLE_LEN] = {
     let mut t = [[0u16; 6]; TABLE_LEN];
     let mut i = 0;
     while i < BLOCK_COUNT {
         let mut f = 0;
         while f < 6 {
-            t[i][f] = tex::alternates(DEFS[i].faces[f]);
+            t[i][f] = super::looks::picked_per_block(DEFS[i].faces[f]);
             f += 1;
         }
         i += 1;

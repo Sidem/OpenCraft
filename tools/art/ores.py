@@ -4,7 +4,7 @@ through the deposit so it sits in the surface instead of on it. Bauxite and oil 
 its own shape language so they differ without colour: coal a black seam along the bedding (bands), iron ragged rusty
 masses, copper malachite crusts along cracks, uranium black pitchblende with yellow flakes, bauxite small pisoliths in
 pale earthy rock, oil sand dark granular sand with glossy pools.
-`alt` (0..3) moves the deposit but keeps the body, so seams between alternates stay quiet."""
+`alt` (0..5: the alternates, then the six looks in `looks.py`) moves the deposit but keeps the body."""
 import numpy as np
 
 from lib import N, blur, coords, fbm, hash2, ramp, relief_light, rgba, smooth, worley
@@ -94,7 +94,7 @@ def bauxite(alt=0):
     """Bauxite as it is mined, the whole block ore: a pale, earthy pink-tan rock stained red in patches, crowded with
     rounded red-brown pisoliths of many sizes grown into it, darker at the core and fading into the matrix."""
     X, Y = coords()
-    seed = 150 + alt
+    seed = 150 + alt * 41
     wobble = 0.85 + 0.3 * fbm(X, Y, 20, 2, seed + 4)
     peb, dome = np.zeros_like(X), np.zeros_like(X)
     for cells, keep, k in ((9, 0.45, 0), (17, 0.3, 1), (31, 0.4, 2)):
@@ -117,7 +117,7 @@ def oil_sand(alt=0):
     """Oil sand, the whole block ore: quartz sand bound in bitumen, dark brown and granular, smooth and glossy where
     the tar has pooled, a few cleaner grains showing."""
     X, Y = coords()
-    seed = 160 + alt
+    seed = 160 + alt * 43
     grain = fbm(X, Y, 64, 1, seed)
     clump = fbm(X, Y, 8, 3, seed + 1)
     pool = _soft(fbm(X, Y, 4, 3, seed + 2, 0.5, 0.3) - 0.58, 0.12)

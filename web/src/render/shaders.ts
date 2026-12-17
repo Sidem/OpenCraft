@@ -2,11 +2,12 @@
 // fragment variant: no turning tiles, a canopy textured along its triangle's main axis). `CUTOUT` is defined for the alpha-tested (leaves) variant only, so the
 // opaque pass never contains `discard` and keeps early-z. `TERRAIN` (chunk meshes only) adds a
 // gentle world-anchored shift in tone across blocks; texels are always sampled exactly as drawn, so
-// the pixel art stays crisp. Repetition is broken by alternates per block (the mesher) and, for natural layers,
-// by turning each block's tile in place (`turnUv`, engine `block/turn.rs`), which keeps greedy quads merged.
-// `WATER` is the translucent liquid variant (render/water.ts); its GLSL lives in water-glsl.ts.
+// the pixel art stays crisp. Repetition is broken by alternates per block (the mesher, leaves) and, for natural layers
+// and concrete, by one of six looks turned in place on every block face (`turnUv` in turn-glsl.ts), which keeps greedy
+// quads merged. `WATER` is the translucent liquid variant (render/water.ts); its GLSL lives in water-glsl.ts.
 import { RELIEF_GLSL } from './depth-map';
 import { SHADOW_GLSL } from './shadow-glsl';
+import { TURN_GLSL } from './turn-glsl';
 import { WATER_FRAG, WATER_FRAG_DECL, WATER_VERT, WATER_VERT_DECL } from './water-glsl';
 
 export const TERRAIN_TINT_PERIOD = 256;
@@ -313,35 +314,7 @@ uniform vec2 u_ground; // wet ground and snow cover, 0..1 (render/precip.ts)
 uniform vec3 u_colourPalette[17]; // 0 = unpainted, 1..=16 = surface paint hues (engine colour/mod.rs)
 uniform vec4 u_seasonGround[3]; // [0] grass tint, [1] woodland tint, [2] (budding, flowerCover, 0, 0)
 #ifndef SHAPED
-flat in vec4 v_turn;
-uint turnHash(ivec3 c) {
-  uvec3 u = uvec3(c + 4096);
-  uint h = (u.x * 0x8da6b343u) ^ (u.y * 0xd8163841u) ^ (u.z * 0xcb1ab31fu);
-  h ^= h >> 16u;
-  h *= 0x7feb352du;
-  h ^= h >> 15u;
-  h *= 0x846ca68bu;
-  return h ^ (h >> 16u);
-}
-// A turning block's tile in one of its orientations, picked by the block's cell; the gradients turn with it so the
-// mip level stays the same across block edges. Also returns the tile's 2×2 orientation matrix for normal mapping.
-vec2 turnUv(vec2 uv, inout vec2 dx, inout vec2 dy, out mat2 turnM) {
-  if (v_turn.w == 0.0) { turnM = mat2(1.0); return uv; }
-  vec2 cell = floor(uv);
-  uint h = turnHash(ivec3(cell + v_turn.xy, v_turn.z));
-  mat2 m = mat2((h & 1u) == 1u ? -1.0 : 1.0, 0.0, 0.0, 1.0);
-  if (v_turn.w > 2.5) {
-    uint r = (h >> 1u) & 3u;
-    vec2 cs = r == 0u ? vec2(1, 0) : (r == 1u ? vec2(0, 1) : (r == 2u ? vec2(-1, 0) : vec2(0, -1)));
-    m = mat2(cs.x, cs.y, -cs.y, cs.x) * m;
-  } else if (v_turn.w > 1.5 && (h & 2u) == 2u) {
-    m[1][1] = -1.0;
-  }
-  dx = m * dx;
-  dy = m * dy;
-  turnM = m;
-  return cell + 0.5 + m * (uv - cell - 0.5);
-}
+${TURN_GLSL}
 #endif
 #endif
 #ifdef SHAPED
@@ -372,7 +345,7 @@ ${WATER_FRAG}
 #if defined(TERRAIN) && !defined(SHAPED)
   vec2 dx = dFdx(uvl.xy), dy = dFdy(uvl.xy);
   mat2 turnM;
-  uvl.xy = turnUv(uvl.xy, dx, dy, turnM);
+  uvl = turnUv(uvl, dx, dy, turnM);
   vec4 c = textureGrad(u_tex, uvl, dx, dy);
 #else
   vec4 c = texture(u_tex, uvl);

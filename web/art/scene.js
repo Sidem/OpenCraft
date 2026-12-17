@@ -76,6 +76,7 @@ try {
   const renderer=new Renderer(canvas,3,INSTANCE_FLOATS);
   const tex=new Uint8Array(wasm.memory.buffer,game.texture_ptr(),game.texture_byte_len()).slice();
   renderer.setTextures(tex,game.texture_size(),game.texture_layers());
+  renderer.setTurns(new Uint32Array(game.texture_turns()),new Uint16Array(game.texture_looks())); // as in the game: faces turn, six looks
   for(let kind;(kind=game.next_event())!==0;) {
     const x=game.event_x(),y=game.event_y(),z=game.event_z();
     if(kind===1) renderer.upsertChunk(x,y,z,new Uint32Array(wasm.memory.buffer,game.mesh_ptr(),game.mesh_len()),game.mesh_opaque_quads(),game.mesh_cutout_quads());

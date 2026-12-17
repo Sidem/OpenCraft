@@ -5,11 +5,12 @@ optimizer), lasers and data links, the swarm hub, the orbital launch set, and th
 import numpy as np
 
 from kit import AETHER, BLUE, BRONZE, CONCRETE, DARK, EMBER, GOLD, GREEN, RED, STEEL, VIOLET, XS, YS, Face
-from lib import N, paint, ramp, rgba
+from lib import N, hash2, paint, ramp, rgba, smooth
 from machines import AMBER
 
 PINK = ramp(["#2a0a1e", "#6b1650", "#b02a84", "#e860b4", "#ffa8d8", "#ffe4f2"])
 GRID_RAMPS = (BLUE, EMBER, PINK, GREEN, GOLD, RED)
+CABLE_SILVER = ramp(["#2b3036", "#5a626a", "#8d969e", "#bac2c8", "#e2e7ea", "#fafcfd"])
 
 
 def _recess(f, box=(14, 14, 114, 114)):
@@ -22,6 +23,27 @@ def grid_colour(i):
     f.rect((12, 12, 116, 116), GRID_RAMPS[i], 0.6, 1.0, 8, 0.5, 0.6)
     f.disc((64, 64), 22, GRID_RAMPS[i], 0.85, -1.0, 8, 0.8)
     return f.rgba()
+
+
+def cable(i, groove=4.0, lean=0.75):
+    """A power line's skin, worn at world scale round a thin wire (`factory/lines.rs`): across is round the wire (the
+    2.5 cm cable is ten texels round), down is along it. Two aluminium strands twist round each other with a groove
+    every `groove` texels, and a thin thread in the grid's colour lies in every other groove. The lay leans `lean` texels
+    down per texel across, which tiles (128 * lean is a whole number of groove pairs); 4x4 samples a texel keep the
+    edges soft."""
+    ys, xs = np.mgrid[0:N, 0:N].astype(float)
+    thread = np.asarray(GRID_RAMPS[i][len(GRID_RAMPS[i]) * 3 // 4], float)
+    acc = np.zeros((N, N, 3))
+    for sy in range(4):
+        for sx in range(4):
+            q = ((ys + (sy + 0.5) / 4 + lean * (xs + (sx + 0.5) / 4)) / (2 * groove)) % 1.0
+            p = (2 * q) % 1.0
+            # Dark in the groove, round over the strand's crown, a sharp sheen just off its middle.
+            v = 0.1 + 0.5 * np.sin(np.pi * p) ** 0.7 + 0.22 * np.exp(-(((p - 0.4) / 0.1) ** 2))
+            laid = (np.minimum(p, 1 - p) < 0.15) & (q < 0.5)
+            acc += np.where(laid[..., None], thread, smooth(CABLE_SILVER, v))
+    grain = 1 + (hash2(xs, ys, 31 + i) - 0.5) * 0.06
+    return rgba(np.clip(acc / 16 * grain[..., None], 0, 255).astype(np.uint8))
 
 
 def node_side():

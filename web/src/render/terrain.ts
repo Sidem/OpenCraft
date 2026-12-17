@@ -10,6 +10,8 @@ import { uploadHeldLights } from './held-light';
 import { MultiDrawBatch, packOrigin } from './quad-pool';
 import * as S from './shaders';
 import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
+import { LOOKS_UNIT } from './turn-glsl';
+export { uploadTurns } from './turn-glsl';
 
 type Rgb = readonly [number, number, number];
 const IDENTITY3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
@@ -22,7 +24,7 @@ const leafCover = new Float32Array(10);
 
 const NAMES = ['u_viewProj', 'u_offset', 'u_worldOrigin', 'u_drawOffset', 'u_tex', 'u_glow', 'u_relief', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir',
   'u_direct', 'u_ground', 'u_turns', 'u_colourPalette', 'u_held', 'u_pivot', 'u_turn', 'u_seasonMask', 'u_seasonFoliage',
-  'u_seasonGround', 'u_wind', 'u_hideTufts', ...SUN_UNIFORMS] as const;
+  'u_seasonGround', 'u_wind', 'u_hideTufts', 'u_looks', ...SUN_UNIFORMS] as const;
 
 export function terrainProgram(gl: WebGL2RenderingContext, vert: string, frag: string, defines: string[], multiDraw = false) {
   const defs = multiDraw ? ['TERRAIN', 'MULTI_DRAW', ...defines] : ['TERRAIN', ...defines];
@@ -57,6 +59,7 @@ export function bindTerrain(gl: WebGL2RenderingContext, p: TerrainProgram, look:
   gl.uniform1i(u.u_tex, 0);
   gl.uniform1i(u.u_glow, S.GLOW_UNIT);
   if (u.u_relief) gl.uniform1i(u.u_relief, RELIEF_UNIT);
+  if (u.u_looks) gl.uniform1i(u.u_looks, LOOKS_UNIT); // never left on unit 0, the colour array's: a type clash fails the draw
   gl.uniform3f(u.u_fogColor, ...look.fogColor);
   gl.uniform3f(u.u_skyLight, ...look.skyLight);
   gl.uniform3f(u.u_sunDir, ...look.sunDir);

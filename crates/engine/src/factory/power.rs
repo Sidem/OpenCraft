@@ -40,7 +40,6 @@ use super::process::{
     run_diesel, run_gas, run_hydro, run_reactor, run_rectenna, run_renewables, run_turbine, Kinds, Processor,
 };
 use super::quarry::Quarry;
-use super::render::push_strand;
 use super::router::Router;
 use super::wiring::{takes_pole, Hooked};
 use super::Factory;
@@ -411,28 +410,4 @@ fn root(parent: &mut [u32], mut i: u32) -> u32 {
         i = parent[i as usize];
     }
     i
-}
-
-/// The point a share `t` (0..1) of the way along the wire from `a` to `b`: the straight line dropped by a parabola
-/// whose depth is a twenty-fifth of the span. Drawing (`wire`) and the props under wires (`wire_props.rs`) share it.
-pub fn sag_point(a: Vec3, b: Vec3, t: f64) -> Vec3 {
-    let d = b - a;
-    let sag = 0.04 * (d.x * d.x + d.y * d.y + d.z * d.z).sqrt();
-    a + d * t - Vec3::new(0.0, sag * 4.0 * t * (1.0 - t), 0.0)
-}
-
-/// A wire from `a` to `b` (camera-relative) as one sagging string, drawn with texture `layer`: straight
-/// pieces, each turned (yaw and pitch) to run from one point of the curve to the next, so the joints meet
-/// however steep the span.
-pub fn wire(out: &mut Vec<f32>, a: Vec3, b: Vec3, layer: u16) {
-    let d = b - a;
-    let len = (d.x * d.x + d.y * d.y + d.z * d.z).sqrt();
-    let n = ((len * 0.5).ceil() as usize).max(2);
-    let point = |i: usize| sag_point(a, b, i as f64 / n as f64);
-    let mut from = point(0);
-    for i in 1..=n {
-        let to = point(i);
-        push_strand(out, from, to, 0.035, layer);
-        from = to;
-    }
 }

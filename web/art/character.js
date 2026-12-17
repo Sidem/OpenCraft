@@ -21,6 +21,7 @@ try {
   const renderer = new Renderer(document.querySelector('#scene'), 2, stride);
   renderer.setTextures(new Uint8Array(wasm.memory.buffer, game.texture_ptr(), game.texture_byte_len()),
     game.texture_size(), game.texture_layers());
+  renderer.setTurns(new Uint32Array(game.texture_turns()), new Uint16Array(game.texture_looks()));
   renderer.fovY = 48 * Math.PI / 180;
   game.set_third_person(4);
   game.set_view_cone(0, 1);

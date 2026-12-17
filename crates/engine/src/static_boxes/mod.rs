@@ -42,14 +42,16 @@ pub(crate) enum StaticBoxEvent {
 
 /// One cached 32³ chunk of static boxes in chunk-local coordinates (relative to `pos * 32`).
 pub(crate) struct CachedChunk {
-    /// Non-round boxes (factory boxes followed by power wires).
+    /// Non-round boxes (factory boxes followed by the props under power lines).
     pub(crate) cubes: Vec<f32>,
-    /// Round bodies (all from `Factory`).
+    /// Round bodies (factory ones followed by the power lines' pieces).
     pub(crate) round: Vec<f32>,
-    /// Pre-packed 32-byte GPU records matching `cubes` and `round` (rebuilt only on chunk build/relight).
+    /// Pre-packed 32-byte GPU records matching `cubes` and `round` (rebuilt only on chunk build/relight), and where the
+    /// factory's own records end in each (the X-ray view leaves power lines out).
     pub(crate) packed_cubes: Vec<u32>,
     pub(crate) packed_factory_cube_end: usize,
     pub(crate) packed_round: Vec<u32>,
+    pub(crate) packed_factory_round_end: usize,
     /// Conservative chunk-local AABB `[min_x, min_y, min_z, max_x, max_y, max_z]` for frustum culling.
     pub(crate) bounds: [f32; 6],
     fingerprint: u64,
@@ -275,31 +277,30 @@ impl StaticBoxes {
         let (mut cubes, mut round) = (Vec::with_capacity(scratch.len()), Vec::new());
         let mut bounds =
             [f32::INFINITY, f32::INFINITY, f32::INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY, f32::NEG_INFINITY];
-        for rec in scratch[..factory_end].chunks_exact(INSTANCE_FLOATS) {
-            expand_bounds(&mut bounds, rec);
-            if is_round(rec) {
-                round.extend_from_slice(rec);
-            } else {
-                cubes.extend_from_slice(rec);
+        // The factory's records, then the power lines': each to its buffer, ending where the factory's ends are known.
+        let mut split = |recs: &[f32]| {
+            for rec in recs.chunks_exact(INSTANCE_FLOATS) {
+                expand_bounds(&mut bounds, rec);
+                if is_round(rec) { &mut round } else { &mut cubes }.extend_from_slice(rec);
             }
-        }
-        let factory_cube_end = cubes.len();
-        for rec in scratch[factory_end..].chunks_exact(INSTANCE_FLOATS) {
-            expand_bounds(&mut bounds, rec);
-            cubes.extend_from_slice(rec);
-        }
+            (cubes.len(), round.len())
+        };
+        let (factory_cube_end, factory_round_end) = split(&scratch[..factory_end]);
+        split(&scratch[factory_end..]);
 
         let (light_deps, hit_budget) = light_buffers(&mut cubes, &mut round, origin, world);
         let (mut packed_cubes, mut packed_round) = (Vec::new(), Vec::new());
         pack(&cubes, &mut packed_cubes);
         pack(&round, &mut packed_round);
         let packed_factory_cube_end = factory_cube_end / INSTANCE_FLOATS * PACKED_WORDS;
+        let packed_factory_round_end = factory_round_end / INSTANCE_FLOATS * PACKED_WORDS;
         let entry = CachedChunk {
             cubes,
             round,
             packed_cubes,
             packed_factory_cube_end,
             packed_round,
+            packed_factory_round_end,
             bounds,
             fingerprint: fp,
             light_deps,
@@ -345,7 +346,7 @@ impl StaticBoxes {
             let (ox, oy, oz) = (off.x as f32, off.y as f32, off.z as f32);
             for (slice, dst) in [
                 (&cached.packed_cubes[..cached.packed_factory_cube_end], &mut *out_boxes),
-                (&cached.packed_round[..], &mut *out_round),
+                (&cached.packed_round[..cached.packed_factory_round_end], &mut *out_round),
             ] {
                 for rec in slice.chunks_exact(PACKED_WORDS) {
                     let rx = f32::from_bits(rec[0]) + ox;

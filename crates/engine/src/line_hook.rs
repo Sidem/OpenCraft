@@ -159,7 +159,7 @@ impl Game {
         let (sy, cy) = body.yaw.sin_cos();
         let left = Vec3::new(-cy, 0.0, -sy);
         let hand = body.eye() + left * 0.3 + body.look_dir() * 0.4 - Vec3::new(0.0, 0.35, 0.0);
-        crate::factory::preview_wire(&mut self.instances, hand - eye, point - eye, LINE_LAYER);
+        crate::factory::wire(&mut self.instances, hand - eye, point - eye, LINE_LAYER);
     }
 
     /// Whether the hook holds something (for the HUD and the sound of letting go).

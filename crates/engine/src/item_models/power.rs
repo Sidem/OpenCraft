@@ -4,7 +4,7 @@
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4};
 
-use super::shapes::cylinder;
+use super::shapes::{cylinder, frustum};
 use super::{part, Form, Part};
 use crate::block::{tex, LONG_POLE, POLE};
 use crate::item::{ItemId, POLE_MK2, POLE_MK3, POLE_MK4};
@@ -18,8 +18,8 @@ const fn pole(tier: u8) -> [Part; 8] {
     let band = if tier == 0 { frame } else { tex::stripe(tier) };
     [
         part([0.0, -0.46, 0.0], [0.5, 0.08, 0.5], frame),
-        part([0.0, 0.0, 0.0], [0.14, 0.92, 0.14], frame),
-        part([0.0, -0.3, 0.0], [0.2, 0.16, 0.2], band),
+        frustum([0.0, 0.0, 0.0], 0.14, 0.92, 0.78, frame),
+        cylinder([0.0, -0.3, 0.0], 0.18, 0.14, band),
         part([0.0, 0.3, 0.0], [0.86, 0.08, 0.12], frame),
         cylinder([-0.34, 0.41, 0.0], 0.15, 0.14, tex::PIGMENT_WHITE),
         cylinder([0.34, 0.41, 0.0], 0.15, 0.14, tex::PIGMENT_WHITE),

@@ -32,10 +32,12 @@ impl Pole {
         }
         let post = 0.85 + POLE_RISE as f32;
         let frame = [tex::FRAME; 3];
-        push_box(out, rel + Vec3::new(0.0, -0.04 + POLE_RISE / 2.0, 0.0), 0.0, [0.13, post, 0.13], 0.0, frame, true);
+        // A round steel post tapering to the crossarm, the tier's band round its foot.
+        let mid = rel + Vec3::new(0.0, -0.04 + POLE_RISE / 2.0, 0.0);
+        push_round(out, mid, 0.0, Axis::Up, [0.13, post, 0.13], POST_TAPER, frame, true);
         if self.tier > 0 {
             let band = [tex::stripe(self.tier); 3];
-            push_box(out, rel + Vec3::new(0.0, -0.28, 0.0), 0.0, [0.17, 0.14, 0.17], 0.0, band, false);
+            push_round(out, rel + Vec3::new(0.0, -0.28, 0.0), 0.0, Axis::Up, [0.16, 0.12, 0.16], 1.0, band, false);
         }
         let top = POLE_RISE;
         push_box(out, rel + Vec3::new(0.0, 0.34 + top, 0.0), 0.0, [0.72, 0.08, 0.11], 0.0, frame, false);
@@ -99,6 +101,9 @@ fn breaker_dynamic(out: &mut Vec<f32>, rel: Vec3, closed: bool, channel: u8) {
         push_box(out, rel + Vec3::new(0.0, 0.25, -0.28), 0.0, [0.28, 0.10, 0.10], 0.0, [ch_tex; 3], false);
     }
 }
+
+/// How much narrower an ordinary pole's post is at its top than at its foot (top over foot width).
+const POST_TAPER: f32 = 0.78;
 
 /// How high the earth-wire peak stands above the footprint's centre (the tower's wire point, for side tests and props).
 pub const TOP: f64 = 1.95;
@@ -164,8 +169,8 @@ pub fn long_model(out: &mut Vec<f32>, c: Vec3) {
     push_box(out, c + Vec3::new(0.0, TOP, 0.0), 0.0, [0.07, 0.06, 0.07], 0.0, [tex::COPPER_WIRE; 3], false);
 }
 
-/// The tower's grid-coloured sleeves round the foot of each leg and the tip of each crossarm; `c` is its footprint's
-/// centre relative to the camera.
+/// The tower's grid colour as accents: a slim band round each leg low down and a thin collar near the tip of each
+/// crossarm; `c` is its footprint's centre relative to the camera.
 pub fn long_accent(out: &mut Vec<f32>, c: Vec3, layer: u16) {
     let tex = [layer; 3];
     for (sx, sz) in CORNERS {
@@ -173,11 +178,11 @@ pub fn long_accent(out: &mut Vec<f32>, c: Vec3, layer: u16) {
             let w = half_width(y);
             c + Vec3::new(sx * w, y, sz * w)
         };
-        strut(out, at(-1.55), at(-1.3), 0.14, tex);
+        strut(out, at(-1.46), at(-1.39), 0.12, tex);
     }
     for (y, reach) in ARMS {
         for s in [-1.0, 1.0] {
-            push_box(out, c + Vec3::new(s * (reach - 0.1), y, 0.0), 0.0, [0.1, 0.1, 0.12], 0.0, tex, false);
+            push_box(out, c + Vec3::new(s * (reach - 0.12), y, 0.0), 0.0, [0.03, 0.08, 0.08], 0.0, tex, false);
         }
     }
 }

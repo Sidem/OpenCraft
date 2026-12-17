@@ -328,6 +328,7 @@ mod make;
 pub(crate) use defs::DEFS;
 
 /// Texture array layers (`block/tex.rs`).
+pub mod looks;
 pub mod tex;
 pub mod turn;
 

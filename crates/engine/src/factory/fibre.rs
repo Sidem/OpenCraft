@@ -19,8 +19,9 @@ use crate::inventory::Stack;
 use crate::math::{IVec3, Vec3};
 use crate::satellites::{Satellites, COMMS};
 
+use super::lines::wire;
 use super::pole::dist2;
-use super::power::{wire, Power, FULL_SPEED};
+use super::power::{Power, FULL_SPEED};
 use super::process::{Processor, Status};
 use super::render::push_box;
 use super::{Factory, Machine};

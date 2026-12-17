@@ -1,17 +1,21 @@
 // The art pack: hand-painted 128 × 128 layers made by `tools/art` (docs/ART_STYLE.md) that replace layers of the
 // engine's own generated textures. `composeTextures` builds the array the renderer uploads: engine layers the pack
 // doesn't cover are repeated 2 × 2 to 128 so every layer has one size, pack layers are copied in, and a second array
-// holds each texel's self-light (glow). To add layers, extend `tools/art/registry.py` and rebuild the pack.
+// holds each texel's self-light (glow). The six looks of the natural layers (engine `block/looks.rs`, tools/art
+// `looks.py`) ship apart as lossy slices with their own table; their glow follows the others' in `pack_glow.png`.
+// To add layers, extend `tools/art/registry.py` and rebuild the pack.
 
 import glowUrl from '../art/pack_glow.png?url';
 import table from '../art/pack.json';
+import looksTable from '../art/pack_looks.json';
 
 export const ART_SIZE = 128;
 
-// The colour stack ships as lossless WebP slices (`pack_<n>.webp`, 127 layers each: WebP images are at most 16383 rows).
-const sliceUrls = Object.entries(import.meta.glob<string>('../art/pack_[0-9]*.webp', { query: '?url', import: 'default', eager: true }))
-  .sort(([a], [b]) => a.localeCompare(b))
-  .map(([, url]) => url);
+// The colour stacks ship as WebP slices (`pack_<n>.webp` lossless, `pack_looks_<n>.webp` lossy; 127 layers each: WebP
+// images are at most 16383 rows).
+const slices = (found: Record<string, string>) => Object.entries(found).sort(([a], [b]) => a.localeCompare(b)).map(([, url]) => url);
+const sliceUrls = slices(import.meta.glob<string>('../art/pack_[0-9]*.webp', { query: '?url', import: 'default', eager: true }));
+const looksUrls = slices(import.meta.glob<string>('../art/pack_looks_[0-9]*.webp', { query: '?url', import: 'default', eager: true }));
 /** Rows read back from the GPU at a time: any WebGL2 device accepts a texture this tall. */
 const CHUNK_ROWS = 1024;
 
@@ -136,8 +140,9 @@ async function decodeWebpStack(urls: string[], rows: number): Promise<Uint8Array
 /** Loads the pack and merges it over the engine's layers; null when the pack can't be read (the engine's own are used). */
 export async function composeTextures(engine: Uint8Array, engineSize: number, layers: number): Promise<ArtTextures | null> {
   try {
+    // One stack: the pack's layers, then the looks', the order of the glow's rows too.
     const [art, grey] = await Promise.all([
-      decodeWebpStack(sliceUrls, table.length * ART_SIZE).then((data) => ({ data })),
+      decodeWebpStack([...sliceUrls, ...looksUrls], (table.length + looksTable.length) * ART_SIZE),
       decodePng(glowUrl),
     ]);
     const layerTexels = ART_SIZE * ART_SIZE;
@@ -154,10 +159,12 @@ export async function composeTextures(engine: Uint8Array, engineSize: number, la
       }
     }
     const glow = new Uint8Array(layers * layerTexels);
-    table.forEach((entry, i) => {
-      pixels.set(art.data.subarray(i * layerTexels * 4, (i + 1) * layerTexels * 4), entry.layer * layerTexels * 4);
-      glow.set(grey.data.subarray(i * layerTexels, (i + 1) * layerTexels), entry.layer * layerTexels);
-    });
+    const place = (layer: number, i: number) => {
+      pixels.set(art.subarray(i * layerTexels * 4, (i + 1) * layerTexels * 4), layer * layerTexels * 4);
+      glow.set(grey.data.subarray(i * layerTexels, (i + 1) * layerTexels), layer * layerTexels);
+    };
+    table.forEach((entry, i) => place(entry.layer, i));
+    looksTable.forEach(([layer], i) => place(layer, table.length + i)); // rows are [layer, base, look]
     return { size: ART_SIZE, pixels, glow };
   } catch (error) {
     console.warn('art pack not used, the engine textures are shown instead:', error);

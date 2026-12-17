@@ -1,10 +1,7 @@
 //! Texture array layers, one per `textures::pixel` pattern. Append new layers at the end, never
 //! renumber (the art branch appends too; the second to merge renumbers its own).
 //!
-//! Alternates: the layers in `WITH_ALTERNATES` have three more looks each, stored in that order from
-//! `FIRST_ALT`; the mesher gives each block one of the four, chosen by its position, so ore seams and
-//! canopies don't repeat. `textures` draws an alternate with its base's pattern (`look`). To add one:
-//! append it to `WITH_ALTERNATES` and give it three layers (only possible before the next group).
+//! Alternates (from `FIRST_ALT`) and the six looks (from `LOOKS_FIRST`, the last layers): `block/looks.rs`.
 
 pub const STONE: u16 = 0;
 pub const DIRT: u16 = 1;
@@ -415,7 +412,11 @@ pub const LINEN: u16 = HAIR + 1;
 pub const LEATHER: u16 = LINEN + 1;
 pub const LIP: u16 = LEATHER + 1;
 pub const DENIM: u16 = LIP + 1;
-pub const COUNT: usize = DENIM as usize + 1;
+/// Power lines' skins (`factory/lines.rs`): twisted silver cable, its thread in each grid colour (`GRID_COLOURS` layers).
+pub const CABLE_FIRST: u16 = DENIM + 1;
+/// The natural layers' and concrete's other looks (`block/looks.rs`), after every other layer.
+pub const LOOKS_FIRST: u16 = CABLE_FIRST + GRID_COLOURS as u16;
+pub const COUNT: usize = LOOKS_FIRST as usize + super::looks::NEW_LAYERS;
 
 /// The layer a belt's side rails wear: Mk1 its own rail, the higher tiers their stripe.
 pub const fn belt_rail(tier: u8) -> u16 {
@@ -441,29 +442,4 @@ pub const fn paint(tier: u8) -> u16 {
     TIER_PAINT_1 + tier as u16
 }
 
-/// How many alternates a layer with any has.
-pub const ALTERNATES: u16 = 3;
-/// The layers with alternates, in the order their alternates are stored.
-pub const WITH_ALTERNATES: [u16; 6] = [COAL_ORE, IRON_ORE, COPPER_ORE, LIMESTONE, QUARTZ_ORE, LEAVES];
-
-/// The first of `layer`'s alternates, or 0 when it has none.
-pub const fn alternates(layer: u16) -> u16 {
-    let mut i = 0;
-    while i < WITH_ALTERNATES.len() {
-        if WITH_ALTERNATES[i] == layer {
-            return FIRST_ALT + i as u16 * ALTERNATES;
-        }
-        i += 1;
-    }
-    0
-}
-
-/// The layer whose pattern `layer` draws and which look of it this is (0 = the layer itself).
-pub const fn look(layer: u16) -> (u16, u16) {
-    let end = FIRST_ALT + WITH_ALTERNATES.len() as u16 * ALTERNATES;
-    if layer < FIRST_ALT || layer >= end {
-        return (layer, 0);
-    }
-    let i = layer - FIRST_ALT;
-    (WITH_ALTERNATES[(i / ALTERNATES) as usize], i % ALTERNATES + 1)
-}
+pub use super::looks::{alternates, look};

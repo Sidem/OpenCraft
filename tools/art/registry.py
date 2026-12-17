@@ -127,7 +127,7 @@ INDUSTRY = [
     Entry(122, "assembler_top", industry.assembler_top),
     Entry(123, "port_in", industry.port_in),
     Entry(124, "port_out", industry.port_out),
-    Entry(125, "concrete", industry.formed_concrete, tiles=True),
+    Entry(125, "concrete", industry.formed_concrete, tiles=True, real=True),
     Entry(126, "motor", industry.motor_side),
     Entry(127, "blast_side", industry.blast_side),
     Entry(128, "blast_top", industry.blast_top),
@@ -335,4 +335,7 @@ BELT_RAILS = [
     Entry(619, "center_dome", industry.center_dome),
 ]
 
-LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS
+# The power lines' skins (`tex::CABLE_FIRST`, 625): twisted silver cable, its thread in each grid colour in palette order.
+CABLES = [Entry(625 + i, f"cable_{i}", lambda i=i: later.cable(i), tiles=True, real=True) for i in range(6)]
+
+LAYERS += NATURAL + INDUSTRY + HEAVY + LATER + DECOR + ITEMS + TREES + WOODS + BELT_RAILS + CABLES

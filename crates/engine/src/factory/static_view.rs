@@ -13,8 +13,8 @@ use crate::math::{IVec3, Vec3};
 use crate::view_cone::ViewCone;
 use crate::world::chunk_of;
 
+use super::lines::wire;
 use super::pipes::Part;
-use super::power::wire;
 use super::rail::write_track;
 use super::render::{models, models_in_view, INSTANCE_FLOATS, MODEL_REACH};
 use super::{router_model, tier_mark, Factory, Machine};

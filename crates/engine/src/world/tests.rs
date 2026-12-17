@@ -152,7 +152,9 @@ fn bench_save_remesh() {
 /// soft natural terrain gained material-hardness outer-edge blob smoothing (`mesher/blob/mod.rs`), 2026-12-14
 /// when that smoothing got a lower cap and softer lone outer corners, and later 2026-12-14 when flat-to-blob
 /// T-junctions were closed (`mesher/faces.rs`), wildflowers gained per-plant seasonal hashes (`mesher/cover/shape.rs`),
-/// and soft terrain returned to full symmetric corner rounding (`MAX_DISP = 0.38`, `SOFT_EARTH`/`SOFT_CLAY`/`SOFT_SAND`).
+/// and soft terrain returned to full symmetric corner rounding (`MAX_DISP = 0.38`, `SOFT_EARTH`/`SOFT_CLAY`/`SOFT_SAND`),
+/// and 2026-12-16 when ores, limestone and quartz stopped taking a per-block alternate (the shader picks one of six looks
+/// per face now, `block/looks.rs`), so their faces carry the base layer and merge like other ground.
 #[test]
 fn untouched_chunks_mesh_as_they_always_did() {
     // Generator version 10, so a new terrain version (11 flattened the spawn) never moves what this guards: the mesher.
@@ -173,7 +175,7 @@ fn untouched_chunks_mesh_as_they_always_did() {
     }
     let cutout: u32 = meshes.iter().map(|m| m.cutout_quads).sum();
     // 39 chunks and 0 cube-cutout quads (cube vertices carry `[light, paint/layerHi, rg, b/skyTint]` for GFX-RGB).
-    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 3_547_116_232_782_751_771));
+    assert_eq!((meshes.len(), cutout, crate::bytes::fnv1a(&bytes)), (39, 0, 12_183_739_525_304_397_575));
 }
 
 fn drain_meshes(w: &mut World) {

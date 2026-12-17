@@ -401,10 +401,10 @@ pub fn preview_pole(out: &mut Vec<f32>, tier: u8, wall: u8, rel: Vec3) {
     Pole::new(IVec3::ZERO, tier, wall).model(out, rel, 0.0);
 }
 
-/// A wire between two camera-relative points, drawn like the placed ones with texture `layer` (the pole tool's
-/// preview: a grid's colour, `tex::GRID_FIRST` for the main grid's).
+/// A power line between two camera-relative points, drawn like the placed ones on the grid whose accent is layer
+/// `layer` (the pole tool's preview: `tex::GRID_FIRST` for the main grid's).
 pub fn preview_wire(out: &mut Vec<f32>, a: Vec3, b: Vec3, layer: u16) {
-    super::power::wire(out, a, b, layer);
+    super::lines::power_line(out, a, b, layer);
 }
 
 #[cfg(test)]

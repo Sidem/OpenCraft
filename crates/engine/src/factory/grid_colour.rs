@@ -4,8 +4,9 @@
 //! - `assign` gives each grid (`Power::pole_grid`) a palette index: the grid with the most poles is the main grid and
 //!   always wears `PALETTE[0]`; the others take `PALETTE[1..]` by size, then lowest pole, repeating when there are more
 //!   grids than colours. Joining two grids makes one grid, so both take one colour.
-//! - `write_accents` draws a collar and a crossarm sleeve in the grid's colour on every pole; wires (`power.rs`) and
-//!   cable knots (`cable.rs`) take the colour through `Power::pole_layer`.
+//! - `write_accents` draws the grid's colour as an accent on every pole (a slim ring under the crossarm and its end
+//!   caps); power lines (`lines.rs`: a thread in a silver cable) and cable knots (`cable.rs`) take the colour through
+//!   `Power::pole_layer`.
 //! - The palette is the Okabe-Ito set (readable with common colour blindness) and each entry has a name, which the
 //!   pole readout uses (`Power::grid_label`). To add a colour: one row here and one in `tex::GRID_COLOURS`.
 
@@ -13,7 +14,7 @@ use crate::block::tex;
 use crate::math::Vec3;
 
 use super::power::Power;
-use super::render::push_box;
+use super::render::{push_box, push_round, Axis};
 use super::Factory;
 
 /// Name and colour of each accent. The first is the main grid's.
@@ -93,13 +94,16 @@ impl Factory {
             let c = rel + super::pole::LONG_FOOTPRINT.centre(0);
             return super::pole_tower::long_accent(out, c, self.power.pole_layer(i as u32));
         }
+        // A slim ring round the post under the crossarm and a thin cap on each of the crossarm's ends.
         let layer = [self.power.pole_layer(i as u32); 3];
         let rise = super::pole::POLE_RISE;
-        push_box(out, rel + Vec3::new(0.0, 0.16 + rise, 0.0), 0.0, [0.19, 0.12, 0.19], 0.0, layer, false);
-        push_box(out, rel + Vec3::new(0.0, 0.34 + rise, 0.0), 0.0, [0.40, 0.10, 0.14], 0.0, layer, false);
+        push_round(out, rel + Vec3::new(0.0, 0.22 + rise, 0.0), 0.0, Axis::Up, [0.13, 0.04, 0.13], 1.0, layer, false);
+        for x in [-0.367, 0.367] {
+            push_box(out, rel + Vec3::new(x, 0.34 + rise, 0.0), 0.0, [0.016, 0.086, 0.116], 0.0, layer, false);
+        }
     }
 
-    /// A collar on the post and a sleeve on the crossarm of every pole (and Power Belt tap) within `range`, in its grid's colour.
+    /// The grid-colour accents of every pole (and Power Belt tap) within `range`.
     pub(super) fn write_accents(&self, out: &mut Vec<f32>, eye: Vec3, range: f64) {
         for (i, p) in self.poles.iter().enumerate().filter(|(_, p)| !p.is_cable()) {
             let rel = p.pos.as_vec3() + Vec3::new(0.5, 0.5, 0.5) - eye;

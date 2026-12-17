@@ -5,12 +5,13 @@
 //! position, among those its layer allows: `TURNS` any of eight (four turns, each maybe mirrored), `LAYERED` a mirror
 //! and an upside-down flip (strata and ripples stay level), `UPRIGHT` only a mirror (a grass edge stays on top).
 //! Greedy quads stay merged: the choice is made per texel from the cell it falls in. Alternates turn with their base.
-//! To extend: add a natural layer whose look has no direction (no arrows, seams or panels) to the list that fits it.
+//! To extend: add a layer whose look has no direction (no arrows, seams or panels) to the list that fits it.
 
 use super::tex;
 
-/// Layers that turn any of eight ways: rock and soil with no grain.
-pub const TURNS: [u16; 23] = [
+/// Layers that turn any of eight ways: rock and soil with no grain, and plain poured concrete (no joints, so a
+/// floor of it shows neither the block grid nor one tile repeating). The tinted concretes keep their formwork seams.
+pub const TURNS: [u16; 24] = [
     tex::STONE,
     tex::DIRT,
     tex::GRASS_TOP,
@@ -34,6 +35,7 @@ pub const TURNS: [u16; 23] = [
     tex::URANIUM_ORE,
     tex::CLAY,
     tex::KAOLIN,
+    tex::CONCRETE,
 ];
 
 /// Layers with level strata or ripples: they mirror and flip upside down, never turn on their side.

@@ -37,7 +37,7 @@ import { skyFrame } from './sky/astro';
 import { DEFAULTS as SKY_DEFAULTS, type SkySettings } from './sky/settings';
 import { VolCloudsPass } from './sky/vol-clouds';
 import { WeatherSky } from './sky/weather';
-import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
+import { bindTerrain, CUTOUT, drawChunks, drawLeavesCutout, OPAQUE, SHAPED_CUTOUT, SHAPED_OPAQUE, terrainProgram, uploadTurns, type Draws, type TerrainLook, type TerrainProgram } from './terrain';
 import { VoxelTracePass } from './voxel-rt';
 import { fogFor, WaterPass } from './water';
 
@@ -251,9 +251,9 @@ export class Renderer {
     }
   }
 
-  /** How each layer turns per block (`game.texture_turns()`: two bits a layer, 128 words = 32 uvec4s); all zeros turns none. */
-  setTurns(mask: Uint32Array): void {
-    this.each([this.opaque, this.cutout, this.translucent], (u) => this.gl.uniform4uiv(u.u_turns, mask));
+  /** How each layer turns per block and its five other looks (`game.texture_turns()`, `texture_looks()`: turn-glsl.ts). */
+  setTurns(mask: Uint32Array, looks: Uint16Array): void {
+    uploadTurns(this.gl, [this.opaque, this.cutout, this.translucent], mask, looks);
   }
 
   /** Uploads the 17-entry RGB surface paint palette (`game.colour_palette()`, 51 floats) to every terrain pass. */

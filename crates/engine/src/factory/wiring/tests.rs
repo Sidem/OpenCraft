@@ -137,8 +137,8 @@ fn wires_survive_a_save() {
 /// Each piece of a drawn wire starts where the last ended, however steep the span.
 #[test]
 fn a_wire_is_one_unbroken_string_even_up_a_cliff() {
-    use crate::factory::power::wire;
     use crate::factory::render::INSTANCE_FLOATS;
+    use crate::factory::wire;
     use crate::math::Vec3;
     let (a, b) = (Vec3::new(0.5, 2.0, 0.5), Vec3::new(6.5, 40.0, -3.5));
     let mut out = Vec::new();

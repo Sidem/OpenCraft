@@ -11,8 +11,8 @@ use crate::bytes::{ByteReader, ByteWriter};
 use crate::math::{IVec3, Vec3};
 use crate::view_cone::ViewCone;
 
+use super::lines::sag_point;
 use super::links::Slot;
-use super::power::sag_point;
 use super::render::{push_box, push_strand};
 use super::sensor::{LogicOp, SensorConfig};
 use super::Factory;

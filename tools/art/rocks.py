@@ -143,14 +143,15 @@ def spent_rock(seed=9):
 def quartz_ore(alt=0):
     """A milky quartz vein through the stone: sugary white quartz with grey translucent patches and hairline fractures,
     a pocket (druse) of small glassy crystal tips, each a six-faceted point lit from the top left, and a faint iron
-    stain along the contact. Alternates turn the vein (across, down, the two diagonals; all wrap)."""
+    stain along the contact. Alternates turn the vein (across, down, the two diagonals; all wrap; looks 4 and 5 run
+    across and down again, a different vein)."""
     X, Y = coords()
     seed = 130 + alt * 29
     body = real.stone(0)[..., :3].astype(float)
     lum = body.mean(-1)
     rel = (lum / lum.mean())[..., None]
-    run = (Y, X, (X + Y) % 1.0, (X - Y) % 1.0)[alt]
-    along = (X, Y, (X - Y) % 1.0, (X + Y) % 1.0)[alt]
+    run = (Y, X, (X + Y) % 1.0, (X - Y) % 1.0)[alt % 4]
+    along = (X, Y, (X - Y) % 1.0, (X + Y) % 1.0)[alt % 4]
     centre = run + (fbm(X, Y, 2, 3, seed) - 0.5) * 0.25
     dist = np.abs(centre % 1.0 - 0.5)  # 0 on the vein, which runs through the middle of the block
     pinch = _soft(fbm(along, np.full_like(X, 0.3), 2, 2, seed + 10) - 0.32, 0.3)  # the vein swells and pinches out

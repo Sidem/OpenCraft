@@ -165,18 +165,18 @@ impl WireProps {
             let mut from = a;
             if let Some(r) = self.routes.get(&key(a, b)) {
                 for &top in &r.props {
-                    factory::wire(&mut scratch, from - base, top - base, layer);
+                    factory::power_line(&mut scratch, from - base, top - base, layer);
                     push_prop(&mut scratch, top - base);
                     from = top;
                 }
             }
-            factory::wire(&mut scratch, from - base, b - base, layer);
+            factory::power_line(&mut scratch, from - base, b - base, layer);
             factory::bin_boxes(&scratch, base, chunks, true);
         }
         for &(a, b, layer) in &self.leads {
             let base = (chunk_of(a.floor()) * CHUNK_SIZE).as_vec3();
             scratch.clear();
-            factory::wire(&mut scratch, a - base, b - base, layer);
+            factory::power_line(&mut scratch, a - base, b - base, layer);
             factory::bin_boxes(&scratch, base, chunks, true);
         }
     }

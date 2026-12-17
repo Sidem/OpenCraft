@@ -18,6 +18,7 @@ import sys
 import numpy as np
 
 import grade
+import looks
 import realism
 import registry
 from stains import KINDS
@@ -134,7 +135,7 @@ def hue_shift(rgb):
 def main():
     fails, tiles = [], {}
     print(f"{'layer':>5} {'name':16} {'seam':>5} {'phase':>6} {'cols':>5} {'L':>5}  shadow->light hue")
-    for e in registry.LAYERS:
+    for e in registry.LAYERS + looks.LAYERS:  # the six looks (as painted; they ship lossy) meet the same rules
         painted = e.make()
         tile = grade.finish(e, painted)  # every rule judges what ships, except realism: the photos judge the painting
         tiles[e.name] = (e, tile)

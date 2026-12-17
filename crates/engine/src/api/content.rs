@@ -38,6 +38,12 @@ impl Game {
         block::tex::alternates(layer)
     }
 
+    /// Every texture layer's five other looks in turn (`texture_layers()` × 5 words, 0 where a layer has one look), for
+    /// the terrain shader to pick one of six per block face (`block::looks`).
+    pub fn texture_looks(&self) -> Vec<u16> {
+        block::looks::table()
+    }
+
     /// The build menu card of the building an item places (`factory/facts.rs`): one row a line, `kind<TAB>label<TAB>value`,
     /// with the kinds size, use, fuel, make, none and stat. "" for anything that is not a machine.
     pub fn item_facts(&self, id: u16) -> String {

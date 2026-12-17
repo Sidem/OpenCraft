@@ -7,7 +7,7 @@ fn layer_px(layer: u16) -> Vec<[u8; 4]> {
 /// A layer and its alternates.
 fn looks(layer: u16) -> Vec<u16> {
     let first = tex::alternates(layer);
-    std::iter::once(layer).chain(first..first + tex::ALTERNATES).collect()
+    std::iter::once(layer).chain(first..first + crate::block::looks::ALTERNATES).collect()
 }
 
 /// The pigment heaps wear the colour of the concrete they tint (`decor.rs`), so a heap and its block read as a pair.
@@ -154,12 +154,12 @@ fn plants_are_cutouts_that_keep_their_colour_and_stand_on_the_ground() {
 
 #[test]
 fn alternates_map_back_to_their_base() {
-    for base in tex::WITH_ALTERNATES {
+    for base in crate::block::looks::WITH_ALTERNATES {
         for (i, layer) in looks(base).into_iter().enumerate() {
             assert_eq!(tex::look(layer), (base, i as u16));
         }
     }
-    assert_eq!(usize::from(tex::FIRST_ALT + 6 * tex::ALTERNATES), usize::from(tex::RUSTY_GRASS_TOP));
+    assert_eq!(usize::from(tex::FIRST_ALT + 6 * crate::block::looks::ALTERNATES), usize::from(tex::RUSTY_GRASS_TOP));
     assert_eq!(tex::look(tex::STONE), (tex::STONE, 0));
 }
 
@@ -182,7 +182,7 @@ fn natural_surfaces_have_no_tile_border() {
     layers.extend(tex::RUSTY_SOIL..=tex::PALE_SOIL);
     layers.extend(tex::RUSTY_GRASS_TOP..=tex::PALE_GRASS_TOP);
     layers.extend(tex::RUSTY_SAND..=tex::PALE_SAND);
-    layers.extend(tex::WITH_ALTERNATES.iter().flat_map(|&l| looks(l)));
+    layers.extend(crate::block::looks::WITH_ALTERNATES.iter().flat_map(|&l| looks(l)));
     for layer in layers {
         let mut interior = 0u32;
         let mut seam = 0u32;
@@ -241,7 +241,7 @@ fn ores_read_by_value_and_hue_in_every_look() {
     for layer in looks(tex::QUARTZ_ORE) {
         assert!(count(layer, &|c| luma(c) > 200) > 20, "quartz look {layer} needs bright crystals");
     }
-    for base in tex::WITH_ALTERNATES {
+    for base in crate::block::looks::WITH_ALTERNATES {
         let base_px = layer_px(base);
         for alt in looks(base).into_iter().skip(1) {
             let differ = layer_px(alt).iter().zip(&base_px).filter(|(a, b)| a != b).count();

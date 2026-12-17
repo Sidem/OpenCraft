@@ -33,6 +33,7 @@ mod hitbox;
 mod joined;
 mod lab;
 mod laser;
+mod lines;
 mod links;
 mod machine;
 mod miner;
@@ -141,6 +142,7 @@ pub use buffer::Buffer;
 pub(crate) use capsule::push_capsule;
 pub use describe::{fmt_int, hud_bar, hud_items, hud_keys, hud_stats, hud_status};
 pub use facts::facts;
+pub use lines::{power_line, sag_point, wire};
 #[cfg(test)]
 pub use miner::MinerStatus;
 pub use miner::MINER_TIERS;
@@ -152,7 +154,6 @@ pub use pole::{
 };
 pub use pole_hang::ghost_hang;
 pub use ports::PortInfo;
-pub use power::{sag_point, wire};
 pub(crate) use process::EJECTOR_ICON;
 pub use process::{
     channel_colour, channel_name, first_maker, forester_survey, makes, platform_fault, spec as process_spec, tenths,

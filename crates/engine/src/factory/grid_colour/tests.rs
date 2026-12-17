@@ -53,15 +53,17 @@ fn more_grids_than_colours_repeat_the_accents_but_never_the_main_colour() {
     assert_eq!(assign(&[]), Vec::<u8>::new());
 }
 
+/// The grid's colour is an accent on a pole (a slim ring and two thin end caps), not a sleeve over it.
 #[test]
-fn every_pole_draws_two_accent_boxes_in_its_grid_colour() {
+fn every_pole_wears_slim_accents_in_its_grid_colour() {
+    use crate::factory::render::INSTANCE_FLOATS;
     let f = poles(&[0, 40]);
     let mut out = Vec::new();
     f.write_accents(&mut out, Vec3::ZERO, 100.0);
-    assert_eq!(out.len(), 4 * crate::factory::render::INSTANCE_FLOATS, "two poles, two boxes each");
-    let layer = |box_: usize| out[box_ * crate::factory::render::INSTANCE_FLOATS + 8] as u16;
-    assert_eq!(
-        [layer(0), layer(1), layer(2), layer(3)],
-        [tex::GRID_FIRST, tex::GRID_FIRST, tex::GRID_FIRST + 1, tex::GRID_FIRST + 1]
-    );
+    assert_eq!(out.len(), 6 * INSTANCE_FLOATS, "two poles, a ring and two caps each");
+    let layers: Vec<u16> = out.chunks(INSTANCE_FLOATS).map(|r| r[8] as u16).collect();
+    assert_eq!(layers, [[tex::GRID_FIRST; 3], [tex::GRID_FIRST + 1; 3]].concat());
+    for r in out.chunks(INSTANCE_FLOATS) {
+        assert!(r[4].min(r[5]).min(r[6]) <= 0.04, "an accent is a sliver: {:?}", &r[4..7]);
+    }
 }

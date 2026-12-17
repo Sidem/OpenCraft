@@ -3,7 +3,9 @@
 Writes `artifacts/art2/tiles/<layer>_<name>.png` (each 128 x 128 RGBA tile), `artifacts/art2/sheet.png` (every
 tile; repeating ones shown 2 x 2 so seams show; glowing texels brightened beside the tile) and, for a full run, the pack
 the game loads: `web/src/art/pack_<n>.webp` (the tiles stacked, RGBA, lossless, 127 layers a file), `pack_glow.png` (their glow,
-grey) and `pack.json` (layer table). Pass names to render a subset and skip the pack. Vegetation ships through `grade.py` (the sunny grade).
+grey) and `pack.json` (layer table). The six looks (`looks.py`) ship apart, lossy: `pack_looks_<n>.webp` (RGB, quality
+`LOOKS_QUALITY`) and `pack_looks.json` ([layer, base, look] in stack order); their glow follows the others' in
+`pack_glow.png`. Pass names to render a subset and skip the pack. Vegetation ships through `grade.py` (the sunny grade).
 """
 import json
 import sys
@@ -13,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 import grade
+import looks
 import registry
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -21,6 +24,9 @@ SHEET = ROOT / "artifacts" / "art2" / "sheet.png"
 PACK = ROOT / "web" / "src" / "art"
 # WebP images are at most 16383 rows tall: the stack ships as slices of whole 128-row layers (127 layers each).
 SLICE_ROWS = 127 * 128
+# The looks are never set beside their own original texel for texel, so they go lossy: q92 keeps them within a few
+# levels of the painting (32-42 dB) at about a quarter of the lossless size.
+LOOKS_QUALITY = 92
 
 
 def show(tile, cutout):
@@ -32,15 +38,23 @@ def show(tile, cutout):
     return np.clip(rgb + tile[..., 4:5] * 0.0, 0, 255).astype(np.uint8)
 
 
+def slices(stack, stem, mode, **save):
+    """`stack` cut into WebP slices `<stem>_<n>.webp`, the old ones removed first."""
+    for old in PACK.glob(f"{stem}_[0-9]*.webp"):
+        old.unlink()
+    for n, top in enumerate(range(0, len(stack), SLICE_ROWS)):
+        Image.fromarray(stack[top:top + SLICE_ROWS], mode).save(PACK / f"{stem}_{n}.webp", method=6, **save)
+
+
 def main():
     want = set(sys.argv[1:])
     OUT.mkdir(parents=True, exist_ok=True)
-    cells, tiles = [], []
-    for e in registry.LAYERS:
-        tile = grade.finish(e, e.make())
-        tiles.append(tile)
+    cells, tiles, extra = [], [], []
+    for e in registry.LAYERS + looks.LAYERS:
         if want and e.name not in want:
             continue
+        tile = grade.finish(e, e.make())
+        (extra if e.layer >= looks.FIRST else tiles).append(tile)
         Image.fromarray(tile[..., :4], "RGBA").save(OUT / f"{e.layer:03d}_{e.name}.png")
         img = show(tile, e.cutout)
         cells.append((e, np.tile(img, (2, 2, 1)) if e.tiles else img, tile[..., 4].max() > 8))
@@ -58,16 +72,15 @@ def main():
     print(f"{len(cells)} tiles -> {SHEET}")
     if not want:
         PACK.mkdir(parents=True, exist_ok=True)
-        stack = np.concatenate(tiles)
-        for old in PACK.glob("pack_[0-9]*.webp"):
-            old.unlink()
-        for n, top in enumerate(range(0, len(stack), SLICE_ROWS)):
-            # exact=True keeps the colour under fully transparent texels, so the pack stays bit-exact.
-            Image.fromarray(stack[top:top + SLICE_ROWS, :, :4], "RGBA").save(
-                PACK / f"pack_{n}.webp", lossless=True, quality=100, method=6, exact=True)
-        Image.fromarray(stack[..., 4], "L").save(PACK / "pack_glow.png", optimize=True)
+        stack, more = np.concatenate(tiles), np.concatenate(extra)
+        # exact=True keeps the colour under fully transparent texels, so the pack stays bit-exact.
+        slices(stack[..., :4], "pack", "RGBA", lossless=True, quality=100, exact=True)
+        slices(np.ascontiguousarray(more[..., :3]), "pack_looks", "RGB", quality=LOOKS_QUALITY)
+        glow = np.concatenate([stack[..., 4], more[..., 4]])
+        Image.fromarray(glow, "L").save(PACK / "pack_glow.png", optimize=True)
         table = [{"layer": e.layer, "name": e.name, "cutout": e.cutout} for e in registry.LAYERS]
         (PACK / "pack.json").write_text(json.dumps(table, separators=(",", ":")))
+        (PACK / "pack_looks.json").write_text(json.dumps(looks.TABLE, separators=(",", ":")))
         print("pack:", {p.name: p.stat().st_size for p in PACK.glob("pack*")})
 
 

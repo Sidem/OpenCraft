@@ -1,6 +1,6 @@
 # Art style & texture pack pipeline
 
-TekBloom ships a 128×128 WebP texture array (`web/src/art/pack_<n>.webp`, `pack_glow.png`, `pack.json`) built offline by `tools/art/` (Python + numpy + Pillow) and merged over the engine's procedural fallbacks by `web/src/render/art-pack.ts` (`?art=off` shows procedural fallbacks).
+TekBloom ships a 128×128 WebP texture array (`web/src/art/pack_<n>.webp`, `pack_glow.png`, `pack.json`; the natural layers' six looks apart and lossy, `pack_looks_<n>.webp` from `tools/art/looks.py`) built offline by `tools/art/` (Python + numpy + Pillow) and merged over the engine's procedural fallbacks by `web/src/render/art-pack.ts` (`?art=off` shows procedural fallbacks).
 
 Check live painted vs. placeholder coverage anytime with `node scripts/plan.mjs art` (or `--missing`). Everything here is presentation only — it never touches core state, saves, or `GOLDEN_HASH`.
 
