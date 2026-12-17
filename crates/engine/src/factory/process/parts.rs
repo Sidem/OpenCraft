@@ -95,16 +95,16 @@ const JOINT: Look = Look::Tex([tex::MAT_GUNMETAL; 3]);
 
 /// A robot cell: a cabinet bed on a banded plinth (the port hatches on it come from the footprint) under a work table
 /// with a conveyor from the back inlet to the front outlet and a fixture at its middle. The two orange arms that carry
-/// each batch's inputs to the fixture, and the hammer that hangs from the gantry, move (`Look::Work`); a guarded frame
-/// carries the gantry, whose carriage holds the product display at the top centre; a drive cabinet at the back and a
-/// stack light on a roof corner.
-pub(super) const ASSEMBLER_PARTS: [Part; 24] = [
+/// each batch's inputs to the fixture, and the hammer that hangs from the gantry, move (`Look::Work`); an open frame
+/// carries the gantry, whose carriage holds the product display at the top centre; a stack light on a roof corner.
+/// The table stays clear round the arms (the user asked for no cabinets or rails in the cell, 2026-12-16).
+pub(super) const ASSEMBLER_PARTS: [Part; 19] = [
     part([0.0, -0.9, 0.0], [1.96, 0.2, 1.96], Look::Band(tex::FRAME)),
     part([0.0, -0.47, 0.0], [1.8, 0.66, 1.8], CABINET),
     part([0.0, -0.1, 0.0], [1.88, 0.08, 1.88], Look::Tex([tex::ASSEMBLER_TOP, tex::FRAME, tex::FRAME])),
     part([0.0, -0.03, 0.0], [0.42, 0.06, 1.92], Look::Tex([tex::MAT_RUBBER, tex::FRAME, tex::FRAME])),
     part([0.0, 0.04, 0.0], [0.3, 0.08, 0.3], STEEL),
-    // The frame: corner posts, a roof ring, a guard rail round the back and sides (the front stays open).
+    // The frame: corner posts and a roof ring.
     part([-0.86, 0.43, -0.86], [0.1, 0.98, 0.1], FRAME),
     part([0.86, 0.43, -0.86], [0.1, 0.98, 0.1], FRAME),
     part([-0.86, 0.43, 0.86], [0.1, 0.98, 0.1], FRAME),
@@ -113,17 +113,12 @@ pub(super) const ASSEMBLER_PARTS: [Part; 24] = [
     part([0.0, 0.96, 0.86], [1.82, 0.08, 0.1], FRAME),
     part([-0.86, 0.96, 0.0], [0.1, 0.08, 1.62], FRAME),
     part([0.86, 0.96, 0.0], [0.1, 0.08, 1.62], FRAME),
-    part([0.0, 0.5, -0.86], [1.62, 0.05, 0.04], Look::Tex([tex::MAT_AETHER; 3])),
-    part([-0.86, 0.5, 0.0], [0.04, 0.05, 1.62], Look::Tex([tex::MAT_AETHER; 3])),
-    part([0.86, 0.5, 0.0], [0.04, 0.05, 1.62], Look::Tex([tex::MAT_AETHER; 3])),
     part([0.0, 0.885, 0.86], [1.32, 0.052, 0.065], Look::Tex([tex::MAT_EMBER; 3])),
-    part([-0.58, 0.18, -0.70], [0.38, 0.36, 0.16], Look::Tex([tex::FRAME, tex::LAB_SIDE, tex::FRAME])),
     // The arms, the inputs they carry, the work cloud, the gantry's hammer and the product (`assembly_view.rs`).
     part([0.0, 0.08, 0.0], [0.0; 3], Look::Work),
     // The overhead gantry: its beam and the carriage.
     part([0.0, 0.96, 0.0], [1.62, 0.1, 0.16], STEEL),
     part([0.0, 0.97, 0.0], [0.42, 0.22, 0.36], Look::Tex(TEAL)),
-    part([0.6, 0.2, -0.66], [0.3, 0.52, 0.24], Look::Tex(TEAL)),
     part([0.86, 1.06, 0.86], [0.12, 0.12, 0.12], Look::Lamp),
     part([0.0, 1.38, 0.0], DISPLAY, Look::Product),
 ];
