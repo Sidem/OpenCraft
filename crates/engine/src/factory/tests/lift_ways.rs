@@ -30,6 +30,29 @@ fn a_lift_column_fed_over_its_top_carries_items_down_and_on_ahead() {
 }
 
 #[test]
+fn items_climb_a_column_in_trays_that_swing_out_at_its_foot_and_fold_back_at_its_head() {
+    let mut f = Factory::default();
+    stocked_box(&mut f, v(0, 0), IRON_ORE.into(), 20);
+    f.add_belt(v(1, 0), EAST);
+    for y in 0..3 {
+        shaped(&mut f, LIFT, v(2, y), EAST);
+    }
+    run(&mut f, 20.0, spacing_ok);
+    let (foot, mid, head) = (f.belt_at(v(2, 0)), f.belt_at(v(2, 1)), f.belt_at(v(2, 2)));
+    assert_eq!(foot.climb(0.1), None, "coming on along the floor");
+    assert_eq!(foot.climb(0.2), Some((0.0, 0.0)), "its tray still in the belt's face");
+    assert_eq!(mid.climb(0.5), Some((0.5, 1.0)), "out all the way between");
+    let (h, swing) = head.climb(0.8).unwrap();
+    assert!((h - 1.0).abs() < 1e-6 && swing.abs() < 1e-6, "folded back at the head");
+    assert_eq!(head.climb(0.9), None, "going off over the top");
+    // Far from the camera an item is one box; climbing, its tray adds a floor, a lip and two cheeks.
+    assert!(!mid.items.is_empty(), "the column backs up");
+    let mut out = Vec::new();
+    mid.write_items(&mut out, crate::math::Vec3::new(100.0, 0.0, 0.0));
+    assert_eq!(out.len(), mid.items.len() * 5 * crate::factory::render::INSTANCE_FLOATS);
+}
+
+#[test]
 fn a_column_fed_at_its_foot_or_by_nothing_stays_a_lift() {
     let mut f = Factory::default();
     f.add_belt(v(1, 3), EAST); // over the top

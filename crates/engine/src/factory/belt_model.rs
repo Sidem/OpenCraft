@@ -1,6 +1,7 @@
 //! Drawing a belt (presentation only): its frame (a scrolling top between two rails, the Mk studs, or its shape's or
-//! corner's model: `belt_shape.rs`, `belt_curve.rs`) and where each riding item's box sits. `Belt::model`
-//! (`belt.rs`) draws the frame and the items; the crosshair uses `frame` and `item_box`.
+//! corner's model: `belt_shape.rs`, `belt_curve.rs`) and where each riding item's box sits, with the tray that
+//! carries it up a lift or down a drop. `Belt::model` (`belt.rs`) draws the frame and the items; the crosshair uses
+//! `frame` and `item_box`.
 
 use std::f32::consts::FRAC_PI_2;
 
@@ -52,11 +53,9 @@ impl Belt {
 
     /// Static geometry of the belt frame (camera- and time-independent: belt tops carry the shader's scroll tag).
     pub(super) fn frame_static(&self, out: &mut Vec<f32>, rel: Vec3) {
-        const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
         let yaw = self.dir as f32 * FRAC_PI_2;
-        let (s, c) = DIR_SC[self.dir as usize & 3];
-        let at = |x: f32, y: f32, z: f32| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64);
+        let at = local(self.dir, base);
         if let (Shape::Flat, Some(side)) = (self.shape, self.curve_from) {
             return self.curve_model(out, base, side);
         }
@@ -98,10 +97,8 @@ impl Belt {
         if !tier_mark::near(if is_hood { base } else { rel }) {
             return;
         }
-        const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
         let yaw = self.dir as f32 * FRAC_PI_2;
-        let (s, c) = DIR_SC[self.dir as usize & 3];
-        let at = |x: f32, y: f32, z: f32| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64);
+        let at = local(self.dir, base);
         let (paint, d) = ([tex::paint(self.tier); 3], tier_mark::DEPTH);
         match self.shape {
             Shape::Flat => {
@@ -158,10 +155,46 @@ impl Belt {
             let unit = ride_unit(it.item);
             let size = def.size.map(|s| s * unit);
             let pos = base + Vec3::new(x as f64, (y + BELT_HEIGHT + size[1] * 0.5) as f64, z as f64);
+            if let Some((h, swing)) = self.climb(it.p) {
+                self.push_carrier(out, &local(self.dir, base), yaw, h + BELT_HEIGHT, swing);
+            }
             // Only near the camera: a modelled item is many boxes, and far belts hold thousands of them.
             if !near || !push_item_model(out, it.item, pos, yaw, unit as f64) {
                 push_box(out, pos, yaw, size, 0.0, def.tex, false);
             }
         }
     }
+
+    /// The carrier an item climbing a lift (or going down a drop) sits in, like a bucket elevator's bucket left open
+    /// so the item shows: a tray out from the belt's face, its floor's top at height `y`, with low cheeks and a lip in
+    /// the belt's tier stripe. `swing` (0 to 1) is how far it is out of the face (`Belt::climb`).
+    fn push_carrier(&self, out: &mut Vec<f32>, at: &dyn Fn(f32, f32, f32) -> Vec3, yaw: f32, y: f32, swing: f32) {
+        const FACE: f32 = -0.18; // the climbing belt's face (`lift_model`)
+        const WIDTH: f32 = 0.5;
+        const DEPTH: f32 = 0.4;
+        const FLOOR: f32 = 0.03;
+        const SIDE: f32 = 0.08; // how far the cheeks and lip stand above the floor
+        if swing <= 0.0 {
+            return;
+        }
+        // A drop is drawn as a lift turned round (`shape_model`): its face, and its trays, are the other way.
+        let back = if self.shape == Shape::Drop { -1.0 } else { 1.0 };
+        let (depth, side) = (DEPTH * swing, SIDE * swing);
+        let z = |z: f32| back * (FACE + z);
+        let frame = [tex::FRAME; 3];
+        let rail = [tex::FRAME, tex::belt_rail(self.tier), tex::FRAME];
+        let wall_y = y + (side - FLOOR) * 0.5;
+        push_box(out, at(0.0, y - FLOOR * 0.5, z(depth * 0.5)), yaw, [WIDTH, FLOOR, depth], 0.0, frame, false);
+        push_box(out, at(0.0, wall_y, z(depth - 0.015)), yaw, [WIDTH, side + FLOOR, 0.03], 0.0, rail, false);
+        for x in [-WIDTH * 0.5 + 0.01, WIDTH * 0.5 - 0.01] {
+            push_box(out, at(x, wall_y, z(depth * 0.5)), yaw, [0.02, side + FLOOR, depth], 0.0, frame, false);
+        }
+    }
+}
+
+/// Maps a belt's local coordinates (x right, y up, forward is -z) from `base` to offsets, the belt facing `dir`.
+fn local(dir: u8, base: Vec3) -> impl Fn(f32, f32, f32) -> Vec3 {
+    const DIR_SC: [(f32, f32); 4] = [(0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0)];
+    let (s, c) = DIR_SC[dir as usize & 3];
+    move |x, y, z| base + Vec3::new((c * x - s * z) as f64, y as f64, (s * x + c * z) as f64)
 }

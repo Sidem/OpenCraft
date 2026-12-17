@@ -213,27 +213,15 @@ impl Belt {
         match self.shape {
             Shape::Up => along(p - 0.5, p),
             Shape::Down => along(p - 0.5, 1.0 - p),
-            Shape::Lift => {
-                let a = if self.lift_below { 0.0 } else { LIFT_EDGE };
-                let b = if self.lift_above { 1.0 } else { 1.0 - LIFT_EDGE };
+            Shape::Lift | Shape::Drop => {
+                // On along the floor (a drop: over the top from behind), up the middle (down), off over the top ahead.
+                let (a, b, from, to) = self.climb_span();
                 if p < a {
-                    along((p / a - 1.0) * 0.5, 0.0)
+                    along((p / a - 1.0) * 0.5, from)
                 } else if p > b {
-                    along((p - b) / (1.0 - b) * 0.5, 1.0)
+                    along((p - b) / (1.0 - b) * 0.5, to)
                 } else {
-                    along(0.0, (p - a) / (b - a))
-                }
-            }
-            Shape::Drop => {
-                // A lift run backwards: in over the top from behind, down the middle, out along the floor ahead.
-                let a = if self.lift_above { 0.0 } else { LIFT_EDGE };
-                let b = if self.lift_below { 1.0 } else { 1.0 - LIFT_EDGE };
-                if p < a {
-                    along((p / a - 1.0) * 0.5, 1.0)
-                } else if p > b {
-                    along((p - b) / (1.0 - b) * 0.5, 0.0)
-                } else {
-                    along(0.0, 1.0 - (p - a) / (b - a))
+                    along(0.0, from + (to - from) * (p - a) / (b - a))
                 }
             }
             Shape::Flat | Shape::Entry | Shape::Exit | Shape::Power => {
@@ -241,6 +229,40 @@ impl Belt {
                 (x, 0.0, z)
             }
         }
+    }
+
+    /// While a lift or drop carries an item at `p` up or down the middle: how high up the cell it rides (0 its floor,
+    /// 1 its top) and how far its carrier has swung out of the belt (0 to 1: out of the face at the column's foot,
+    /// back into it at the head, out all the way between). `None` on the way on or off, and on any other shape.
+    pub fn climb(&self, p: f32) -> Option<(f32, f32)> {
+        const SWING: f32 = 0.2; // share of the end piece's climb spent swinging out or folding back
+        if !self.shape.is_lift() {
+            return None;
+        }
+        let (a, b, from, to) = self.climb_span();
+        if !(a..=b).contains(&p) {
+            return None;
+        }
+        let f = (p - a) / (b - a);
+        let mut out: f32 = 1.0;
+        if a > 0.0 {
+            out = out.min(f / SWING);
+        }
+        if b < 1.0 {
+            out = out.min((1.0 - f) / SWING);
+        }
+        Some((from + (to - from) * f, out))
+    }
+
+    /// A lift's or drop's climb: the progress it starts and ends at (before and after, items come on and go off a
+    /// quarter of a cell's length) and the heights it runs from and to. Stacked pieces climb the whole way.
+    fn climb_span(&self) -> (f32, f32, f32, f32) {
+        let lift = self.shape == Shape::Lift;
+        let (on, off) = if lift { (self.lift_below, self.lift_above) } else { (self.lift_above, self.lift_below) };
+        let a = if on { 0.0 } else { LIFT_EDGE };
+        let b = if off { 1.0 } else { 1.0 - LIFT_EDGE };
+        let (from, to) = if lift { (0.0, 1.0) } else { (1.0, 0.0) };
+        (a, b, from, to)
     }
 
     /// Whether an item at `p` is in sight (not under an underpass hood).
