@@ -147,6 +147,38 @@ fn the_ghost_pole_goes_where_aimed_and_shift_snaps_it_to_full_reach() {
 }
 
 #[test]
+fn a_fibre_node_is_placed_like_a_pole_and_shift_lays_it_at_the_full_link() {
+    let node = block::FIBRE_NODE;
+    let (mut g, y) = on_a_platform(node.into(), 8);
+    aim_at(&mut g, v(4, y, 0), v(0, 1, 0));
+    assert_eq!(g.node_ghost(), None, "with no node near, the first goes where pointed");
+    let anchor = v(0, y + 1, 0);
+    put(&mut g, node, anchor);
+    let ghost = g.node_ghost().expect("a node is near");
+    assert_eq!((ghost.pos, ghost.anchor, ghost.full, ghost.free), (v(4, y + 1, 0), anchor, false, true));
+    assert!(g.power_label().contains("Links · 4 / 12 blocks"), "{}", g.power_label());
+    assert_eq!(g.power_boxes(), [4, y + 1, 0, 4, y + 1, 0, GHOST_GREEN]);
+    aim_at(&mut g, v(25, y, 0), v(0, 1, 0));
+    assert_eq!(g.node_ghost().map(|n| (n.pos, n.full)), Some((v(12, y + 1, 0), true)));
+
+    // Shift snaps to the full link along the view, and the click places it there.
+    aim_at(&mut g, v(4, y, 0), v(0, 1, 0));
+    g.body_mut().input.sprint = true;
+    assert_eq!(g.node_ghost().map(|n| (n.pos, n.full)), Some((v(12, y + 1, 0), true)));
+    tick_using(&mut g, true);
+    tick_using(&mut g, false);
+    let mut nodes: Vec<IVec3> = g.sim.factory.fibre_nodes().collect();
+    nodes.sort_by_key(|p| p.x);
+    assert_eq!(nodes, [anchor, v(12, y + 1, 0)]);
+    // The next one chains from the node just placed.
+    assert_eq!(g.node_ghost().map(|n| n.anchor), Some(v(12, y + 1, 0)));
+
+    // Ctrl leaves it to plain placement where aimed.
+    g.body_mut().input.crouch = true;
+    assert_eq!(g.node_ghost(), None);
+}
+
+#[test]
 fn a_pole_in_open_air_is_refused_and_one_against_a_wall_is_bolted_to_it() {
     let (mut g, y) = on_a_platform(POLE.into(), 8);
     put(&mut g, POLE, v(0, y + 1, 0));

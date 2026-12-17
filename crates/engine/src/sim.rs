@@ -151,6 +151,8 @@ pub struct Sim {
     pub taught: u32,
     /// Completed early-game quests bitmask (`quests/`, saved from `SAVE_VERSION` 126).
     pub quests: crate::quests::Quests,
+    /// Items each player leaves on the ground (`pickup.rs`, saved from `SAVE_VERSION` 127).
+    pub pickup: crate::pickup::PickupFilter,
     /// Events from the ticks since the last drain.
     pub events: Vec<SimEvent>,
     /// Actions not yet applied, sorted by (tick, player, sequence).
@@ -208,6 +210,7 @@ impl Sim {
             hints_reached: 0,
             taught: 0,
             quests: crate::quests::Quests::default(),
+            pickup: Default::default(),
             events: Vec::new(),
             pending: Vec::new(),
             next_seq: 0,

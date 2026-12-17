@@ -16,6 +16,7 @@ const GROUPS: [category: string, label: string][] = [
   ['sites', 'Sites'],
   ['cover', 'Satellite cover'],
   ['dry', 'Worked out'],
+  ['power', 'Power lines'],
 ];
 
 export class FilterPanel {

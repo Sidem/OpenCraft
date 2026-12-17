@@ -25,9 +25,11 @@ const TOAST_MS = 2600;
 const LAUNCHED = -100000;
 /** How often the target's detail text (deposit size, machine status) is refreshed. */
 const DETAIL_MS = 150;
-/** Extra status line and control chips for a belt item (`target_item_state`: 1 pointed, 2 selected, 3 out of reach, 4 in splitter). */
+/** Extra status line and control chips for a belt item (`target_item_state`: 1 pointed, 2 selected, 3 out of reach, 4 in splitter, 5 loose on the ground). */
 function itemHudExtras(state: number): { note: string; controls: HudControl[] } {
   switch (state) {
+    case 5:
+      return { note: '', controls: [{ spec: 'I', label: 'Pick up' }] };
     case 1:
       return { note: '', controls: [{ spec: 'I', label: 'Pick up' }, { spec: 'LMB', label: 'Keep selected' }] };
     case 2:

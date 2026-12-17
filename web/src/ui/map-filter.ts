@@ -1,6 +1,6 @@
 // Which points of interest the world map and the corner minimap show. A filter is a set of hidden categories, kept
 // in localStorage (a per-viewer convenience, not part of any world): the machines, towns, terraforming sites,
-// satellite cover and worked-out deposits as a group each, one category per ore (it covers deposits, ore seen at the surface and survey
+// satellite cover, worked-out deposits and power lines (map-power.ts) as a group each, one category per ore (it covers deposits, ore seen at the surface and survey
 // guesses of that ore, told apart by the mark's colour) and one per pin kind. The rules are pure functions (tested
 // in web/test/map-filter.test.mjs: no DOM and no enums in here), and so is reading the hover lines the engine
 // answers with; the chips that change the filter are in map-filter-panel.ts. To filter a new kind of mark: give it

@@ -4,7 +4,7 @@
 // slot to take it, Shift-click an inventory stack to put it in. Shows what the machine is doing, its buffers, the
 // recipe choice for machines where the player picks it, where a filter sends what (ui/filter-panel.ts), one-click put-in buttons, a
 // take-output button (a quarry's console is ui/quarry.ts; its Buffers button opens this), a pod launcher's or pad's channel
-// (ui/pod-channel.ts), and a depot's town (ui/town.ts) or an elevator anchor's climb (ui/elevator.ts) on top. Sections a machine doesn't use are hidden.
+// (ui/pod-channel.ts), a generator's priority (ui/power-order.ts), and a depot's town (ui/town.ts) or an elevator anchor's climb (ui/elevator.ts) on top. Sections a machine doesn't use are hidden.
 // Everything shown is read from the engine each frame (`machine_panel`); buttons queue engine actions. What it takes and
 // makes a minute and a second is the table of `rate-table.ts`.
 // A new machine with a panel needs no change here unless it adds a buffer role (`ROLE_LABELS`).
@@ -18,6 +18,7 @@ import type { Beside, InventoryPanel } from './inventory';
 import { MachineUpgrade } from './machine-upgrade';
 import { RecipePicker } from './machine-recipes';
 import { ChannelSection } from './pod-channel';
+import { PowerPriority } from './power-order';
 import { RateTable } from './rate-table';
 import { TownSection } from './town';
 
@@ -46,6 +47,7 @@ export class MachinePanel implements Beside {
   private readonly town: TownSection;
   private readonly elevator: ElevatorSection;
   private readonly upgrade: MachineUpgrade;
+  private readonly priority: PowerPriority;
   private readonly roleLabels: Map<number, string>;
   private pos: [number, number, number] = [0, 0, 0];
   private block = -1;
@@ -76,8 +78,9 @@ export class MachinePanel implements Beside {
     top.append(this.status, this.powerBtn);
     this.upgrade = new MachineUpgrade(game, icon);
     this.rates = new RateTable(game, icon);
+    this.priority = new PowerPriority(game);
     const state = h('section', 'mp-state');
-    state.append(this.upgrade.el, top, this.rates.el, this.efficiency, this.progress, this.fire, this.slots, this.take);
+    state.append(this.upgrade.el, top, this.priority.el, this.rates.el, this.efficiency, this.progress, this.fire, this.slots, this.take);
 
     this.put.append(h('h3', '', 'Put in from your inventory'), this.inserts);
     this.filter = new FilterSection(game, icon);
@@ -139,6 +142,7 @@ export class MachinePanel implements Beside {
     const [, recipe, progress, fire, choosable, count] = data;
     this.bar.style.transform = `scaleX(${progress / 1000})`;
     this.upgrade.update(this.pos);
+    this.priority.update(this.pos);
     this.title = g.machine_name(...this.pos) || this.title; // an upgrade changes the Mk in the heading
     this.town.update(this.pos);
     this.elevator.update(this.pos);

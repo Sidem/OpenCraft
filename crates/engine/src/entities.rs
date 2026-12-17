@@ -3,7 +3,8 @@
 //! Items fall and slide only while their position is in a loaded chunk (elsewhere they wait), float up
 //! through water and bob at its surface, drifting slowly each its own way, are
 //! pulled towards the nearest [`Collector`] (a player) in reach once their pickup delay has passed and
-//! that collector has room, and despawn after [`DESPAWN_SECONDS`]. Drawn as small boxes through
+//! that collector has room (and doesn't leave that item on the ground: `pickup.rs`; one picked up by hand, `grab`,
+//! flies to that player from further), and despawn after [`DESPAWN_SECONDS`]. Drawn as small boxes through
 //! `factory::push_box` (`push_item_box`, which a co-op client's view of the host's items uses too).
 //! Every item gets an `id` when spawned, unique while the game runs (not saved), so a client can
 //! follow it between the host's updates. Items lying still merge into stacks (`merge.rs`), so `count` can
@@ -28,6 +29,8 @@ const GRAVITY: f64 = 22.0;
 const DESPAWN_SECONDS: f32 = 300.0;
 const MAGNET_RADIUS: f64 = 2.4;
 const PICKUP_RADIUS: f64 = 0.7;
+/// A loose item picked up by hand (`ItemEntity::grab`) flies to its player from this far (a little past arm's reach).
+const GRAB_RADIUS: f64 = 7.0;
 /// Rising speed in water, and how quickly water brings an item to it (per second).
 const FLOAT_SPEED: f64 = 1.0;
 const WATER_DRAG: f64 = 3.0;
@@ -43,6 +46,9 @@ pub struct ItemEntity {
     pub age: f32,
     pub pickup_delay: f32,
     on_ground: bool,
+    /// The player (slot) who picked it up by hand (`pickup.rs`): it flies to them whatever their filter says and
+    /// whoever else is near. Not saved.
+    pub grab: Option<u8>,
 }
 
 #[derive(Default)]
@@ -54,17 +60,31 @@ pub struct Items {
 }
 
 /// Something items fly to: a player's body centre and a scratch copy of its inventory, which the
-/// pickups fill so later items see the room that is left.
+/// pickups fill so later items see the room that is left; its player slot, and the items it leaves on the ground
+/// unless grabbed (`pickup.rs`).
 pub struct Collector {
     pub center: Vec3,
     pub room: Inventory,
+    pub player: u8,
+    pub skip: Vec<ItemId>,
+}
+
+impl Collector {
+    /// Whether loose item `e` flies to this collector from `dist` away, if it has room.
+    fn pulls(&self, e: &ItemEntity, dist: f64) -> bool {
+        match e.grab {
+            Some(p) if p == self.player => dist < GRAB_RADIUS,
+            Some(_) => false,
+            None => dist < MAGNET_RADIUS && e.age >= e.pickup_delay && self.skip.binary_search(&e.item).is_err(),
+        }
+    }
 }
 
 impl Items {
     pub fn spawn(&mut self, pos: Vec3, vel: Vec3, item: ItemId, count: u32, pickup_delay: f32) {
         self.next_id = self.next_id.wrapping_add(1);
         let id = self.next_id;
-        self.list.push(ItemEntity { id, pos, vel, item, count, age: 0.0, pickup_delay, on_ground: false });
+        self.list.push(ItemEntity { id, pos, vel, item, count, age: 0.0, pickup_delay, on_ground: false, grab: None });
     }
 
     /// What a save keeps of each item (`on_ground` is recomputed every step).
@@ -129,12 +149,10 @@ impl Items {
             }
 
             let mut nearest: Option<(usize, f64)> = None;
-            if e.age >= e.pickup_delay {
-                for (c, col) in collectors.iter().enumerate() {
-                    let dist = (col.center - e.pos).length();
-                    if dist < MAGNET_RADIUS && nearest.is_none_or(|(_, d)| dist < d) && col.room.space_for(e.item) > 0 {
-                        nearest = Some((c, dist));
-                    }
+            for (c, col) in collectors.iter().enumerate() {
+                let dist = (col.center - e.pos).length();
+                if col.pulls(e, dist) && nearest.is_none_or(|(_, d)| dist < d) && col.room.space_for(e.item) > 0 {
+                    nearest = Some((c, dist));
                 }
             }
             if let Some((c, dist)) = nearest {
@@ -153,7 +171,7 @@ impl Items {
                     e.count = left;
                 }
                 // Fly straight at the player, accelerating as it gets closer.
-                let speed = 5.0 + (MAGNET_RADIUS - dist) * 8.0;
+                let speed = 5.0 + (MAGNET_RADIUS - dist).max(0.0) * 8.0;
                 e.vel = to_player * (speed / dist.max(1e-3));
                 e.pos += e.vel * dt;
                 e.on_ground = false;

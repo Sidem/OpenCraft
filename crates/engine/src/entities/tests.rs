@@ -7,7 +7,7 @@ fn dry(_: Vec3) -> bool {
 }
 
 fn collector(x: f64, y: f64, z: f64) -> Collector {
-    Collector { center: Vec3::new(x, y, z), room: Inventory::default() }
+    Collector { center: Vec3::new(x, y, z), room: Inventory::default(), player: 0, skip: Vec::new() }
 }
 
 #[test]
@@ -52,6 +52,36 @@ fn the_nearest_player_with_room_gets_the_item() {
     let mut full = collector(1.2, 0.9, 0.5);
     full.room.add(ItemId(2), INVENTORY_SLOTS as u32 * MAX_STACK);
     assert_eq!(pickups(&mut [collector(2.0, 0.9, 0.5), full]), vec![(0, 1)]);
+}
+
+#[test]
+fn a_skipped_item_stays_until_grabbed_and_then_flies_from_further() {
+    // The nearer player leaves stone on the ground: the further one, still in reach, gets it.
+    let mut skipper = collector(1.2, 0.9, 0.5);
+    skipper.skip = vec![ItemId(1)];
+    skipper.player = 1;
+    assert_eq!(pickups(&mut [collector(2.0, 0.9, 0.5), skipper]), vec![(0, 1)]);
+
+    let mut alone = collector(1.2, 0.9, 0.5);
+    alone.skip = vec![ItemId(1)];
+    assert_eq!(pickups(&mut [alone]), vec![], "nobody else: it stays");
+
+    // Grabbed by hand from 5 blocks off (past the magnet), it flies over whatever the filter says.
+    let mut items = Items::default();
+    items.spawn(Vec3::new(0.5, 0.2, 0.5), Vec3::ZERO, ItemId(1), 1, 0.0);
+    items.list[0].grab = Some(3);
+    let mut far = collector(5.5, 0.9, 0.5);
+    far.skip = vec![ItemId(1)];
+    far.player = 3;
+    let mut other = collector(1.0, 0.9, 0.5);
+    other.player = 2;
+    let mut cols = [other, far];
+    let mut got = Vec::new();
+    for _ in 0..120 {
+        let mut floor = |_: i32, y: i32, _: i32| y < 0;
+        items.update(1.0 / 60.0, &mut cols, &mut floor, &dry, &|_: Vec3| true, |c, _, n| got.push((c, n)));
+    }
+    assert_eq!(got, vec![(1, 1)], "only the player who grabbed it, though the other stands nearer");
 }
 
 #[test]

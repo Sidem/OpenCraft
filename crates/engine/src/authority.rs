@@ -159,7 +159,8 @@ impl Game {
             let (Some(body), Some(core)) = (body, self.sim.player(id)) else { continue };
             ids.push(id);
             let center = body.pos + Vec3::new(0.0, player::HEIGHT * 0.5, 0.0);
-            collectors.push(Collector { center, room: core.inventory.clone() });
+            let skip = self.sim.pickup.list(core.key).to_vec();
+            collectors.push(Collector { center, room: core.inventory.clone(), player: slot as u8, skip });
         }
         let world = &self.sim.world;
         let mut boxes = |x, y, z| world.cell_boxes(x, y, z);
@@ -173,6 +174,13 @@ impl Game {
         self.items.update_boxes(TICK, &mut collectors, &mut boxes, &water, &loaded, collected);
         for (id, item, count) in picked {
             self.act_as(id, Action::PickUp { item, count });
+        }
+    }
+
+    /// Player `id` picked up loose item `item_id` by hand: it flies to them (a client draws the host's items only).
+    pub(crate) fn grab(&mut self, id: PlayerId, item_id: u32) {
+        if let Some(e) = self.items.list.iter_mut().find(|e| e.id == item_id) {
+            e.grab = Some(id.0);
         }
     }
 

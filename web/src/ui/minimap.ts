@@ -2,7 +2,7 @@
 // one pixel per block column, north up, centred on the local player) in a round frame, an arrow for the
 // local player's facing and one per co-op player (pinned to the rim when out of range). The image is
 // redrawn at most 4 times a second and only when the engine says it changed; the ore, deposit and
-// machine marks (`minimap_marks`, colours from the engine) and the player's pins (pins.ts; those out of
+// machine marks (`minimap_marks`, colours from the engine), power lines (map-power.ts) and the player's pins (pins.ts; those out of
 // range sit on the rim, pointing the way) go on an overlay canvas at the same rate, clipped by the round
 // frame; the map filters (map-filter.ts) hide marks and pins, and resting the cursor on one shows what it is
 // (map-info.ts, while the cursor is free: in a menu or panel). Under it sit the XYZ readout with its facing signs (compass.ts), the season chip (season-chip.ts) and the weather chip (weather-chip.ts). N toggles them all for this page only: a new game or reload always starts with the map shown, and `update`
@@ -18,6 +18,7 @@ import { CHIP_PX, SeasonChip } from './season-chip';
 import { WEATHER_CHIP_PX, WeatherChip } from './weather-chip';
 import type { MapFilter } from './map-filter';
 import { infoAt, type MapInfo } from './map-info';
+import { drawPowerLines } from './map-power';
 
 const REDRAW_MS = 250;
 /** How near (CSS px) the pointer must rest to a mark or a pin for the info box. */
@@ -105,6 +106,12 @@ export class Minimap {
     const w = this.overlay.width, px = w / this.size, half = this.size / 2;
     const marks = this.filter.marks(all, n);
     c.clearRect(0, 0, w, w);
+    if (this.filter.shows('power')) {
+      const cx = Math.floor(this.game.player_x()), cz = Math.floor(this.game.player_z());
+      const lines = this.game.world_map_power(cx - half, cz - half, cx + half, cz + half);
+      const at = (x: number, z: number): [number, number] => [(x - cx + half) * px, (z - cz + half) * px];
+      drawPowerLines(c, lines, at, Math.max(1, px * 0.8));
+    }
     c.lineWidth = Math.max(1, px);
     for (let i = 0; i < marks.length; i += n) {
       drawMark(c, (marks[i] + half + 0.5) * px, (marks[i + 1] + half + 0.5) * px, marks[i + 2], marks[i + 3], px);

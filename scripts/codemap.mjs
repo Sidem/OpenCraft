@@ -16,6 +16,7 @@ export const ENGINE_LAYERS = {
     'offhand', 'left_hand', 'line_hook', 'research', 'codex', 'milestones', 'ghosts', 'drones',
     'lifters', 'helpers', 'blueprint', 'signs', 'led', 'street', 'satellites', 'pods', 'opening',
     'settlements', 'elevator', 'shape', 'colour', 'hints', 'lessons', 'quests', 'farm', 'stock', 'fish', 'rest',
+    'pickup',
   ],
   factory: ['factory'],
   content: ['block', 'item', 'food', 'wood', 'recipes', 'item_models', 'textures'],
@@ -28,7 +29,7 @@ export const ENGINE_LAYERS = {
     'train_tools', 'dock_tools', 'cargo_tools', 'site_hands', 'helper_hands', 'drone_hands', 'lifter_hands',
     'stall_lesson', 'need_lesson', 'recipe_lesson', 'upgrade_lesson', 'blueprint_lesson', 'planner_lesson',
     'map_lesson', 'first_steps', 'prospect', 'seismic', 'survey', 'telescope', 'bladerang', 'rope_hands',
-    'flame_hands', 'flares', 'rod_hands',
+    'flame_hands', 'flares', 'rod_hands', 'grab',
   ],
   presentation: [
     'mesher', 'entities', 'avatars', 'halos', 'fire_view', 'wire_props', 'held_light', 'drone_view',
@@ -43,7 +44,7 @@ export const CORE = [
   'sim', 'action', 'bytes', 'join', 'math', 'deposits', 'daytime', 'inventory', 'equipment', 'offhand', 'tools',
   'crafting', 'perks', 'mode', 'research', 'codex', 'milestones', 'ghosts', 'drones', 'helpers', 'blueprint',
   'satellites', 'pods', 'opening', 'settlements', 'shape', 'colour', 'factory', 'farm', 'stock', 'fish', 'block', 'item', 'food', 'recipes',
-  'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters', 'rest', 'quests',
+  'chunk', 'world', 'worldgen', 'noise', 'weather', 'lifters', 'rest', 'quests', 'pickup',
 ];
 
 /** Presentation / local-player-hands / API modules forbidden from being imported by CORE. */

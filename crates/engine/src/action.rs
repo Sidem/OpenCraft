@@ -581,6 +581,10 @@ pub enum Action {
     SetWake {
         target: u8,
     },
+    /// The order fuelled power sources are drawn on, or one generator's priority (`factory/dispatch.rs`).
+    Dispatch(crate::factory::dispatch::DispatchChange),
+    /// This player's pickup filter, or a loose item picked up by hand (`pickup.rs`).
+    Pickup(crate::pickup::PickupChange),
 }
 
 mod apply;

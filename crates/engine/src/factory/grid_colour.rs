@@ -77,6 +77,36 @@ impl Power {
 }
 
 impl Factory {
+    /// The power lines and poles touching block columns `lo..=hi` (x, z), for the maps' power layer: `[ax, az, bx, bz,
+    /// 0xRRGGBB]` each, in the colour of its grid; a pole is a line from itself to itself. Cables and the wires between
+    /// them are left out (they hang under a pole).
+    pub fn map_power_lines(&self, lo: (i32, i32), hi: (i32, i32)) -> Vec<i32> {
+        let mut out = Vec::new();
+        if self.dirty {
+            return out;
+        }
+        let rgb = |i: u32| {
+            let [r, g, b] = PALETTE[usize::from(self.power.pole_layer(i) - tex::GRID_FIRST)].1;
+            i32::from(r) << 16 | i32::from(g) << 8 | i32::from(b)
+        };
+        let mut line = |i: u32, j: u32| {
+            let (Some(a), Some(b)) = (self.poles.get(i as usize), self.poles.get(j as usize)) else { return };
+            let (a, b) = (a.pos, b.pos);
+            let seen = a.x.max(b.x) >= lo.0 && a.x.min(b.x) <= hi.0 && a.z.max(b.z) >= lo.1 && a.z.min(b.z) <= hi.1;
+            if seen {
+                out.extend([a.x, a.z, b.x, b.z, rgb(i)]);
+            }
+        };
+        let cable = |i: u32| self.poles.get(i as usize).is_none_or(|p| p.is_cable());
+        for &(i, j) in self.power.wires.iter().filter(|&&(i, j)| !cable(i) && !cable(j)) {
+            line(i, j);
+        }
+        for i in (0..self.poles.len() as u32).filter(|&i| !cable(i)) {
+            line(i, i);
+        }
+        out
+    }
+
     /// Grid accent boxes for pole `i` at offset-relative `rel`.
     pub(super) fn write_pole_accent(&self, out: &mut Vec<f32>, i: usize, rel: Vec3) {
         let p = &self.poles[i];

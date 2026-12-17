@@ -21,6 +21,7 @@ mod buffer;
 mod cable;
 mod capsule;
 mod describe;
+pub mod dispatch;
 pub mod efficiency;
 mod facts;
 mod fibre;
@@ -33,6 +34,7 @@ mod hitbox;
 mod joined;
 mod lab;
 mod laser;
+mod lift_join;
 mod lines;
 mod links;
 mod machine;
@@ -106,6 +108,8 @@ use belt::Belt;
 #[cfg(test)]
 pub(crate) use belt::BELT_HEIGHT;
 pub(crate) use belt::BELT_TIERS;
+use dispatch::Dispatch;
+pub use fibre::{preview_node, LINK as FIBRE_LINK};
 use fibre::{Data, Node};
 pub use forecast::DepositForecast;
 use generator::Generator;
@@ -238,6 +242,8 @@ pub struct Factory {
     nets: sensor::Nets,
     /// Anchors of machines manually switched off (`switch.rs`, sorted, saved from version 80).
     manual_off: Vec<IVec3>,
+    /// The order fuelled sources are drawn on, and per-machine priorities (`dispatch.rs`, saved from version 127).
+    pub dispatch: Dispatch,
     /// Tests only: leave wires to `connect` (else every relink wires by range, `hook_by_reach`).
     #[cfg(test)]
     pub(crate) by_hand: bool,
@@ -404,7 +410,7 @@ impl Factory {
         self.remove(pos);
         let shape = if shape == Shape::Lift && facing & LIFT_DROP != 0 { Shape::Drop } else { shape };
         let mut belt = Belt::new(pos, facing, shape, tier);
-        if shape == Shape::Flat {
+        if shape.bends() {
             belt.bend = bend_of(facing);
         }
         add_to(&mut self.belts, belt, &mut self.at, Slot::Belt);
@@ -475,6 +481,7 @@ impl Factory {
 
     /// Removes the machine at `pos`, returning whatever it was holding or carrying.
     pub fn remove(&mut self, pos: IVec3) -> Vec<Stack> {
+        let anchor = self.anchor_of(pos).unwrap_or(pos);
         let Some(slot) = self.at.remove(&pos) else { return Vec::new() };
         self.dirty = true;
         self.layout_gen = self.layout_gen.wrapping_add(1);
@@ -498,6 +505,7 @@ impl Factory {
         self.prune_signals();
         self.prune_tracks();
         self.prune_manual_off(pos);
+        self.dispatch.moved(anchor, None);
         contents.extend(self.derail_at(pos));
         contents
     }

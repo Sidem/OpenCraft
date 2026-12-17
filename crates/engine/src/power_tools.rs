@@ -21,9 +21,11 @@
 //!
 //! To change the spacing rule: [`plan_pole`]. The preview: a ghost pole, wire and cables
 //! (`write_power_preview`), the outline boxes (`power_boxes`) and the label (`power_label`), which
-//! `api/hud.rs` forwards. A long-distance pole is placed like a machine; its preview is `long_pole.rs`.
+//! `api/hud.rs` forwards. A long-distance pole is placed like a machine; its preview is `long_pole.rs`. Fibre nodes
+//! are placed the way poles are (`fibre_nodes.rs`).
 
 mod cables;
+mod fibre_nodes;
 mod long_pole;
 mod signals;
 mod wire;
@@ -68,6 +70,8 @@ pub struct PowerTools {
     signal_from: Option<IVec3>,
     /// Whether the held long-distance pole's spot linked when last looked at (`long_pole.rs`'s edge cue).
     long_cue: Option<bool>,
+    /// The last fibre node this tool sent and the ticks since (`fibre_nodes.rs`).
+    last_node: Option<(IVec3, u32)>,
 }
 
 /// The next pole: where, the pole it is placed from, its tier, and how it stands.
@@ -229,6 +233,9 @@ impl Game {
         if let Some(last) = self.tools.last.as_mut() {
             last.2 = last.2.saturating_add(1);
         }
+        if let Some(last) = self.tools.last_node.as_mut() {
+            last.1 = last.1.saturating_add(1);
+        }
         self.update_long_pole_cue();
         if self.update_signal_hand() {
             return true;
@@ -256,6 +263,9 @@ impl Game {
             return false;
         }
         self.tools.down = true;
+        if let Some(owned) = self.use_fibre_node(edge, dt) {
+            return owned;
+        }
         if self.holds_cable() {
             if edge {
                 let cells = self.cable_drop();
@@ -311,6 +321,7 @@ impl Game {
     pub(crate) fn power_boxes(&self) -> Vec<i32> {
         let mut out = self.wire_boxes();
         out.extend(self.signal_boxes());
+        out.extend(self.node_boxes());
         let mut boxed = |lo: IVec3, hi: IVec3, colour: i32| out.extend([lo.x, lo.y, lo.z, hi.x, hi.y, hi.z, colour]);
         if let Some(g) = self.pole_ghost() {
             let ok = g.free && g.held_up;
@@ -333,7 +344,7 @@ impl Game {
 
     /// The HUD lines while poles, wiring or cables are in hand and aimed: a title, status, and control chips.
     pub(crate) fn power_label(&self) -> String {
-        if let Some(text) = self.wire_label().or_else(|| self.signal_label()) {
+        if let Some(text) = self.wire_label().or_else(|| self.signal_label()).or_else(|| self.node_label()) {
             return text;
         }
         if let Some(g) = self.pole_ghost() {
@@ -431,6 +442,7 @@ impl Game {
         }
         self.write_long_pole_preview(eye);
         self.write_signal_preview(eye);
+        self.write_node_preview(eye);
     }
 }
 

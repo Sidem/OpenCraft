@@ -29,8 +29,10 @@ use crate::math::{IVec3, Vec3};
 
 use super::belt::{Belt, BELT_HEIGHT, BELT_TIERS};
 use super::belt_curve::BEND_STRAIGHT;
+use super::lift_join::router_sends;
 use super::links::Slot;
 use super::render::{mark_belt_scroll, push_box, INSTANCE_FLOATS, PITCH};
+use super::router::Router;
 use super::DIRS;
 
 const UP: IVec3 = IVec3::new(0, 1, 0);
@@ -95,6 +97,11 @@ impl Shape {
         self == Shape::Power
     }
 
+    /// Can carry a bend (`belt_curve.rs`): a flat belt, or an underpass piece (which then is a turned exit).
+    pub fn bends(self) -> bool {
+        matches!(self, Shape::Flat | Shape::Entry | Shape::Exit)
+    }
+
     /// Flat belts and ramps: placement decides which (`derive_slopes`), not the block.
     pub fn sloped_by_placement(self) -> bool {
         matches!(self, Shape::Flat | Shape::Up | Shape::Down)
@@ -152,14 +159,15 @@ pub(super) fn derive_slopes(belts: &mut [Belt], at: &FxHashMap<IVec3, Slot>) {
 }
 
 /// Turns every lift column the way its neighbours call for: drops ([`Shape::Drop`]) when a belt facing the same
-/// way hands items in over its top (one cell behind and one up) and nothing stands behind its bottom to feed it
-/// there, otherwise lifts. Every piece of a column turns together. Reads only positions, directions, which belts
-/// are lifts and the non-lift shapes' kind (never a ramp's slope), so ramps can be derived after it.
-pub(super) fn derive_lift_ways(belts: &mut [Belt], at: &FxHashMap<IVec3, Slot>) {
+/// way hands items in over its top (one cell behind and one up), or a router sends items into its top
+/// (`lift_join.rs`), and nothing stands behind its bottom to feed it there, otherwise lifts. Every piece of a column
+/// turns together. Reads only positions, directions, which belts are lifts and the non-lift shapes' kind (never a
+/// ramp's slope), so ramps can be derived after it.
+pub(super) fn derive_lift_ways(belts: &mut [Belt], at: &FxHashMap<IVec3, Slot>, routers: &[Router]) {
     let ways: Vec<Shape> = belts
         .iter()
         .map(|b| match b.shape.is_lift() {
-            true if column_drops(belts, at, b.pos, b.dir) => Shape::Drop,
+            true if column_drops(belts, at, routers, b.pos, b.dir) => Shape::Drop,
             true => Shape::Lift,
             false => b.shape,
         })
@@ -173,7 +181,7 @@ pub(super) fn derive_lift_ways(belts: &mut [Belt], at: &FxHashMap<IVec3, Slot>) 
 /// in the column was already placed as a drop (`LIFT_DROP`), or when a belt facing `dir` feeds over its top and
 /// nothing stands behind its bottom. A drop column's bottom can feed the top of another below it, so this asks again
 /// of the feeding column, always a higher one.
-fn column_drops(belts: &[Belt], at: &FxHashMap<IVec3, Slot>, pos: IVec3, dir: u8) -> bool {
+fn column_drops(belts: &[Belt], at: &FxHashMap<IVec3, Slot>, routers: &[Router], pos: IVec3, dir: u8) -> bool {
     let d = DIRS[dir as usize];
     let lift_at = |q: IVec3| match at.get(&q) {
         Some(Slot::Belt(j)) if belts[*j as usize].shape.is_lift() && belts[*j as usize].dir == dir => {
@@ -197,12 +205,14 @@ fn column_drops(belts: &[Belt], at: &FxHashMap<IVec3, Slot>, pos: IVec3, dir: u8
     let feeder = top - d + UP;
     let fed_over_top = match at.get(&feeder) {
         Some(Slot::Belt(j)) if belts[*j as usize].dir == dir => match belts[*j as usize].shape {
-            s if s.is_lift() => lift_at(feeder - UP).is_none() && column_drops(belts, at, feeder, dir),
+            s if s.is_lift() => lift_at(feeder - UP).is_none() && column_drops(belts, at, routers, feeder, dir),
             s => s.sloped_by_placement() || s.flat_out(),
         },
         _ => false,
     };
-    fed_over_top && !at.contains_key(&(bottom - d))
+    let router_fed =
+        router_sends(routers, at, feeder, dir) || (top != bottom && router_sends(routers, at, top - d, dir));
+    (fed_over_top || router_fed) && !at.contains_key(&(bottom - d))
 }
 
 impl Belt {

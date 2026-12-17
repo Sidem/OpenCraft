@@ -180,6 +180,16 @@ impl Action {
                 Action::SetQuarry { pos: r.ivec3()?, width: r.u8()?, depth: r.u8()?, paused: r.bool()?, mode: r.u8()? }
             }
             128 => Action::InsertCount { pos: r.ivec3()?, item: r.item()?, count: r.u32()? },
+            129 => Action::Dispatch(match r.u8()? {
+                0 => crate::factory::dispatch::DispatchChange::Order([r.u8()?, r.u8()?, r.u8()?, r.u8()?, r.u8()?]),
+                1 => crate::factory::dispatch::DispatchChange::Priority { pos: r.ivec3()?, level: r.u8()? },
+                _ => return None,
+            }),
+            130 => Action::Pickup(match r.u8()? {
+                0 => crate::pickup::PickupChange::Skip { item: r.item()?, skip: r.bool()? },
+                1 => crate::pickup::PickupChange::Grab { id: r.u32()? },
+                _ => return None,
+            }),
             35 => Action::PlantGhost { pos: r.ivec3()?, block: r.block()?, facing: r.u8()?, tier: r.u8()? },
             _ => return None,
         })

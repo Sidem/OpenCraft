@@ -690,6 +690,8 @@ fn samples() -> Vec<Action> {
         Action::Untill { pos: IVec3::new(3, 64, -2) },
         Action::SetQuarry { pos, width: 3, depth: 2, paused: true, mode: 2 },
         Action::InsertCount { pos, item: crate::block::COAL_ORE.into(), count: 1 },
+        Action::Dispatch(crate::factory::dispatch::DispatchChange::Priority { pos, level: 2 }),
+        Action::Pickup(crate::pickup::PickupChange::Skip { item: IRON_PLATE, skip: true }),
     ]
 }
 

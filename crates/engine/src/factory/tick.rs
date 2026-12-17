@@ -48,6 +48,7 @@ impl Factory {
             order,
             changed,
             manual_off,
+            dispatch,
             sun,
             ..
         } = self;
@@ -56,7 +57,17 @@ impl Factory {
         let unlocked = research.machine_recipes_unlocked();
         process::sense_sources(processors, kinds, world, (orbit, sun), tick);
         power.balance(
-            generators, miners, processors, kinds, labs, pipework, quarries, research, &unlocked, manual_off, tick,
+            generators,
+            miners,
+            processors,
+            kinds,
+            labs,
+            pipework,
+            quarries,
+            research,
+            &unlocked,
+            manual_off,
+            (dispatch, tick),
         );
         data.balance((nodes, processors), power, &unlocked, research, (orbit, tick), manual_off);
         let mut sinks = Sinks { storages, processors, routers, generators, labs, miners: &mut [], unlocked: &unlocked };

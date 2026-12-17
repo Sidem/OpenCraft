@@ -241,6 +241,11 @@ impl Machine for Node {
 }
 
 impl Factory {
+    /// Where every fibre node stands (the node tool chains from them, `fibre_tools.rs`).
+    pub fn fibre_nodes(&self) -> impl Iterator<Item = IVec3> + '_ {
+        self.nodes.iter().map(|n| n.pos)
+    }
+
     /// The data bar of the processor `i`, for machines that make or use compute.
     pub(super) fn compute_line(&self, i: usize) -> Option<String> {
         use super::describe::hud_bar;
@@ -279,6 +284,12 @@ impl Factory {
             span(top(at, 0.9), top(cell, 0.7));
         }
     }
+}
+
+/// A node's model where none stands yet (the node tool's preview, `power_tools/fibre_nodes.rs`); `rel` is its cell
+/// centre relative to the camera.
+pub fn preview_node(out: &mut Vec<f32>, rel: Vec3) {
+    Node { pos: IVec3::ZERO }.model(out, rel, 0.0);
 }
 
 /// Union-find root with path halving.

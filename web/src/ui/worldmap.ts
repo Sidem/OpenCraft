@@ -6,7 +6,8 @@
 // is (map-info.ts). The image is redrawn only when the view or the explored map changes; marks, pins and players at most
 // 10 times a second. Pins live in pins.ts, their list in map-pin-list.ts. `showMachines` (analytics' "Show on map")
 // rings every machine of a kind and fits the view to them (map-focus-layer.ts); the pin editor is map-pin-editor.ts and the
-// weather measured by Weather Stations, with its layer buttons, map-weather.ts; fishing grounds, map-fish.ts.
+// weather measured by Weather Stations, with its layer buttons, map-weather.ts; fishing grounds, map-fish.ts; power
+// lines in their grids' colours, map-power.ts.
 // The dialog frame reuses the machine panel's styles (machine.css).
 
 import './machine.css';
@@ -15,6 +16,7 @@ import type { Game } from '../wasm/engine.js';
 import { button, h } from './dom';
 import { FilterPanel } from './map-filter-panel';
 import { MapKey } from './map-key';
+import { drawPowerLines } from './map-power';
 import { fitView } from './map-focus';
 import { MapFish } from './map-fish';
 import { MapFocus } from './map-focus-layer';
@@ -220,6 +222,10 @@ export class WorldMap {
     c.globalAlpha = 1;
     this.fish.draw(c, at, dpr, v);
     this.weather.draw(c, at, dpr, v);
+    if (this.filter.shows('power')) {
+      const lines = this.game.world_map_power(Math.floor(v.left), Math.floor(v.top), x1, z1);
+      drawPowerLines(c, lines, at, dpr * Math.max(1, Math.min(2.5, 1.5 / v.bpp)));
+    }
     const n = this.game.minimap_mark_fields();
     const marks = this.filter.marks(this.game.world_map_marks(Math.floor(v.left), Math.floor(v.top), x1, z1), n);
     c.lineWidth = dpr;

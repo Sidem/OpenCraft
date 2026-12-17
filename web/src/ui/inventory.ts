@@ -1,7 +1,7 @@
 // Inventory and build screen (E): 9 hotbar + 45-slot backpack pages (5×9, up to 279 with a Mk5 hauler pack),
 // equipment slots, unified search (Enter or Space focuses it; filters backpack, hotbar, box, build & creative menus),
 // rich hover tooltips (`item-tooltip.ts`), storage box / machine panels (`Beside`), controls bar (`slot-controls.ts`),
-// personal drone orders (`drone-slots.ts`), and box slot locks (`box-locks.ts`).
+// personal drone orders (`drone-slots.ts`), items left on the ground (`pickup-list.ts`), and box slot locks (`box-locks.ts`).
 
 import './inventory.css';
 import type { Game } from '../wasm/engine.js';
@@ -20,6 +20,7 @@ import { Pager } from './pager';
 import { type SlotContext, SlotControls } from './slot-controls';
 import { drawSlot, ICON_PX, type SlotView } from './slot-view';
 import { DroneSlots } from './drone-slots';
+import { PickupList } from './pickup-list';
 import { MealReserveBar } from './meal-reserve';
 import { bindInventoryKeys } from './inventory-keys';
 import type { TodoList } from './todo';
@@ -90,6 +91,7 @@ export class InventoryPanel {
   /** Dragging a stack out of the panel throws it. */
   private readonly drag: DragThrow;
   private readonly meals: MealReserveBar;
+  private readonly pickup: PickupList;
 
   constructor(
     private readonly game: Game,
@@ -176,7 +178,8 @@ export class InventoryPanel {
     sortPack.title = `Merge stacks and order the backpack by kind: ${game.sort_kinds()} (the hotbar stays as you set it)`;
     const packHead = h('div', 'inv-box-head');
     const drone = new DroneSlots(game, icon, this.slots.map((s) => s.root));
-    packHead.append(h('h3', '', 'Backpack'), this.packMatch, this.packPager.el, drone.button, sortPack);
+    this.pickup = new PickupList(game, icon);
+    packHead.append(h('h3', '', 'Backpack'), this.packMatch, this.packPager.el, this.pickup.button, drone.button, sortPack);
     this.packPager.onChange = () => this.showPackPage();
     this.packPager.wheel(pack);
     this.gearUpgrades = new GearUpgrades(game, icon);
@@ -185,7 +188,7 @@ export class InventoryPanel {
     this.meals = new MealReserveBar(game, icon);
     const hotRow = h('div', 'inv-hotbar-row');
     hotRow.append(bar, this.meals.el);
-    items.append(h('h3', '', 'Equipment'), gearRow, packHead, pack, h('h3', '', 'Hotbar'), hotRow, drone.bar);
+    items.append(h('h3', '', 'Equipment'), gearRow, packHead, pack, h('h3', '', 'Hotbar'), hotRow, drone.bar, this.pickup.bar);
 
     this.menu = new BuildMenu(game, icon, todo);
     this.menu.onCraft = () => this.onCraft();
@@ -320,6 +323,7 @@ export class InventoryPanel {
     if (boxData && boxData.length / 2 !== this.boxShown) this.showBoxSlots(boxData.length / 2); // upgraded: more slots
     this.boxLocks.update();
     this.meals.update();
+    this.pickup.update();
     const boxKey = boxData ? boxData.join(',') : '';
     if (v === this.version && boxKey === this.boxKey) return this.showControls();
     this.version = v;

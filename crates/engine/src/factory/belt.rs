@@ -128,9 +128,12 @@ pub fn most_a_minute(tier: u8) -> u32 {
 /// flat belt's bend (`belt_facing`).
 pub fn belt_preview(out: &mut Vec<f32>, pos: IVec3, facing: u8, shape: Shape, tier: u8, rel: Vec3, time: f64) {
     let mut belt = Belt::new(pos, facing, shape, tier);
-    if shape == Shape::Flat && bend_of(facing) != BEND_STRAIGHT {
+    if shape.bends() && bend_of(facing) != BEND_STRAIGHT {
         belt.bend = bend_of(facing);
         belt.curve_from = Some(belt.entry_side());
+        if shape.is_pass() {
+            belt.shape = Shape::Exit; // a bent underpass piece is always an exit
+        }
     }
     belt.model(out, rel, time);
 }
@@ -342,7 +345,7 @@ impl Machine for Belt {
         if r.version >= 116 {
             belt.pulse = r.bool()?;
         }
-        let bend_ok = belt.bend == BEND_STRAIGHT || (belt.bend < BENDS && shape == Shape::Flat);
+        let bend_ok = belt.bend == BEND_STRAIGHT || (belt.bend < BENDS && shape.bends());
         (dir < 4 && (tier as usize) < BELT_TIERS.len() && bend_ok).then_some(belt)
     }
 
@@ -373,7 +376,8 @@ impl Machine for Belt {
         if !shape.is_empty() {
             chips.push(shape.to_string());
         }
-        let bend = bend_words(self.bend).trim_start_matches(" · ").trim_start_matches(", ");
+        let words = if self.shape.is_pass() { super::belt_curve::turn_words(self.bend) } else { bend_words(self.bend) };
+        let bend = words.trim_start_matches(" · ").trim_start_matches(", ");
         if !bend.is_empty() {
             chips.push(bend.to_string());
         }
@@ -411,6 +415,9 @@ impl Machine for Belt {
         lines.push(flow);
         if !note.is_empty() {
             lines.push(note);
+        }
+        if self.shape == Shape::Exit {
+            lines.push("\tShift+R=Turn exit".to_string());
         }
         lines.join("\n")
     }

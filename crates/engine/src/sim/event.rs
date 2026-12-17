@@ -124,6 +124,11 @@ pub enum SimEvent {
         item: ItemId,
         count: u32,
     },
+    /// A player picks up loose item `id` by hand (`pickup.rs`): the authority pulls it to them.
+    Grab {
+        player: PlayerId,
+        id: u32,
+    },
     /// The world's `deposits` generator layer upgraded in place (`Action::UpgradeDeposits`).
     DepositsUpgraded,
     /// A grown tree caught fire (`sim/fire/blaze.rs`).

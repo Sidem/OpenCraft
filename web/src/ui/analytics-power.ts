@@ -1,7 +1,8 @@
 // Power tab of the analytics hub: how much power the grids make, from which kind of source, and which kinds of
 // machine use it, for all grids or one (the picker, analytics-grids.ts). Two stacked charts (supply by source, demand by machine kind) over the shared timescale, each with a
 // list that doubles as legend: click a row to leave it out of the chart, hover it to light its area. Source names and
-// colours come from the engine (`analytics_power_*`), machine kinds are blocks (names and icons as for items).
+// colours come from the engine (`analytics_power_*`), machine kinds are blocks (names and icons as for items). Under
+// the sources, the order fuel burns in (power-order.ts).
 
 import './analytics-panels.css';
 import { hex, kw, lastOf, Palette, readGraph } from './analytics-format';
@@ -9,6 +10,7 @@ import { LineChart, type Line } from './analytics-chart';
 import { GridPicker } from './analytics-grids';
 import { dot, iconCanvas, pointsFor, type Ctx, type Tab } from './analytics-tab';
 import { h } from './dom';
+import { PowerOrder } from './power-order';
 
 const TOTALS = 3; // rows before the sources: could give, given, asked for
 const WANTED = '#f87171';
@@ -89,6 +91,7 @@ export class PowerTab implements Tab {
   private readonly palette = new Palette();
   private readonly other = h('p', 'an-note');
   private readonly grids = new GridPicker(() => this.again());
+  private readonly order = new PowerOrder();
   private names: string[] = [];
   private colours: string[] = [];
   private ctx: Ctx | null = null;
@@ -104,6 +107,7 @@ export class PowerTab implements Tab {
       this.supplyChart.el,
       key,
       this.sources.list,
+      this.order.el,
       h('h3', '', 'Where the power goes'),
       this.useChart.el,
       this.users.list,
@@ -122,6 +126,7 @@ export class PowerTab implements Tab {
       this.names = g.analytics_power_sources().split('\n');
       this.colours = Array.from(g.analytics_power_source_colours(), hex);
     }
+    this.order.refresh(g);
     const grid = this.grids.refresh(g);
     const points = pointsFor(this.supplyChart.width);
     const graph = readGraph(g.analytics_power_graphs(ctx.secs, points, grid));

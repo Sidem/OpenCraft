@@ -204,6 +204,7 @@ impl Sim {
             Action::EditSign { pos, line, text, back, ink } => self.signs.edit(pos, line, &text, back, ink),
             Action::SetLed { pos, step, rgb } => self.set_led(pos, step, rgb),
             Action::SetMachineEnabled { pos, on } => self.factory.set_enabled(pos, on),
+            Action::Dispatch(change) => self.factory.change_dispatch(change),
             Action::ToggleDoor { pos } => self.toggle_door(pos),
             Action::Connect { pole, to } => self.connect(pole, to),
             Action::Disconnect { pole, to } => self.factory.disconnect(pole, to),
@@ -485,6 +486,8 @@ impl Sim {
                     self.rest.set_wake(player, t);
                 }
             }
+            Action::Pickup(crate::pickup::PickupChange::Skip { item, skip }) => self.pickup.set(core.key, item, skip),
+            Action::Pickup(crate::pickup::PickupChange::Grab { id }) => self.events.push(SimEvent::Grab { player, id }),
         }
     }
 }

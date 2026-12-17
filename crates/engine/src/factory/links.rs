@@ -14,6 +14,7 @@ use super::belt_shape::{derive_lift_ways, derive_slopes, Shape};
 use super::fibre::Data;
 use super::generator::Generator;
 use super::lab::Lab;
+use super::lift_join;
 use super::miner::Miner;
 use super::power::Power;
 use super::process::{self, Processor};
@@ -170,7 +171,7 @@ impl Factory {
     pub(crate) fn relink(&mut self) {
         self.dirty = false;
         let exit_of = derive_passes(&mut self.belts);
-        derive_lift_ways(&mut self.belts, &self.at);
+        derive_lift_ways(&mut self.belts, &self.at, &self.routers);
         derive_slopes(&mut self.belts, &self.at);
         let at = &self.at;
         let belts = &self.belts;
@@ -193,6 +194,9 @@ impl Factory {
             .map(|b| {
                 let back = b.pos - DIRS[b.dir as usize];
                 let (mut back_fed, mut sides, mut side) = (false, 0, None);
+                if b.shape == Shape::Exit && b.bend != BEND_STRAIGHT {
+                    return Some(b.entry_side()); // a curved underpass exit
+                }
                 if b.shape != Shape::Flat {
                     return None;
                 }
@@ -279,7 +283,10 @@ impl Factory {
                     Shape::Flat | Shape::Down | Shape::Exit | Shape::Power => into(b.pos + d, b.dir),
                     Shape::Up => into(b.pos + d + UP, b.dir),
                     Shape::Lift if above => shaped(b.pos + UP, Shape::Lift, b.dir).map_or(Link::None, start),
-                    Shape::Lift => into(b.pos + d + UP, b.dir),
+                    Shape::Lift => match into(b.pos + d + UP, b.dir) {
+                        Link::None => lift_join::router_ahead(at, b.pos + d),
+                        link => link,
+                    },
                     Shape::Drop if below => shaped(b.pos - UP, Shape::Drop, b.dir).map_or(Link::None, start),
                     Shape::Drop => into(b.pos + d, b.dir),
                     Shape::Entry => exit.map_or(Link::None, start),
@@ -293,6 +300,7 @@ impl Factory {
             let o = belt_at(pos + DIRS[s as usize]);
             o.filter(|&j| belts[j as usize].entry_side() == opposite(s) && belts[j as usize].shape.fed_from_back())
         };
+        let drop_top = |pos: IVec3, s: u8| lift_join::drop_top(belts, at, pos, s);
         let feeds = |pos: IVec3| -> Vec<u32> { (0..4u8).filter_map(|s| lead_away(pos, s)).collect() };
         // Miners and quarries: belts leading away, then machines on every face but `skip` (a miner's drill).
         let extractor_outs = |pos: IVec3, skip: usize| -> Vec<Link> {
@@ -319,8 +327,11 @@ impl Factory {
             .iter()
             .map(|p| p.side_faces().into_iter().filter_map(|(c, s)| lead_away(c, s)).collect())
             .collect();
-        let router_outs: Vec<[Option<u32>; 3]> =
-            self.routers.iter().map(|r| r.out_dirs().map(|s| lead_away(r.pos, s))).collect();
+        let router_outs: Vec<[Option<u32>; 3]> = self
+            .routers
+            .iter()
+            .map(|r| r.out_dirs().map(|s| lead_away(r.pos, s).or_else(|| drop_top(r.pos, s))))
+            .collect();
         let router_ins = super::router::merger_ins(&self.routers, belts, &outs);
         // Which port faces of each machine have a belt joined: one ending in an inlet, one leading away from an outlet.
         let process_linked: Vec<u64> = (processors.iter().enumerate())

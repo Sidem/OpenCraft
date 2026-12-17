@@ -87,6 +87,14 @@ impl Game {
         true
     }
 
+    /// The loose items as this game sees them (a client: as drawn): id, item and position.
+    pub(crate) fn loose_items(&self) -> Vec<(u32, ItemId, Vec3)> {
+        match &self.role {
+            Role::Client(c) => c.items.list.iter().map(|s| (s.id, s.item, s.pos)).collect(),
+            _ => self.items.list.iter().map(|e| (e.id, e.item, e.pos)).collect(),
+        }
+    }
+
     /// Box instances for the loose items: a client's view, glided on by `dt`, or this game's own.
     pub(crate) fn write_item_instances(&mut self, dt: f64, eye: Vec3) {
         let Role::Client(c) = &mut self.role else {

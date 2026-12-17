@@ -2,6 +2,8 @@
 //! way pair up by themselves: the first piece takes items under whatever lies between it and the next piece
 //! within its reach, which comes out as an exit. A piece with nothing in reach stays a dangling entry, and
 //! the next piece starts a new pair. The tier sets the reach (`UNDERPASS_SPAN`) and, as for belts, the speed.
+//! A bent piece (Shift+R, `belt_curve.rs`) is a curved exit: it pairs along the line items come in on and puts them
+//! out a quarter turn left or right; it never starts a pair.
 //!
 //! Invariants: roles are derived at every relink (`derive_passes`, before `derive_slopes`) from positions,
 //! directions and tiers alone, so the order of the belts doesn't matter and nothing about them is saved but
@@ -12,6 +14,7 @@
 use crate::math::sort_small_by_key;
 
 use super::belt::Belt;
+use super::belt_curve::BEND_STRAIGHT;
 use super::belt_shape::Shape;
 use super::DIRS;
 
@@ -27,11 +30,12 @@ pub fn span(tier: u8) -> i32 {
 pub(super) fn derive_passes(belts: &mut [Belt]) -> Vec<Option<u32>> {
     let mut exit_of = vec![None; belts.len()];
     let mut pieces: Vec<u32> = (0..belts.len() as u32).filter(|&i| belts[i as usize].shape.is_pass()).collect();
-    // Along each line, in the direction of travel.
+    // Along each line, in the direction of travel (a turned exit's line is the way items come in).
     let key = |b: &Belt| {
-        let d = DIRS[b.dir as usize];
+        let line = b.line_dir();
+        let d = DIRS[line as usize];
         let (along, side) = (b.pos.x * d.x + b.pos.z * d.z, if d.x != 0 { b.pos.z } else { b.pos.x });
-        (b.dir, b.pos.y, side, along)
+        (line, b.pos.y, side, along)
     };
     sort_small_by_key(&mut pieces, |&i| key(&belts[i as usize]));
     let mut open: Option<u32> = None;
@@ -45,6 +49,9 @@ pub(super) fn derive_passes(belts: &mut [Belt]) -> Vec<Option<u32>> {
             exit_of[e as usize] = Some(i);
             belts[i as usize].shape = Shape::Exit;
             open = None;
+        } else if belts[i as usize].bend != BEND_STRAIGHT {
+            // A turned piece only ever comes up: with no entry in reach it waits, unpaired, as an exit.
+            belts[i as usize].shape = Shape::Exit;
         } else {
             belts[i as usize].shape = Shape::Entry;
             open = Some(i);

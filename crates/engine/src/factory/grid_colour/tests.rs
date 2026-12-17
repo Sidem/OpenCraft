@@ -47,6 +47,31 @@ fn wiring_two_grids_together_gives_them_one_colour() {
 }
 
 #[test]
+fn the_map_shows_each_line_and_pole_in_its_grid_colour_where_it_is_in_view() {
+    let mut f = poles(&[0, 4, 8, 40]);
+    f.connect(at(0), at(4));
+    f.connect(at(4), at(8));
+    f.update(&mut World::new(1, 2), 2, &mut Vec::new());
+    let (blue, orange) = (0x0072b2, 0xe69f00);
+    let lines = f.map_power_lines((-1, -1), (50, 1));
+    let mut rows: Vec<[i32; 5]> = lines.chunks(5).map(|c| [c[0], c[1], c[2], c[3], c[4]]).collect();
+    rows.sort();
+    assert_eq!(
+        rows,
+        [
+            [0, 0, 0, 0, blue],
+            [0, 0, 4, 0, blue],
+            [4, 0, 4, 0, blue],
+            [4, 0, 8, 0, blue],
+            [8, 0, 8, 0, blue],
+            [40, 0, 40, 0, orange]
+        ]
+    );
+    // Only what touches the view: the line from 4 to 8 crosses x 5..6, its poles don't.
+    assert_eq!(f.map_power_lines((5, -1), (6, 1)), [4, 0, 8, 0, blue]);
+}
+
+#[test]
 fn more_grids_than_colours_repeat_the_accents_but_never_the_main_colour() {
     let grids: Vec<u32> = (0..8).collect();
     assert_eq!(assign(&grids), [0, 1, 2, 3, 4, 5, 1, 2]);

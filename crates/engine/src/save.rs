@@ -69,7 +69,9 @@ use crate::Game;
 /// 124 = `Inventory::selected` may be `NO_SLOT` (`HOTBAR_SLOTS`, empty hands / no hotbar slot selected).
 /// 125 = each quarry saves its excavation mode (`factory/quarry/dig_box.rs::QuarryMode`; older saves default to `Shaft`).
 /// 126 = completed early-game quest bitmask (`quests/`, `Sim::quests`; older saves start at 0 and auto-sync).
-pub const SAVE_VERSION: u32 = 126;
+/// 127 = the generator dispatch order and priorities (`factory/dispatch.rs`), then each player's pickup filter
+/// (`pickup.rs`), end the core (older saves draw in the old fixed order and pick up everything).
+pub const SAVE_VERSION: u32 = 127;
 /// The oldest format that still loads.
 const OLDEST_VERSION: u32 = 1;
 /// Formats only unreleased test builds of the farming update wrote, whose farm ids have moved since.

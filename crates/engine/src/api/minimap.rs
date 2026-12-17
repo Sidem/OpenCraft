@@ -94,6 +94,12 @@ impl Game {
         )
     }
 
+    /// The power lines and poles touching block columns x0..=x1, z0..=z1, for the maps' power layer: `[ax, az, bx, bz,
+    /// 0xRRGGBB]` each (world columns), in the colour of its grid; a pole alone is a line from itself to itself.
+    pub fn world_map_power(&self, x0: i32, z0: i32, x1: i32, z1: i32) -> Vec<i32> {
+        self.sim.factory.map_power_lines((x0, z0), (x1, z1))
+    }
+
     /// What the marks within `reach` blocks of column (x, z) are, nearest first, for the hover box: one line each,
     /// `shape<TAB>colour<TAB>title<TAB>detail` (shape and colour as in `world_map_marks`). Only what the player knows.
     pub fn world_map_describe(&self, x: i32, z: i32, reach: i32) -> String {

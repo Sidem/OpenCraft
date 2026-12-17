@@ -217,6 +217,7 @@ impl Factory {
                 }
             }
             self.relocate_manual_off(plan.old_anchor, plan.new_anchor);
+            self.dispatch.moved(plan.old_anchor, Some(plan.new_anchor));
         }
         self.dirty = true;
         self.layout_gen = self.layout_gen.wrapping_add(1);

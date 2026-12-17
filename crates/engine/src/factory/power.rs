@@ -6,14 +6,14 @@
 //!   The grids are derived from the stored wires (`rebuild`, run by `relink`), never saved.
 //! - Each tick `balance` adds up what each grid's machines need in kW (a miner while it drills, a
 //!   electric processor (a constructor) while it works, a lab while it researches,
-//!   a pump while it has room, a quarry while it digs), then takes it from the generators in list
-//!   order, each up to its tier's power (`GENERATOR_TIERS`). A grid short of power runs its machines at
-//!   `speed` = supply / demand.
+//!   a pump while it has room, a quarry while it digs), then takes it from the sources: free ones first (sun,
+//!   accumulators, water, orbital power), then the fuelled ones in the world's dispatch order (`dispatch.rs`),
+//!   each up to its power. A grid short of power runs its machines at `speed` = supply / demand.
 //! - Energy: a generator holds the energy of the fuel it lit, in kW·ticks (1 kJ = `TICK_RATE`
 //!   kW·ticks), and gives only what is drawn, so fuel lasts exactly as long as the load allows. It
 //!   lights the next item (`recipes::fuel_energy`) when what it holds can't cover this tick.
 //!
-//! Sources: generators, then steam turbines (`process/steam.rs`), then diesel generators (`process/diesel.rs`). Consumers: miners, electric processors,
+//! Fuelled sources: generators, steam turbines (`process/steam.rs`), reactors, gas and diesel. Consumers: miners, electric processors,
 //! labs, pumps and quarries. Burner processors (the smelter) burn their own fuel, and belts, splitters and
 //! filters need no power. To power a new machine: its `*_pole` list here (filled in `rebuild`), its
 //! demand in `balance`, a speed argument to its `step`, and its arm in `wiring.rs` (`powered_cells`).
@@ -21,24 +21,20 @@
 use rustc_hash::FxHashSet;
 
 use crate::block::{BlockId, LAB, MINER, PUMP, QUARRY};
-use crate::inventory::Stack;
 use crate::math::{IVec3, Vec3};
-use crate::recipes::fuel_energy;
 use crate::research::Research;
-use crate::TICK_RATE;
 
 use super::belt::Belt;
 use super::belt_power::{belt_bridges, tap_point};
+use super::dispatch::Dispatch;
 use super::generator::Generator;
 use super::lab::Lab;
 use super::laser::LOSS_DIVISOR;
 use super::miner::Miner;
 use super::pipes::{Part, Pipework};
 use super::pole::{dist2, hang_cable, linked, nearest_of, Pole};
-use super::power_mix::{Mix, Source, SOURCES};
-use super::process::{
-    run_diesel, run_gas, run_hydro, run_reactor, run_rectenna, run_renewables, run_turbine, Kinds, Processor,
-};
+use super::power_mix::{Mix, SOURCES};
+use super::process::{run_hydro, run_rectenna, run_renewables, Kinds, Processor};
 use super::quarry::Quarry;
 use super::router::Router;
 use super::wiring::{takes_pole, Hooked};
@@ -204,7 +200,7 @@ impl Power {
         research: &Research,
         unlocked: &[bool],
         manual_off: &[IVec3],
-        tick: u64,
+        (dispatch, tick): (&Dispatch, u64),
     ) {
         self.supply.iter_mut().for_each(|s| *s = 0);
         self.demand.iter_mut().for_each(|d| *d = 0);
@@ -227,37 +223,8 @@ impl Power {
         run_renewables(self, processors, kinds, tick);
         run_hydro(self, processors, &kinds.hydro);
         run_rectenna(self, processors, &kinds.rectenna);
-        run_reactor(self, processors, &kinds.reactor, manual_off);
-        for (i, g) in gens.iter_mut().enumerate() {
-            g.output = 0;
-            let Some(p) = self.gen_pole[i].filter(|_| !super::switch::is_listed(manual_off, g.pos)) else { continue };
-            let grid = self.pole_grid[p as usize] as usize;
-            let tier = g.stats();
-            let want = (self.demand[grid] - self.supply[grid].min(self.demand[grid])).min(tier.power);
-            if want > g.energy {
-                let s = g.fuel.slots[0];
-                if let Some(kj) = fuel_energy(s.item).filter(|_| !s.is_empty()) {
-                    g.fuel.take(0, 1);
-                    g.used.push(Stack { item: s.item, count: 1 });
-                    g.energy += kj * tier.yield_percent / 100 * TICK_RATE;
-                }
-            }
-            let could = if g.energy > 0 || g.fuel.total() > 0 { tier.power } else { 0 };
-            g.output = want.min(g.energy);
-            g.energy -= g.output;
-            self.give(Source::Generator, grid, g.output, could);
-        }
-        // Steam turbines fill what the generators left.
-        for &t in &kinds.turbine {
-            let t = t as usize;
-            let Some(p) = self.process_pole[t] else { continue };
-            let grid = self.pole_grid[p as usize] as usize;
-            let want = self.demand[grid] - self.supply[grid].min(self.demand[grid]);
-            let (given, could) = run_turbine(processors, t, want);
-            self.give(Source::Turbine, grid, given, could);
-        }
-        run_gas(self, processors, &kinds.gas, manual_off);
-        run_diesel(self, processors, &kinds.diesel, manual_off);
+        // Then the fuelled sources, in the world's dispatch order (`dispatch.rs`).
+        dispatch.run(self, gens, processors, kinds, manual_off);
     }
 
     /// Calls `f` with the pole, block and kW of every wired machine that asks for power now: the one list of

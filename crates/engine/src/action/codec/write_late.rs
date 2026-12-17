@@ -278,6 +278,36 @@ impl Action {
                 w.item(item);
                 w.u32(count);
             }
+            Action::Dispatch(change) => {
+                use crate::factory::dispatch::DispatchChange;
+                w.u8(129);
+                match change {
+                    DispatchChange::Order(ix) => {
+                        w.u8(0);
+                        ix.iter().for_each(|&i| w.u8(i));
+                    }
+                    DispatchChange::Priority { pos, level } => {
+                        w.u8(1);
+                        w.ivec3(pos);
+                        w.u8(level);
+                    }
+                }
+            }
+            Action::Pickup(change) => {
+                use crate::pickup::PickupChange;
+                w.u8(130);
+                match change {
+                    PickupChange::Skip { item, skip } => {
+                        w.u8(0);
+                        w.item(item);
+                        w.bool(skip);
+                    }
+                    PickupChange::Grab { id } => {
+                        w.u8(1);
+                        w.u32(id);
+                    }
+                }
+            }
             _ => unreachable!("written by `Action::write`"),
         }
     }

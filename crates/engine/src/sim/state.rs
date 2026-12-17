@@ -86,6 +86,8 @@ impl Sim {
         self.fruit.write_state(w);
         self.starter_grants.write_state(w);
         self.quests.write_state(w);
+        self.factory.dispatch.write_state(w);
+        self.pickup.write_state(w);
     }
 
     /// Restores what `write_state` wrote into a fresh `Sim` made with the same seed (`save.rs` lists the versions).
@@ -213,6 +215,10 @@ impl Sim {
             grants
         };
         self.quests = if r.version >= 126 { crate::quests::Quests::read_state(r)? } else { Default::default() };
+        if r.version >= 127 {
+            self.factory.dispatch = crate::factory::dispatch::Dispatch::read_state(r)?;
+            self.pickup = crate::pickup::PickupFilter::read_state(r)?;
+        }
         self.note_towns();
         Some(())
     }

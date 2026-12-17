@@ -5,6 +5,10 @@
 //! presentation only, so the core never reads either.
 //!
 //! The bend is relative to the heading, so turning a belt with R keeps its bend. To change the model: `curve_model`.
+//!
+//! An underpass piece bends too (a curved underpass): it is then always an exit, paired along the line items come in
+//! on (`line_dir`), and it puts them out turned to its heading. Shift+R on an exit turns its heading and keeps the line
+//! (`Factory::set_bend`).
 
 use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
@@ -50,12 +54,31 @@ pub const LIFT_DROP: u8 = 1 << 4;
 /// `facing` made valid for placing `block`: a quarter turn, plus the bend for a flat belt or `LIFT_DROP` for a lift.
 pub fn clean_facing(block: BlockId, facing: u8) -> u8 {
     let belt = machine(block).is_some_and(|m| m.kind == Kind::Belt);
-    if belt && Shape::of(block) == Shape::Flat {
+    if belt && Shape::of(block).bends() {
         belt_facing(facing, bend_of(facing))
     } else if belt && Shape::of(block) == Shape::Lift {
         (facing % 4) | (facing & LIFT_DROP)
     } else {
         facing % 4
+    }
+}
+
+/// Readout words for a bent underpass exit, after the heading.
+pub fn turn_words(bend: u8) -> &'static str {
+    match bend {
+        BEND_LEFT => ", turning left as items come up",
+        BEND_RIGHT => ", turning right as items come up",
+        _ => "",
+    }
+}
+
+/// The heading a turned underpass exit gets so its line (`Belt::line_dir`) stays `line`: straight on, or a quarter
+/// turn left or right of it.
+pub fn turned_dir(line: u8, bend: u8) -> u8 {
+    match bend {
+        BEND_LEFT => (line + 3) % 4,
+        BEND_RIGHT => (line + 1) % 4,
+        _ => line % 4,
     }
 }
 
@@ -76,6 +99,11 @@ impl Belt {
             BEND_RIGHT => (self.dir + 1) % 4,
             _ => (self.dir + 2) % 4,
         }
+    }
+
+    /// The heading items have when they come in (from `entry_side`): the line an underpass exit pairs along.
+    pub fn line_dir(&self) -> u8 {
+        (self.entry_side() + 2) % 4
     }
 
     /// Where an item at progress `p` rides on a corner taking items in from `side`, as an offset from the cell centre:

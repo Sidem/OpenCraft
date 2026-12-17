@@ -134,6 +134,8 @@ const LIFT_AT: f64 = 905.0;
 const LIFT_HEIGHT: f64 = 160.0;
 /// Items in a dock's stream at once, and streams a second.
 const POUR_ITEMS: usize = 5;
+/// The space between a Sculta body's top and the product display's plate, in blocks.
+const DISPLAY_GAP: f64 = 0.04;
 const POUR_RATE: f64 = 1.6;
 
 /// Draws `p`'s parts at `rel` (its anchor cell's centre relative to the camera), port openings last.
@@ -281,6 +283,7 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
             Look::Feed if p.progress == 0 => continue,
             Look::Feed => [tex::WHEAT_GRAIN; 3],
             Look::Product => {
+                at.y += display_lift(p, part);
                 super::display::draw(p, out, at, yaw, part.size, time);
                 continue;
             }
@@ -392,6 +395,18 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
         }
         _ => p.footprint().has_ports(),
     }
+}
+
+/// How far the product display of `p` (its slot `part`) is raised so its floor clears the Sculta body drawn at its Mk,
+/// by `DISPLAY_GAP`; 0 for a machine drawn from its parts, or one whose body stays under the slot.
+fn display_lift(p: &Processor, part: &Part) -> f64 {
+    lift_over(super::hybrid::body_top(p), part)
+}
+
+/// How far slot `part` is raised to clear a body whose top is at `top` (machine-local height).
+fn lift_over(top: Option<f64>, part: &Part) -> f64 {
+    let floor = f64::from(part.at[1]) - f64::from(part.size[1]) / 2.0;
+    top.map_or(0.0, |top| (top + DISPLAY_GAP - floor).max(0.0))
 }
 
 /// Items falling through the pour part centred at camera-relative `at`, `size` across and high: the first item the

@@ -92,7 +92,9 @@ const B: PlayerId = PlayerId(1);
 // FOOD-RETUNE: a full stomach is 72,000 ticks, not 108,000 (previous: 16_028_729_023_735_455_569, which setting every
 // player's satiety back to 108,000 still gives).
 // Save 126: early-game quests bitmask (`Sim::quests`, 8 bytes; updated for playtest quest progression: opening Q0–Q1 + small-grid Q2–Q3).
-const GOLDEN_HASH: u64 = 10_173_364_153_492_105_621;
+// Save 127: power dispatch order and priorities, per-player pickup skip lists, appended (dropping both writes gives
+// the previous 10_173_364_153_492_105_621).
+const GOLDEN_HASH: u64 = 939_980_191_726_407_519;
 
 /// Generates the chunks around `p` (no meshing), as streaming around a player would.
 fn load_around(sim: &mut Sim, p: IVec3) {

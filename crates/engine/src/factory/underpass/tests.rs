@@ -65,6 +65,60 @@ fn only_pieces_facing_the_same_way_in_the_same_line_pair() {
     assert_eq!((shape(&f, 0, 0, 0), shape(&f, 2, 0, 0)), (Entry, Exit));
 }
 
+/// An entry at x = 0 facing east fed from a box behind it, and an exit at x = 3 turned by `bend`: where its items go.
+fn turned_line(bend: u8) -> Factory {
+    use crate::block::IRON_ORE;
+    use crate::factory::tests::stocked_box;
+    let mut f = Factory::default();
+    stocked_box(&mut f, IVec3::new(-1, 0, 0), IRON_ORE.into(), 6);
+    place(&mut f, UNDERPASS_IN, IVec3::new(0, 0, 0), EAST, 0);
+    place(&mut f, UNDERPASS_IN, IVec3::new(3, 0, 0), EAST, 0);
+    run(&mut f, 0.1, |_| {});
+    assert!(f.set_bend(IVec3::new(3, 0, 0), bend), "Shift+R turns an exit");
+    // Boxes straight on and to both sides of the exit.
+    for p in [IVec3::new(4, 0, 0), IVec3::new(3, 0, -1), IVec3::new(3, 0, 1)] {
+        f.add_storage(p);
+    }
+    f
+}
+
+#[test]
+fn a_turned_exit_stays_paired_and_puts_items_out_to_its_side() {
+    use crate::block::IRON_ORE;
+    use crate::factory::{BEND_LEFT, BEND_RIGHT};
+    let count = |f: &Factory, x, z| f.storage_count_at(IVec3::new(x, 0, z), IRON_ORE.into());
+    for (bend, heading, x, z) in [(BEND_STRAIGHT, EAST, 4, 0), (BEND_LEFT, 0, 3, -1), (BEND_RIGHT, 2, 3, 1)] {
+        let mut f = turned_line(bend);
+        run(&mut f, 0.1, |_| {});
+        let exit = f.belt_at(IVec3::new(3, 0, 0));
+        assert_eq!((exit.shape, exit.dir, exit.line_dir()), (Shape::Exit, heading, EAST), "bend {bend}");
+        run(&mut f, 20.0, |_| {});
+        assert_eq!(count(&f, x, z), 6, "bend {bend}: every item comes up and turns");
+        assert_eq!(count(&f, 4, 0) + count(&f, 3, -1) + count(&f, 3, 1), 6);
+    }
+}
+
+#[test]
+fn a_turned_piece_placed_by_itself_is_an_exit_and_survives_a_save() {
+    use crate::bytes::{ByteReader, ByteWriter};
+    use crate::factory::{belt_facing, BEND_LEFT};
+    let mut f = Factory::default();
+    place(&mut f, UNDERPASS_IN, IVec3::new(0, 0, 0), EAST, 0);
+    // Heading north and taking items in from its left (the west): it comes up on the entry's east line.
+    place(&mut f, UNDERPASS_IN, IVec3::new(4, 0, 0), belt_facing(0, BEND_LEFT), 0);
+    place(&mut f, UNDERPASS_IN, IVec3::new(9, 0, 0), belt_facing(0, BEND_LEFT), 0); // nothing in reach
+    run(&mut f, 0.1, |_| {});
+    let shapes = |f: &Factory| [0, 4, 9].map(|x| f.belt_at(IVec3::new(x, 0, 0)).shape);
+    assert_eq!(shapes(&f), [Shape::Entry, Shape::Exit, Shape::Exit], "a turned piece never starts a pair");
+    assert_eq!(f.belt_at(IVec3::new(0, 0, 0)).out, Link::Belt { belt: 1, mid: false });
+    let mut w = ByteWriter::default();
+    f.write_state(&mut w);
+    let mut g = Factory::read_state(&mut World::new(1, 2), &mut ByteReader::new(&w.bytes)).unwrap();
+    run(&mut g, 0.1, |_| {});
+    assert_eq!(shapes(&g), shapes(&f));
+    assert_eq!(g.placed_as(IVec3::new(4, 0, 0)), Some((belt_facing(0, BEND_LEFT), 0)), "blueprints keep the turn");
+}
+
 #[test]
 fn the_old_exit_block_is_just_an_underpass_and_the_roles_survive_a_save() {
     use crate::bytes::{ByteReader, ByteWriter};

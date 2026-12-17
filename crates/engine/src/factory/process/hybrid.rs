@@ -27,6 +27,15 @@ pub(super) fn draw_static(p: &Processor, out: &mut Vec<f32>, centre: Vec3, yaw: 
     true
 }
 
+/// The top of the Sculta body drawn for `p` (machine-local height from the footprint centre), when one is drawn.
+/// The product display stands on it (`model.rs`), so a taller Mk's body never pokes into the display.
+pub(super) fn body_top(p: &Processor) -> Option<f64> {
+    if crate::item_models::building_placed_icon() {
+        return None;
+    }
+    body(p.spec.block, p.tier).map(|b| b.centre[1] + f64::from(b.size[1]) / 2.0)
+}
+
 /// A mesh's tint (`push_mesh`): its tier, and for a part drawn every frame the status lamp's state from live status.
 /// A static body is cached until its chunk changes, so its status lamps stay off.
 fn tint(p: &Processor, live: bool) -> u16 {

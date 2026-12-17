@@ -1,0 +1,71 @@
+/* Generator order (power-order.ts): the fuelled kinds' chips in the Power tab and a generator's priority switch in
+   its machine panel. */
+
+.po-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.po-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.po-rank {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.po-move {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.po-move:hover:not(:disabled) {
+  color: var(--accent);
+}
+
+.po-move:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.po-priority {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.po-label {
+  margin-right: 6px;
+  color: var(--muted);
+}
+
+.po-level {
+  padding: 3px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.po-level[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

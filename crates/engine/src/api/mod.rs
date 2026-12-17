@@ -16,6 +16,7 @@ mod content;
 mod crafting;
 mod creative;
 mod debug;
+mod dispatch;
 mod drone;
 mod elevator;
 mod far_terrain;

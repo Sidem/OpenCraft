@@ -240,18 +240,26 @@ impl Game {
 
     /// The name of the belt item shown (the one the crosshair is on, else the selected one), or empty: the readout's
     /// title then.
+    /// A loose item on the ground in the crosshair counts too (I picks it up).
     pub fn target_item_name(&self) -> String {
-        self.shown_item().map_or_else(String::new, |aim| crate::item::name(aim.item).to_string())
+        let item = self.shown_item().map(|aim| aim.item).or_else(|| self.aimed_loose_item().map(|(_, item, _)| item));
+        item.map_or_else(String::new, |item| crate::item::name(item).to_string())
     }
 
     /// What the pick-up key does with the shown belt item: 0 no item, 1 pointed at, 2 selected, 3 selected but out of
-    /// reach, 4 selected but inside a splitter or filter.
+    /// reach, 4 selected but inside a splitter or filter, 5 a loose item on the ground pointed at.
     pub fn target_item_state(&self) -> u8 {
-        self.item_state() as u8
+        match self.item_state() as u8 {
+            0 if self.aimed_loose_item().is_some() => 5,
+            state => state,
+        }
     }
 
     /// Picks up the shown belt item (the host's pick-up key); nothing when there is none or it cannot be taken.
     pub fn take_target_item(&mut self) {
+        if self.shown_item().is_none() && self.grab_aimed_item() {
+            return;
+        }
         self.take_shown_item();
     }
 

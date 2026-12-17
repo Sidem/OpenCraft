@@ -173,6 +173,36 @@ fn no_part_covers_the_studs() {
     }
 }
 
+/// Every Mk of a machine drawn by a Sculta body is taller or shorter than its old parts: the product display stands
+/// clear above the body at every Mk (the Assembler's Mk2+ bodies used to poke into it), and never floats needlessly.
+#[test]
+fn the_product_display_stands_above_every_mk_of_a_sculta_body() {
+    use super::super::sculta::body;
+    let sculpted: Vec<&ProcessSpec> = SPECS.iter().filter(|s| body(s.block, 0).is_some()).collect();
+    assert!(sculpted.iter().any(|s| s.block == crate::block::ASSEMBLER));
+    for spec in sculpted {
+        let block = spec.block;
+        for slot in displays(spec) {
+            let floor = f64::from(lo(slot, 1));
+            for tier in 0..5 {
+                let body = body(block, tier).unwrap();
+                let top = body.centre[1] + f64::from(body.size[1]) / 2.0;
+                let raised = floor + lift_over(Some(top), slot);
+                assert!(
+                    raised >= top + DISPLAY_GAP - 1e-6,
+                    "block {block} Mk{}: display floor {raised} in the body (top {top})",
+                    tier + 1
+                );
+                assert!(
+                    raised <= floor.max(top + DISPLAY_GAP) + 1e-6,
+                    "block {block} Mk{}: raised further than needed",
+                    tier + 1
+                );
+            }
+        }
+    }
+}
+
 fn displays(spec: &ProcessSpec) -> impl Iterator<Item = &Part> {
     spec.parts.iter().filter(|p| matches!(p.look, Look::Product))
 }
