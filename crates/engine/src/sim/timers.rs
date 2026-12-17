@@ -12,6 +12,8 @@
 //! kind and at most `MAX_TIMERS` (new ones beyond that are dropped). `Sim::step` runs the due ones after
 //! the tick's actions; a timer checks its condition again when it fires. Delays are exponential draws
 //! from `Sim.rng` with a half-life per kind; growth runs fast in spring and waits out the winter (`daytime.rs`).
+//! Grass takes natural soil quickly but disturbed soil (dirt with bare faces, `sod.rs`) only after game days, and
+//! growth timers stop at `GROWTH_TIMER_CAP` so they leave room for the rest.
 //!
 //! To add a timed rule: a `TimerKind` (append: saves store it as a byte), its check in `block_changed`
 //! and its effect in `fire`.
@@ -39,8 +41,17 @@ use super::sod::SOD_HALF_LIFE;
 pub const MAX_TIMERS: usize = 4096;
 /// Half-lives in seconds.
 const LEAF_HALF_LIFE: f64 = 5.0;
+/// Grass onto natural soil no edit has touched (a hillside's step): the world catching up, so it is quick.
 const GRASS_GROW_HALF_LIFE: f64 = 30.0;
+/// Grass onto disturbed soil (dirt an edit dug open or placed: bare faces, `sim/sod.rs`) waits this long at least, at
+/// the year-round growth rate (half that in spring), so a quarry floor or a fresh trench never greens while you look.
+const DISTURBED_GRASS_MIN: f64 = 2400.0;
+/// Half-life past that minimum: grass creeps back over dug soil over game days, not seconds.
+const DISTURBED_GRASS_HALF_LIFE: f64 = 2400.0;
 const GRASS_DIE_HALF_LIFE: f64 = 15.0;
+/// Growth timers (grass, sod) wait while this many timers are pending: slow ones sit for days, and must never crowd
+/// out leaf, sapling or ice timers. The grass sweep and later block changes start them again.
+pub(crate) const GROWTH_TIMER_CAP: usize = MAX_TIMERS * 3 / 4;
 /// Removing a log checks the leaves this far away (in each axis).
 const LEAF_CHECK_RADIUS: i32 = 6;
 /// A leaf stays while a log is at most this many face steps away through leaves.
@@ -115,6 +126,11 @@ impl BlockTimers {
     /// Whether a timer of `kind` is pending at `pos`.
     pub fn pending(&self, pos: IVec3, kind: TimerKind) -> bool {
         self.list.iter().any(|t| t.pos == pos && t.kind == kind)
+    }
+
+    /// Drops the pending timer of `kind` at `pos`, if any.
+    pub(crate) fn cancel(&mut self, pos: IVec3, kind: TimerKind) {
+        self.list.retain(|t| t.pos != pos || t.kind != kind);
     }
 
     pub fn write_state(&self, w: &mut ByteWriter) {
@@ -305,12 +321,18 @@ impl Sim {
         }
     }
 
-    /// Starts the grass timers `p` calls for, if any: dirt that can green grows, grass with every face covered dies,
-    /// turf with bare faces grows over them.
+    /// Starts the grass timers `p` calls for, if any: dirt that can green grows (slowly if an edit disturbed it),
+    /// grass with every face covered dies, turf with bare faces grows over them.
     pub(crate) fn check_grass(&mut self, p: IVec3) {
         let b = self.block(p);
         match b {
-            DIRT if self.grass_can_grow(p) => self.schedule(p, TimerKind::GrassGrow, GRASS_GROW_HALF_LIFE),
+            DIRT if self.grass_can_grow(p) => {
+                if self.world.bare_anywhere(p) == 0 {
+                    self.schedule(p, TimerKind::GrassGrow, GRASS_GROW_HALF_LIFE);
+                } else {
+                    self.schedule_after(p, TimerKind::GrassGrow, DISTURBED_GRASS_MIN, DISTURBED_GRASS_HALF_LIFE);
+                }
+            }
             GRASS if self.buried(p) => self.schedule(p, TimerKind::GrassDie, GRASS_DIE_HALF_LIFE),
             _ => {}
         }
@@ -408,6 +430,9 @@ impl Sim {
     /// Schedules `kind` at `pos` after `min` seconds plus an exponential delay with the given half-life; growth (grass,
     /// sod, saplings) takes that long at summer's rate, follows the season and is quicker in rain (`weather::growth_due`).
     pub(super) fn schedule_after(&mut self, pos: IVec3, kind: TimerKind, min: f64, half_life: f64) {
+        if matches!(kind, TimerKind::GrassGrow | TimerKind::SodGrow) && self.timers.len() >= GROWTH_TIMER_CAP {
+            return;
+        }
         let u = 1.0 - self.rng.next_f64(); // (0, 1]
         let ticks = ((min - u.ln() * half_life / std::f64::consts::LN_2) * TICK_RATE as f64) as u64;
         let due = match kind {

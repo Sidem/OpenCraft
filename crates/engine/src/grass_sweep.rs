@@ -11,7 +11,7 @@ use crate::action::Action;
 use crate::block::{BlockId, DIRT, STONE};
 use crate::math::IVec3;
 use crate::net::Role;
-use crate::sim::{can_green, TimerKind};
+use crate::sim::{can_green, TimerKind, GROWTH_TIMER_CAP};
 use crate::Game;
 
 /// Columns within this many blocks of a body, on each axis.
@@ -22,7 +22,7 @@ const DEPTH: i32 = 24;
 impl Game {
     /// One column near each body: queues growth for the first dirt in it that could green.
     pub(crate) fn sweep_grass(&mut self) {
-        if matches!(self.role, Role::Client(_)) {
+        if matches!(self.role, Role::Client(_)) || self.sim.timers.len() >= GROWTH_TIMER_CAP {
             return;
         }
         let world = &self.sim.world;

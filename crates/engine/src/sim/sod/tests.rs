@@ -48,13 +48,16 @@ fn a_dug_hole_shows_soil_walls_that_grass_grows_back_over_on_every_core() {
     assert_eq!(a.world.bare_anywhere(at(-1, SKY, 0)), 1 << 0);
     assert_eq!(a.world.bare_anywhere(at(1, SKY, 1)), 0, "a diagonal neighbour keeps its faces");
     assert!(a.timers.pending(wall, TimerKind::SodGrow));
-    run(&mut a, 80);
+    assert_eq!(a.world.bare_anywhere(at(0, SKY - 1, 0)), 1 << 2, "the dirt the hole bared is disturbed soil");
+    // Spring halves `SOD_MIN` (a world starts in spring) and the heaviest rain halves it again.
+    let quickest = (SOD_MIN / 4.0) as u32;
+    run(&mut a, quickest);
     assert_eq!(a.world.bare_anywhere(wall), WEST, "still soil while the hole is fresh");
-    run(&mut a, 520);
-    run(&mut b, 600);
+    run(&mut a, 1800 - quickest);
+    run(&mut b, 1800);
     assert_eq!(a.state_hash(), b.state_hash());
     let walls = [at(1, SKY, 0), at(-1, SKY, 0), at(0, SKY, 1), at(0, SKY, -1)];
-    assert!(walls.iter().all(|&p| a.world.bare_anywhere(p) == 0), "grown back within ten minutes");
+    assert!(walls.iter().all(|&p| a.world.bare_anywhere(p) == 0), "grown back within half an hour");
 }
 
 #[test]

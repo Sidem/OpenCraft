@@ -65,6 +65,12 @@ pub const fn is_turf(b: BlockId) -> bool {
     b == GRASS || (b >= RUSTY_SOIL && b <= PALE_SOIL)
 }
 
+/// Soil that keeps bare faces (`sim/sod.rs`): turf, and dirt, whose bare faces mark soil an edit disturbed.
+#[inline]
+pub const fn holds_sod(b: BlockId) -> bool {
+    is_turf(b) || b == DIRT
+}
+
 /// The same hints where the surface is sand; they drop sand.
 pub const RUSTY_SAND: BlockId = 40;
 pub const DARK_SAND: BlockId = 41;

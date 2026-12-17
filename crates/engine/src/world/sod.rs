@@ -1,10 +1,10 @@
 //! Bare turf faces on `World` (core state, stored sparsely in `chunk.rs`; the rules are `sim/sod.rs`): getters and
 //! setters that work in loaded and unloaded chunks alike, and their save bytes (from `SAVE_VERSION` 90).
 //!
-//! Invariants: a cell's mask is a bit per face (`mesher::FACES` order) and lives only on turf (`block::is_turf`);
-//! changing a cell's block clears it (`Chunk::set`). A change in a loaded chunk remeshes it.
+//! Invariants: a cell's mask is a bit per face (`mesher::FACES` order) and lives only on turf and dirt
+//! (`block::holds_sod`); changing a cell's block clears it (`Chunk::set`). A change in a loaded chunk remeshes it.
 
-use crate::block::is_turf;
+use crate::block::holds_sod;
 use crate::bytes::{ByteReader, ByteWriter};
 use crate::chunk::{Chunk, CHUNK_VOLUME};
 use crate::math::{sort_small_by_key, IVec3};
@@ -28,12 +28,12 @@ impl World {
         }
     }
 
-    /// Sets the bare turf faces at `p` anywhere in the world; `false` when out of bounds, not turf, or unchanged.
+    /// Sets the bare faces at `p` anywhere in the world; `false` when out of bounds, not turf or dirt, or unchanged.
     pub fn set_bare_anywhere(&mut self, p: IVec3, mask: u8) -> bool {
         if !(0..WORLD_HEIGHT).contains(&p.y) || mask & !ALL_FACES != 0 || mask == self.bare_anywhere(p) {
             return false;
         }
-        if mask != 0 && !is_turf(self.block_anywhere_or_generate(p)) {
+        if mask != 0 && !holds_sod(self.block_anywhere_or_generate(p)) {
             return false;
         }
         let (c, (x, y, z)) = (chunk_of(p), local_of(p));

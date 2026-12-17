@@ -198,6 +198,25 @@ fn it_skips_ore_bedrock_and_what_is_not_ground() {
 }
 
 #[test]
+fn a_pit_dug_in_a_meadow_stays_soil_long_after() {
+    // Grass over four layers of dirt; the quarry takes the grass and one dirt layer, baring a dirt floor and walls.
+    let mut sim = quarry_on_flat_ground(true);
+    fill(&mut sim, at(-12, 96, -8), at(30, 99, 8), DIRT);
+    sim.apply(P, Action::SetQuarry { pos: Q, width: 5, depth: 2, paused: false, mode: 0 });
+    belt_to_box(&mut sim);
+    run(&mut sim, 60);
+    assert_eq!(quarry(&sim).status, QuarryStatus::Done);
+    let wall = at(6, 99, 0);
+    assert_ne!(sim.world.bare_anywhere(wall), 0, "the pit's wall is disturbed soil");
+    assert!(sim.timers.pending(wall, crate::sim::TimerKind::GrassGrow), "it can green, in time");
+    run(&mut sim, 600);
+    let floor = (1..=5).flat_map(|x| (-2..=2).map(move |z| at(x, 98, z)));
+    let walls = (1..=5).flat_map(|x| [at(x, 99, -3), at(x, 99, 3)]).chain((-2..=2).map(|z| at(6, 99, z)));
+    let green = floor.chain(walls).filter(|&p| sim.world.block_anywhere_or_generate(p) == GRASS).count();
+    assert_eq!(green, 0, "ten minutes after digging, the floor and walls are still soil");
+}
+
+#[test]
 fn it_waits_while_paused_full_or_unpowered_then_carries_on() {
     let mut sim = quarry_on_flat_ground(false);
     run(&mut sim, 3);

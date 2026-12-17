@@ -146,20 +146,73 @@ fn meadow(sim: &mut Sim, r: i32) {
 }
 
 #[test]
-fn bare_dirt_beside_grass_greens_edge_inwards_on_every_core() {
+fn dug_dirt_stays_bare_for_long_then_greens_from_the_edge_on_every_core() {
+    let (mut a, mut b) = (Sim::new(SEED, 2), Sim::new(SEED, 2));
+    for sim in [&mut a, &mut b] {
+        meadow(sim, 3);
+        // Dig the grass off a 3 × 3 patch, baring (disturbing) the dirt below.
+        for z in -1..=1 {
+            for x in -1..=1 {
+                sim.apply(A, Action::BreakBlock { pos: at(x, SKY, z) });
+            }
+        }
+    }
+    let (edge, middle) = (at(1, SKY - 1, 0), at(0, SKY - 1, 0));
+    assert_eq!(a.world.bare_anywhere(edge), 1 << 2, "the dug top is disturbed soil");
+    assert!(a.timers.pending(edge, TimerKind::GrassGrow));
+    run(&mut a, 600);
+    run(&mut b, 600);
+    assert_eq!(a.state_hash(), b.state_hash());
+    let patch = || (-1..=1).flat_map(|z| (-1..=1).map(move |x| at(x, SKY - 1, z)));
+    assert!(patch().all(|p| a.block(p) == DIRT), "ten minutes after digging, the soil is still bare");
+    // Then the edge greens first.
+    let mut seconds = 600;
+    while patch().all(|p| a.block(p) == DIRT) {
+        assert!(seconds < 4 * 3600, "an edge cell greens within four hours");
+        run(&mut a, 60);
+        seconds += 60;
+    }
+    assert!(f64::from(seconds) > QUICKEST_DISTURBED, "{seconds} s");
+    assert_eq!(a.block(middle), DIRT, "the middle waits for an edge cell to green");
+}
+
+/// The shortest wait of grass on disturbed soil, in seconds: spring halves it (a world starts in spring) and the
+/// heaviest rain halves it again (`weather::growth_due`).
+const QUICKEST_DISTURBED: f64 = DISTURBED_GRASS_MIN / 4.0;
+
+#[test]
+fn placed_dirt_is_disturbed_and_waits() {
+    let mut sim = Sim::new(SEED, 2);
+    meadow(&mut sim, 2);
+    sim.apply(A, Action::BreakBlock { pos: at(0, SKY, 0) });
+    place(&mut sim, at(0, SKY, 0), DIRT);
+    assert_eq!(sim.world.bare_anywhere(at(0, SKY, 0)), 1 << 2, "its open top is bare");
+    assert_eq!(sim.world.bare_anywhere(at(0, SKY - 1, 0)), 0, "covered again below");
+    let timer = sim.timers.list.iter().find(|t| t.pos == at(0, SKY, 0) && t.kind == TimerKind::GrassGrow);
+    let wait = timer.expect("it can green").due - sim.tick;
+    assert!(wait as f64 >= QUICKEST_DISTURBED * f64::from(TICK_RATE), "{wait} ticks");
+}
+
+#[test]
+fn natural_dirt_beside_grass_greens_quickly_edge_inwards_on_every_core() {
     let (mut a, mut b) = (Sim::new(SEED, 2), Sim::new(SEED, 2));
     for sim in [&mut a, &mut b] {
         meadow(sim, 5);
-        // Dig the grass off a 5 × 5 patch, baring the dirt below.
+        // A 5 × 5 patch of soil the world left bare (no edit touched it), seeded the way the grass sweep does.
         for z in -2..=2 {
             for x in -2..=2 {
-                sim.apply(A, Action::BreakBlock { pos: at(x, SKY, z) });
+                sim.world.set_block_anywhere(at(x, SKY, z), AIR);
+            }
+        }
+        for z in -2..=2 {
+            for x in -2..=2 {
+                sim.apply(A, Action::GrowGrass { pos: at(x, SKY - 1, z) });
             }
         }
     }
     let ring = |x: i32, z: i32| 2 - x.abs().max(z.abs()); // 0 = the patch's edge, 2 = its middle
     assert!(a.timers.pending(at(2, SKY - 1, 0), TimerKind::GrassGrow));
-    // Inner cells got timers while the grass next to them was still there; they recheck when fired.
+    assert_eq!(a.world.bare_anywhere(at(2, SKY - 1, 0)), 0, "natural soil");
     assert!(!a.grass_can_grow(at(1, SKY - 1, 0)), "only the edge touches grass");
     let mut greened = [[0u32; 5]; 5];
     for s in 1..=600 {
@@ -187,7 +240,7 @@ fn bare_dirt_beside_grass_greens_edge_inwards_on_every_core() {
 }
 
 #[test]
-fn covered_grass_turns_to_dirt_and_grows_back_when_uncovered() {
+fn covered_grass_turns_to_dirt_and_grows_back_slowly_when_uncovered() {
     let mut sim = Sim::new(SEED, 2);
     meadow(&mut sim, 2);
     place(&mut sim, at(0, SKY + 1, 0), STONE);
@@ -195,8 +248,9 @@ fn covered_grass_turns_to_dirt_and_grows_back_when_uncovered() {
     run(&mut sim, 180);
     assert_eq!(sim.block(at(0, SKY, 0)), DIRT);
     sim.apply(A, Action::BreakBlock { pos: at(0, SKY + 1, 0) });
+    assert!(sim.timers.pending(at(0, SKY, 0), TimerKind::GrassGrow));
     run(&mut sim, 300);
-    assert_eq!(sim.block(at(0, SKY, 0)), GRASS);
+    assert_eq!(sim.block(at(0, SKY, 0)), DIRT, "uncovered soil is disturbed: grass takes days, not minutes");
 }
 
 /// A 7 × 7 sod on a stone slab in the sky: stone, dirt, grass. The dirt's rim faces open air.
