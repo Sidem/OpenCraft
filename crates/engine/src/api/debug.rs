@@ -24,8 +24,23 @@ impl Game {
     /// Scene building for tests and recordings: gives one `block` and places it at once at `(x, y, z)`
     /// facing `facing`, bypassing reach and co-op routing (like `debug_desync`, solo worlds only).
     pub fn place_at(&mut self, x: i32, y: i32, z: i32, block: u16, facing: u8) {
+        self.place_item_at(x, y, z, ItemId::block(block).0, facing);
+    }
+
+    /// Scene building: activate a finite research topic with all other research unlocked.
+    /// Only for normal-world debug recordings; creative worlds complete the research tree on load.
+    pub fn prepare_scene_research(&mut self, tech: u8) -> bool {
+        !self.is_creative() && self.sim.factory.research.prepare_scene(tech)
+    }
+
+    /// Scene building with an actual inventory item, including Mk2-Mk5 items.
+    /// Uses the same existing debug placement action as place_at; no new game rule.
+    pub fn place_item_at(&mut self, x: i32, y: i32, z: i32, item: u16, facing: u8) {
         let me = self.local;
-        let item = ItemId::block(block);
+        let item = ItemId(item);
+        if item.places().is_none() {
+            return;
+        }
         self.sim.apply(me, Action::Give { item, count: 1 });
         let Some(slot) = self.sim.player(me).and_then(|p| p.inventory.slots.iter().position(|s| s.item == item)) else {
             return;

@@ -36,6 +36,11 @@ mod livestock;
 mod machines;
 mod machines_plant;
 mod placed;
+
+/// Placed-icon generation uses the original procedural parts.
+pub(crate) fn building_placed_icon() -> bool {
+    placed::is_building()
+}
 mod plants;
 mod power;
 mod shapes;

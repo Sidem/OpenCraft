@@ -78,7 +78,7 @@ export class ShadowPass {
       terrainProgram(gl, shapedVert, SHADOW_DEPTH_FRAG, ['SHAPED', 'CUTOUT', 'DEPTH_ONLY'], md),
     ];
     const prog = createProgram(gl, boxVert, SHADOW_DEPTH_FRAG, ['CUTOUT', 'BOXES', 'DEPTH_ONLY']);
-    this.boxDepth = { prog, u: uniforms(gl, prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_round', 'u_tex'] as const) };
+    this.boxDepth = { prog, u: uniforms(gl, prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_round', 'u_mesh', 'u_tex'] as const) };
     this.cascades = REACH.map(() => ({ eye: [0, 0, 0], light: [0, 1, 0], mat: new Float32Array(16), drawn: false, dirty: true }));
   }
 

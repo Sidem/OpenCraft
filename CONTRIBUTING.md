@@ -27,3 +27,8 @@ small and cheap to read. They apply to people and agents alike.
 3. Open a pull request. **Merging to `main` deploys the live site**, so only the maintainer merges.
 
 By contributing you agree that your work is licensed under the [MIT license](LICENSE).
+
+### Art development
+
+For 3D asset work follow AGENTS.md and tools/sculta/README.md. Install the pinned authoring tool with
+`npm run art:setup`; build and check generated art separately from the normal game runtime.

@@ -92,6 +92,12 @@ jobs:
 
       - run: npm ci
 
+      # Generated meshes must match their tools/sculta sources under the pinned release.
+      - name: Sculta art check
+        run: |
+          npm run art:setup
+          npm run art:check
+
       - name: Build engine
         run: npm run build:wasm
 

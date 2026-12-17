@@ -42,3 +42,6 @@ __pycache__/
 # Planning store, active specs and legacy backup: local only
 /plan/
 /docs/specs/
+
+# Offline Sculta development runtime (never shipped in the game bundle)
+/.sculta/

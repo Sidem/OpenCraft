@@ -1,10 +1,12 @@
 name: CI
 
-# Pull requests and non-main branches (pushes to main are checked and deployed by pages.yml).
+# Pull requests and non-main branches (pushes to main are checked and deployed by pages.yml). workflow_dispatch
+# lets sculta-release.yml start CI on its review PR: PRs opened with GITHUB_TOKEN trigger no pull_request runs.
 on:
   pull_request:
   push:
     branches-ignore: [main, itch]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +38,12 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      # Generated meshes must match their tools/sculta sources under the pinned release.
+      - name: Sculta art check
+        run: |
+          npm run art:setup
+          npm run art:check
 
       - name: Build engine
         run: npm run build:wasm

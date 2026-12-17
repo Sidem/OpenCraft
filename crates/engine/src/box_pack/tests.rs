@@ -138,3 +138,20 @@ fn a_runaway_angle_still_lands_in_its_turn() {
     let want = f64::from(yaw).rem_euclid(std::f64::consts::TAU) as f32;
     assert!(same_angle(decode(pack_one(rec(&out))).yaw, want, TAU / 65536.0));
 }
+
+#[test]
+fn authored_mesh_id_does_not_change_transform_or_light() {
+    let mut out = Vec::new();
+    crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, -0.5, [1.0, 2.0, 3.0], 4, 17);
+    crate::factory::light_boxes(&mut out, Vec3::ZERO, |_| 123);
+    let w = pack_one(rec(&out));
+    let d = decode(w);
+    assert_eq!(w[6] & 0x4000_0000, 0x4000_0000);
+    assert_eq!((w[6] >> 20) & 1023, 4);
+    assert_eq!(d.pos, [1.0, 2.0, 3.0]);
+    assert_eq!(d.size, [1.0, 2.0, 3.0]);
+    assert_eq!(d.tex[..2], [17, 17]);
+    assert_eq!(d.round, 0);
+    assert!(same_angle(d.pitch, -0.5, TAU / 8192.0));
+    assert_eq!(d.payload, 123);
+}

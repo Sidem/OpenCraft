@@ -175,7 +175,11 @@ impl Processor {
         let centre = world_centre + self.footprint().centre(self.dir);
         for (idx, part) in self.spec.parts.iter().enumerate() {
             match part.look {
-                Look::Smoke if working && in_chimney_range => {
+                Look::Smoke
+                    if working
+                        && in_chimney_range
+                        && !(self.spec.block == crate::block::SMELTER && self.energy() == Energy::Electric) =>
+                {
                     let at = local(centre, yaw, part.at.map(f64::from));
                     track.record(
                         smoke::source_key(smoke::TAG_PROCESSOR, self.pos, idx as u8),
@@ -214,8 +218,10 @@ fn draw_static_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3) -> bool {
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let centre = rel + p.footprint().centre(p.dir);
+    let hybrid = super::hybrid::draw_static(p, out, centre, yaw);
     for part in p.spec.parts {
         let texture = match part.look {
+            Look::Tex(_) if hybrid => continue,
             Look::Tex(t) => t,
             Look::Band(top) => {
                 if p.is_compact() {
@@ -261,6 +267,7 @@ fn draw_dynamic_body(p: &Processor, out: &mut Vec<f32>, rel: Vec3, time: f64) ->
     let yaw = p.dir as f32 * std::f32::consts::FRAC_PI_2;
     let (sy, cy) = DIR_SC[p.dir as usize & 3];
     let centre = rel + p.footprint().centre(p.dir);
+    super::hybrid::draw_dynamic(p, out, centre, yaw, time);
     for part in p.spec.parts {
         let mut at = local_sc(centre, sy, cy, part.at.map(f64::from));
         let texture = match part.look {

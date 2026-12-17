@@ -37,3 +37,7 @@ tools/art/*.py  -->  web/src/art/pack_<n>.webp, pack_glow.png, pack.json  -->  r
 1. Append a `pub const` in `crates/engine/src/block/tex.rs` (never renumber; cube face layers must stay `< 512`, item/model layers may pass 512) and add a procedural fallback in `crates/engine/src/textures/<set>.rs` (magenta placeholder test in `textures/tests.rs` checks).
 2. Add a seeded recipe in `tools/art/` returning `lib.rgba(...)`, append an `Entry` in `tools/art/registry.py` (`tiles=False` for non-wrapping panels/icons; `real=True` for photo-referenced natural materials), and run `build.py` + `check.py`.
 3. Keep pack download size under 4 MB and machine box models lean (~12 boxes for common machines; round parts via `push_round` / `cylinder` / `frustum`, checked by `factory/tests/fake_round.rs`).
+
+## TekBloom Mk family assets
+
+New machine geometry uses the Sculta-first hybrid pipeline in tools/sculta/README.md. Mk1 mechanical, Mk2 reinforced, Mk3 electrified, Mk4 precision automation, Mk5 Bloom: preserve functional silhouette and ports, add tier-specific modules and state-driven movement. Colours follow the brand guide (D-080): petrol #153239 and ivory #FBF2DC bodies, poppy #FF7462 only on moving parts and petal folds (never casings), heat orange, power cyan and tier colours unchanged; copper, steel and graphite are metal finishes. Machines repeat the tread angle and petal fold; the full flower is for the title and occasional maker's marks. Order and progress: [SCULTA_PLAN.md](SCULTA_PLAN.md).

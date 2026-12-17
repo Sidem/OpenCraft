@@ -288,6 +288,8 @@ in vec3 v_rel;
 out vec4 o_color;
 
 #ifdef BOXES
+uniform bool u_mesh;
+in vec3 v_meshColor;
 in float v_haze; // 0 for a beacon, which the fog doesn't hide
 in vec4 v_beacon; // a tinted beacon's colour and 1 (a flat light, whatever the texture), else 0
 uniform vec4 u_ghost; // a see-through pass (render/boxes.ts drawGhost): tint and opacity; opacity 0 draws solid
@@ -373,6 +375,16 @@ ${WATER_FRAG}
   vec4 c = textureGrad(u_tex, uvl, dx, dy);
 #else
   vec4 c = texture(u_tex, uvl);
+#endif
+#ifdef BOXES
+  if (u_mesh) {
+    float grain = 0.90 + 0.18 * dot(c.rgb, vec3(0.299, 0.587, 0.114));
+#ifdef LINEAR
+    c = vec4(v_meshColor * grain, 1.0);
+#else
+    c = vec4(pow(max(v_meshColor, vec3(0.0)), vec3(1.0 / 2.2)) * grain, 1.0);
+#endif
+  }
 #endif
 #ifdef SHAPED
   c.a *= cardMask();
@@ -472,6 +484,9 @@ ${WATER_FRAG}
 #else
   float glow = texture(u_glow, uvl).r;
 #endif
+  #ifdef BOXES
+  if (u_mesh) glow = 0.0;
+  #endif
   // A self-lit texel is brighter than any lit one, hottest where its colour is strongest, so a lamp reads as giving
   // light even at noon (its halo, render/halos.ts, does the rest).
 #ifdef LINEAR

@@ -170,8 +170,8 @@ pub use render::copy_near;
 #[cfg(test)]
 pub use render::split_round;
 pub use render::{
-    is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed, push_round,
-    push_shape, push_strand, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, ROUND,
+    is_round, light_boxes, make_round, mark_beacon, mark_beacon_tinted, push_box, push_cone, push_framed, push_mesh,
+    push_round, push_shape, push_strand, shape_of, Axis, Form, Framed, INSTANCE_FLOATS, MESH_SHIFT, ROUND,
 };
 pub use sensor::{
     channel_colour as logic_channel_colour, channel_name as logic_channel_name, LogicOp, LogicWorld, SensorConfig,

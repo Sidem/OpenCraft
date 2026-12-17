@@ -9,6 +9,7 @@
 //! - word 5: pitch (13 bits of a turn) | roll << 13 (12 bits) | belt scroll tier+1 << 25 (3) | glow kind << 28 (2: none,
 //!   glowing, beacon, tinted beacon) | world uv << 30 | `ROUND` << 31.
 //! - word 6: texture layers top | side << 10 | bottom << 20, 10 bits each (`tex::COUNT` stays below 1024).
+//!   For rigid authored meshes bit 30 is set and bits 20..29 carry the mesh ID instead of the bottom layer.
 //! - word 7: light byte, or a tinted beacon's 12-bit colour | taper << 12 (12 bits, 2048 is 1.0) | uv scroll's
 //!   fraction << 24 (8 bits; textures repeat, so the whole part changes nothing).
 //!
@@ -18,7 +19,7 @@
 use std::f64::consts::TAU;
 use std::ops::Range;
 
-use crate::factory::{INSTANCE_FLOATS, ROUND};
+use crate::factory::{INSTANCE_FLOATS, MESH_SHIFT, ROUND};
 use crate::Game;
 
 /// u32 words per packed box record (32 bytes).
@@ -104,6 +105,8 @@ pub fn pack_one(r: &[f32; INSTANCE_FLOATS]) -> [u32; PACKED_WORDS] {
     let payload = if glow >= 3 { (glow - 3) & 0xfff } else { light };
     debug_assert!(r[8] < 1024.0 && r[9] < 1024.0 && r[10] < 1024.0, "texture layer past 10 bits");
     let tex = |i: usize| whole(r[i]) & 0x3ff;
+    let mesh = mode >> MESH_SHIFT;
+    let layers = tex(8) | tex(9) << 10 | (if mesh == 0 { tex(10) } else { mesh | 1024 }) << 20;
     let taper = whole(r[14].max(0.0) * 2048.0).min(4095);
     let scroll = steps(r[7], 256.0) & 0xff;
     [
@@ -113,7 +116,7 @@ pub fn pack_one(r: &[f32; INSTANCE_FLOATS]) -> [u32; PACKED_WORDS] {
         u32::from(half(r[4])) | u32::from(half(r[5])) << 16,
         u32::from(half(r[6])) | turn(r[3], 16) << 16,
         turn(r[12], 13) | turn(r[13], 12) << 13 | belt << 25 | kind << 28 | (mode & 3) << 30,
-        tex(8) | tex(9) << 10 | tex(10) << 20,
+        layers,
         payload | taper << 12 | scroll << 24,
     ]
 }

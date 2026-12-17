@@ -17,7 +17,16 @@
     "test": "cargo test --workspace",
     "plan": "node scripts/plan.mjs",
     "hub": "node hub/serve.mjs",
-    "wiki": "vite --config wiki/vite.config.ts"
+    "wiki": "vite --config wiki/vite.config.ts",
+    "art:setup": "node tools/sculta/setup.mjs",
+    "art:update": "node tools/sculta/setup.mjs --update",
+    "art:build": "node tools/sculta/build.mjs",
+    "art:check": "node tools/sculta/build.mjs --check",
+    "art:gallery": "node tools/sculta/gallery.mjs --research",
+    "art:gallery:creative": "node tools/sculta/gallery.mjs",
+    "art:verify": "node tools/sculta/verify.mjs",
+    "art:status": "node tools/sculta/status.mjs",
+    "art:mcp": "node tools/sculta/mcp.mjs"
   },
   "engines": {
     "node": ">=20.19"

@@ -11,6 +11,7 @@ import { createProgram, uniforms, type Uniforms } from './gl';
 import { uploadHeldLights } from './held-light';
 import { boxInFrustum } from './mat4';
 import { roundMesh } from './round-mesh';
+import { HybridMeshes } from './hybrid-meshes';
 import { boxVert } from './box-glsl';
 import { SUN_UNIFORMS, uploadSunLight } from './shadow-glsl';
 import * as S from './shaders';
@@ -40,7 +41,7 @@ const PASS_RING = 4;
 type Fog = { color: [number, number, number]; range: [number, number] };
 type Vec4 = readonly [number, number, number, number];
 /** A depth-only program for the static boxes (shadows.ts): `boxVert` with its own fragment shader. */
-export type BoxDepth = { prog: WebGLProgram; u: Uniforms<'u_viewProj' | 'u_offset' | 'u_beltScroll' | 'u_round' | 'u_tex'> };
+export type BoxDepth = { prog: WebGLProgram; u: Uniforms<'u_viewProj' | 'u_offset' | 'u_beltScroll' | 'u_round' | 'u_mesh' | 'u_tex'> };
 
 /** One cached 32³ chunk of static boxes, already shifted into its parent region's local coordinates. */
 interface StaticChunk {
@@ -67,6 +68,7 @@ export class BoxPipeline {
   private readonly roundIdx: WebGLBuffer;
   private readonly cube: Pass;
   private readonly round: Pass;
+  private readonly meshes: HybridMeshes;
   private readonly staticChunks = new Map<number, StaticChunk>();
   private readonly staticRegions = new Map<number, StaticRegion>();
   private readonly dirtyRegions = new Set<StaticRegion>();
@@ -74,8 +76,9 @@ export class BoxPipeline {
   private packScratch = new Float32Array(0);
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly instanceFloats: number, linear = false) {
+    this.meshes = new HybridMeshes(gl, instanceFloats);
     this.prog = createProgram(gl, boxVert, S.litFrag, linear ? ['CUTOUT', 'BOXES', 'LINEAR'] : ['CUTOUT', 'BOXES']);
-    this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_ghost', 'u_xray', ...SUN_UNIFORMS] as const);
+    this.u = uniforms(gl, this.prog, ['u_viewProj', 'u_offset', 'u_beltScroll', 'u_tex', 'u_glow', 'u_fogColor', 'u_fog', 'u_skyLight', 'u_sunDir', 'u_direct', 'u_held', 'u_round', 'u_mesh', 'u_ghost', 'u_xray', ...SUN_UNIFORMS] as const);
     const cube = boxCorners();
     this.cubeVerts = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.cubeVerts);
@@ -131,6 +134,7 @@ export class BoxPipeline {
     key: number, x: number, y: number, z: number, bounds: ArrayLike<number>,
     cubes: Float32Array, cubeCount: number, rounds: Float32Array, roundCount: number,
   ): void {
+    this.meshes.upsert(key, [x * CHUNK, y * CHUNK, z * CHUNK], bounds, cubes, cubeCount);
     if (cubeCount === 0 && roundCount === 0) {
       this.removeStaticChunk(key);
       return;
@@ -169,6 +173,7 @@ export class BoxPipeline {
 
   /** Removes a static box chunk and marks its parent GPU region dirty. */
   removeStaticChunk(key: number): void {
+    this.meshes.remove(key);
     const c = this.staticChunks.get(key);
     if (!c) return;
     this.staticChunks.delete(key);
@@ -282,6 +287,7 @@ export class BoxPipeline {
       gl.uniform1i(depth.u.u_tex, 0);
     } else this.bindShared(viewProj, sky, fog, SOLID, beltScroll);
     const u = depth ? depth.u : this.u;
+    gl.uniform1i(u.u_mesh, 0);
     let calls = 0;
     gl.uniform1i(u.u_round, 0);
     for (const r of vis) {
@@ -299,6 +305,7 @@ export class BoxPipeline {
       gl.drawElementsInstanced(gl.TRIANGLES, this.round.count, gl.UNSIGNED_SHORT, 0, r.roundCount);
       calls++;
     }
+    calls += this.meshes.drawStatic(planes, eye, u);
     gl.bindVertexArray(null);
     return calls;
   }
@@ -312,6 +319,7 @@ export class BoxPipeline {
     const gl = this.gl;
     this.bindShared(viewProj, sky, fog, ghost, beltScroll);
     gl.uniform3f(this.u.u_offset, 0, 0, 0);
+    gl.uniform1i(this.u.u_mesh, 0);
     let calls = 0;
     if (count > 0) {
       gl.uniform1i(this.u.u_round, 0);
@@ -323,6 +331,7 @@ export class BoxPipeline {
       this.drawPass(this.round, round, roundCount);
       calls++;
     }
+    calls += this.meshes.drawDynamic(boxes, count, this.u);
     return calls;
   }
 

@@ -20,6 +20,7 @@ const TRACK_LABELS = {
   living: 'Living World & Feel',
   sea: 'Sea & Ships',
   materials: 'Geology, Materials & Chemistry',
+  art: 'TekBloom Art (Sculta)',
   wave4: 'Long-term & Space Elevator',
   backlog: 'Backlog (Parked / Paused)',
 };

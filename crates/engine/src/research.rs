@@ -230,6 +230,20 @@ impl Research {
         self.refresh();
     }
 
+    /// Scene-building helper: unlock the tree except one non-deed, finite lab topic.
+    /// Used only by the debug API to prepare an animated asset gallery in a normal world.
+    pub(crate) fn prepare_scene(&mut self, tech: u8) -> bool {
+        let Some(t) = TECHS.get(tech as usize) else { return false };
+        if t.packs.is_empty() || is_deed(tech) || is_bonus(tech) {
+            return false;
+        }
+        self.complete_all();
+        self.progress[tech as usize] = 0;
+        self.refresh();
+        self.set_current(Some(tech));
+        self.current == Some(tech)
+    }
+
     /// Which machine recipes are unlocked, by `MACHINE_RECIPES` index (processors ask per item). Cached (it
     /// changes only when a tech finishes) and returned as a copy, so a tick works from one snapshot even
     /// while labs finish techs.

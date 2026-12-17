@@ -1,0 +1,46 @@
+name: Sculta release review
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write # start ci.yml on the review branch (see the last step)
+concurrency:
+  group: sculta-release-review
+  cancel-in-progress: false
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Fetch and pin latest release
+        run: npm run art:update
+      - name: Compile strict meshes and confirm deterministic output
+        run: |
+          npm run art:build
+          npm run art:check
+      - name: Open review PR only if the pin or compiled assets changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files=(tools/sculta/version.json web/src/art/hybrid-meshes.json crates/engine/src/factory/process/hybrid_meshes.rs)
+          if git diff --quiet -- "${files[@]}"; then exit 0; fi
+          version=$(node -p "require('./tools/sculta/version.json').version")
+          branch="automation/sculta-$version"
+          if gh pr list --head "$branch" --state open --json number --jq '.[0].number' | grep -q '[0-9]'; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -- "${files[@]}"
+          git commit -m "art: review Sculta $version"
+          # The branch is automation-only; a leftover from a closed PR is replaced, not a reason to fail every week.
+          git push --force origin "$branch"
+          gh pr create --title "Review Sculta $version" --body "Strict asset compile and reproducibility check passed. CI was started on this branch by the release job; inspect the Mk gallery before merging. Never auto-merge."
+          # A PR opened with GITHUB_TOKEN triggers no pull_request runs; workflow_dispatch is the exception, and the
+          # run's checks attach to the branch head, so they show on the PR.
+          gh workflow run ci.yml --ref "$branch"
