@@ -12,5 +12,5 @@ changes, deterministic simulation, source budgets, per-module tests and checks.
 - Author geometry in `tools/sculta/*.sculta` or composable JS family recipes. Reuse shared palette, primitives, anchors and Mk modules; don't duplicate all five variants.
 - Keep gameplay specs/ports/footprint/tier indexes unchanged. Existing status/progress drives authored rigid pivots; idle/blocked machines must not pretend to work. Use procedural effects for dynamic emissions and the existing shaders.
 - Run `npm run art:build`, `npm run art:check`, the standard build/check, and `npm run art:gallery` / `npm run art:verify` to validate actual engine records. Review photos and all tiers at play distance.
-- Do not edit generated Rust/JSON manually. Keep IDs stable, materials consistent, and geometry within the measured per-mesh budget. Sculta is authoring-only, never shipped with the game.
+- Do not edit generated Rust or the binary mesh pack manually. Keep IDs stable, materials consistent, and geometry within the measured per-mesh budget. Sculta is authoring-only, never shipped with the game.
 - Release candidates are pinned and reviewed in dedicated PRs. Never change the pin or auto-merge upstream tool changes without a reproducible build and art review.

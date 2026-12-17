@@ -7,6 +7,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 process.chdir(root);
 import {recipes, assignIds} from './registry.mjs';
 import {loadAuthoringTool} from './runtime.mjs';
+import {packMeshes} from './pack.mjs';
 const {loadSculta} = await loadAuthoringTool();
 const check = process.argv.includes('--check');
 assignIds(!check);
@@ -81,10 +82,10 @@ for (const recipe of recipes){
   console.log(name,asset.indices.length/3,'triangles',asset.size.map(rounded));
 }
 function output(file,data) {
-  if(check) assert.equal(fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),data,'Stale generated asset: '+file);
+  if(check) assert(Buffer.isBuffer(data)?fs.readFileSync(file).equals(data):fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n')===data,'Stale generated asset: '+file);
   else fs.writeFileSync(file,data);
 }
-output('web/src/art/hybrid-meshes.json',JSON.stringify(assets.map(({id,name,data,indices})=>({id,name,vertices:data,indices})))+'\n');
+output('web/src/art/hybrid-meshes.bin',packMeshes(assets));
 // One match arm per (block, part) with its tiers in order; the engine looks meshes up by block, part and tier.
 const pascal = s=>s.split('_').map(w=>w[0].toUpperCase()+w.slice(1)).join('');
 const parts = ['body',...new Set(assets.map(a=>a.part).filter(p=>p!=='body'))];

@@ -10,7 +10,6 @@ import assert from 'node:assert/strict';
 
 const dir = new URL('./families/', import.meta.url);
 const idsFile = new URL('./ids.json', import.meta.url);
-const MESH_ID_LIMIT = 512; // push_mesh in crates/engine/src/factory/render.rs (raised by SCULTA-BIN)
 
 const files = fs.readdirSync(dir).filter((f) => f.endsWith('.mjs')).sort();
 export const families = [];
@@ -44,6 +43,5 @@ export function assignIds(write) {
   assert(write, 'No mesh id for ' + missing.map((r) => r.name).join(', ') + ': run npm run art:build');
   let next = Math.max(0, ...Object.values(ids)) + 1;
   for (const r of missing) ids[r.name] = r.id = next++;
-  assert(next <= MESH_ID_LIMIT, 'Mesh ids past ' + (MESH_ID_LIMIT - 1) + ': needs SCULTA-BIN');
   fs.writeFileSync(idsFile, JSON.stringify(ids, null, 2) + '\n');
 }

@@ -155,3 +155,20 @@ fn authored_mesh_id_does_not_change_transform_or_light() {
     assert!(same_angle(d.pitch, -0.5, TAU / 8192.0));
     assert_eq!(d.payload, 123);
 }
+
+#[test]
+fn the_highest_mesh_id_keeps_its_bits_through_light_and_packing() {
+    for id in [1, 511, 512, 1023] {
+        let mut out = Vec::new();
+        crate::factory::push_mesh(&mut out, Vec3::new(1.0, 2.0, 3.0), 0.4, 0.0, [1.0, 2.0, 3.0], id, 17);
+        crate::factory::light_boxes(&mut out, Vec3::ZERO, |_| 255);
+        let w = pack_one(rec(&out));
+        assert_eq!(w[6] & 0x4000_0000, 0x4000_0000);
+        assert_eq!((w[6] >> 20) & 1023, id);
+        assert_eq!(decode(w).payload, 255);
+        assert_eq!(decode(w).round, 0);
+        let (mut boxes, mut round) = (Vec::new(), Vec::new());
+        pack_split(&out, &mut boxes, &mut round);
+        assert_eq!((boxes.len(), round.len()), (PACKED_WORDS, 0), "mesh {id} must stay with the boxes");
+    }
+}

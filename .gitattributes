@@ -3,3 +3,4 @@
 *.ogg binary
 *.wasm binary
 *.ocworld binary
+*.bin binary

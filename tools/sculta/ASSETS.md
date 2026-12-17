@@ -14,7 +14,7 @@ Tick an asset only when all four hold:
 ## 0 · Foundation (pipeline work, see the plan)
 
 - [x] SCULTA-REG: data-driven asset registry (no Rust per asset, any tier count)
-- [ ] SCULTA-BIN: binary mesh pack loaded with the art, mesh ids up to 1023
+- [x] SCULTA-BIN: binary mesh pack loaded with the art, mesh ids up to 1023
 - [ ] SCULTA-MAT: material slots (brand palette, tier colours, glow) instead of baked colours
 - [ ] SCULTA-ANIM: animated parts and anchors as recipe data
 - [ ] SCULTA-DRAW: renderer scaling, ghosts, LOD and triangle budgets, measured

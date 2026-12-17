@@ -44,10 +44,13 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 - `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
   never reused. Commit it with the family.
 - `components.mjs`: common palette and component functions; tier parameters.
-- `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertex/index arrays
-  and the generated Rust lookup `factory/process/sculta/meshes.rs` (block, part,
-  tier -> mesh id and bounds). Keep precision, opacity, finite values, watertight
-  parts, and <=3000 triangles per authored mesh.
+- `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertices, written by
+  `pack.mjs` into the binary pack `web/src/art/hybrid-meshes.bin` (16-bit positions
+  and normals, a colour palette; the layout is in its header comment), plus the
+  generated Rust lookup `factory/process/sculta/meshes.rs` (block, part, tier -> mesh
+  id and bounds). The game fetches the pack beside its other art
+  (`render/mesh-pack.ts`); it is not part of the JS bundle. Mesh ids run 1..1023.
+  Keep opacity, finite values, watertight parts, and <=3000 triangles per mesh.
 - `factory/process/hybrid.rs`: any processor whose block has a Sculta body draws it
   in place of its textured casing, at its tier (no code per machine). The governor,
   scan head and petals are still moved there by hand from live status (SCULTA-ANIM).

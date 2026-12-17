@@ -1,6 +1,10 @@
-// Rigid authored instance batches: cached static chunks and a small dynamic mesh ring.
+// Rigid authored instance batches: cached static chunks and a small dynamic mesh ring. The geometry comes from the
+// binary mesh pack (mesh-pack.ts), fetched once beside the other art instead of riding in the JS bundle; a chunk that
+// arrives before it keeps its records and gets its batches on the first draw after the pack has loaded.
 import { boxInFrustum } from './mat4';
-import assets from '../art/hybrid-meshes.json';
+import { GPU_VERTEX, readMeshPack } from './mesh-pack';
+
+const PACK_URL = new URL('../art/hybrid-meshes.bin', import.meta.url).href;
 
 // Authored geometry shares the engine's packed box transform, light and chunk lifetime.
 // Word 6 bit 30 marks a mesh, bits 20..29 its ID (box_pack/mod.rs).
@@ -8,22 +12,48 @@ type Uniforms = { u_mesh: WebGLUniformLocation | null; u_round: WebGLUniformLoca
 type Vec3 = readonly [number, number, number];
 interface Batch { vao: WebGLVertexArrayObject; instances: WebGLBuffer; count: number; verts: number }
 interface Geometry { buffer: WebGLBuffer; index: WebGLBuffer; verts: number; slots: Batch[]; next: number }
-interface Chunk { origin: Vec3; bounds: number[]; batches: Batch[] }
+interface Chunk { origin: Vec3; bounds: number[]; batches: Batch[]; pending: Map<number, Uint32Array> | null }
 
 export class HybridMeshes {
   private readonly models = new Map<number, Geometry>();
   private readonly chunks = new Map<number, Chunk>();
+  private loaded = false;
 
   constructor(private readonly gl: WebGL2RenderingContext, private readonly stride: number) {
-    for (const asset of assets) {
-      const buffer = gl.createBuffer()!;
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(asset.vertices), gl.STATIC_DRAW);
+    fetch(PACK_URL)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.arrayBuffer();
+      })
+      .then((buffer) => this.load(buffer))
+      .catch((error) => console.error('Sculta mesh pack failed to load', error));
+  }
+
+  private load(buffer: ArrayBuffer): void {
+    const gl = this.gl;
+    for (const mesh of readMeshPack(buffer)) {
+      const vertices = gl.createBuffer()!;
+      gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+      gl.bufferData(gl.ARRAY_BUFFER, mesh.vertices, gl.STATIC_DRAW);
       const index = gl.createBuffer()!;
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(asset.indices), gl.STATIC_DRAW);
-      this.models.set(asset.id, { buffer, index, verts: asset.indices.length, slots: [], next: 0 });
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, mesh.indices, gl.STATIC_DRAW);
+      this.models.set(mesh.id, { buffer: vertices, index, verts: mesh.indices.length, slots: [], next: 0 });
     }
+    this.loaded = true;
+  }
+
+  /** Builds a chunk's batches once the pack is in; records of ids the pack lacks are dropped. */
+  private adopt(chunk: Chunk): void {
+    if (!this.loaded || !chunk.pending) return;
+    for (const [id, words] of chunk.pending) {
+      const mesh = this.models.get(id);
+      if (!mesh) continue;
+      const batch = this.batch(mesh);
+      this.upload(batch, words, this.gl.STATIC_DRAW);
+      chunk.batches.push(batch);
+    }
+    chunk.pending = null;
   }
 
   private batch(mesh: Geometry): Batch {
@@ -32,9 +62,11 @@ export class HybridMeshes {
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.index);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buffer);
-    for (const [loc, count, offset] of [[0, 4, 0], [4, 3, 16], [5, 3, 28]]) {
+    for (const [loc, count, type, normalized, offset] of [
+      [0, 4, gl.SHORT, true, 0], [4, 3, gl.SHORT, true, 8], [5, 3, gl.FLOAT, false, 16],
+    ] as const) {
       gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, count, gl.FLOAT, false, 40, offset);
+      gl.vertexAttribPointer(loc, count, type, normalized, GPU_VERTEX, offset);
     }
     gl.bindBuffer(gl.ARRAY_BUFFER, instances);
     const stride = this.stride * 4;
@@ -57,7 +89,6 @@ export class HybridMeshes {
       const w = words[i + 6];
       if (!(w & 0x40000000)) continue;
       const id = (w >>> 20) & 1023;
-      if (!this.models.has(id)) continue;
       let offsets = ids.get(id);
       if (!offsets) ids.set(id, offsets = []);
       offsets.push(i);
@@ -79,13 +110,11 @@ export class HybridMeshes {
 
   upsert(key: number, origin: Vec3, bounds: ArrayLike<number>, records: Float32Array, count: number): void {
     this.remove(key);
-    const batches: Batch[] = [];
-    for (const [id, words] of this.group(records, count)) {
-      const batch = this.batch(this.models.get(id)!);
-      this.upload(batch, words, this.gl.STATIC_DRAW);
-      batches.push(batch);
-    }
-    if (batches.length) this.chunks.set(key, { origin, bounds: Array.from(bounds), batches });
+    const pending = this.group(records, count);
+    if (!pending.size) return;
+    const chunk: Chunk = { origin, bounds: Array.from(bounds), batches: [], pending };
+    this.adopt(chunk);
+    this.chunks.set(key, chunk);
   }
 
   remove(key: number): void {
@@ -109,7 +138,9 @@ export class HybridMeshes {
     gl.uniform1i(u.u_mesh, 1);
     gl.uniform1i(u.u_round, 0);
     let calls = 0;
-    for (const {origin, bounds: b, batches} of this.chunks.values()) {
+    for (const chunk of this.chunks.values()) {
+      if (chunk.pending) this.adopt(chunk);
+      const {origin, bounds: b, batches} = chunk;
       const x = origin[0] - eye[0], y = origin[1] - eye[1], z = origin[2] - eye[2];
       if (!boxInFrustum(planes,x+b[0],y+b[1],z+b[2],x+b[3],y+b[4],z+b[5])) continue;
       gl.uniform3f(u.u_offset,x,y,z);
@@ -128,7 +159,8 @@ export class HybridMeshes {
     gl.uniform1i(u.u_round, 0);
     gl.uniform3f(u.u_offset, 0, 0, 0);
     for (const [id, words] of groups) {
-      const mesh = this.models.get(id)!;
+      const mesh = this.models.get(id);
+      if (!mesh) continue;
       if (mesh.slots.length < 4) mesh.slots.push(this.batch(mesh));
       const batch = mesh.slots[mesh.next % mesh.slots.length];
       mesh.next = (mesh.next + 1) % 4;

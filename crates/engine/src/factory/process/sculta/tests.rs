@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::block::{SMELTER, STONE};
+use crate::factory::render::MESH_IDS;
 use std::collections::BTreeSet;
 
 #[test]
@@ -11,7 +12,7 @@ fn every_mesh_has_a_unique_valid_id_and_bounds() {
         let tiers = meshes::tiers(block, part);
         assert!(!tiers.is_empty(), "{block} {part:?} has no tiers");
         for mesh in tiers {
-            assert!(mesh.id > 0 && mesh.id < 512 && ids.insert(mesh.id), "mesh id {}", mesh.id);
+            assert!(mesh.id > 0 && mesh.id < MESH_IDS && ids.insert(mesh.id), "mesh id {}", mesh.id);
             assert!(mesh.centre.iter().all(|v| v.is_finite()));
             assert!(mesh.size.iter().all(|v| v.is_finite() && *v > 0.0));
         }

@@ -78,7 +78,7 @@ pub fn pack_split(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>) {
 fn pack_split_append(records: &[f32], boxes: &mut Vec<u32>, round: &mut Vec<u32>) {
     for rec in records.chunks_exact(INSTANCE_FLOATS) {
         let r: &[f32; INSTANCE_FLOATS] = rec.try_into().expect("chunks_exact");
-        let to = if whole(r[11]) & ROUND != 0 { &mut *round } else { &mut *boxes };
+        let to = if whole_mode(r[11]) & ROUND != 0 { &mut *round } else { &mut *boxes };
         to.extend_from_slice(&pack_one(r));
     }
 }
@@ -97,7 +97,7 @@ pub fn pack(records: &[f32], out: &mut Vec<u32>) {
 /// (`whole`, `steps`) instead.
 #[inline]
 pub fn pack_one(r: &[f32; INSTANCE_FLOATS]) -> [u32; PACKED_WORDS] {
-    let mode = whole(r[11]);
+    let mode = whole_mode(r[11]);
     let (light, belt) = ((mode >> 2) & 0xff, (mode >> 10) & 7);
     // Glow 0, 1, 2 or 3 + a 12-bit tint: the kind is the value up to 3, the payload the tint or else the light.
     let glow = whole(r[15]);
@@ -141,6 +141,14 @@ fn steps(x: f32, per: f64) -> u32 {
 fn whole(x: f32) -> u32 {
     const MAGIC: f32 = 12_582_912.0; // 1.5 × 2^23
     (x + MAGIC).to_bits() & 0x3f_ffff
+}
+
+/// `whole` for the mode word, which is never negative but reaches bit 22 (mesh ids up to 1023 above `MESH_SHIFT`):
+/// adding 2^23 keeps every value below 2^23 in the mantissa exactly.
+#[inline]
+fn whole_mode(x: f32) -> u32 {
+    const MAGIC: f32 = 8_388_608.0; // 2^23
+    (x + MAGIC).to_bits() & 0x7f_ffff
 }
 
 /// `x` as IEEE half-float bits, rounded to nearest (ties to even); past the largest half it saturates, below the

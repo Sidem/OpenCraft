@@ -23,6 +23,9 @@ pub const INSTANCE_FLOATS: usize = 16;
 pub const ROUND: u32 = 2;
 /// Mesh ID in the wide record, beyond scroll bits (0 = procedural geometry).
 pub const MESH_SHIFT: u32 = 13;
+/// Mesh ids run 1..MESH_IDS: ten bits in the packed record (`box_pack`, word 6 bits 20..29), and `MODE_LIGHT` stays an
+/// exact integer in its f32 (below 2^24) up to id 1023.
+pub(crate) const MESH_IDS: u32 = 1024;
 /// Bit shift in `MODE_LIGHT` for a belt top's shader-driven scroll speed (`tier + 1` in bits 10..=12; 0 = static scroll).
 const BELT_SCROLL_SHIFT: u32 = 10;
 const LIGHT_MASK: u32 = 0xff << 2;
@@ -80,7 +83,7 @@ pub fn push_box(out: &mut Vec<f32>, c: Vec3, yaw: f32, s: [f32; 3], scroll: f32,
 /// A rigid authored mesh using the same instance transform and lighting as a box.
 #[allow(clippy::too_many_arguments)]
 pub fn push_mesh(out: &mut Vec<f32>, c: Vec3, yaw: f32, pitch: f32, size: [f32; 3], id: u32, texture: u16) {
-    debug_assert!((1..512).contains(&id));
+    debug_assert!((1..MESH_IDS).contains(&id));
     push_box(out, c, yaw, size, 0.0, [texture; 3], false);
     let rec = out.len() - INSTANCE_FLOATS;
     out[rec + MODE_LIGHT] = (out[rec + MODE_LIGHT] as u32 | id << MESH_SHIFT) as f32;

@@ -15,8 +15,8 @@ five tiers plus three animated parts. It is a good proof, and it does not scale 
 |---|---|---|
 | Icons and held items still use the old boxes | Held Smelter and hotbar icon show the old model next to placed Sculta Smelters (browser, dev build) | The same machine looks two ways |
 | Ghost previews skip meshes | `drawGhost` (`render/boxes.ts`) has no mesh pass, but `process::model::draw` emits mesh records | Planned pilots draw only their leftover box parts (by code; confirm in SCULTA-DRAW) |
-| Mesh data is JSON text in the JS bundle | 2.14 MB for 27,680 vertices (77.5 bytes each), +210 KB gzipped, parsed at startup | At ~450 meshes it would be tens of MB; a quantised binary is about 4.8 times smaller |
-| Mesh ids stop at 511 | `push_mesh` asserts `id < 512`; word 6 has 10 bits | Tiers, animated parts and items need roughly 450 ids |
+| Mesh data is JSON text in the JS bundle | 2.14 MB for 27,680 vertices (77.5 bytes each), +210 KB gzipped, parsed at startup | At ~450 meshes it would be tens of MB (fixed by SCULTA-BIN: 559 KB binary pack, bundle 3.37 to 1.23 MB) |
+| Mesh ids stop at 511 | `push_mesh` asserts `id < 512`; the packer kept 22 bits of the mode word | Tiers, animated parts and items need roughly 450 ids (fixed by SCULTA-BIN: 1..1023) |
 | Colours are baked into vertices | 20 distinct RGB values across the 30 meshes; the shader forces glow to 0 on meshes | Tier colours ignore the player's palette setting; status lamps and furnace glow can't be authored |
 | Triangles grow a lot | Old Smelter about 10 boxes (~120 triangles), Sculta Smelter 552 (Mk1) to 2,064 (Mk5) | Fine for rare machines, not for belts |
 | Belts set the budget | Bench save `artifacts/bench/factory.ocworld`: about 4,600 belt cells, 31,876 static and 24,457 dynamic box instances near the player | Belts and items on belts need strict budgets and a far LOD |
