@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="name description">
+<title id="name">Tekbloom</title>
+<desc id="description">Two ore belts feed a central lift and a pair of factory roofs shaped like leaves.</desc>
+<path fill="#51E2CC" fill-rule="evenodd" d="M12 15 31 5V18L46 10V21L59 14V40Q64 44 64 50Q65 44 72 40V29L94 17V27L114 16V35C114 49 104 57 90 57H78Q70 57 70 65V73H58V65Q58 57 50 57H36C23 57 12 48 12 35Z M23 29H32V38H23Z M40 29H49V38H40Z M91 33H100V42H91Z"/>
+<path fill="#A991FF" fill-rule="evenodd" d="M58 73H70V104L77 111H106V123H72L58 109V97H38L32 103H22V91H27L33 85H58Z M41 87H46L50 91 46 95H41L45 91Z M94 113H89L85 117 89 121H94L90 117Z M2 89H18V105H2Z M110 109H126V125H110Z"/>
+</svg>

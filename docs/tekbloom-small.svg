@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" role="img" aria-labelledby="name description">
+<title id="name">Tekbloom</title>
+<desc id="description">A compact factory sprout for dark backgrounds.</desc>
+<path fill="#51E2CC" fill-rule="evenodd" d="M1 2 4 0V2L7 1V5L8 6 9 5V3L12 1V3L15 2V5Q15 8 11 8H9V13L10 14H16V16H9L7 14V12H4L3 13H0V11H2L3 10H7V8H5Q1 8 1 5Z M3 4H5V6H3Z M11 4H13V6H11Z"/>
+</svg>
