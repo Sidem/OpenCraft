@@ -56,11 +56,11 @@ impl Belt {
         let base = rel - Vec3::new(0.0, 0.5, 0.0);
         let yaw = self.dir as f32 * FRAC_PI_2;
         let at = local(self.dir, base);
-        if let (Shape::Flat | Shape::Exit, Some(side)) = (self.shape, self.curve_from) {
+        if let (Shape::Flat | Shape::Entry | Shape::Exit, Some(side)) = (self.shape, self.curve_from) {
             self.curve_model(out, base, side);
-            if self.shape == Shape::Exit {
-                // A curved exit: the hood stands over the half items come up in, along their line.
-                let line = self.line_dir();
+            if self.shape.is_pass() {
+                // A turned underpass piece: the hood stands over the half items go under or come up in, along the line.
+                let line = self.pass_line();
                 self.shape_model(out, &local(line, base), line as f32 * FRAC_PI_2);
             }
             return;
@@ -103,8 +103,8 @@ impl Belt {
         if !tier_mark::near(if is_hood { base } else { rel }) {
             return;
         }
-        // A hood (an underpass piece) stands along the line items come in on, which a curved exit turns off.
-        let dir = if is_hood { self.line_dir() } else { self.dir };
+        // A hood (an underpass piece) stands along its underground line, which a turned piece turns off.
+        let dir = if is_hood { self.pass_line() } else { self.dir };
         let yaw = dir as f32 * FRAC_PI_2;
         let at = local(dir, base);
         let (paint, d) = ([tex::paint(self.tier); 3], tier_mark::DEPTH);

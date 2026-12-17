@@ -97,7 +97,7 @@ impl Shape {
         self == Shape::Power
     }
 
-    /// Can carry a bend (`belt_curve.rs`): a flat belt, or an underpass piece (which then is a turned exit).
+    /// Can carry a bend (`belt_curve.rs`): a flat belt, or an underpass piece (which then is a turned entry or exit).
     pub fn bends(self) -> bool {
         matches!(self, Shape::Flat | Shape::Entry | Shape::Exit)
     }

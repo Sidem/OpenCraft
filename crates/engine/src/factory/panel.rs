@@ -148,20 +148,20 @@ impl Factory {
     }
 
     /// The bend of the belt at `pos` if it can bend (a flat belt, a ramp that a bend would lay flat, or an underpass
-    /// exit, which turns).
+    /// piece, which turns).
     pub fn bend_at(&self, pos: IVec3) -> Option<u8> {
         let Some(&Slot::Belt(i)) = self.at.get(&pos) else { return None };
         let b = &self.belts[i as usize];
-        (b.shape.sloped_by_placement() || b.shape == Shape::Exit).then_some(b.bend)
+        (b.shape.sloped_by_placement() || b.shape.is_pass()).then_some(b.bend)
     }
 
-    /// Bends the flat belt (or ramp, which then lies flat) at `pos` to take items in from its back, left or right
-    /// (`belt_curve.rs`); an underpass exit turns its heading instead and stays in its entry's line. False when no
-    /// such belt is there or the bend does not exist.
+    /// Bends the flat belt (or ramp, which then lies flat) or underpass entry at `pos` to take items in from its back,
+    /// left or right (`belt_curve.rs`); an underpass exit turns its heading instead and stays in its entry's line.
+    /// False when no such belt is there or the bend does not exist.
     pub fn set_bend(&mut self, pos: IVec3, bend: u8) -> bool {
         let Some(&Slot::Belt(i)) = self.at.get(&pos) else { return false };
         let b = &mut self.belts[i as usize];
-        if bend >= BENDS || !(b.shape.sloped_by_placement() || b.shape == Shape::Exit) {
+        if bend >= BENDS || !(b.shape.sloped_by_placement() || b.shape.is_pass()) {
             return false;
         }
         if b.shape == Shape::Exit {

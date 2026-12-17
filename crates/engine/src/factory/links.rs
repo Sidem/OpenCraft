@@ -194,8 +194,8 @@ impl Factory {
             .map(|b| {
                 let back = b.pos - DIRS[b.dir as usize];
                 let (mut back_fed, mut sides, mut side) = (false, 0, None);
-                if b.shape == Shape::Exit && b.bend != BEND_STRAIGHT {
-                    return Some(b.entry_side()); // a curved underpass exit
+                if b.shape.is_pass() && b.bend != BEND_STRAIGHT {
+                    return Some(b.entry_side()); // a turned underpass piece
                 }
                 if b.shape != Shape::Flat {
                     return None;
@@ -245,7 +245,8 @@ impl Factory {
             Some(Slot::Belt(j)) => {
                 let o = &belts[*j as usize];
                 if o.shape != Shape::Flat {
-                    if o.dir == dir && o.shape.fed_from_back() {
+                    // Where it takes items in (a turned underpass entry: from its side).
+                    if o.line_dir() == dir && o.shape.fed_from_back() {
                         start(*j)
                     } else {
                         Link::None

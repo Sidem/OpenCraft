@@ -6,9 +6,10 @@
 //!
 //! The bend is relative to the heading, so turning a belt with R keeps its bend. To change the model: `curve_model`.
 //!
-//! An underpass piece bends too (a curved underpass): it is then always an exit, paired along the line items come in
-//! on (`line_dir`), and it puts them out turned to its heading. Shift+R on an exit turns its heading and keeps the line
-//! (`Factory::set_bend`).
+//! An underpass piece bends too (a curved underpass, `underpass.rs` picks its role): an exit pairs along the line items
+//! come in on (`line_dir`) and puts them out turned to its heading; an entry takes them in from its side and sends them
+//! under along its heading. Each keeps its underground line (`pass_line`) through Shift+R: an exit turns its heading,
+//! an entry the side it takes items in from (`Factory::set_bend`).
 
 use std::f32::consts::{FRAC_1_SQRT_2, FRAC_PI_2};
 
@@ -104,6 +105,16 @@ impl Belt {
     /// The heading items have when they come in (from `entry_side`): the line an underpass exit pairs along.
     pub fn line_dir(&self) -> u8 {
         (self.entry_side() + 2) % 4
+    }
+
+    /// An underpass piece's underground line, which its hood stands along: an exit's is the way items come in, an
+    /// entry's its heading (the same on a straight piece).
+    pub fn pass_line(&self) -> u8 {
+        if self.shape == Shape::Exit {
+            self.line_dir()
+        } else {
+            self.dir
+        }
     }
 
     /// Where an item at progress `p` rides on a corner taking items in from `side`, as an offset from the cell centre:

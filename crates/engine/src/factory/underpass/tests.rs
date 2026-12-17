@@ -99,7 +99,7 @@ fn a_turned_exit_stays_paired_and_puts_items_out_to_its_side() {
 }
 
 #[test]
-fn a_turned_piece_placed_by_itself_is_an_exit_and_survives_a_save() {
+fn a_reached_turned_piece_is_an_exit_a_lone_one_an_entry_and_both_survive_a_save() {
     use crate::bytes::{ByteReader, ByteWriter};
     use crate::factory::{belt_facing, BEND_LEFT};
     let mut f = Factory::default();
@@ -109,7 +109,8 @@ fn a_turned_piece_placed_by_itself_is_an_exit_and_survives_a_save() {
     place(&mut f, UNDERPASS_IN, IVec3::new(9, 0, 0), belt_facing(0, BEND_LEFT), 0); // nothing in reach
     run(&mut f, 0.1, |_| {});
     let shapes = |f: &Factory| [0, 4, 9].map(|x| f.belt_at(IVec3::new(x, 0, 0)).shape);
-    assert_eq!(shapes(&f), [Shape::Entry, Shape::Exit, Shape::Exit], "a turned piece never starts a pair");
+    assert_eq!(shapes(&f), [Shape::Entry, Shape::Exit, Shape::Entry], "alone, a turned piece is an entry");
+    assert!(f.describe(IVec3::new(9, 0, 0)).unwrap().contains("Turn entry"));
     assert_eq!(f.belt_at(IVec3::new(0, 0, 0)).out, Link::Belt { belt: 1, mid: false });
     let mut w = ByteWriter::default();
     f.write_state(&mut w);
@@ -117,6 +118,60 @@ fn a_turned_piece_placed_by_itself_is_an_exit_and_survives_a_save() {
     run(&mut g, 0.1, |_| {});
     assert_eq!(shapes(&g), shapes(&f));
     assert_eq!(g.placed_as(IVec3::new(4, 0, 0)), Some((belt_facing(0, BEND_LEFT), 0)), "blueprints keep the turn");
+}
+
+/// An entry at x = 0 facing east and turned by `bend`, a box of ore on each side of it and one of stone behind it, and
+/// `exit` (a placing facing) at x = 3 with an empty box at `out`: how much of each reaches `out`.
+fn fed_turned_entry(bend: u8, exit: u8, out: IVec3) -> (Factory, u32, u32) {
+    use crate::block::{IRON_ORE, STONE};
+    use crate::factory::belt_facing;
+    use crate::factory::tests::stocked_box;
+    let mut f = Factory::default();
+    stocked_box(&mut f, IVec3::new(0, 0, -1), IRON_ORE.into(), 6); // its left
+    stocked_box(&mut f, IVec3::new(0, 0, 1), IRON_ORE.into(), 6); // its right
+    stocked_box(&mut f, IVec3::new(-1, 0, 0), STONE.into(), 6); // its back
+    place(&mut f, UNDERPASS_IN, IVec3::new(0, 0, 0), belt_facing(EAST, bend), 0);
+    place(&mut f, UNDERPASS_IN, IVec3::new(3, 0, 0), exit, 0);
+    f.add_storage(out);
+    run(&mut f, 20.0, |_| {});
+    let (ore, stone) = (f.storage_count_at(out, IRON_ORE.into()), f.storage_count_at(out, STONE.into()));
+    (f, ore, stone)
+}
+
+#[test]
+fn a_turned_entry_takes_items_in_from_its_side_only_and_sends_them_under_ahead() {
+    use crate::factory::{BEND_LEFT, BEND_RIGHT};
+    for bend in [BEND_LEFT, BEND_RIGHT] {
+        let (f, ore, stone) = fed_turned_entry(bend, EAST, IVec3::new(4, 0, 0));
+        let entry = f.belt_at(IVec3::new(0, 0, 0));
+        assert_eq!((entry.shape, entry.dir, entry.pass_line()), (Shape::Entry, EAST, EAST), "bend {bend}");
+        assert_eq!((ore, stone), (6, 0), "bend {bend}: one side's ore goes under, nothing from behind");
+    }
+}
+
+#[test]
+fn a_turned_entry_pairs_with_a_turned_exit() {
+    use crate::factory::{belt_facing, BEND_LEFT};
+    // In from the north side, under eastwards, up turning north again (an exit heading north takes items in from
+    // its left, the west).
+    let (f, ore, _) = fed_turned_entry(BEND_LEFT, belt_facing(0, BEND_LEFT), IVec3::new(3, 0, -1));
+    let shapes = [0, 3].map(|x| f.belt_at(IVec3::new(x, 0, 0)).shape);
+    assert_eq!(shapes, [Shape::Entry, Shape::Exit]);
+    assert_eq!(ore, 6);
+}
+
+#[test]
+fn shift_r_on_an_entry_turns_the_side_it_takes_items_from_and_keeps_the_pair() {
+    use crate::factory::{BEND_LEFT, BEND_RIGHT};
+    let mut f = Factory::default();
+    roles(&mut f, &[0, 3], 0);
+    for bend in [BEND_LEFT, BEND_RIGHT, BEND_STRAIGHT] {
+        assert!(f.set_bend(IVec3::new(0, 0, 0), bend), "Shift+R turns an entry");
+        run(&mut f, 0.1, |_| {});
+        let entry = f.belt_at(IVec3::new(0, 0, 0));
+        assert_eq!((entry.shape, entry.dir, entry.bend), (Shape::Entry, EAST, bend));
+        assert_eq!(entry.out, Link::Belt { belt: 1, mid: false }, "bend {bend}: still paired");
+    }
 }
 
 #[test]

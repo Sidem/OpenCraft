@@ -131,9 +131,6 @@ pub fn belt_preview(out: &mut Vec<f32>, pos: IVec3, facing: u8, shape: Shape, ti
     if shape.bends() && bend_of(facing) != BEND_STRAIGHT {
         belt.bend = bend_of(facing);
         belt.curve_from = Some(belt.entry_side());
-        if shape.is_pass() {
-            belt.shape = Shape::Exit; // a bent underpass piece is always an exit
-        }
     }
     belt.model(out, rel, time);
 }
@@ -376,7 +373,8 @@ impl Machine for Belt {
         if !shape.is_empty() {
             chips.push(shape.to_string());
         }
-        let words = if self.shape.is_pass() { super::belt_curve::turn_words(self.bend) } else { bend_words(self.bend) };
+        let words =
+            if self.shape == Shape::Exit { super::belt_curve::turn_words(self.bend) } else { bend_words(self.bend) };
         let bend = words.trim_start_matches(" · ").trim_start_matches(", ");
         if !bend.is_empty() {
             chips.push(bend.to_string());
@@ -416,8 +414,10 @@ impl Machine for Belt {
         if !note.is_empty() {
             lines.push(note);
         }
-        if self.shape == Shape::Exit {
-            lines.push("\tShift+R=Turn exit".to_string());
+        match self.shape {
+            Shape::Entry => lines.push("\tShift+R=Turn entry".to_string()),
+            Shape::Exit => lines.push("\tShift+R=Turn exit".to_string()),
+            _ => {}
         }
         lines.join("\n")
     }
