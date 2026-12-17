@@ -19,10 +19,14 @@ export function body(t) {
 }
 
 export const parts = {
-  scan(t) {
-    const p=mk[t], w=.26+t*.052;
-    return join(box('housing',[w,.12,.10],[0,0,0],p.metal,.025),
-      box('light',[w-.06,.085,.035],[0,0,-.055],'status_lamp',.009),
-      t>=3?repeat(2,i=>cyl('lens'+i,.048,.045,[(i*2-1)*w*.32,0,-.07],'poppy',12)):'');
+  scan: {
+    mesh(t) {
+      const p=mk[t], w=.26+t*.052;
+      return join(box('housing',[w,.12,.10],[0,0,0],p.metal,.025),
+        box('light',[w-.06,.085,.035],[0,0,-.055],'status_lamp',.009),
+        t>=3?repeat(2,i=>cyl('lens'+i,.048,.045,[(i*2-1)*w*.32,0,-.07],'poppy',12)):'');
+    },
+    // Sweeps along the front rail, wider and quicker per tier.
+    motion: t=>({kind:'slide', pivot:[0,-.84,.80], amp:.32+t*.055, rate:1.5+t*.35}),
   },
 };

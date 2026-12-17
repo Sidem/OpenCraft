@@ -159,6 +159,7 @@ impl Processor {
     /// Whether this processor has any smoke- or rocket-exhaust-emitting parts (`static_view.rs`).
     pub(in crate::factory) fn has_smoke(&self) -> bool {
         self.spec.parts.iter().any(|p| matches!(p.look, Look::Smoke | Look::Rocket))
+            || super::sculta::smokes(self.spec.block)
     }
 
     /// Records active smoke sources for this processor into `track` (`factory/smoke.rs`). `in_chimney_range` gates
@@ -173,13 +174,10 @@ impl Processor {
         let working = self.status == Status::Working;
         let yaw = self.dir as f32 * std::f32::consts::FRAC_PI_2;
         let centre = world_centre + self.footprint().centre(self.dir);
+        let sculta = super::hybrid::record_smoke(self, track, centre, yaw, working && in_chimney_range);
         for (idx, part) in self.spec.parts.iter().enumerate() {
             match part.look {
-                Look::Smoke
-                    if working
-                        && in_chimney_range
-                        && !(self.spec.block == crate::block::SMELTER && self.energy() == Energy::Electric) =>
-                {
+                Look::Smoke if working && in_chimney_range && !sculta => {
                     let at = local(centre, yaw, part.at.map(f64::from));
                     track.record(
                         smoke::source_key(smoke::TAG_PROCESSOR, self.pos, idx as u8),

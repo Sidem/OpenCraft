@@ -39,7 +39,9 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 
 - `families/<family>.mjs`: one file per asset family, found automatically. It exports
   `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count),
-  `body(tier)` and optional animated `parts`; see the header of `registry.mjs`.
+  `body(tier)`, optional animated `parts` (a mesh and a motion per tier: spin, slide or hinge about a pivot, driven
+  by the clock while the machine works) and optional `anchors(tier)` (e.g. a smoke mouth); `registry.mjs` documents
+  the fields. Author in Sculta coordinates (Z up); the build turns everything into the game frame.
   Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
 - `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
   never reused. Commit it with the family.
@@ -56,8 +58,9 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
   (`render/mesh-pack.ts`); it is not part of the JS bundle. Mesh ids run 1..1023.
   Keep opacity, finite values, watertight parts, and <=3000 triangles per mesh.
 - `factory/process/hybrid.rs`: any processor whose block has a Sculta body draws it
-  in place of its textured casing, at its tier (no code per machine). The governor,
-  scan head and petals are still moved there by hand from live status (SCULTA-ANIM).
+  in place of its textured casing, at its tier, moves its parts by their motions and
+  smokes from its anchors (no code per machine; a new motion or anchor kind goes in
+  `sculta/mod.rs` and `hybrid.rs`).
   Existing robot arms, molten casting, sparks, gyro, status lights and port mouths remain.
 - Game model, collisions, recipe, world/save format, and upgrade mechanics remain
   authoritative. Keep icons/held models on the existing fallback until an icon

@@ -20,13 +20,18 @@ export function body(t) {
 }
 
 export const parts = {
-  shutter(t) {
-    if(!t)return read('research_center-shutter');
-    const p=mk[t], width=.19+t*.018, tip=.15+t*.012, height=.55+t*.022;
-    const section=(z,w,d)=>'('+z+', [('+(-w)+','+(-d)+'),('+w+','+(-d)+'),('+w+','+d+'),('+(-w)+','+d+')])';
-    return join('shell = loft(['+section(0,.19,.07)+','+section(.24,width+.065,.10)+','+section(height,tip,.06)+']) | mat("ivory",color=(0.98431,0.94902,0.86275))',
-      box('rib',[.09,.045,height-.075],[0,.107,height/2],p.metal,.009),
-      cyl('hinge',.069,.38,[0,0,.035],'copper',12,'x'),
-      repeat(t+1,i=>box('lumen'+i,[.11,.018,.024],[0,.135,.17+i*.055],'status_lamp',.004)));
+  shutter: {
+    mesh(t) {
+      if(!t)return read('research_center-shutter');
+      const p=mk[t], width=.19+t*.018, tip=.15+t*.012, height=.55+t*.022;
+      const section=(z,w,d)=>'('+z+', [('+(-w)+','+(-d)+'),('+w+','+(-d)+'),('+w+','+d+'),('+(-w)+','+d+')])';
+      return join('shell = loft(['+section(0,.19,.07)+','+section(.24,width+.065,.10)+','+section(height,tip,.06)+']) | mat("ivory",color=(0.98431,0.94902,0.86275))',
+        box('rib',[.09,.045,height-.075],[0,.107,height/2],p.metal,.009),
+        cyl('hinge',.069,.38,[0,0,.035],'copper',12,'x'),
+        repeat(t+1,i=>box('lumen'+i,[.11,.018,.024],[0,.135,.17+i*.055],'status_lamp',.004)));
+    },
+    // Four petals hinged around the dome: open and breathing while it researches, closed when idle.
+    motion: t=>({kind:'hinge', pivot:[0,-.57,.28], base:.39+.019*t, amp:.035, rate:1.8+t*.25, rest:-.5,
+      copies:4, stagger:.35*t}),
   },
 };

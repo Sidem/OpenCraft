@@ -23,10 +23,18 @@ export function body(t) {
 
 export const parts = {
   // Mechanically driven draft governor that becomes an inductive flux indicator; authored at its pivot.
-  dial(t) {
-    const p=mk[t], r=.068+t*.007;
-    return join(cyl('hub',r,.035,[0,0,0],p.metal,12),
-      box('needle',[.022,r*1.6,.035],[0,0,.023],'poppy',.003),
-      t>=2?pipe('rim',r+.014,r,.027,[0,0,.015],p.signal,12):'');
+  dial: {
+    mesh(t) {
+      const p=mk[t], r=.068+t*.007;
+      return join(cyl('hub',r,.035,[0,0,0],p.metal,12),
+        box('needle',[.022,r*1.6,.035],[0,0,.023],'poppy',.003),
+        t>=2?pipe('rim',r+.014,r,.027,[0,0,.015],p.signal,12):'');
+    },
+    motion: t=>({kind:'spin', pivot:[.23,-.29,.45], rate:1.3+t*.6}),
   },
 };
+
+// The flue mouth smokes while it burns fuel; the electric tiers (Mk3 on) have no flue.
+export function anchors(t) {
+  return t<2?[{kind:'smoke', at:[-.26,.28,.84], size:.5}]:[];
+}

@@ -182,6 +182,19 @@ impl SmokeTrack {
         push_raw(&mut self.out, rel, scale, seed.rem_euclid(1.0) as f32, age, DAYLIGHT, KIND_BURST, u32::MAX);
     }
 
+    /// Sources recorded this frame as (key, position, scale), sorted by key: for tests of where machines smoke.
+    #[cfg(test)]
+    pub fn active(&self) -> Vec<(u64, Vec3, f32)> {
+        let mut out: Vec<_> = self
+            .entries
+            .iter()
+            .filter(|(_, s)| s.active_frame == self.frame)
+            .map(|(&k, s)| (k, s.world_pos, s.scale))
+            .collect();
+        out.sort_by_key(|e| e.0);
+        out
+    }
+
     /// Advances every tracked stream's 32-bit history, prunes finished tails, frustum-culls, lights and caps output.
     pub fn finish(
         &mut self,
