@@ -20,7 +20,7 @@ five tiers plus three animated parts. It is a good proof, and it does not scale 
 | Colours are baked into vertices | 20 distinct RGB values across the 30 meshes; the shader forces glow to 0 on meshes | Tier colours ignore the player's palette setting; status lamps and furnace glow can't be authored |
 | Triangles grow a lot | Old Smelter about 10 boxes (~120 triangles), Sculta Smelter 552 (Mk1) to 2,064 (Mk5) | Fine for rare machines, not for belts |
 | Belts set the budget | Bench save `artifacts/bench/factory.ocworld`: about 4,600 belt cells, 31,876 static and 24,457 dynamic box instances near the player | Belts and items on belts need strict budgets and a far LOD |
-| Animation is hand-written per machine | `factory/process/hybrid.rs` matches block ids and moves each part in code; `hybrid_meshes.rs` assumes five tiers | Every new machine would need Rust code, against "content is data" |
+| Animation is hand-written per machine | `factory/process/hybrid.rs` matches block ids and moves each part in code; the generated table assumed five tiers (fixed by SCULTA-REG) | Every new machine would need Rust code, against "content is data" |
 | Static meshes batch per chunk and per mesh id | `render/hybrid-meshes.ts` makes a VAO per chunk per id; `drawDynamic` allocates maps and arrays each frame | Draw calls and garbage grow with variety |
 
 ## Foundation (do before mass production)

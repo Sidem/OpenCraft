@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
 import {initSync,Game} from '../../web/src/wasm/engine.js';
-import {recipes} from './families.mjs';
+import {recipes} from './registry.mjs';
 const w=initSync({module:fs.readFileSync('web/src/wasm/engine_bg.wasm')});
 for(const name of ['Research','Gallery']){
   const g=Game.load(zlib.gunzipSync(fs.readFileSync('artifacts/sculta/TekBloom-Mk-'+name+'.ocworld')),4);
@@ -22,11 +22,11 @@ for(const name of ['Research','Gallery']){
     while(g.next_static_box_event())collect(g.static_box_ptr(),g.static_box_count(),staticIds);
     collect(g.instance_ptr(),g.instance_count(),dynamicIds,true);
   }
-  const stat=recipes.filter(a=>['smelter','assembler','center'].includes(a.family));
+  const stat=recipes.filter(a=>a.part==='body');
   const dyn=recipes.filter(a=>!stat.includes(a));
   for(const a of stat)assert(staticIds.has(a.id),'Missing static '+a.name);
   for(const a of dyn)assert(dynamicIds.has(a.id),'Missing dynamic '+a.name);
-  if(name==='Research')for(const a of recipes.filter(a=>a.family==='shutter'))assert(pitch.get(a.id).size>1,'Inactive '+a.name);
+  if(name==='Research')for(const a of recipes.filter(a=>a.part==='shutter'))assert(pitch.get(a.id).size>1,'Inactive '+a.name);
   console.log(name,staticIds.size+' static mesh IDs',dynamicIds.size+' animated mesh IDs, all 15 Mk names verified');
   g.free();
 }

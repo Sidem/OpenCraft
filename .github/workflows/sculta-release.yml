@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=(tools/sculta/version.json web/src/art/hybrid-meshes.json crates/engine/src/factory/process/hybrid_meshes.rs)
+          files=(tools/sculta/version.json tools/sculta/ids.json web/src/art/hybrid-meshes.json crates/engine/src/factory/process/sculta/meshes.rs)
           if git diff --quiet -- "${files[@]}"; then exit 0; fi
           version=$(node -p "require('./tools/sculta/version.json').version")
           branch="automation/sculta-$version"

@@ -37,14 +37,20 @@ Do not auto-merge upstream changes; normal CI and visual gallery review apply.
 
 ## Author once, parameterize tiers
 
-- `*.sculta`: approved Mk1 functional shells and the shutter.
+- `families/<family>.mjs`: one file per asset family, found automatically. It exports
+  `block` (the block's const name in `crates/engine/src/block`), `tiers` (any count),
+  `body(tier)` and optional animated `parts`; see the header of `registry.mjs`.
+  Hand-authored Mk1 shells sit beside it as `families/*.sculta`.
+- `ids.json`: stable mesh id per mesh name; `art:build` appends new meshes, ids are
+  never reused. Commit it with the family.
 - `components.mjs`: common palette and component functions; tier parameters.
-- `families.mjs`: composable structural modules and fixed ID ranges for five Mks.
 - `build.mjs`: strict Sculta -> GLB validation -> deduplicated vertex/index arrays
-  and generated Rust mesh bounds/IDs. Keep stable IDs, precision, opacity, finite
-  values, watertight parts, and <=3000 triangles per authored mesh.
-- `hybrid.rs`: existing zero-based processor tier selects static shell and
-  moving geometry; only live status/clock drive the governor, scan head and petals.
+  and the generated Rust lookup `factory/process/sculta/meshes.rs` (block, part,
+  tier -> mesh id and bounds). Keep precision, opacity, finite values, watertight
+  parts, and <=3000 triangles per authored mesh.
+- `factory/process/hybrid.rs`: any processor whose block has a Sculta body draws it
+  in place of its textured casing, at its tier (no code per machine). The governor,
+  scan head and petals are still moved there by hand from live status (SCULTA-ANIM).
   Existing robot arms, molten casting, sparks, gyro, status lights and port mouths remain.
 - Game model, collisions, recipe, world/save format, and upgrade mechanics remain
   authoritative. Keep icons/held models on the existing fallback until an icon

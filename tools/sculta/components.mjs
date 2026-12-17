@@ -1,4 +1,9 @@
 // Shared TekBloom palette and parametric component vocabulary. Sculta coordinates: Z up.
+import {readFileSync} from 'node:fs';
+/** An authored Sculta source in families/, e.g. read('smelter') for families/smelter.sculta. */
+export const read = name => readFileSync(new URL('./families/'+name+'.sculta', import.meta.url), 'utf8');
+/** Join recipe statements, skipping empty and false parts. */
+export const join = (...parts) => parts.flat(Infinity).filter(Boolean).join('\n');
 export const palette = {
   enamel: [0.95, 0.90, 0.81], petrol: [0.10, 0.24, 0.26],
   copper: [0.71, 0.47, 0.26], steel: [0.43, 0.50, 0.49],
