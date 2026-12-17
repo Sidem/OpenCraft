@@ -4,6 +4,14 @@ Shown in the menu under "What's new" (ui/patch-notes.ts). Newest first. Each upd
 line followed by `- ` lines, written for players in plain words. Anything else is ignored. Each new update raises the
 version in `package.json` (rule: `docs/DECISIONS.md`, "Version numbers"); `web/test/version.test.mjs` checks they agree.
 
+## 2026-12-17 · v0.23.0 · New machine models, varied ground and slower grass
+- The Smelter, Assembler and Research Center have new models in TekBloom's colors, in all five tiers. They're the first ones made with a new 3D tool, the other machines follow over the next updates.
+- Ground, rock, ores and plain concrete come in six looks now, picked per block face, so a big floor, cliff or hillside doesn't show one tile over and over.
+- Plain concrete is smoother and paler, without the colored stones in it.
+- Power lines are thin round cables with a thread in their grid's color, and poles have round posts.
+- Grass doesn't take dug or placed dirt back within seconds anymore. A quarry pit or a trench stays soil for a while and only greens over game days, untouched ground still greens quickly.
+- Items going up a lift or down a drop ride in small trays.
+
 ## 2026-12-15 · v0.22.0 · OpenCraft is now TekBloom
 - **New name, new logo.** Lots of other projects were already called OpenCraft, so the game is now TekBloom. The belt on the T moves and the second o opens into a flower.
 - **Your worlds and settings stay.** Nothing to export or import: saves, settings, co-op and `.ocworld` files work as before.
